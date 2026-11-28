@@ -23,12 +23,16 @@ export function LetterPanel({
   initialView,
   isCreator,
   members,
+  guest = null,
 }: {
+  /** The letter's code, or — for someone outside the club — their organizer's link. */
   code: string;
   initialView: OrgView;
   /** The creator picks co-organizers and can delete the letter; co-organizers do everything else. */
   isCreator: boolean;
   members: { id: string; name: string; isHost: boolean }[];
+  /** Someone outside the club, organizing through the link the creator gave them: who gave it. */
+  guest?: { creatorName: string } | null;
 }) {
   const [view, setView] = useState(initialView);
   const [busy, setBusy] = useState(false);
@@ -88,12 +92,15 @@ export function LetterPanel({
   return (
     <div className="flex flex-col gap-5">
       <header>
-        <Link href="/jeux/lettre" className="santa-note text-sm text-[var(--s-muted)] hover:text-[var(--s-ink)]">
-          ← Ma lettre au Père Noël
-        </Link>
+        {!guest && (
+          <Link href="/jeux/lettre" className="santa-note text-sm text-[var(--s-muted)] hover:text-[var(--s-ink)]">
+            ← Ma lettre au Père Noël
+          </Link>
+        )}
         <p className="santa-label mt-3">
-          {capitalize(STAGE_LABELS[view.stage])} · code {code}
-          {!isCreator && " · co-organisation"}
+          {capitalize(STAGE_LABELS[view.stage])}
+          {guest ? ` · confiée par ${guest.creatorName}` : ` · code ${code}`}
+          {!isCreator && !guest && " · co-organisation"}
         </p>
         <h1 className="santa-title mt-1 text-3xl">{view.title}</h1>
         <p className="santa-note mt-2 inline-block text-sm text-[var(--s-muted)]">
@@ -104,6 +111,14 @@ export function LetterPanel({
         {view.previousTitle && view.stage === "preparation" && <p className="santa-note mt-1 text-xs text-[var(--s-muted)]">Dupliquée de « {view.previousTitle} ».</p>}
       </header>
 
+      {guest && (
+        <p className="santa-panel px-4 py-3 text-sm">
+          {view.over
+            ? "🎄 Noël est passé : la lettre reste là pour s'en souvenir, mais ne se modifie plus."
+            : "🔑 Tu organises cette lettre sans compte. Ce lien est le tien : ne le partage pas. Pour la famille, c'est le lien ci-dessous, une fois la lettre prête."}
+        </p>
+      )}
+
       {error && (
         <p role="alert" className="rounded-lg border border-[var(--s-red)] bg-[rgba(180,35,58,0.08)] px-3 py-2.5 text-sm">
           {error}
@@ -113,6 +128,17 @@ export function LetterPanel({
       <ShareCard
         view={view}
         busy={busy}
+        orgKey={guest ? code : null}
+        onRenew={() =>
+          setDialog({
+            title: "Changer le lien de la famille ?",
+            detail: "Si le lien est parti trop loin : l'ancien ne mènera plus nulle part, et ce qui est déjà réservé reste. Il faudra renvoyer le nouveau lien à la famille.",
+            confirmLabel: "Changer le lien",
+            cancelLabel: "Garder ce lien",
+            danger: true,
+            onConfirm: () => void send({ type: "renewFamilyLink" }),
+          })
+        }
         onShare={() =>
           setDialog({
             title: "Envoyer la lettre ?",
@@ -136,10 +162,14 @@ export function LetterPanel({
         <div className="mt-3 flex flex-col gap-4">
           {isCreator && <Cohosts view={view} members={members.filter((m) => !m.isHost)} busy={busy} send={send} />}
           {isCreator && <Access view={view} busy={busy} send={send} />}
+          {isCreator && <Entrust view={view} busy={busy} send={send} ask={setDialog} />}
           <div className="flex flex-col gap-2.5 border-t border-[var(--s-line)] pt-3">
-            <button type="button" className="santa-btn-ghost min-h-12 px-4" disabled={busy} onClick={() => setNextYear(true)}>
-              📄 Dupliquer pour Noël {view.year + 1}
-            </button>
+            {!guest && (
+              <button type="button" className="santa-btn-ghost min-h-12 px-4" disabled={busy} onClick={() => setNextYear(true)}>
+                📄 Dupliquer pour Noël {view.year + 1}
+              </button>
+            )}
+            {guest && <p className="text-sm text-[var(--s-muted)]">Pour Noël {view.year + 1}, demande à {guest.creatorName} : la lettre pourra être reprise avec ses cadeaux.</p>}
             {isCreator && (
               <button
                 type="button"
@@ -168,16 +198,17 @@ export function LetterPanel({
   );
 }
 
-function ShareCard({ view, busy, onShare }: { view: OrgView; busy: boolean; onShare: () => void }) {
+function ShareCard({ view, busy, orgKey, onShare, onRenew }: { view: OrgView; busy: boolean; orgKey: string | null; onShare: () => void; onRenew: () => void }) {
   const [copied, setCopied] = useState(false);
-  const path = view.link.replace(/^https?:\/\/[^/]+/, "");
+  // Someone outside the club previews the family's page with their own link (before it's sent, only organizers see it).
+  const path = `${view.link.replace(/^https?:\/\/[^/]+/, "")}${orgKey ? `?orga=${orgKey}` : ""}`;
   const ghost = "santa-btn-ghost flex min-h-12 items-center justify-center px-4 text-center";
   const peek = (
     <>
       <Link href={path} className={ghost}>
         👀 {view.stage === "preparation" ? "Aperçu de la page de la famille" : "Voir la page de la famille"}
       </Link>
-      <Link href={`${path}?enfant`} className={ghost}>
+      <Link href={`${path}${orgKey ? "&" : "?"}enfant`} className={ghost}>
         🧒 Montrer à {view.childName}
       </Link>
     </>
@@ -232,7 +263,98 @@ function ShareCard({ view, busy, onShare }: { view: OrgView; busy: boolean; onSh
         </button>
         {peek}
       </div>
+      <button type="button" className="-my-2 mt-2 py-2 text-xs text-[var(--s-muted)] underline" disabled={busy} onClick={onRenew}>
+        Le lien est parti trop loin ? Changer le lien
+      </button>
     </section>
+  );
+}
+
+/**
+ * « Confier la lettre »: an organizer's link for someone outside the club (a friend's sister, a
+ * grandmother): they organize this letter without an account, and nothing else of the club. The
+ * creator hears when the link is first opened, and can change it or take it back.
+ */
+function Entrust({ view, busy, send, ask }: { view: OrgView; busy: boolean; send: Send; ask: (d: Dialog) => void }) {
+  const [name, setName] = useState("");
+  const [copied, setCopied] = useState(false);
+  const e = view.entrusted;
+  const copy = async () => {
+    if (!e) return;
+    try {
+      await navigator.clipboard.writeText(e.link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="flex flex-col gap-2 border-t border-[var(--s-line)] pt-3">
+      <p className="font-bold">🔑 Confier la lettre à quelqu&apos;un hors du club</p>
+      <p className="text-sm text-[var(--s-muted)]">
+        Avec son lien, la personne organise cette lettre sans compte : la lettre, les cadeaux, le lien de la famille. Rien d&apos;autre du CLHUB. Tu es prévenu·e quand elle l&apos;ouvre, et tu peux le changer ou le retirer à tout moment.
+      </p>
+      {!e ? (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={async (ev) => {
+            ev.preventDefault();
+            if (!(await send({ type: "entrust", name }))) setName("");
+          }}
+        >
+          <input value={name} onChange={(ev) => setName(ev.target.value)} maxLength={40} placeholder="Son prénom" aria-label="Prénom de la personne à qui tu confies la lettre" className="santa-field min-h-11 min-w-0 flex-1 px-3 text-sm" />
+          <button type="submit" className="santa-btn min-h-11 px-4" disabled={busy || !name.trim()}>
+            Créer son lien
+          </button>
+        </form>
+      ) : (
+        <>
+          <p className="text-sm">
+            Confiée à <b>{e.name}</b> · {e.openedAt ? `lien ouvert le ${new Date(e.openedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}` : "lien pas encore ouvert"}
+          </p>
+          <input readOnly value={e.link} onFocus={(ev) => ev.target.select()} aria-label={`Lien d'organisation de ${e.name}`} className="santa-field min-h-11 w-full px-3 text-sm" />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <button type="button" className="santa-btn min-h-11 px-4" onClick={() => void copy()}>
+              {copied ? "Lien copié ✓" : "📋 Copier son lien"}
+            </button>
+            <button
+              type="button"
+              className="santa-btn-ghost min-h-11 px-4"
+              disabled={busy}
+              onClick={() =>
+                ask({
+                  title: "Changer son lien ?",
+                  detail: `L'ancien lien ne marchera plus. Envoie le nouveau à ${e.name}.`,
+                  confirmLabel: "Changer le lien",
+                  cancelLabel: "Garder ce lien",
+                  onConfirm: () => void send({ type: "entrust", name: e.name }),
+                })
+              }
+            >
+              Changer son lien
+            </button>
+            <button
+              type="button"
+              className="santa-btn-ghost min-h-11 px-4 text-[var(--s-red)]"
+              disabled={busy}
+              onClick={() =>
+                ask({
+                  title: `Retirer l'accès de ${e.name} ?`,
+                  detail: "Son lien ne mènera plus nulle part. La lettre, ses cadeaux et le lien de la famille restent tels quels.",
+                  confirmLabel: "Retirer l'accès",
+                  cancelLabel: "Laisser l'accès",
+                  danger: true,
+                  onConfirm: () => void send({ type: "revokeEntrust" }),
+                })
+              }
+            >
+              Retirer l&apos;accès
+            </button>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 

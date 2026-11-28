@@ -80,3 +80,56 @@ test("lettre au père noël: letter, gifts, one link, the family gives and promi
   await expect(page.getByText("Offert par Inès")).toBeVisible();
   await expect(page.locator("li", { hasText: "Trottinette" })).toContainText("60 €");
 });
+
+/**
+ * « Confier la lettre »: a member gives an organizer's link to someone outside the club, who fills
+ * the letter in without an account — and sees nothing of the club (no members, no settings). The
+ * member sees the link opened, then takes it back: the link leads nowhere.
+ */
+test("lettre au père noël: entrusted to someone outside the club, then taken back", async ({ page, browser, baseURL }) => {
+  await page.goto("/jeux/lettre");
+  await page.getByLabel("Prénom de l'enfant").fill("Lou");
+  await page.getByRole("button", { name: "Créer la lettre" }).click();
+  await expect(page).toHaveURL(/\/lettre\/[A-Z0-9]{6}\/panneau$/);
+  const panel = page.url();
+  await page.locator("summary", { hasText: "Réglages" }).click();
+  await page.getByLabel("Prénom de la personne à qui tu confies la lettre").fill("Léa");
+  await page.getByRole("button", { name: "Créer son lien" }).click();
+  const link = await page.getByLabel("Lien d'organisation de Léa").inputValue();
+  expect(link).toMatch(/\/lettre\/organiser\/[\w-]{30,}$/);
+  await expect(page.getByText("lien pas encore ouvert")).toBeVisible();
+
+  // Léa, no account: she writes the letter and adds a gift; nothing of the club's organization.
+  const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const lea = await ctx.newPage();
+  await lea.goto(link);
+  await expect(lea.getByText(/Tu organises cette lettre sans compte/)).toBeVisible();
+  await expect(lea.getByText(/confiée par/)).toBeVisible();
+  await lea.getByLabel("Ce que Lou écrit au Père Noël").fill("Cher Père Noël, un vélo rouge.");
+  await lea.getByRole("button", { name: "Enregistrer la lettre" }).click();
+  await expect(lea.getByRole("button", { name: "Lettre enregistrée ✓" })).toBeVisible();
+  await lea.getByRole("button", { name: "➕ Ajouter un cadeau" }).click();
+  await lea.getByLabel("Le cadeau").fill("Vélo rouge");
+  await lea.getByRole("button", { name: "Ajouter le cadeau" }).click();
+  await expect(lea.getByText("Personne ne l'offre encore.")).toBeVisible();
+  await lea.locator("summary", { hasText: "Réglages" }).click();
+  await expect(lea.getByText(/Confier la lettre/)).toHaveCount(0);
+  await expect(lea.getByText(/Co-organis/)).toHaveCount(0);
+  await expect(lea.getByRole("button", { name: "Supprimer cette lettre" })).toHaveCount(0);
+  // She previews the family's page before it's sent.
+  await lea.getByRole("link", { name: /Aperçu de la page de la famille/ }).click();
+  await lea.getByRole("button", { name: "💌 Ouvrir la lettre" }).click();
+  await expect(lea.getByText("Cher Père Noël, un vélo rouge.")).toBeVisible();
+
+  // The member sees the link opened and what Léa wrote, then takes the link back.
+  await page.goto(panel);
+  await expect(page.getByText("Vélo rouge").first()).toBeVisible();
+  await page.locator("summary", { hasText: "Réglages" }).click();
+  await expect(page.getByText(/lien ouvert le/)).toBeVisible();
+  await page.getByRole("button", { name: "Retirer l'accès" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Retirer l'accès" }).click();
+  await expect(page.getByLabel("Prénom de la personne à qui tu confies la lettre")).toBeVisible();
+  await lea.goto(link);
+  await expect(lea.getByText("Ce lien ne mène nulle part")).toBeVisible();
+  await ctx.close();
+});

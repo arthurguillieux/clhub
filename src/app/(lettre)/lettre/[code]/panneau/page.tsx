@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SantaScene } from "@/app/(santa)/santa/Scene";
 import { getLetterByCode, getOrgView, titleOf } from "@/modules/lettre/data/letters";
-import { checkOrganizer } from "@/modules/lettre/host";
+import { checkOrganizer, isOrgToken } from "@/modules/lettre/host";
 import { listMembers } from "@/modules/members/data/members";
 import { JoinPrompt } from "./JoinPrompt";
 import { LetterPanel } from "./LetterPanel";
@@ -13,6 +13,8 @@ export const metadata: Metadata = { title: "Lettre au Père Noël — organisati
 /** The organizers' page: the letter, the gifts and who gives what, the link to send, then after Christmas. */
 export default async function LetterPanelPage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
+  // An organizer's link has its own page (no list of the club's members there).
+  if (isOrgToken(code)) redirect(`/lettre/organiser/${code}`);
   const check = await checkOrganizer(code);
   if (!check.ok && check.reason === "signed-out") redirect("/sign-in");
   const found = check.ok ? check.letter : check.reason === "not-organizer" ? await getLetterByCode(code) : null;

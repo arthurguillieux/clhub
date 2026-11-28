@@ -16,6 +16,8 @@ export const LIMITS = {
   name: 40,
   gifts: 80,
   copies: 20,
+  /** Pictures a letter may hold (child, thank-you, gifts, shop pictures tried): a ceiling against filling the NAS. */
+  images: 40,
   /** What one browser can reserve on one letter: more is someone playing with the page. */
   offersPerVisitor: 40,
   /** 100 000 €: more is a typo. */

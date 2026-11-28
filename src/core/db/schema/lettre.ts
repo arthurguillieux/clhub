@@ -42,6 +42,14 @@ export const letter = pgTable("letter", {
   previousLetterId: uuid("previous_letter_id").references((): AnyPgColumn => letter.id, { onDelete: "set null" }),
   sharedAt: timestamp("shared_at", { withTimezone: true }),
   closedAt: timestamp("closed_at", { withTimezone: true }),
+  /**
+   * « Confier la lettre »: someone outside the club (a friend's sister) organizes it through this
+   * secret link, without an account — that letter only, never the rest of the club. `orgName` is who
+   * it was given to; `orgOpenedAt`, when the link was first opened (the creator hears of it).
+   */
+  orgToken: text("org_token").unique(),
+  orgName: text("org_name"),
+  orgOpenedAt: timestamp("org_opened_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

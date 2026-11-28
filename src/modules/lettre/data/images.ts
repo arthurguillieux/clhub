@@ -7,8 +7,13 @@ import { letter, letterGift, letterImage } from "@/core/db/schema";
  * A photo from a phone or from a shop's page, made fit to show: upright, 1200 px at most, webp, and
  * stripped of its metadata (a phone writes where the picture was taken). Null if it isn't a picture.
  */
+const PICTURE_FORMATS = new Set(["jpeg", "png", "webp", "heif", "avif", "gif"]);
+
 export async function prepareImage(input: Buffer): Promise<Buffer | null> {
   try {
+    // Read the header first: only a phone's or a shop's picture formats go further.
+    const { format } = await sharp(input, { limitInputPixels: 60_000_000 }).metadata();
+    if (!format || !PICTURE_FORMATS.has(format)) return null;
     return await sharp(input, { limitInputPixels: 60_000_000 })
       .rotate()
       .resize({ width: 1200, height: 1200, fit: "inside", withoutEnlargement: true })

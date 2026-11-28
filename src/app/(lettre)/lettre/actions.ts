@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSession } from "@/core/auth/session";
+import { allow } from "@/core/net/rateLimit";
 import { fetchOpenGraphMetadata } from "@/core/opengraph";
 import { LIMITS, parseEuros } from "@/modules/lettre/domain/letter";
 import {
@@ -11,6 +12,11 @@ import {
   createLetter,
   deleteLetter,
   duplicateLetter,
+  entrustLetter,
+  imagesOf,
+  isOver,
+  renewFamilyLink,
+  revokeEntrust,
   getFamilyView,
   getLetterByCode,
   getLetterByToken,
@@ -136,21 +142,42 @@ const orgActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("cohostPassword"), password: z.string().max(100).nullable() }),
   z.object({ type: z.literal("addCohost"), memberId: id }),
   z.object({ type: z.literal("removeCohost"), memberId: id }),
+  // Entrusted to someone outside the club (the creator only), and a new family link (any organizer).
+  z.object({ type: z.literal("entrust"), name: z.string().trim().min(1, "Écris le prénom de la personne.").max(LIMITS.name, "Prénom trop long.") }),
+  z.object({ type: z.literal("revokeEntrust") }),
+  z.object({ type: z.literal("renewFamilyLink") }),
 ]);
 
 export type OrgResult = { ok: true; view: OrgView } | { ok: false; error: string };
 
-const CREATOR_ONLY = new Set(["cohostPassword", "addCohost", "removeCohost"]);
+const CREATOR_ONLY = new Set(["cohostPassword", "addCohost", "removeCohost", "entrust", "revokeEntrust"]);
 
-/** Everything the organizers do on the letter's page; each call answers with the page as it now is (`refresh` only asks for it). */
-export async function letterOrgAction(code: string, action: unknown): Promise<OrgResult> {
-  const check = await checkOrganizer(code);
+/** Someone outside the club, through an organizer's link: a few dozen gestures every ten minutes is plenty. */
+const GUEST_ACTS = { limit: 120, windowMs: 10 * 60_000 };
+const GUEST_PREVIEWS = { limit: 30, windowMs: 10 * 60_000 };
+const TOO_FAST = "Beaucoup d'actions d'un coup : réessaie dans quelques minutes.";
+
+/** Whether an action brings a new picture in (the photo ceiling applies). */
+const bringsPicture = (a: z.infer<typeof orgActionSchema>) => (a.type === "photo" && !!a.dataUrl) || ((a.type === "addGift" || a.type === "updateGift") && a.photo.kind === "data");
+
+/**
+ * Everything the organizers do on the letter's page; each call answers with the page as it now is
+ * (`refresh` only asks for it). `key`: the letter's code for members, the organizer's link for
+ * someone outside the club.
+ */
+export async function letterOrgAction(key: string, action: unknown): Promise<OrgResult> {
+  const check = await checkOrganizer(key);
   if (!check.ok) return { ok: false, error: "Tu n'organises pas cette lettre." };
   const parsed = orgActionSchema.safeParse(action);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Action invalide." };
   const a = parsed.data;
   if (CREATOR_ONLY.has(a.type) && check.role !== "host") return { ok: false, error: "Seule la personne qui a créé la lettre peut faire ça." };
   const l = check.letter;
+  if (check.role === "guest" && a.type !== "refresh") {
+    if (isOver(l)) return { ok: false, error: "Noël est passé : ce lien ne sert plus qu'à consulter la lettre." };
+    if (!allow(`lettre-org:${key}`, GUEST_ACTS.limit, GUEST_ACTS.windowMs)) return { ok: false, error: TOO_FAST };
+  }
+  if (bringsPicture(a) && (await imagesOf(l)) >= LIMITS.images) return { ok: false, error: `Cette lettre a déjà ${LIMITS.images} photos : retires-en une avant d'en ajouter.` };
 
   const photoChange = (photo: z.infer<typeof giftFields.photo>): PhotoChange => (photo.kind === "data" ? { kind: "data", data: toBuffer(photo.dataUrl) } : photo);
   const giftInput = (g: { title: string; url: string | null; price: number | null; note: string; secondHand: boolean; favorite: boolean; copies: number | null; pot: boolean }) => ({
@@ -196,19 +223,30 @@ export async function letterOrgAction(code: string, action: unknown): Promise<Or
         return addCohost(l, a.memberId);
       case "removeCohost":
         return removeCohost(l, a.memberId);
+      case "entrust":
+        return entrustLetter(l, a.name);
+      case "revokeEntrust":
+        return revokeEntrust(l);
+      case "renewFamilyLink":
+        return renewFamilyLink(l, check.role === "guest");
     }
   })();
   if (!result.ok) return result;
-  const fresh = await getLetterByCode(code);
+  const fresh = await getLetterByCode(l.code);
   return fresh ? { ok: true, view: await getOrgView(fresh) } : { ok: false, error: "Cette lettre n'existe plus." };
 }
 
 export type PreviewResult = { ok: true; title: string | null; price: string | null; photo: { id: string; url: string } | null } | { ok: false; error: string };
 
 /** « Remplir avec ce lien »: what a shop's page says about the gift, its picture already fetched. */
-export async function letterPreviewAction(code: string, url: string): Promise<PreviewResult> {
-  const check = await checkOrganizer(code);
+export async function letterPreviewAction(key: string, url: string): Promise<PreviewResult> {
+  const check = await checkOrganizer(key);
   if (!check.ok) return { ok: false, error: "Tu n'organises pas cette lettre." };
+  if (check.role === "guest") {
+    if (isOver(check.letter)) return { ok: false, error: "Noël est passé : ce lien ne sert plus qu'à consulter la lettre." };
+    if (!allow(`lettre-preview:${key}`, GUEST_PREVIEWS.limit, GUEST_PREVIEWS.windowMs)) return { ok: false, error: TOO_FAST };
+  }
+  if ((await imagesOf(check.letter)) >= LIMITS.images) return { ok: false, error: `Cette lettre a déjà ${LIMITS.images} photos : remplis la fiche à la main, ou retire une photo.` };
   if (!z.string().url().max(LIMITS.url).safeParse(url).success || !/^https?:\/\//i.test(url)) return { ok: false, error: "Colle l'adresse complète de la page, qui commence par https://" };
   const meta = await fetchOpenGraphMetadata(url);
   if (!meta) return { ok: false, error: "Ce site ne se laisse pas lire : remplis la fiche à la main, le lien sera quand même gardé." };
@@ -218,7 +256,8 @@ export async function letterPreviewAction(code: string, url: string): Promise<Pr
 
 export async function letterNextYearAction(code: string, carry: boolean): Promise<void> {
   const check = await checkOrganizer(code);
-  if (!check.ok) redirect("/jeux/lettre");
+  // Next year's letter belongs to a member: someone outside the club asks its creator.
+  if (!check.ok || check.role === "guest") redirect("/jeux/lettre");
   const next = await duplicateLetter(check.letter, check.memberId, carry === true);
   redirect(`/lettre/${next.code}/panneau`);
 }

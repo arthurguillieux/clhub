@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { SantaScene } from "@/app/(santa)/santa/Scene";
-import { getFamilyView, getLetterByToken } from "@/modules/lettre/data/letters";
+import { getFamilyView, getLetterByOrgToken, getLetterByToken } from "@/modules/lettre/data/letters";
 import { organizerOf } from "@/modules/lettre/host";
 import { de } from "@/modules/santa/words";
 import { readVisitorKey } from "../../visitor";
@@ -22,10 +22,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The family's page, reached through the one link the organizers send: no account needed. `?enfant` opens it for the child. */
 export default async function FamilyLetterPage({ params, searchParams }: Props) {
   const { token } = await params;
-  const childMode = (await searchParams).enfant !== undefined;
+  const query = await searchParams;
+  const childMode = query.enfant !== undefined;
   const found = await getLetterByToken(token);
   const preview = !!found && !found.sharedAt;
-  const allowed = !!found && (!preview || (await organizerOf(found)));
+  // Before it's sent: its organizers only — a member, or the one it was entrusted to (their link in `orga`).
+  const orga = typeof query.orga === "string" ? await getLetterByOrgToken(query.orga) : null;
+  const allowed = !!found && (!preview || orga?.id === found.id || (await organizerOf(found)));
 
   return (
     <SantaScene theme="blanc" className="pb-24">

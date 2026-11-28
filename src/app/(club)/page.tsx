@@ -209,6 +209,10 @@ function describeNotification(n: Notification): string {
       const p = n.payload as { memberName?: string; title?: string };
       return `${p.memberName ?? "Quelqu'un"} est intéressé·e par ton annonce « ${p.title ?? "?"} ».`;
     }
+    case "lettre.entrusted": {
+      const p = n.payload as { text?: string };
+      return `🔑 ${p.text ?? "Du nouveau sur une lettre confiée"}`;
+    }
     case "lettre.offer":
     case "lettre.withdraw": {
       const p = n.payload as { name?: string; giftTitle?: string; childName?: string; amountCents?: number | null; by?: string | null };

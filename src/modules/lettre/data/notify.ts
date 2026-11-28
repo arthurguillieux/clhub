@@ -10,6 +10,24 @@ import { euros, letterTitle, offerSentence, type OfferEvent } from "../domain/le
 
 const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
+/** The letter's creator, about a letter entrusted outside the club (its link opened, the family's link changed). */
+export async function notifyCreator(l: Letter, heading: string, body: string): Promise<void> {
+  try {
+    const [host] = await db.select({ id: member.id, notifPrefs: member.notifPrefs, email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, l.hostMemberId)).limit(1);
+    if (!host) return;
+    await createNotification({ memberId: host.id, kind: "lettre.entrusted", entityRef: `lettre:${l.code}`, payload: { code: l.code, childName: l.childName, text: heading } });
+    if (!host.email || !wantsEmail(host.notifPrefs, "lettre")) return;
+    await sendMail({
+      to: host.email,
+      subject: `🔑 ${heading}`,
+      react: SantaNoticeEmail({ title: letterTitle(l.childName, l.year), heading, body, link: `${appUrl()}/lettre/${l.code}/panneau`, cta: "Voir la lettre", theme: "blanc" }),
+      devFallbackMessage: `${host.email}: ${heading}`,
+    });
+  } catch (error) {
+    console.error("Letter creator notification failed", error);
+  }
+}
+
 /**
  * Someone gave, promised or took back: every organizer of the letter hears it in their notifications,
  * and by mail unless they turned that off (Réglages › Notifications). When an organizer did it for

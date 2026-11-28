@@ -1,16 +1,32 @@
 import { getSession } from "@/core/auth/session";
 import type { Letter } from "@/core/db/schema";
-import { getLetterByCode, isCohost } from "./data/letters";
+import { getLetterByCode, getLetterByOrgToken, isCohost } from "./data/letters";
 
+/**
+ * Who organizes: the member who created the letter (`host`), a member they let in (`cohost`), or
+ * someone outside the club holding the organizer's link the creator gave them (`guest`: no account,
+ * that letter only, never its organization's settings).
+ */
 export type OrganizerCheck =
   | { ok: true; letter: Letter; memberId: string; role: "host" | "cohost" }
+  | { ok: true; letter: Letter; memberId: null; role: "guest" }
   | { ok: false; reason: "signed-out" | "missing" | "not-organizer" };
 
-/** The organizers' page and actions: signed in, and the letter is theirs, created by them or shared with them. No admin bypass. */
-export async function checkOrganizer(code: string): Promise<OrganizerCheck> {
+/** An organizer's link: the long secret, not a six-letter code. */
+export const isOrgToken = (key: string) => /^[\w-]{30,64}$/.test(key);
+
+/**
+ * The organizers' page and actions. `key` is the letter's code (a signed-in member, the letter is
+ * theirs or shared with them; no admin bypass), or an organizer's link (someone outside the club).
+ */
+export async function checkOrganizer(key: string): Promise<OrganizerCheck> {
+  if (isOrgToken(key)) {
+    const entrusted = await getLetterByOrgToken(key);
+    return entrusted ? { ok: true, letter: entrusted, memberId: null, role: "guest" } : { ok: false, reason: "missing" };
+  }
   const session = await getSession();
   if (!session) return { ok: false, reason: "signed-out" };
-  const found = await getLetterByCode(code);
+  const found = await getLetterByCode(key);
   if (!found) return { ok: false, reason: "missing" };
   return roleOf(found, session.member.id);
 }

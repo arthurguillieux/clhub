@@ -6,8 +6,8 @@ import { hashPassword, verifyPassword } from "@/core/auth/sharedPassword";
 import { downloadImage } from "@/core/opengraph";
 import { LIMITS, byWish, cleanName, letterTitle, pledgeError, progressOf, stageOf, untaken } from "../domain/letter";
 import type { FamilyView, GiftView, OrgView } from "../views";
-import { copyImage, deleteImage, deleteOrphanImages, imageBelongs, imageUrl, storeImage } from "./images";
-import { notifyOrganizers } from "./notify";
+import { copyImage, countImages, deleteImage, deleteOrphanImages, imageBelongs, imageUrl, storeImage } from "./images";
+import { notifyCreator, notifyOrganizers } from "./notify";
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -16,6 +16,7 @@ const fail = (error: string) => ({ ok: false as const, error });
 
 const newToken = () => randomBytes(24).toString("base64url");
 export const familyLink = (token: string) => `${process.env.APP_URL ?? "http://localhost:3000"}/lettre/ouvrir/${token}`;
+export const organizerLink = (token: string) => `${process.env.APP_URL ?? "http://localhost:3000"}/lettre/organiser/${token}`;
 export const titleOf = (l: Pick<Letter, "childName" | "year">) => letterTitle(l.childName, l.year);
 
 const BAD_PICTURE = "Cette image ne s'ouvre pas : essaie une photo en JPEG ou en PNG.";
@@ -25,6 +26,23 @@ const BAD_PICTURE = "Cette image ne s'ouvre pas : essaie une photo en JPEG ou en
 export async function getLetterByCode(code: string): Promise<Letter | null> {
   const [row] = await db.select().from(letter).where(eq(letter.code, code.trim().toUpperCase())).limit(1);
   return row ?? null;
+}
+
+/** The letter entrusted to someone outside the club, from their organizer's link. */
+export async function getLetterByOrgToken(token: string): Promise<Letter | null> {
+  if (!/^[\w-]{30,64}$/.test(token)) return null;
+  const [row] = await db.select().from(letter).where(eq(letter.orgToken, token)).limit(1);
+  return row ?? null;
+}
+
+/** Christmas is over: an entrusted letter's link only shows it from the 27th of December of its year. */
+export function isOver(l: Pick<Letter, "year">, today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })): boolean {
+  return today > `${l.year}-12-26`;
+}
+
+/** How many pictures a letter holds now. */
+export async function imagesOf(l: Letter): Promise<number> {
+  return countImages([l.id]);
 }
 
 export async function getLetterByToken(token: string): Promise<Letter | null> {
@@ -158,6 +176,8 @@ export async function getOrgView(l: Letter): Promise<OrgView> {
     stage: stageOf(l),
     hasCohostPassword: !!l.cohostPassword,
     cohosts,
+    entrusted: l.orgToken ? { name: l.orgName ?? "", link: organizerLink(l.orgToken), openedAt: l.orgOpenedAt?.toISOString() ?? null } : null,
+    over: isOver(l),
     previousTitle: previous[0] ? titleOf(previous[0]) : null,
     gifts: giftViews(l, gifts, offers, { organizer: true }),
   };
@@ -183,6 +203,39 @@ export async function getFamilyView(l: Letter, visitorKey: string | null, previe
 }
 
 // ───────── Organizing ─────────
+
+// ───────── Entrusted to someone outside the club ─────────
+
+/** A new organizer's link for someone outside the club: any previous one stops working. */
+export async function entrustLetter(l: Letter, name: string): Promise<Result> {
+  const who = cleanName(name);
+  if (!who) return fail("Écris le prénom de la personne à qui tu confies la lettre.");
+  await db.update(letter).set({ orgToken: newToken(), orgName: who, orgOpenedAt: null }).where(eq(letter.id, l.id));
+  return { ok: true };
+}
+
+/** The organizer's link stops working: the letter is the club's organizers' only again. */
+export async function revokeEntrust(l: Letter): Promise<Result> {
+  await db.update(letter).set({ orgToken: null, orgName: null, orgOpenedAt: null }).where(eq(letter.id, l.id));
+  return { ok: true };
+}
+
+/**
+ * A new family link: the old one (sent too widely, say) leads nowhere. The pictures follow (their
+ * address holds the link). Someone outside the club doing it: the creator hears of it.
+ */
+export async function renewFamilyLink(l: Letter, byGuest: boolean): Promise<Result> {
+  await db.update(letter).set({ token: newToken() }).where(eq(letter.id, l.id));
+  if (byGuest) await notifyCreator(l, `${l.orgName ?? "La personne à qui tu l'as confiée"} a changé le lien de la famille`, "L'ancien lien ne mène plus nulle part ; le nouveau est sur la page de la lettre.");
+  return { ok: true };
+}
+
+/** The organizer's link opened for the first time: the creator hears of it (a link going round would show). */
+export async function markOrgOpened(l: Letter): Promise<void> {
+  if (l.orgOpenedAt) return;
+  await db.update(letter).set({ orgOpenedAt: new Date() }).where(eq(letter.id, l.id));
+  await notifyCreator(l, `${l.orgName ?? "La personne à qui tu l'as confiée"} a ouvert la lettre`, "Le lien d'organisation a été ouvert pour la première fois. Si ce n'était pas prévu, retire-le depuis la page de la lettre (Réglages › Confier la lettre).");
+}
 
 export async function createLetter(hostMemberId: string, childName: string, year: number): Promise<Letter> {
   for (;;) {
@@ -365,7 +418,7 @@ async function placeOffer(
 }
 
 /** An organizer notes a gift or a part for someone (who told them on the phone, say). */
-export async function noteOffer(l: Letter, giftId: string, name: string, amountCents: number | null, actorMemberId: string): Promise<Result> {
+export async function noteOffer(l: Letter, giftId: string, name: string, amountCents: number | null, actorMemberId: string | null): Promise<Result> {
   const who = cleanName(name);
   if (!who) return fail("Il manque le prénom de la personne.");
   const placed = await placeOffer(l, giftId, who, amountCents, null);
@@ -374,7 +427,7 @@ export async function noteOffer(l: Letter, giftId: string, name: string, amountC
   return { ok: true };
 }
 
-export async function removeOffer(l: Letter, offerId: string, actorMemberId: string): Promise<Result> {
+export async function removeOffer(l: Letter, offerId: string, actorMemberId: string | null): Promise<Result> {
   const [gone] = await db
     .delete(letterOffer)
     .where(and(eq(letterOffer.id, offerId), eq(letterOffer.letterId, l.id)))

@@ -62,6 +62,10 @@ export interface OrgView {
   stage: LetterStage;
   hasCohostPassword: boolean;
   cohosts: { memberId: string; name: string }[];
+  /** Entrusted to someone outside the club: who, their link, when they first opened it. */
+  entrusted: { name: string; link: string; openedAt: string | null } | null;
+  /** Christmas is over: an entrusted link only shows the letter. */
+  over: boolean;
   previousTitle: string | null;
   gifts: GiftView[];
 }
