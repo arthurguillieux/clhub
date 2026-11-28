@@ -113,7 +113,8 @@ test("antarctica V1.5: Δ's box and the election, patient zero in the night, a d
   await tap(/Lancer le vote · 120 s/);
   await expect(screen.getByText("JOUEUR11", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: "Joueur10 · ch. 10", exact: true }).click();
-  await expect(screen.getByText(/CHEF D'ÉQUIPE : JOUEUR10\. IDENTIFICATION ENREGISTRÉE\./)).toBeVisible();
+  // The banner is fleeting (5 s); the header keeps the chief's name: that's what is checked, CI being slow.
+  await expect(screen.getByText("CHEF : JOUEUR10")).toBeVisible();
   await tap(/Taper Joueur10 dans le boîtier : Δ s'ouvre/);
   await expect(screen.getByText("IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE")).toHaveCount(0);
 
