@@ -4,7 +4,7 @@
  * Pure functions on plain values: the console proposes, the meneur confirms (and can force anything).
  */
 import { PROPS, SPACES, spaceOfZone, type SpaceId } from "./station";
-import type { DayEvent, Fault, Flag, ScenarioDef, ScenarioParams } from "./types";
+import type { DayEvent, Door, Fault, Flag, LockSetting, Requirement, ScenarioDef, ScenarioParams } from "./types";
 
 export interface Setup {
   players: { id: string; name: string }[];
@@ -15,12 +15,21 @@ export interface Setup {
   files?: Record<string, { name?: string; date?: string; text?: string; subs?: string }>;
   /** The HUD's in-world date and the real one a fault shows. */
   dates?: { world?: string; real?: string };
+  /** V1.5 §1.7: each door's lock, changed in the preparation (else the scenario's). */
+  locks?: Record<string, LockSetting>;
   /** « Textes à lire »: an imported file, and the hand edits on top. */
-  texts?: { imported?: { textes: { id: string; partie: string; titre: string; quand: string; texte: string }[]; version?: string }; edited?: Record<string, string> };
+  texts?: {
+    imported?: {
+      textes: { id: string; partie: string; titre: string; quand: string; texte: string; gestes?: string[]; questions?: string[]; carrefour?: { choix: string; vers: string }[]; ensuite?: string | null; statut?: string }[];
+      version?: string;
+    };
+    edited?: Record<string, string>;
+  };
 }
 
 export type Phase = "welcome" | "bus" | "arrival" | "night" | "day" | "loopEnd" | "good" | "bad";
-export type NightStepId = "pz" | "handover" | "panic" | "tapes" | "infect" | "victim" | "items" | "dead";
+// « handover » and « tapes » are kept for the journals written before V1.5 (no step uses them any more).
+export type NightStepId = "pz" | "handover" | "panic" | "tapes" | "seer" | "infect" | "victim" | "items" | "dead";
 export type VoteKind = "door" | "dead" | "chief";
 
 export type Action =
@@ -99,14 +108,21 @@ export type Action =
   | { t: "voteResult"; choice: string | null }
   | { t: "dayAction"; id: string }
   | { t: "labForce" }
-  | { t: "chief"; player: string | null }
+  // `heir`: the medal passed on at a death (R-28), not an election.
+  | { t: "chief"; player: string | null; heir?: boolean }
   | { t: "chiefConfirm" }
   | { t: "shoot"; target: string }
   | { t: "bloodTest"; target: string }
   | { t: "radio" }
   | { t: "quarantine"; players: string[] }
   | { t: "confinement"; on: boolean }
-  | { t: "flag"; flag: Flag; on: boolean };
+  | { t: "flag"; flag: Flag; on: boolean }
+  // V1.5: the base's own message on the screen (not Marga), the seer's room shown (R-25), the wind by hand
+  // (R-34), Δ's box asking for a chief (R-26).
+  | { t: "message"; text: string | null }
+  | { t: "seerRoom"; room: number | null }
+  | { t: "wind"; level: number }
+  | { t: "deltaBox"; show: boolean };
 
 /** A countdown: running until `endsAt` (ms), or paused with `remaining` seconds left. */
 export interface Timer {
@@ -206,6 +222,17 @@ export interface State {
   parity: boolean;
   /** The base cut in two (odd / even rooms). */
   confinement: boolean;
+  /** V1.5: the base's message on the room's screen, in the terminals' letters (not an intrusion). */
+  message: string | null;
+  /** The room whose occupant the seer's reading shows (healthy or contaminated), until hidden. */
+  seerRoom: number | null;
+  /** The wind of the whole base: 0, 0.5 or 1; set by the airlock's doors and the group's place, unless set by hand. */
+  wind: number;
+  windManual: boolean;
+  /** Δ's box shown on the room's screen: « IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE ». */
+  deltaBox: boolean;
+  /** The chief elected in this part (immune to contamination, R-27), as opposed to an heir of the medal. */
+  chiefElected: string | null;
   /** The generators' gauge, and the evening's main timer (votes, debate…). */
   gauge: Timer | null;
   timer: Timer | null;
@@ -280,7 +307,7 @@ export interface State {
 }
 
 const emptyNight = (): State["tonight"] => ({ panic: null, infect: null, victim: null, life: null, death: null, tapes: null, proposed: [], chosen: null, done: [] });
-const noFlags = (): Record<Flag, boolean> => ({ key: false, badge2: false, badge3: false, code: false, power: false });
+const noFlags = (): Record<Flag, boolean> => ({ badge0: false, badge1: false, badge2: false, code: false, power: false });
 
 export function initialState(def: ScenarioDef, setup: Setup): State {
   return {
@@ -316,6 +343,12 @@ export function initialState(def: ScenarioDef, setup: Setup): State {
     dark: false,
     parity: false,
     confinement: false,
+    message: null,
+    seerRoom: null,
+    wind: 0,
+    windManual: false,
+    deltaBox: false,
+    chiefElected: null,
     gauge: null,
     timer: null,
     faultsOff: [],
@@ -382,23 +415,21 @@ const holderAlive = (s: State, id: string) => {
   return !!held && !held.used && !!held.holder && s.players.find((p) => p.id === held.holder)?.status === "alive";
 };
 
-/** Secret items found today: the meneur hands them over tonight (a touch on the shoulder). */
+/** V1.5: every object is public, handed over by day; nothing is given in secret any more. */
 export const secretFoundToday = (def: Pick<ScenarioDef, "items">, s: State) =>
-  s.foundToday.flatMap((id) => (id === "seringues" ? ["vie"] : [id])).filter((id) => def.items.find((i) => i.id === id)?.family === "secret");
+  s.foundToday.filter((id) => def.items.find((i) => i.id === id)?.family === "secret");
 
-/** The steps of tonight's wizard, in order (V1.2: night 1 is shorter). */
+/**
+ * The steps of tonight's wizard, in order (V1.5, R-12): the patient zero (night 1), the panic room, the
+ * seer (the security room key's holder), the contagion (nights 1 to 3), the victim, the witch (the
+ * first-aid kit's holder), the dead's moment (once someone is dead).
+ */
 export function nightSteps(s: State, params: ScenarioParams, def?: Pick<ScenarioDef, "items">): NightStepId[] {
+  void def;
   const steps: NightStepId[] = [];
-  if (s.round === 1) {
-    steps.push("pz");
-    if (contagionActive(s, params)) steps.push("infect");
-    steps.push("victim");
-    if (!s.locked && (holderAlive(s, "vie") || holderAlive(s, "mort"))) steps.push("items");
-    return steps;
-  }
-  if (def && secretFoundToday(def, s).length) steps.push("handover");
+  if (s.round === 1) steps.push("pz");
   if (s.panicReady && s.tonight.panic && !s.locked) steps.push("panic");
-  if (!s.locked && holderAlive(s, "bandes")) steps.push("tapes");
+  if (!s.locked && holderAlive(s, "cle")) steps.push("seer");
   if (contagionActive(s, params)) steps.push("infect");
   steps.push("victim");
   if (!s.locked && (holderAlive(s, "vie") || holderAlive(s, "mort"))) steps.push("items");
@@ -406,6 +437,51 @@ export function nightSteps(s: State, params: ScenarioParams, def?: Pick<Scenario
   if (s.players.some((p) => p.status !== "alive")) steps.push("dead");
   return steps;
 }
+
+/**
+ * The chief can't be contaminated (R-27): the pack can't choose them, as everyone knows who they are.
+ * The elected chief always; an heir of the medal too if they were healthy and the setting says so.
+ */
+export function immune(s: Pick<State, "chief" | "chiefElected" | "players">, params: Pick<ScenarioParams, "heirImmune">, id: string | null): boolean {
+  if (!id || s.chief !== id) return false;
+  if (s.players.find((p) => p.id === id)?.infected) return false;
+  return id === s.chiefElected || params.heirImmune !== false;
+}
+
+/** A door as the evening sets it: the scenario's, changed in the preparation (V1.5 §1.7). */
+export function doorsOf(def: Pick<ScenarioDef, "doors">, setup: Pick<Setup, "locks">): Door[] {
+  const locks = setup.locks ?? {};
+  return def.doors.map((d) => {
+    const l = locks[d.id];
+    if (!l) return d;
+    const base = { ...d, requires: undefined, dayOnly: undefined, locked: undefined } as Door;
+    if (l === "free") return base;
+    if (l === "never") return { ...base, locked: true };
+    if (l === "badge0day") return { ...base, requires: "badge0", dayOnly: true };
+    return { ...base, requires: l };
+  });
+}
+
+/** The lock of a door as the preparation shows it. */
+export const lockOf = (d: Door): LockSetting => (d.locked ? "never" : d.requires === "badge0" && d.dayOnly ? "badge0day" : (d.requires ?? "free"));
+
+/** The base's ambient wind slot: it follows the airlock's doors (R-34). */
+export const WIND = "son-vent";
+
+/**
+ * The wind of the whole base (R-34): outside, at its loudest; in the airlock with the outer door shut,
+ * half; inside with both doors shut, silence; the inner door open again, half; both open, at its loudest.
+ */
+export function windFor(s: Pick<State, "at" | "doors">): number {
+  const outer = !!s.doors.sas_ext;
+  const inner = !!s.doors.sas;
+  if (s.at === "dehors") return 1;
+  if (s.at === "sas") return outer ? 1 : 0.5;
+  if (outer && inner) return 1;
+  return inner ? 0.5 : 0;
+}
+
+const AIRLOCK = new Set(["sas", "sas_ext"]);
 
 /** Whether the pack's attack on this player fails tonight: panic room, quarantine, the chief's first resistance. */
 function shielded(s: State, id: string | null, resisted: boolean): "panic" | "quarantine" | "chief" | null {
@@ -470,7 +546,12 @@ export function doorProposals(def: Pick<ScenarioDef, "dayActions" | "dayPlan">, 
 
 const nameOf = (s: State, id: string | null) => s.players.find((p) => p.id === id)?.name ?? "personne";
 
-export const flagName = (f: Flag) => ({ key: "la clé de Bêta", badge2: "le badge de niveau 2", badge3: "le badge de niveau 3", code: "le code des générateurs", power: "le courant" })[f];
+export const flagName = (f: Flag) => ({ badge0: "le badge d'accès", badge1: "le badge de niveau 1", badge2: "le badge de niveau 2", code: "le code des générateurs", power: "le courant" })[f];
+export const requirementName = (r: Requirement) => (r === "chief" ? "un chef d'équipe" : flagName(r));
+/** Night for the day-only doors: the night, and the arrival until the first day (Arthur, 28/11). */
+export const isNightForDoors = (s: Pick<State, "phase">) => s.phase === "night" || s.phase === "arrival" || s.phase === "bus";
+/** Whether the village holds what a door asks for. */
+export const hasRequirement = (s: Pick<State, "flags" | "chief">, r: Requirement | undefined) => !r || (r === "chief" ? !!s.chief : !!s.flags[r]);
 
 /** The meneur's choice of a day action, its effects on the base: doors, flags, items found. */
 function doDayAction(def: ScenarioDef, s0: State, id: string, at: string): State {
@@ -546,9 +627,11 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
       if (!space) return s;
       // Another room: a new visit, and what was left open in the last one (a terminal, the panic room's box) closes.
       const moved = space.id !== s.at;
+      const windy = moved && (["dehors", "sas", "hall"] as string[]).includes(space.id);
       return {
         ...s,
         at: space.id,
+        ...(windy ? { wind: windFor({ at: space.id, doors: s.doors }), windManual: false } : {}),
         prop: null,
         visitSearched: moved ? [] : s.visitSearched,
         ...(moved ? { terminal: null, playing: null, circuitShown: false } : {}),
@@ -584,7 +667,7 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         opened: { ...s.opened, [a.key]: content },
         visitSearched: [...s.visitSearched, a.key],
         inventory: fresh ? [...s.inventory, content.objet!] : s.inventory,
-        flags: fresh && thing?.flag ? { ...s.flags, [thing.flag]: true } : s.flags,
+        flags: fresh && thing?.flag ? { ...s.flags, [thing.flag]: true, ...(thing.flag === "badge0" && raisedBy(def, s) ? { badge1: true } : {}) } : s.flags,
         found: items.length ? [...new Set([...s.found, ...items])] : s.found,
         foundToday: items.length ? [...new Set([...s.foundToday, ...items])] : s.foundToday,
         log: [...next.log, { at, text: `Fouille (${content.texte}) : ${content.contenu}.` }],
@@ -605,15 +688,35 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
       const term = def.terminals.find((t) => t.id === a.prop);
       if (!lock || !term) return s;
       const typed = a.text.trim().toUpperCase();
-      if (typed !== lock.word.trim().toUpperCase()) return { ...s, pwTries: s.pwTries + 1, log: log(`${term.label} : mot de passe refusé (« ${typed} »).`) };
-      return { ...s, unlocked: [...new Set([...s.unlocked, a.prop])], pwTries: 0, log: log(`${term.label} : mot de passe accepté.`) };
+      const words = [lock.word, ...(lock.also ?? [])].map((w) => w.trim().toUpperCase());
+      if (!words.includes(typed)) return { ...s, pwTries: s.pwTries + 1, log: log(`${term.label} : mot de passe refusé (« ${typed} »).`) };
+      // The security room's password raises the group's badge to level 1 (R-30) — at once if the badge is found, else as soon as it is.
+      const raise = lock.gives && (lock.gives !== "badge1" || s.flags.badge0);
+      return {
+        ...s,
+        unlocked: [...new Set([...s.unlocked, a.prop])],
+        pwTries: 0,
+        flags: raise ? { ...s.flags, [lock.gives!]: true } : s.flags,
+        log: [...log(`${term.label} : mot de passe accepté.`), ...(raise ? [{ at, text: `Le badge passe au niveau 1.` }] : [])],
+      };
     }
     case "unlock": {
-      const door = def.doors.find((d) => d.id === a.door);
+      const door = doorsOf(def, setup).find((d) => d.id === a.door);
       if (!door) return s;
-      if (door.locked) return { ...s, log: log(`Porte ${door.letter} ${door.label} : accès refusé.`) };
-      if (door.requires && !s.flags[door.requires]) return { ...s, log: log(`Porte ${door.letter} ${door.label} : il manque ${flagName(door.requires)}.`) };
-      return { ...s, doors: { ...s.doors, [door.id]: true }, screen: s.phase === "welcome" ? "plan" : s.screen, log: log(`Porte ${door.letter} ${door.label} : ouverte${door.requires ? ` avec ${flagName(door.requires)}` : ""}.`) };
+      const name = `Porte ${door.letter ? `${door.letter} ` : ""}${door.label}`;
+      if (door.locked) return { ...s, log: log(`${name} : accès refusé.`) };
+      // Β by day only (R-29), and the arrival counts as night: on the station alone (no game), no such rule.
+      if (door.dayOnly && s.phase !== "welcome" && isNightForDoors(s)) return { ...s, log: log(`${name} : ouverture de jour uniquement.`) };
+      if (!hasRequirement(s, door.requires)) return { ...s, log: log(`${name} : il manque ${requirementName(door.requires!)}.`) };
+      const doors = { ...s.doors, [door.id]: true };
+      return {
+        ...s,
+        doors,
+        deltaBox: door.requires === "chief" ? false : s.deltaBox,
+        ...(AIRLOCK.has(door.id) ? { wind: windFor({ at: s.at, doors }), windManual: false } : {}),
+        screen: s.phase === "welcome" ? "plan" : s.screen,
+        log: log(`${name} : ouverte${door.requires ? ` avec ${requirementName(door.requires)}` : ""}.`),
+      };
     }
     case "overview":
       return { ...s, overview: a.on };
@@ -622,15 +725,19 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
     case "start":
       // The game starts in the base the scenario expects (doors shut, hall dark…): what was tried
       // before, to set up or rehearse, doesn't follow. The players and the journal stay.
-      return s.phase === "welcome" ? { ...initialState(def, setup), players: s.players, loadingAt: s.loadingAt, screen: "plan", phase: "bus", log: log("Prologue du bus.") } : s;
+      // The group starts outside the base (V1.5: the airlock and the wind come with I1-03).
+      return s.phase === "welcome" ? { ...initialState(def, setup), players: s.players, loadingAt: s.loadingAt, screen: "plan", phase: "bus", at: "dehors", log: log("Prologue du bus.") } : s;
     case "arrive":
       if (s.phase !== "bus") return s;
       return { ...s, phase: "arrival", round: 0, log: log("Arrivée à la base.") };
     case "patientZero":
       if (!s.players.some((p) => p.id === a.player)) return s;
+      // Never the chief (R-08, R-27).
+      if (immune(s, params, a.player)) return { ...s, log: log(`${nameOf(s, a.player)} est chef d'équipe : il ne peut pas être le patient zéro.`) };
       return {
         ...s,
         patientZero: a.player,
+        tonight: s.phase === "night" ? { ...s.tonight, done: [...new Set([...s.tonight.done, "pz" as const])] } : s.tonight,
         players: s.players.map((p) => (p.id === a.player ? { ...p, infected: true, infectedAt: "patient zéro", infectedBy: null } : p.infectedAt === "patient zéro" ? { ...p, infected: false, infectedAt: null } : p)),
         log: log(`Patient zéro : ${nameOf(s, a.player)}.`),
       };
@@ -639,10 +746,17 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
     case "cut":
       return { ...s, log: log("Coupure du générateur.") };
     case "door": {
-      const door = def.doors.find((d) => d.id === a.door);
+      const door = doorsOf(def, setup).find((d) => d.id === a.door);
       if (!door) return s;
-      if (door.locked && !a.force) return { ...s, log: log(`Porte ${door.letter} ${door.label} : accès refusé.`) };
-      return { ...s, doors: { ...s.doors, [a.door]: a.open }, log: log(`Porte ${a.open ? "ouverte" : "fermée"} : ${door.letter} ${door.label}.`) };
+      const name = `${door.letter ? `${door.letter} ` : ""}${door.label}`;
+      if (door.locked && !a.force) return { ...s, log: log(`Porte ${name} : accès refusé.`) };
+      const doors = { ...s.doors, [a.door]: a.open };
+      return {
+        ...s,
+        doors,
+        ...(AIRLOCK.has(a.door) ? { wind: windFor({ at: s.at, doors }), windManual: false } : {}),
+        log: log(`Porte ${a.open ? "ouverte" : "fermée"} : ${name}.`),
+      };
     }
     case "terminal": {
       const term = def.terminals.find((x) => x.id === a.id);
@@ -691,7 +805,7 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
     case "stop":
       // Everything that plays or shows on the projection stops and closes (terminal, box, furniture,
       // faults); the base itself stays as it is (light, doors, load shedding).
-      return { ...s, playing: null, terminal: null, circuitShown: false, prop: null, faultsOn: [], ambiances: [], gauge: null, timer: null, intrusion: null, drawing: null, blizzard: false, aurora: false, vote: null, log: log("Stop : tout s'arrête sur la projection.") };
+      return { ...s, playing: null, terminal: null, circuitShown: false, prop: null, faultsOn: [], ambiances: [], wind: 0, windManual: true, message: null, seerRoom: null, deltaBox: false, gauge: null, timer: null, intrusion: null, drawing: null, blizzard: false, aurora: false, vote: null, log: log("Stop : tout s'arrête sur la projection.") };
     case "neutral":
       return { ...s, neutral: a.mode, ...(a.mode ? { terminal: null, playing: null, circuitShown: false, intrusion: null } : {}) };
     case "media":
@@ -729,10 +843,30 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
     case "sound": {
       const slot = def.media.find((m) => m.id === a.slot);
       if (!slot) return s;
+      if (slot.id === WIND) return { ...s, wind: 1, windManual: true };
       return slot.loop && !s.ambiances.includes(slot.id) ? { ...s, ambiances: [...s.ambiances, slot.id] } : s;
     }
     case "stopSound":
-      return { ...s, ambiances: a.slot ? s.ambiances.filter((x) => x !== a.slot) : [] };
+      if (a.slot === WIND) return { ...s, wind: 0, windManual: true };
+      return { ...s, ambiances: a.slot ? s.ambiances.filter((x) => x !== a.slot) : [], ...(a.slot ? {} : { wind: 0, windManual: true }) };
+    case "wind":
+      return { ...s, wind: Math.max(0, Math.min(1, a.level)), windManual: true };
+    case "message":
+      return { ...s, message: a.text, neutral: a.text ? null : s.neutral, log: a.text ? log("Message de la base à l'écran.") : s.log };
+    case "seerRoom": {
+      if (a.room === null) return { ...s, seerRoom: null, log: s.seerRoom ? log(`Chambre ${s.seerRoom} cachée.`) : s.log };
+      const p = s.players.find((x) => x.room === a.room);
+      if (!p) return s;
+      return {
+        ...s,
+        seerRoom: a.room,
+        neutral: null,
+        tonight: s.phase === "night" ? { ...s.tonight, done: [...new Set([...s.tonight.done, "seer" as const])] } : s.tonight,
+        log: log(`Voyante : chambre ${a.room} révélée à l'écran (${p.name}, ${p.infected ? "contaminé" : "sain"}).`),
+      };
+    }
+    case "deltaBox":
+      return { ...s, deltaBox: a.show, neutral: a.show ? null : s.neutral };
     case "record":
       return { ...s, log: log("Enregistrement de la salle : 30 s.") };
     case "fault": {
@@ -753,7 +887,6 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
     }
     case "night": {
       if (s.phase !== "arrival" && s.phase !== "day") return s;
-      if (!s.patientZero) return s;
       const round = s.round + 1;
       return {
         ...s,
@@ -776,6 +909,8 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         lastAction: null,
         tonight: { ...emptyNight(), panic: s.panicNext },
         panicNext: null,
+        // One gesture (Arthur, 28/11): the game's night, and the base in the dark.
+        light: false,
         log: [...s.log, { at: momentOf({ ...s, phase: "night", round }), text: "La nuit tombe." }],
       };
     }
@@ -783,19 +918,9 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
       // The village names who sleeps in the panic room during the day; the meneur can still change it at night.
       if (s.phase === "night") return { ...s, tonight: { ...s.tonight, panic: a.player, done: [...new Set([...s.tonight.done, "panic" as const])] } };
       return { ...s, panicNext: a.player, log: a.player ? log(`Panic room cette nuit : ${nameOf(s, a.player)}.`) : s.log };
-    case "tapes": {
-      if (s.phase !== "night") return s;
-      const done = [...new Set([...s.tonight.done, "tapes" as const])];
-      const target = s.players.find((p) => p.id === a.target);
-      if (!target) return { ...s, tonight: { ...s.tonight, done } };
-      // Their side as the night began: tonight's contamination only lands at dawn.
-      const holder = nameOf(s, s.items.bandes?.holder ?? null);
-      return {
-        ...s,
-        tonight: { ...s.tonight, tapes: { target: target.id, infected: target.infected }, done },
-        log: log(`Bandes : ${holder} regarde ${target.name} (${target.infected ? "contaminé" : "sain"}).`),
-      };
-    }
+    case "tapes":
+      // The surveillance tapes are gone (V1.5: the seer reads a room, « seerRoom »); old journals replay as nothing.
+      return s.phase === "night" ? { ...s, tonight: { ...s.tonight, done: [...new Set([...s.tonight.done, "tapes" as const])] } } : s;
     case "infect":
       return s.phase === "night" ? { ...s, tonight: { ...s.tonight, infect: a.player, done: [...new Set([...s.tonight.done, "infect" as const])] } } : s;
     case "victim":
@@ -814,13 +939,20 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
       return { ...s, items, log: log(`${item.name} utilisé.`) };
     }
     case "giveItem": {
-      // The syringes go together: one holder for both.
-      const ids = a.item === "seringues" ? ["vie", "mort"] : [a.item];
+      // The first-aid kit holds both syringes: one holder for both, and it goes as it is (R-23).
+      const kit = a.item === "trousse" || a.item === "seringues";
+      const ids = kit ? ["vie", "mort"] : [a.item];
       if (!ids.every((id) => def.items.some((i) => i.id === id))) return s;
+      const label = kit ? "La trousse de secours" : (def.items.find((i) => i.id === a.item)?.name ?? a.item);
+      if (a.player) {
+        // One thing per player, the chief's medal included (R-20); the pistol only if it hasn't fired (R-22).
+        const holds = carried(def, s, a.player).filter((x) => x !== (kit ? "trousse" : a.item));
+        if (holds.length) return { ...s, log: log(`${nameOf(s, a.player)} porte déjà ${holds[0]} : un seul objet par joueur.`) };
+        if (a.item === "pistolet" && s.items.pistolet?.used) return { ...s, log: log("Le pistolet a tiré : il ne se transmet plus.") };
+      }
       const items = { ...s.items };
       for (const id of ids) items[id] = { holder: a.player, used: s.items[id]?.used ?? false };
-      const label = a.item === "seringues" ? "Les seringues" : (def.items.find((i) => i.id === a.item)?.name ?? a.item);
-      return { ...s, items, found: [...new Set([...s.found, a.item])], log: log(a.player ? `${label} : ${nameOf(s, a.player)}.` : `${label} : plus personne.`) };
+      return { ...s, items, found: [...new Set([...s.found, kit ? "trousse" : a.item])], log: log(a.player ? `${label} : ${nameOf(s, a.player)}.` : `${label} : plus personne.`) };
     }
     case "propose":
       return s.phase === "night" ? { ...s, tonight: { ...s.tonight, proposed: a.events } } : s;
@@ -836,19 +968,16 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
       const deaths = dawnDeaths(s);
       // Whatever the pack aims at the chief tonight, contamination or death or both, fails once a loop.
       // (The panic room or the quarantine protect first: then the resistance isn't spent.)
-      const chiefHit = !s.chiefResisted && [n.infect, n.victim].some((id) => !!id && shielded(s, id, false) === "chief");
+      // Two attacks the same night count as one: the chief survives and loses his resistance (R-27).
+      const chiefHit = !s.chiefResisted && !!n.victim && shielded(s, n.victim, false) === "chief";
       const resisted = s.chiefResisted || chiefHit;
       const notes: string[] = [];
-      if (chiefHit) {
-        const both = n.infect === s.chief && n.victim === s.chief;
-        notes.push(`Le chef ${nameOf(s, s.chief)} résiste ${both ? "à la double attaque de la meute (contamination et mise à mort)" : n.infect === s.chief ? "à la contamination" : "à l'attaque"} : il perd sa résistance.`);
-      }
+      if (chiefHit) notes.push(`Le chef d'équipe ${nameOf(s, s.chief)} résiste à l'attaque : il perd sa résistance.`);
       let players = s.players.map((p) => (deaths.includes(p.id) ? { ...p, status: "dead" as const, diedAt: at } : p));
       if (n.infect) {
-        const shield = shielded(s, n.infect, s.chiefResisted);
-        if (shield === "chief") {
-          // Noted above.
-        } else if (shield) notes.push(`${nameOf(s, n.infect)} est protégé : la contamination échoue.`);
+        const shield = immune(s, params, n.infect) ? "chief" : shielded(s, n.infect, true);
+        if (shield === "chief") notes.push(`${nameOf(s, n.infect)} est chef d'équipe : il ne peut pas être contaminé.`);
+        else if (shield) notes.push(`${nameOf(s, n.infect)} est protégé : la contamination échoue.`);
         else {
           // The pack bit together: whoever was in it (and not locked in the panic room) that night.
           const by = pack(s).filter((p) => p.id !== n.panic).map((p) => p.name).join(", ") || null;
@@ -874,6 +1003,8 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         players,
         chief: chiefDied ? null : s.chief,
         chiefResisted: resisted,
+        // The day comes back with the light (Arthur, 28/11); the load shedding keeps only the lamp.
+        light: true,
         event: event?.id ?? null,
         eventsPlayed: event ? [...s.eventsPlayed, event.id] : s.eventsPlayed,
         announced: deaths,
@@ -891,7 +1022,7 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         log: [
           ...s.log,
           { at, text: line },
-          ...(chiefDied ? [{ at: momentOf(day), text: "Le chef est mort : il transmet son titre." }] : []),
+          ...(chiefDied ? [{ at: momentOf(day), text: "Le chef est mort : il transmet sa médaille." }] : []),
           ...(event ? [{ at: momentOf(day), text: `Événement du jour : ${event.name}.` }] : []),
         ],
       };
@@ -910,7 +1041,7 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         chief: dropChief(p.id),
         locked: s.locked || lockdown,
         lastExile: { player: p.id, chief: wasChief, healthy: !p.infected },
-        log: [...log(`Exil : ${p.name} (${p.infected ? "contaminé" : "sain"}).`), ...(lockdown ? [{ at, text: "Le chef sain a été exilé : verrouillage général, le village perd tous ses pouvoirs jusqu'à la fin de la boucle." }] : [])],
+        log: [...log(`Exil : ${p.name} (${p.infected ? "contaminé" : "sain"}).`), ...(lockdown ? [{ at, text: "Le chef sain a été exilé : verrouillage général, le village perd tous ses objets jusqu'à la fin de la partie." }] : [])],
       };
     }
     case "kill":
@@ -946,8 +1077,20 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         terminal: null,
         playing: null,
         circuitShown: false,
-        // Items stay found; their holders are cleared and their uses reset, to hand them out again.
+        // V1.5 (R-40): the objects are back in their hiding places — to find again; the inventory is empty,
+        // the uses come back. The doors stay open; the passwords given stay accepted.
         items: Object.fromEntries(def.items.map((i) => [i.id, { holder: null, used: false }])),
+        inventory: [],
+        opened: {},
+        gestures: [],
+        visitSearched: [],
+        swaps: {},
+        found: [],
+        flags: { ...s.flags, badge0: false, badge1: false, badge2: false },
+        chiefElected: null,
+        seerRoom: null,
+        message: null,
+        deltaBox: false,
         roomUsed: { test: false, radio: false },
         chiefB1,
         chief: null,
@@ -998,17 +1141,30 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
       if (kind === "door") return doDayAction(def, base, a.choice, at);
       if (kind === "dead")
         return { ...base, tonight: { ...s.tonight, chosen: a.choice, done: [...new Set([...s.tonight.done, "dead" as const])] }, log: log(`Les morts votent : ${setup.events.find((e) => e.id === a.choice)?.name ?? a.choice}.`) };
-      return { ...base, chief: a.choice, chiefToConfirm: false, chiefB1: s.loop === 1 ? a.choice : s.chiefB1, log: log(`Chef de mission : ${nameOf(s, a.choice)}.`) };
+      return { ...base, chief: a.choice, chiefElected: a.choice, chiefToConfirm: false, chiefB1: s.loop === 1 ? a.choice : s.chiefB1, log: log(`Chef d'équipe élu : ${nameOf(s, a.choice)}.`) };
     }
     case "dayAction":
       return doDayAction(def, s, a.id, at);
     case "labForce":
       return { ...s, doors: { ...s.doors, labo: true }, actionsDone: [...new Set([...s.actionsDone, "labo"])], lastAction: "labo", vote: null, timer: null, log: log("Marga Berlioz force la porte du laboratoire.") };
-    case "chief":
-      return { ...s, chief: a.player, chiefToConfirm: false, chiefB1: s.loop === 1 && a.player ? a.player : s.chiefB1, log: log(a.player ? `Chef de mission : ${nameOf(s, a.player)}.` : "Plus de chef de mission.") };
+    case "chief": {
+      // An heir takes the medal of a dead chief (R-28): one thing per player, so only someone who carries nothing.
+      if (a.player && a.heir) {
+        const holds = carried(def, s, a.player);
+        if (holds.length) return { ...s, log: log(`${nameOf(s, a.player)} porte déjà ${holds[0]} : un seul objet par joueur.`) };
+      }
+      return {
+        ...s,
+        chief: a.player,
+        chiefElected: a.heir ? s.chiefElected : a.player,
+        chiefToConfirm: false,
+        chiefB1: s.loop === 1 && a.player && !a.heir ? a.player : s.chiefB1,
+        log: log(a.player ? `${a.heir ? "La médaille passe à" : "Chef d'équipe :"} ${nameOf(s, a.player)}.` : "Plus de chef d'équipe."),
+      };
+    }
     case "chiefConfirm":
       if (!s.chiefB1) return s;
-      return { ...s, chief: s.chiefB1, chiefToConfirm: false, log: log(`Chef de mission confirmé : ${nameOf(s, s.chiefB1)}.`) };
+      return { ...s, chief: s.chiefB1, chiefElected: s.chiefB1, chiefToConfirm: false, log: log(`Chef d'équipe confirmé : ${nameOf(s, s.chiefB1)}.`) };
     case "shoot": {
       const gun = s.items.pistolet;
       const shooter = gun?.holder ?? null;
@@ -1025,7 +1181,7 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
           chief: dropChief(target.id),
           trusted: [...s.trusted, shooter],
           lastShot: { shooter, target: target.id, infected: true },
-          log: log(`Tir du pistolet : ${nameOf(s, shooter)} abat ${target.name} (contaminé). Le tireur passe de confiance.`),
+          log: log(`Tir du pistolet : ${nameOf(s, shooter)} abat ${target.name} (contaminé). Le tireur survit.`),
         };
       }
       return {
@@ -1034,7 +1190,7 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
         players: s.players.map((p) => (p.id === target.id || p.id === shooter ? { ...p, status: "dead" as const, diedAt: at } : p)),
         chief: s.chief === target.id || s.chief === shooter ? null : s.chief,
         lastShot: { shooter, target: target.id, infected: false },
-        log: log(`Tir du pistolet : ${nameOf(s, shooter)} abat ${target.name} (sain). Tir sans motif : le tireur est exclu.`),
+        log: log(`Tir du pistolet : ${nameOf(s, shooter)} abat ${target.name} (sain). Rongé par la culpabilité, le tireur part dans le froid.`),
       };
     }
     case "bloodTest": {
@@ -1062,6 +1218,20 @@ function applyActionRaw(def: ScenarioDef, setup: Setup, s: State, a: Action, whe
     case "flag":
       return { ...s, flags: { ...s.flags, [a.flag]: a.on }, log: log(`Correction : ${flagName(a.flag)} ${a.on ? "trouvé" : "retiré"}.`) };
   }
+}
+
+/** What a player carries (R-20): their object, or the chief's medal. */
+export function carried(def: Pick<ScenarioDef, "items">, s: Pick<State, "items" | "chief">, playerId: string): string[] {
+  const things: string[] = [];
+  if (s.chief === playerId) things.push("la médaille du chef");
+  if (s.items.vie?.holder === playerId || s.items.mort?.holder === playerId) things.push("trousse");
+  for (const i of def.items) if (i.effect !== "life" && i.effect !== "death" && s.items[i.id]?.holder === playerId) things.push(i.id);
+  return things.map((t) => (t === "trousse" ? "la trousse de secours" : t === "pistolet" ? "le pistolet" : t === "cle" ? "la clé du PC sécurité" : t));
+}
+
+/** Whether a password already given raises the badge as soon as it is found (R-30). */
+function raisedBy(def: Pick<ScenarioDef, "sandbox">, s: Pick<State, "unlocked">): boolean {
+  return Object.entries(def.sandbox?.passwords ?? {}).some(([id, p]) => p.gives === "badge1" && s.unlocked.includes(id));
 }
 
 export function replay(def: ScenarioDef, setup: Setup, actions: { action: Action; at: number }[]): State {

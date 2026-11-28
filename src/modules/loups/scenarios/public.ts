@@ -15,6 +15,8 @@ export type PublicState = Omit<State, "players" | "tonight" | "patientZero" | "l
   lastEvent: string | null;
   /** The pistol's holder: handed out in front of everyone. */
   pistol: string | null;
+  /** V1.5: every object's holder, public (R-19): the pistol, the security room's key, the first-aid kit (« vie »). */
+  holders: Record<string, string | null>;
 };
 
 export function publicState(def: Pick<ScenarioDef, "items">, setup: Pick<Setup, "events">, full: State): PublicState {
@@ -27,6 +29,7 @@ export function publicState(def: Pick<ScenarioDef, "items">, setup: Pick<Setup, 
     found: rest.found.filter((id) => !secret.has(id)),
     foundToday: rest.foundToday.filter((id) => !secret.has(id)),
     pistol: items.pistolet && !items.pistolet.used ? items.pistolet.holder : null,
+    holders: Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v.holder])),
     usedItems: Object.entries(items).filter(([, v]) => v.used).map(([k]) => k),
     lastExiled: exiled ? exiled.text.replace(/^Exil : /, "").replace(/ \(.*$/, "") : null,
     lastEvent: setup.events.find((e) => e.id === full.event)?.name ?? null,

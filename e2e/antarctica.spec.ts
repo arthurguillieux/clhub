@@ -10,7 +10,7 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
  */
 const NAMES = Array.from({ length: 20 }, (_, i) => `Joueur${String(i + 1).padStart(2, "0")}`);
 
-test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled, the dead's moment, reboot, Marga forces the lab, good ending", async ({ page, browser, baseURL }) => {
+test("antarctica V1.5: Δ's box and the election, patient zero in the night, a door, a missed shot, the healthy chief exiled, the dead's moment, reboot, Marga forces the lab, good ending", async ({ page, browser, baseURL }) => {
   test.setTimeout(240_000);
   await page.goto("/jeux/loups/scenarios");
   // Opened once, it stays open for this member (a run before may already have done it).
@@ -66,9 +66,9 @@ test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled
   await page.getByLabel("Prénoms des joueurs, un par ligne").fill(NAMES.join("\n"));
   await page.getByRole("button", { name: "Enregistrer les 20 joueurs" }).click();
   await expect(page.getByText("JOUEURS ET CHAMBRES")).toBeVisible();
-  // The texts come with the scenario: 70 of them, editable before the evening.
+  // The texts come with the scenario (v0.4), editable before the evening.
   await page.locator("summary", { hasText: /^TEXTES À LIRE/ }).click();
-  await expect(page.getByText(/Fichier du scénario, version 0\.3 · 88 textes/)).toBeVisible();
+  await expect(page.getByText(/Fichier du scénario, version 0\.4 · 86 textes/)).toBeVisible();
   await page.getByRole("button", { name: /Charger Sang-froid dans la station/ }).click();
   // V1.4: loading sends nothing to the room — its screen comes only by hand, from « Écran ».
   await page.waitForTimeout(2500);
@@ -92,30 +92,30 @@ test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled
   await expect(page.getByRole("button", { name: /^Porte Θ .*: fermée/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^HALL, dans le noir/ })).toBeVisible();
   await page.getByRole("button", { name: /PROTOCOLE · SANG-FROID/ }).click();
-  // The text of the moment, full screen on the phone, never on the projection.
+  // The texts, full screen on the phone, never on the projection: the thread of the PROTOCOLE (V1.5).
   await bar.getByRole("button", { name: /Texte/ }).click();
-  await expect(reader.getByText("PRO-01", { exact: false }).first()).toBeVisible();
+  await reader.getByRole("button", { name: "Le fil", exact: true }).click();
+  await reader.getByRole("button", { name: /^IG-01/ }).first().click();
+  await expect(reader.getByText("IG-01", { exact: false }).first()).toBeVisible();
   await reader.getByRole("button", { name: /Suivant/ }).click();
-  await expect(reader.getByText(/PRO-02/).first()).toBeVisible();
+  await expect(reader.getByText(/IG-02/).first()).toBeVisible();
   await reader.getByRole("button", { name: "Masquer" }).click();
   await expect(reader).toHaveCount(0);
   await tap("Arriver à la base");
   await expect(screen.getByText("— SECTEUR NON ÉCLAIRÉ —")).toBeVisible();
 
-  // The arrival: the hall, the dormitory, the chief elected by moving.
+  // The arrival: the hall, Δ's box asking for a chief, the chief elected by moving, Δ opened with their name.
   await tap(/Allumer le hall/);
-  await tap(/Ouvrir le dortoir/);
+  await tap(/Afficher le boîtier de Δ/);
+  await expect(screen.getByText("IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE")).toBeVisible();
   await tap("Joueur10 · ch. 10");
   await tap("Joueur11 · ch. 11");
   await tap(/Lancer le vote · 120 s/);
-  await expect(screen.getByText("IDENTIFICATION DU CHEF DE MISSION REQUISE")).toBeVisible();
   await expect(screen.getByText("JOUEUR11", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: "Joueur10 · ch. 10", exact: true }).click();
-  await expect(screen.getByText(/CHEF DE MISSION : JOUEUR10\. IDENTIFICATION ENREGISTRÉE\./)).toBeVisible();
-  await bar.getByRole("button", { name: /Texte/ }).click();
-  await expect(reader.getByRole("heading", { name: "Le chef est reconnu" })).toBeVisible();
-  await expect(reader.locator("mark", { hasText: "Joueur10" }).first()).toBeVisible();
-  await bar.getByRole("button", { name: /Texte/ }).click();
+  await expect(screen.getByText(/CHEF D'ÉQUIPE : JOUEUR10\. IDENTIFICATION ENREGISTRÉE\./)).toBeVisible();
+  await tap(/Taper Joueur10 dans le boîtier : Δ s'ouvre/);
+  await expect(screen.getByText("IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE")).toHaveCount(0);
 
   // The base stays one gesture away during the game.
   await page.getByRole("button", { name: "BASE", exact: true }).click();
@@ -125,12 +125,12 @@ test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled
   await page.getByRole("button", { name: "Fermer la fiche" }).click();
   await page.getByRole("button", { name: /PROTOCOLE · SANG-FROID/ }).click();
 
+  // No cards (V1.5): everyone is healthy; patient zero is chosen in night 1 (N-02), never the chief.
+  await tap("🌙 Passer la base en mode nuit");
+  await expect(page.getByLabel("Patient zéro").locator("option", { hasText: "Joueur10" })).toHaveCount(0);
   await page.getByLabel("Patient zéro").selectOption({ label: "Joueur01 · ch. 1" });
-  await tap("Noter le patient zéro");
-  await expect(page.getByText("Patient zéro : Joueur01", { exact: true })).toBeVisible();
-  await tap("🌙 La nuit tombe");
-  // Night 1: patient zero wakes, contaminates, kills; no dead's moment yet.
-  await tap("Fait");
+  await tap("Désigner le patient zéro");
+  // Night 1: patient zero contaminates, kills; no dead's moment yet.
   await page.getByLabel("Personne contaminée").selectOption({ label: "Joueur03 · ch. 3" });
   await tap("Contaminer");
   await page.getByLabel("Victime").selectOption({ label: "Joueur04 · ch. 4" });
@@ -164,13 +164,14 @@ test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled
   // A missed shot: the target was healthy, the shooter goes with them.
   await page.getByLabel("Cible du pistolet").selectOption({ label: "Joueur06 · ch. 6" });
   await tap(/Tir du pistolet/);
-  await expect(screen.getByText("TIR SANS MOTIF. LE TIREUR EST EXCLU.")).toBeVisible();
+  await expect(screen.getByText("SIGNAL PERDU : JOUEUR06 · SAIN. LE TIREUR PART DANS LE FROID.")).toBeVisible();
   // The healthy chief exiled: everything locks.
   await page.getByLabel("Exilé par le vote").selectOption({ label: "Joueur10 · ch. 10" });
   await tap("Exiler");
-  await expect(screen.getByText("SUJET 10 · JOUEUR10 : EXILÉ")).toBeVisible();
+  // Arthur, 28/11: the camp of the dead is shown on the screen.
+  await expect(screen.getByText("SUJET 10 · JOUEUR10 : EXILÉ · SAIN")).toBeVisible();
   await expect(page.getByText(/est exilé/)).toBeVisible();
-  await expect(screen.getByText(/PERTE DE CONFIANCE\. CHEF DE MISSION ÉLIMINÉ SANS MOTIF\. VERROUILLAGE GÉNÉRAL\./)).toBeVisible();
+  await expect(screen.getByText(/PERTE DE CONFIANCE\. CHEF D'ÉQUIPE ÉLIMINÉ SANS MOTIF\. VERROUILLAGE GÉNÉRAL\./)).toBeVisible();
   await expect(page.getByText("VERROUILLÉS", { exact: true })).toBeVisible();
 
   // Night 2: the dead choose tomorrow's event between two doors.
@@ -190,15 +191,12 @@ test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled
 
   await page.getByText("Terminer la boucle autrement").click();
   await tap("Victoire de la meute");
-  await tap(/Reboot : boucle 2/);
+  await tap(/Reboot : partie 2/);
   await tap("Arriver à la base");
-  // Loop 2: the chief to confirm on the hall's terminal, the pistol to hand out again, the dead sealed.
-  await expect(screen.getByText(/CHEF DE MISSION : JOUEUR10\./)).toBeVisible();
+  // Part 2: Δ's box remembers the chief and asks to confirm; the objects are back in their hiding places; the dead sealed.
+  await expect(screen.getByText("CHEF D'ÉQUIPE : JOUEUR10. CONFIRMER ?")).toBeVisible();
   await tap("Confirmer");
-  await expect(page.getByText("OBJETS À REDISTRIBUER")).toBeVisible();
   await expect(screen.getByText("SCELLÉE").first()).toBeVisible();
-  await page.getByLabel("Patient zéro").selectOption({ label: "Joueur02 · ch. 2" });
-  await tap("Noter le patient zéro");
 
   // Up to day 3 of loop 2: the laboratory, imposed; without the badge, Marga forces it.
   await page.getByText("Sauter à une autre phase…").click();
@@ -234,7 +232,7 @@ test("antarctica V1.2: election, a door, a missed shot, the healthy chief exiled
   await ctx.close();
 });
 
-test("antarctica: the station's sandbox — search the reception computer, the key under the keyboard, the password, Bêta opened with the key", async ({ page, browser, baseURL }) => {
+test("antarctica: the station's sandbox — search the reception computer, badge 0 under the keyboard, the password, Bêta opened with the badge", async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000);
   await page.goto("/jeux/loups/scenarios");
   await page.getByRole("button", { name: /Ouvrir la station/ }).or(page.getByRole("link", { name: /Piloter la station/ })).or(page.getByLabel("Mot de passe du scénario")).first().waitFor();
@@ -261,18 +259,18 @@ test("antarctica: the station's sandbox — search the reception computer, the k
   await room.getByRole("button", { name: /^Β / }).click();
   await room.getByRole("button", { name: "Ils tentent d'ouvrir" }).click();
   await expect(screen.getByText("PORTE VERROUILLÉE")).toBeVisible();
-  // The reception computer: under the keyboard, the key of Bêta; under the mouse, the post-it of the password.
+  // The reception computer: under the keyboard, badge 0; under the mouse, the post-it of the password.
   await room.getByRole("button", { name: /L'ordinateur de l'accueil/ }).click();
-  await expect(page.getByText(/Pour toi : La clé de l'aile Bêta/)).toBeVisible();
+  await expect(page.getByText(/Pour toi : Le badge de niveau 0/)).toBeVisible();
   await page.getByRole("button", { name: "Soulever le clavier de l'ordinateur" }).click();
-  await expect(screen.getByText("CLÉ DE L'AILE BÊTA")).toBeVisible();
+  await expect(screen.getByText("BADGE D'ACCÈS")).toBeVisible();
   await page.getByRole("button", { name: "Soulever la souris" }).click();
   await expect(screen.getByText(/ce qu'on vous a dit d'oublier/)).toBeVisible();
   await page.getByRole("button", { name: "Revenir au plan" }).click();
-  // With the key, Bêta opens, and the group goes in.
+  // With the badge, Bêta opens (the station alone: no « by day only »), and the group goes in.
   await hall();
   await room.getByRole("button", { name: /^Β / }).click();
-  await room.getByRole("button", { name: "Utiliser : Clé de l'aile Bêta" }).click();
+  await room.getByRole("button", { name: "Utiliser : Badge d'accès" }).click();
   await expect(screen.getByLabel("La porte Β s'ouvre")).toBeVisible();
   await room.getByRole("button", { name: "Entrer : Aile bêta" }).click();
   await page.getByRole("button", { name: "Fermer la fiche" }).click();

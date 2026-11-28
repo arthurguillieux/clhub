@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLongPoll } from "@/app/(killer)/killer/useLongPoll";
 import type { ProjectionView } from "@/modules/loups/scenarios/data";
-import { LOADING_MS, protocolOf, registry, timeLeft, type Action } from "@/modules/loups/scenarios/engine";
+import { LOADING_MS, WIND, protocolOf, registry, timeLeft, type Action } from "@/modules/loups/scenarios/engine";
 import { parseCues, type Cue } from "@/modules/loups/scenarios/subtitles";
 import type { Fault, PublicScenario, Terminal } from "@/modules/loups/scenarios/types";
 import { projectionReportAction } from "../../actions";
@@ -96,11 +96,16 @@ export function Projection({ token, def, initial }: { token: string; def: Public
     for (const m of def.media.filter((x) => x.loop)) {
       const el = soundOf(m.id);
       if (!el) continue;
-      if (s.ambiances.includes(m.id) || (welcomeShown && m.id === def.base.welcomeSound)) void el.play().catch(() => undefined);
-      else el.pause();
+      const welcome = welcomeShown && m.id === def.base.welcomeSound;
+      // The base's wind follows the airlock (R-34): its level is the state's, the welcome screen's at full.
+      const level = m.id === WIND ? (welcome ? 1 : s.wind) : s.ambiances.includes(m.id) || welcome ? 1 : 0;
+      if (level > 0) {
+        el.volume = level;
+        void el.play().catch(() => undefined);
+      } else el.pause();
     }
     // `panel`: the browser lets sound play once « Lancer la projection » has been pressed.
-  }, [s.ambiances, def.media, def.base.welcomeSound, welcomeShown, soundOf, panel]);
+  }, [s.ambiances, s.wind, def.media, def.base.welcomeSound, welcomeShown, soundOf, panel]);
 
   // ── Effects played once, for gestures newer than what this screen has seen ──
   const [overlay, setOverlay] = useState<Overlay>(null);
@@ -114,7 +119,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
   const tracker = faultsOnScreen.some((f) => f.kind === "tracker");
   const headerLeak = faultsOnScreen.some((f) => f.kind === "glitch");
   const faultShow: Fault | null = [...faultsOnScreen].reverse().find((f) => f.kind === "image" || f.kind === "text") ?? null;
-  const [announce, setAnnounce] = useState<string[] | null>(null);
+  const [announce, setAnnounce] = useState<{ name: string; infected: boolean | undefined }[] | null>(null);
   const [eventBig, setEventBig] = useState(false);
   const [reboot, setReboot] = useState<string | null>(null);
   // The sandbox's moments: a key flying to the group's slots, a password being typed, a door opening.
@@ -188,8 +193,11 @@ export function Projection({ token, def, initial }: { token: string; def: Public
     function showDoor(door: (typeof def.doors)[number], sd: (typeof STATION_DOORS)[number]) {
       // What opens it flies to the lock: the key, a badge, the code's post-it.
       // (Only if the group holds it: a door forced as décor simply opens.)
-      const withKey = !!door.requires && !!s.flags[door.requires];
-      const opener = withKey ? Object.entries(def.sandbox?.objets ?? {}).find(([, o]) => o.flag === door.requires)?.[0] : undefined;
+      // Δ asks for a chief (the box, not a key); the badge raised to level 1 is the same badge (R-30).
+      const withKey = !!door.requires && door.requires !== "chief" && !!s.flags[door.requires];
+      const flag = door.requires === "badge1" ? "badge0" : door.requires;
+      const opener = withKey ? Object.entries(def.sandbox?.objets ?? {}).find(([, o]) => o.flag === flag)?.[0] : undefined;
+      void def;
       setDoorAnim({ letter: sd.letter, dest: sd.b, withKey, object: opener, key: Date.now() });
       later(() => SFX.door(), withKey ? 1500 : 600);
       later(() => setDoorAnim(null), withKey ? 4600 : 3700);
@@ -297,7 +305,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
           // The day breaks; the dead wait for the meneur's « Révéler » (suspense).
           break;
         case "reveal":
-          setAnnounce(s.announced.map((id) => view.players.find((p) => p.id === id)?.name ?? "?"));
+          setAnnounce(s.announced.map((id) => view.players.find((p) => p.id === id) ?? { name: "?", infected: undefined }).map((p) => ({ name: p.name, infected: p.infected })));
           later(() => {
             setAnnounce(null);
             setEventBig(true);
@@ -307,12 +315,12 @@ export function Projection({ token, def, initial }: { token: string; def: Public
         case "chief":
           if (a.player) {
             SFX.ok();
-            banner(`CHEF DE MISSION : ${nameOf(a.player)}. IDENTIFICATION ENREGISTRÉE.`, "ok");
+            banner(`CHEF D'ÉQUIPE : ${nameOf(a.player)}. IDENTIFICATION ENREGISTRÉE.`, "ok");
           }
           break;
         case "chiefConfirm":
           SFX.ok();
-          banner(`CHEF DE MISSION : ${nameOf(s.chief)}. IDENTIFICATION CONFIRMÉE.`, "ok");
+          banner(`CHEF D'ÉQUIPE : ${nameOf(s.chief)}. IDENTIFICATION CONFIRMÉE.`, "ok");
           break;
         case "vote":
           SFX.boot();
@@ -320,7 +328,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
         case "voteResult":
           if (!a.choice) break;
           SFX.ok();
-          if (s.chief === a.choice && s.phase !== "night") banner(`CHEF DE MISSION : ${nameOf(a.choice)}. IDENTIFICATION ENREGISTRÉE.`, "ok");
+          if (s.chief === a.choice && s.phase !== "night") banner(`CHEF D'ÉQUIPE : ${nameOf(a.choice)}. IDENTIFICATION ENREGISTRÉE.`, "ok");
           else if (s.lastAction && s.lastAction !== "fouiller") SFX.door();
           break;
         case "dayAction":
@@ -335,8 +343,8 @@ export function Projection({ token, def, initial }: { token: string; def: Public
         case "shoot":
           SFX.zap();
           setFlash(Date.now());
-          if (s.lastShot && !s.lastShot.infected) banner("TIR SANS MOTIF. LE TIREUR EST EXCLU.", "bad");
-          else if (s.lastShot) banner(`SIGNAL PERDU : ${nameOf(s.lastShot.target)}`, "bad");
+          if (s.lastShot && !s.lastShot.infected) banner(`SIGNAL PERDU : ${nameOf(s.lastShot.target)} · SAIN. LE TIREUR PART DANS LE FROID.`, "bad");
+          else if (s.lastShot) banner(`SIGNAL PERDU : ${nameOf(s.lastShot.target)} · CONTAMINÉ`, "bad");
           break;
         case "bloodTest":
           if (s.lastTest) {
@@ -362,17 +370,17 @@ export function Projection({ token, def, initial }: { token: string; def: Public
           }
           break;
         case "exile":
-          // Who leaves the base, never which side they were on.
+          // Who leaves the base, and (V1.5, Arthur) which side they were on.
           if (a.player) {
             const who = view.players.find((p) => p.id === a.player);
             SFX.deny();
-            banner(`SUJET ${String(who?.room ?? 0).padStart(2, "0")} · ${(who?.name ?? "?").toUpperCase()} : EXILÉ`, "bad");
+            banner(`SUJET ${String(who?.room ?? 0).padStart(2, "0")} · ${(who?.name ?? "?").toUpperCase()} : EXILÉ${who?.infected === undefined ? "" : who.infected ? " · CONTAMINÉ" : " · SAIN"}`, "bad");
           }
           if (lockedNow)
             later(() => {
               doGlitch();
               SFX.deny();
-              banner("PERTE DE CONFIANCE. CHEF DE MISSION ÉLIMINÉ SANS MOTIF. VERROUILLAGE GÉNÉRAL.", "bad");
+              banner("PERTE DE CONFIANCE. CHEF D'ÉQUIPE ÉLIMINÉ SANS MOTIF. VERROUILLAGE GÉNÉRAL.", "bad");
             }, 2600);
           break;
         case "gesture":
@@ -380,7 +388,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
             // Something found: it shows in its hiding place, then flies to the group's slots.
             later(() => {
               SFX.ok();
-              setFlyKey({ key: Date.now(), object: s.inventory.at(-1) ?? "cle" });
+              setFlyKey({ key: Date.now(), object: s.inventory.at(-1) ?? "badge_0" });
               later(() => setFlyKey(null), 1500);
             }, 700);
           } else SFX.click();
@@ -390,14 +398,17 @@ export function Projection({ token, def, initial }: { token: string; def: Public
           later(() => (s.unlocked.includes(a.prop) ? SFX.ok() : SFX.deny()), 140 * a.text.trim().length + 200);
           break;
         case "unlock": {
-          const door = def.doors.find((d) => d.id === a.door);
+          const door = view.doors.find((d) => d.id === a.door);
           const sd = STATION_DOORS.find((d) => d.id === a.door);
           if (door && sd && s.doors[a.door]) {
+            // Δ: the chief's name typed in the box, then the door (R-26).
+            if (door.requires === "chief" && s.chief) banner(`CHEF D'ÉQUIPE : ${nameOf(s.chief)}. IDENTIFICATION ENREGISTRÉE.`, "ok");
             showDoor(door, sd);
           } else {
             SFX.deny();
             setFlash(Date.now());
-            banner(door?.locked ? "ACCÈS REFUSÉ" : "PORTE VERROUILLÉE", "bad");
+            const night = s.phase === "night" || s.phase === "arrival" || s.phase === "bus";
+            banner(door?.locked ? "ACCÈS REFUSÉ" : door?.dayOnly && night ? (def.texts.dayOnly ?? "OUVERTURE DE JOUR UNIQUEMENT") : door?.requires === "chief" ? (def.texts.chiefBox?.ask ?? "IDENTIFICATION REQUISE") : "PORTE VERROUILLÉE", "bad");
           }
           break;
         }
@@ -528,10 +539,12 @@ export function Projection({ token, def, initial }: { token: string; def: Public
             </div>
             {s.phase === "day" && <DayNotes view={view} />}
             {s.locked && !night && <div className="absolute top-[8.5%] left-[2.2%] z-[8] border border-[var(--scn-bad)] px-[1%] py-[0.3%] text-[1.2cqw] tracking-[0.25em] text-[var(--scn-bad)]">VERROUILLAGE GÉNÉRAL</div>}
-            {s.chiefToConfirm && s.phase === "arrival" && s.chiefB1 && !term && (
-              <div className="pj-intrusion" style={{ top: "30%", fontSize: "2.4cqw", textAlign: "center" }}>
-                CHEF DE MISSION : {view.players.find((p) => p.id === s.chiefB1)?.name.toUpperCase()}.<br />
-                CONFIRMER ?
+            {/* Δ's box (R-26): it asks for a chief; in part 2, it remembers part 1's and asks to confirm. */}
+            {((s.chiefToConfirm && s.phase === "arrival" && s.chiefB1) || (s.deltaBox && !s.chief)) && !term && (
+              <div className="pj-message" style={{ top: "28%", textAlign: "center" }}>
+                {s.chiefToConfirm && s.chiefB1
+                  ? (def.texts.chiefBox?.confirm ?? "CHEF D'ÉQUIPE : {nom}. CONFIRMER ?").replace("{nom}", view.players.find((p) => p.id === s.chiefB1)?.name.toUpperCase() ?? "?")
+                  : (def.texts.chiefBox?.ask ?? "IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE")}
               </div>
             )}
             {s.aurora && !night && <div className="pj-aurora" />}
@@ -565,15 +578,22 @@ export function Projection({ token, def, initial }: { token: string; def: Public
             )}
             {def.sandbox && !night && (
               <Inventory
-                items={s.inventory.map((id) => {
-                  const o = def.sandbox!.objets[id];
-                  // The syringes are one slot: greyed once both (life and death) are used.
-                  const items = id === "seringues" ? ["vie", "mort"] : (o?.items ?? []);
-                  const used = items.length > 0 && items.every((x) => s.usedItems.includes(x));
-                  // The pistol: its holder, public. The secret things: never who holds them.
-                  const who = id === "pistolet" ? (view.players.find((pl) => pl.id === s.pistol)?.name ?? null) : o?.secret ? null : undefined;
-                  return { id, name: o?.name ?? id, who, used };
-                })}
+                items={[
+                  ...s.inventory.map((id) => {
+                    const o = def.sandbox!.objets[id];
+                    // The first-aid kit is one slot: greyed once both syringes are used.
+                    const kit = id === "trousse" || id === "seringues";
+                    const items = kit ? ["vie", "mort"] : (o?.items ?? []);
+                    const used = items.length > 0 && items.every((x) => s.usedItems.includes(x));
+                    // V1.5 (R-19): every object is public, with its holder's first name; the badge is the group's.
+                    const holder = kit ? s.holders.vie : items[0] ? s.holders[items[0]] : undefined;
+                    const who = holder === undefined ? undefined : (view.players.find((pl) => pl.id === holder)?.name ?? null);
+                    const name = id === "badge_0" && s.flags.badge1 ? "Badge d'accès · niveau 1" : (o?.name ?? id);
+                    return { id, name, who, used };
+                  }),
+                  // The chief's medal: carried in front of everyone (R-26).
+                  ...(s.chief ? [{ id: "medaille", name: "Médaille du chef", who: view.players.find((pl) => pl.id === s.chief)?.name ?? null, used: false }] : []),
+                ]}
               />
             )}
             {s.circuitShown && !term && !night && <CircuitBox switches={s.switches} ready={s.panicReady} sparks={sparks} />}
@@ -605,9 +625,11 @@ export function Projection({ token, def, initial }: { token: string; def: Public
           <div className="pj-full" style={{ zIndex: 10, background: "rgba(0,0,0,.85)" }}>
             <p className="text-[2cqw] tracking-[0.3em] text-[var(--scn-muted)]">{announce.length ? "CETTE NUIT, SIGNAL PERDU :" : "CETTE NUIT, AUCUN SIGNAL PERDU"}</p>
             {announce.map((n) => (
-              <p key={n} className="text-[6cqw] tracking-[0.15em] text-[var(--scn-blood-hi)] drop-shadow-[0_0_20px_rgba(208,24,28,.7)]">
-                {n.toUpperCase()}
-              </p>
+              <div key={n.name} className="flex flex-col items-center">
+                <p className="text-[6cqw] tracking-[0.15em] text-[var(--scn-blood-hi)] drop-shadow-[0_0_20px_rgba(208,24,28,.7)]">{n.name.toUpperCase()}</p>
+                {/* V1.5 (Arthur): the camp of the dead is shown. */}
+                {n.infected !== undefined && <p className="text-[2.2cqw] tracking-[0.3em] text-[var(--scn-txt)]">{n.infected ? "CONTAMINÉ" : "SAIN"}</p>}
+              </div>
             ))}
           </div>
         )}
@@ -634,6 +656,21 @@ export function Projection({ token, def, initial }: { token: string; def: Public
         )}
         {faultShow?.kind === "text" && faultShow.text && <Typed className="pj-intrusion" text={faultShow.text} />}
         {s.intrusion && <Typed className="pj-intrusion" text={s.intrusion} />}
+        {/* The base's own message (V1.5 §1.3): the terminals' letters, nothing of Marga. */}
+        {s.message && <Typed key={s.message} className="pj-message" text={s.message} />}
+        {/* The seer's room (R-25): healthy or contaminated, nothing else, until hidden. */}
+        {s.seerRoom !== null &&
+          (() => {
+            const p = view.players.find((x) => x.room === s.seerRoom);
+            const seer = def.texts.seer ?? { title: "SUJET {n} · {nom}", healthy: "SAIN", infected: "CONTAMINÉ" };
+            if (!p || p.infected === undefined) return null;
+            return (
+              <div className="pj-message" style={{ top: "30%", textAlign: "center" }}>
+                <p>{seer.title.replace("{n}", String(p.room).padStart(2, "0")).replace("{nom}", p.name.toUpperCase())}</p>
+                <p className={`mt-[2%] text-[5cqw] tracking-[0.3em] ${p.infected ? "text-[var(--scn-blood-hi)]" : ""}`}>{p.infected ? seer.infected : seer.healthy}</p>
+              </div>
+            );
+          })()}
 
         {s.phase === "good" && (
           <div className="pj-full" style={{ zIndex: 12, background: "radial-gradient(ellipse at 50% 40%, #fff1d6 0, #f2c98a 40%, #7a4f22 100%)" }}>
@@ -874,7 +911,7 @@ function VoteDoors({ def, view, left }: { def: PublicScenario; view: ProjectionV
     const door = def.doors.find((d) => d.id === a?.zone);
     return { id, name: a?.label ?? id, sentence: a?.sentence ?? "", letter: door?.letter ?? "" };
   });
-  const title = vote.kind === "chief" ? "IDENTIFICATION DU CHEF DE MISSION REQUISE" : vote.kind === "dead" ? "LES MORTS CHOISISSENT" : "CHOIX DE LA PORTE";
+  const title = vote.kind === "chief" ? "IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE" : vote.kind === "dead" ? "LES MORTS CHOISISSENT" : "CHOIX DE LA PORTE";
   const paused = view.state.timer?.endsAt === null;
   // The day's door: drawn as the base's doors (their Greek letter on the leaves), left half and right half of the room.
   if (vote.kind === "door")

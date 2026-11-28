@@ -33,29 +33,29 @@ describe("Simuler une partie", () => {
     for (const seed of [1, 7, 99, 2024]) {
       const s = stateAt(start, seed);
       expect(s).toMatchObject({ phase, loop, round });
-      expect(s.patientZero).not.toBeNull();
+      // V1.5: the patient zero is chosen during night 1 (N-02), never the chief.
+      if (round > 0) expect(s.patientZero).not.toBeNull();
+      if (s.patientZero) expect(s.patientZero).not.toBe(s.chiefElected);
     }
   });
 
-  it("at day 3 of loop 1: a chief, 2 exiled, the archives searched, the tapes carried, nobody has won yet", () => {
+  it("at day 3 of loop 1: a chief who opened Δ, 2 exiled, the badge found, the archives searched, nobody has won yet", () => {
     for (const seed of [1, 7, 99, 2024]) {
       const s = stateAt("b1-day3", seed);
       expect(s.chief).not.toBeNull();
       expect(s.players.filter((p) => p.status === "exiled")).toHaveLength(2);
       expect(s.players.filter((p) => p.status === "dead").length).toBeGreaterThanOrEqual(2);
       expect(s.doors).toMatchObject({ dortoir: true, beta: true });
-      expect(s.flags).toMatchObject({ key: true }); // V1.4: one hiding place per visit, the tapes were chosen over badge 2
+      expect(s.flags).toMatchObject({ badge0: true }); // under the reception keyboard (R-29)
       expect(s.actionsDone).toEqual(["accueil", "archives-fouille"]);
-      expect(s.items.bandes?.holder).not.toBeNull();
       expect(s.locked).toBe(false);
     }
   });
 
-  it("at day 3 of loop 2: the chief confirmed, the found items handed out again, the laboratory imposed", () => {
+  it("at day 3 of loop 2: the chief confirmed, the objects back in their hiding places, the laboratory imposed", () => {
     const s = stateAt("b2-day3");
     expect(s.chief).toBe(s.chiefB1);
-    expect(s.found).toContain("bandes");
-    expect(s.items.bandes?.used).toBe(false);
+    expect(s.doors.dortoir).toBe(true);
     expect(doorProposals(ANTARCTICA, s)).toEqual(["labo"]);
   });
 

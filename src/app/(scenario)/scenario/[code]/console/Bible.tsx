@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { ConsoleView } from "@/modules/loups/scenarios/data";
-import { flagName } from "@/modules/loups/scenarios/engine";
+import { flagName, requirementName } from "@/modules/loups/scenarios/engine";
 import { PROPS, SPACES, STATION_DOORS, spaceShown } from "@/modules/loups/scenarios/station";
 import type { PublicScenario } from "@/modules/loups/scenarios/types";
 import { SheetFrame } from "./Station";
@@ -22,7 +22,7 @@ export function BibleSheet({ def, view, onClose }: { def: PublicScenario; view: 
   return (
     <SheetFrame title="LA BIBLE DE LA BASE" sub="Tout ce qui existe dans la station. Rien ici n'agit sur la salle." onClose={onClose}>
       <Part title="Les pièces" count={SPACES.length} open>
-        {SPACES.map((sp) => {
+        {SPACES.filter((sp) => !sp.virtual).map((sp) => {
           const doors = STATION_DOORS.filter((d) => d.b === sp.id).map((d) => d.letter);
           const shown = sp.id === "alpha" ? false : spaceShown(sp.id, s.light, s.doors);
           return (
@@ -38,7 +38,7 @@ export function BibleSheet({ def, view, onClose }: { def: PublicScenario; view: 
           const door = def.doors.find((x) => x.id === (d.follows ?? d.id));
           const from = SPACES.find((x) => x.id === d.a)!.name;
           const to = SPACES.find((x) => x.id === d.b)!.name;
-          const lock = d.follows ? "s'ouvre avec l'aile" : door?.locked ? "ne s'ouvre jamais" : door?.requires ? `il faut ${flagName(door.requires)}` : "libre";
+          const lock = d.follows ? "s'ouvre avec l'aile" : door?.locked ? "ne s'ouvre jamais" : door?.requires ? `il faut ${requirementName(door.requires)}${door.dayOnly ? ", de jour" : ""}` : "libre";
           return (
             <Item key={d.id} title={`${d.letter} · ${from} → ${to}`} tag={s.doors[door?.id ?? ""] ? "ouverte" : "fermée"}>
               {lock}
@@ -161,10 +161,10 @@ export function BibleSheet({ def, view, onClose }: { def: PublicScenario; view: 
 }
 
 const ITEM_EFFECT: Record<string, string> = {
-  pistol: "Une cartouche par boucle, de jour : sur un contaminé, il tombe ; sur un sain, le tireur part avec lui.",
-  tapes: "Chaque nuit, le porteur voit le camp d'un joueur.",
-  life: "Sauve la victime de la nuit, une fois par boucle.",
-  death: "Tue un joueur la nuit, une fois par boucle.",
+  pistol: "Une balle par partie, de jour : sur un contaminé, le tireur survit ; sur un sain, le tireur part dans le froid.",
+  seer: "La voyante : chaque nuit, le porteur désigne une chambre ; l'écran montre si son occupant est sain ou contaminé.",
+  life: "La seringue verte (trousse) : sauve la victime de la nuit, une fois par partie ; la contamination reste.",
+  death: "La seringue noire (trousse) : tue un joueur la nuit, une fois par partie.",
   test: "À l'infirmerie : le camp d'un joueur, devant tous.",
   radio: "Au PC sécurité : le nombre de contaminés en vie.",
 };
@@ -180,6 +180,10 @@ const EFFECTS: [string, string, string][] = [
   ["Alarme", "Toute la base", "Une fois."],
   ["Intrusion écrite", "Toute la base", "Le texte s'écrit lettre par lettre."],
   ["Intrusion dessinée", "Toute la base", "Le dessin se trace en magenta."],
+  ["Message à l'écran", "Toute la base", "Le texte de la base elle-même, en lettres de terminal (pas Marga)."],
+  ["La voyante", "Fiche d'une chambre", "Révéler / Cacher : sain ou contaminé à l'écran."],
+  ["Le vent", "Les portes du sas", "Dehors au maximum, dans le sas à moitié, dans le hall en silence."],
+  ["Boîtier de Δ", "Fiche du hall, protocole", "« Identification du chef d'équipe requise »."],
   ["Terminaux", "Toute la base, et la fiche de leur pièce", "Afficher, fermer ; les fichiers, la lecture."],
   ["Failles du scénario", "Toute la base", "Comme un son : toucher l'allume, retoucher la retire."],
   ["Minuteurs", "Toute la base", "Débat 5 min, chrono 1 min : pause, ± minutes."],

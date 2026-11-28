@@ -32,19 +32,32 @@ export interface Terminal {
   files: TerminalFile[];
 }
 
-/** What the village holds once found: not a player's item, a flag of the whole team. */
-export type Flag = "key" | "badge2" | "badge3" | "code" | "power";
+/**
+ * What the village holds once found: not a player's item, a flag of the whole team (V1.5, R-29 to R-32:
+ * the access badge, level 0 under the reception keyboard, raised to level 1 by the password at the
+ * security room; level 2 not placed yet; the generators' code and the power, set aside).
+ */
+export type Flag = "badge0" | "badge1" | "badge2" | "code" | "power";
+
+/** What a door asks: a flag of the village, an elected chief (Δ, R-26), or nothing. */
+export type Requirement = Flag | "chief";
 
 export interface Door {
   id: string;
+  /** Its letter on the plan; empty for the airlock's outer door and the storeroom (no letter in the lore). */
   letter: string;
   label: string;
   hint: string;
   /** What opens it; none: free. */
-  requires?: Flag;
+  requires?: Requirement;
+  /** By day only (Β, R-29: fuel saving); the arrival counts as night until the first day. */
+  dayOnly?: boolean;
   /** Never opens: « Tenter » only. */
   locked?: boolean;
 }
+
+/** A door's lock as set in the preparation (V1.5 §1.7: adjustable until the narrative plan). */
+export type LockSetting = "free" | "never" | "chief" | "badge0" | "badge0day" | "badge1" | "badge2" | "code" | "power";
 
 /** One thing the village does with its day: a door to go through, and what lies behind it. */
 export interface DayAction {
@@ -117,6 +130,8 @@ export interface ScenarioParams {
   gaugeSeconds: number;
   /** Hiding places one may open per visit of a room (V1.4: 1 by default; 0 = as many as they like). */
   searchesPerVisit?: number;
+  /** An heir of the chief's medal who is healthy can't be contaminated either (V1.5 §1.5; Arthur: yes, by default). */
+  heirImmune?: boolean;
   /** The vote by moving: a door, the dead's moment, the election (seconds). */
   voteDoorSeconds?: number;
   voteDeadSeconds?: number;
@@ -129,7 +144,8 @@ export interface Item {
   id: string;
   name: string;
   family: "public" | "room" | "secret";
-  effect: "life" | "death" | "pistol" | "tapes" | "test" | "radio";
+  /** seer: the security room's key, its holder has a room revealed each night (V1.5, R-25). */
+  effect: "life" | "death" | "pistol" | "seer" | "test" | "radio";
 }
 
 /** The playground: the station a scenario is played in, the same whatever the game. */
@@ -167,7 +183,16 @@ export interface ScenarioDef {
   media: MediaSlot[];
   events: DayEvent[];
   faults: Fault[];
-  texts: { goodEnd: string; badEnd: string; reboot: string; welcome: string };
+  texts: {
+    goodEnd: string;
+    badEnd: string;
+    reboot: string;
+    welcome: string;
+    /** V1.5: what the screen says — the seer's room (« SUJET {n} · {nom} », then « SAIN » / « CONTAMINÉ »), Β by night, Δ's box. */
+    seer?: { title: string; healthy: string; infected: string };
+    dayOnly?: string;
+    chiefBox?: { ask: string; confirm: string };
+  };
   /**
    * What the scenario puts in the station's sandbox (station.ts), V1.4: behind each hiding place (a
    * gesture's key, « ordi.clavier ») what one finds — a line of story, maybe a thing for the group's
@@ -177,7 +202,8 @@ export interface ScenarioDef {
   sandbox?: {
     cachettes: Record<string, { contenu: string; objet: string | null; texte: string; faille?: boolean }>;
     objets: Record<string, { name: string; flag?: Flag; items?: string[]; secret?: boolean }>;
-    passwords: Record<string, { word: string; hint?: string; aids?: string[]; texts?: string[] }>;
+    /** `also`: other spellings accepted (« LYSSA-ALPHA »); `gives`: the flag it raises (the security room's: badge 1). */
+    passwords: Record<string, { word: string; also?: string[]; gives?: Flag; hint?: string; aids?: string[]; texts?: string[] }>;
     codes?: Record<string, string>;
   };
 }

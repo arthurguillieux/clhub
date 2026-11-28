@@ -2,7 +2,7 @@
 
 import { callError } from "@/core/ui/callError";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { actionAvailable, alive, contagionActive, dawnDeaths, doorProposals, flagName, momentOf, nightSteps, pack, proposals, secretFoundToday, type Action, type NightStepId, type VoteKind } from "@/modules/loups/scenarios/engine";
+import { actionAvailable, alive, carried, contagionActive, dawnDeaths, doorProposals, flagName, immune, momentOf, nightSteps, pack, proposals, type Action, type NightStepId, type VoteKind } from "@/modules/loups/scenarios/engine";
 import type { ConsoleView } from "@/modules/loups/scenarios/data";
 import type { PublicScenario } from "@/modules/loups/scenarios/types";
 import { consoleAction, deleteEveningAction, replayEveningAction } from "../../actions";
@@ -172,7 +172,20 @@ export function Console({
       {!env && sheet?.kind === "global" && <GlobalSheet def={def} view={view} busy={busy} act={sheetAct} onClose={() => setSheet(null)} />}
       {!env && sheet?.kind === "screen" && <ScreenSheet def={def} view={view} busy={busy} act={act} qrSvg={qrSvg} code={code} onClose={() => setSheet(null)} onBible={() => setSheet({ kind: "bible" })} />}
       {!env && sheet?.kind === "bible" && <BibleSheet def={def} view={view} onClose={() => setSheet(null)} />}
-      {!env && live && reading && <Reader def={def} view={view} start={reading.start} variant={reading.variant} onClose={() => setReading(null)} act={actDecor} />}
+      {/* The texts once the scenario is in the station: the general introduction is read before the launch (R-05). */}
+      {!env && (live || protocol !== "none") && reading && (
+        <Reader
+          def={def}
+          view={view}
+          code={code}
+          start={reading.start}
+          variant={reading.variant}
+          onClose={() => setReading(null)}
+          act={live ? actDecor : act}
+          move={act}
+          onLaunch={protocol === "ready" ? () => void send({ type: "launch" }) : undefined}
+        />
+      )}
       {!env && live && !reading && <FaultHint view={view} onRead={(variant) => setReading({ start: "FAILLE-01", variant })} />}
       {view.status !== "done" && (
         <CommandBar
@@ -184,7 +197,7 @@ export function Console({
           env={env}
           together={together}
           onScreen={() => setSheet(sheet?.kind === "screen" ? null : { kind: "screen" })}
-          onText={live && !env ? () => setReading(reading ? null : {}) : null}
+          onText={(live || (view.status === "setup" && protocol !== "none")) && !env ? () => setReading(reading ? null : {}) : null}
         />
       )}
     </div>
@@ -357,22 +370,19 @@ type Props = { def: PublicScenario; view: ConsoleView; busy: boolean; act: Act }
 
 const nameIn = (s: ConsoleView["state"], id: string | null | undefined) => s.players.find((x) => x.id === id)?.name ?? "personne";
 /** The items the meneur hands out: the syringes go as one. */
-const HANDED = (def: PublicScenario) => [...def.items.filter((i) => i.family !== "room" && i.effect !== "life" && i.effect !== "death").map((i) => ({ id: i.id, name: i.name, secret: i.family === "secret" })), { id: "seringues", name: "Seringues (vie et mort)", secret: true }];
-const holderOf = (s: ConsoleView["state"], item: string) => s.items[item === "seringues" ? "vie" : item]?.holder ?? null;
+/** The objects carried by a player, all public (V1.5, R-19): the pistol, the security room's key, the first-aid kit. */
+const HANDED = (def: PublicScenario) => [...def.items.filter((i) => i.family !== "room" && i.effect !== "life" && i.effect !== "death").map((i) => ({ id: i.id, name: i.name })), { id: "trousse", name: "Trousse de secours" }];
+const holderOf = (s: ConsoleView["state"], item: string) => s.items[item === "trousse" || item === "seringues" ? "vie" : item]?.holder ?? null;
+/** Who may take an object: alive, and carrying nothing yet, the chief's medal included (R-20). */
+const free = (def: PublicScenario, s: ConsoleView["state"]) => alive(s).filter((p) => carried(def, s, p.id).length === 0);
 
 // ───────── Phase: where we are, what comes next ─────────
 
 function PhaseSection({ def, view, busy, act, send }: Props & { send: Send }) {
   const s = view.state;
-  const [choice, setChoice] = useState("");
   const [confirmGood, setConfirmGood] = useState(false);
   const [confirmBad, setConfirmBad] = useState(false);
   const living = alive(s);
-  const pick = (fn: (id: string) => Promise<unknown>) => async () => {
-    if (!choice) return;
-    await fn(choice);
-    setChoice("");
-  };
   return (
     <Section title="PHASE" chip={<span className="scn-chip scn-chip-warn">{momentOf(s)}</span>} open>
       {s.phase === "welcome" && (
@@ -403,14 +413,14 @@ function PhaseSection({ def, view, busy, act, send }: Props & { send: Send }) {
           <Checklist
             items={[
               { done: s.light, label: "Allumer le hall", action: () => act({ t: "light", on: true }) },
-              { done: !!s.doors.dortoir, label: "Ouvrir le dortoir (Δ)", action: () => act({ t: "door", door: "dortoir", open: true }) },
+              { done: s.deltaBox || !!s.chief, label: "Afficher le boîtier de Δ (chef d'équipe requis)", action: () => act({ t: "deltaBox", show: true }) },
             ]}
             busy={busy}
           />
           {s.loop >= 2 && s.chiefToConfirm && s.chiefB1 ? (
             <div className="rounded-xl border border-[var(--scn-ice-dim)] p-3 text-sm">
               <p>
-                Le terminal du hall demande : chef de mission <b>{nameIn(s, s.chiefB1)}</b>, confirmer ?
+                Le boîtier de Δ demande : chef d&apos;équipe <b>{nameIn(s, s.chiefB1)}</b>, confirmer ?
               </p>
               <Row>
                 <button type="button" className="scn-btn scn-btn-on" disabled={busy} onClick={() => void act({ t: "chiefConfirm" })}>
@@ -428,26 +438,24 @@ function PhaseSection({ def, view, busy, act, send }: Props & { send: Send }) {
               busy={busy}
               act={act}
               kind="chief"
-              title="Élection du chef de mission"
-              hint="Coche les volontaires : ils deviennent les portes de la projection."
+              title="Élection du chef d'équipe"
+              hint="Coche les volontaires : leurs noms s'affichent comme des portes, 2 min. Sans volontaire, le dé."
               choices={living.map((p) => ({ id: p.id, label: `${p.name} · ch. ${p.room}` }))}
               initial={[]}
             />
           ) : (
-            <p className="text-xs text-[var(--scn-ok)]">Chef de mission : {nameIn(s, s.chief)}</p>
+            <p className="text-xs text-[var(--scn-ok)]">Chef d&apos;équipe : {nameIn(s, s.chief)}</p>
           )}
-          {s.loop >= 2 && <Reassign def={def} view={view} busy={busy} act={act} />}
-          <p className="text-sm text-[var(--scn-muted)]">Distribue les cartes, puis note le patient zéro.</p>
-          <PlayerSelect players={living} value={choice || s.patientZero || ""} onChange={setChoice} label="Patient zéro" none="Patient zéro…" />
-          <Row>
-            <button type="button" className="scn-btn" disabled={busy || !choice} onClick={pick((id) => act({ t: "patientZero", player: id }))}>
-              Noter le patient zéro
+          {s.chief && !s.doors.dortoir && (
+            <button type="button" className="scn-btn scn-btn-primary" disabled={busy} onClick={() => void act({ t: "unlock", door: "dortoir" })}>
+              {`Taper ${nameIn(s, s.chief)} dans le boîtier : Δ s'ouvre`}
+              <small>la médaille entre dans l&apos;inventaire</small>
             </button>
-            <button type="button" className="scn-btn scn-btn-primary" disabled={busy || !s.patientZero} onClick={() => void act({ t: "night" })}>
-              🌙 La nuit tombe
-            </button>
-          </Row>
-          {s.patientZero && <p className="text-xs text-[var(--scn-ok)]">Patient zéro : {nameIn(s, s.patientZero)}</p>}
+          )}
+          <p className="text-sm text-[var(--scn-muted)]">Pas de cartes : tout le monde est sain. Le patient zéro se choisit pendant la nuit 1 (N-02).</p>
+          <button type="button" className="scn-btn scn-btn-primary" disabled={busy} onClick={() => void act({ t: "night" })}>
+            🌙 Passer la base en mode nuit
+          </button>
         </>
       )}
       {s.phase === "night" && <NightWizard def={def} view={view} busy={busy} act={act} />}
@@ -456,8 +464,8 @@ function PhaseSection({ def, view, busy, act, send }: Props & { send: Send }) {
         <>
           <p className="text-sm">Boucle {s.loop} terminée : victoire {s.winner === "village" ? "du village" : "de la meute"}.</p>
           <button type="button" className="scn-btn scn-btn-primary" disabled={busy} onClick={() => (s.loop < view.setup.params.loops ? void act({ t: "reboot" }) : setConfirmBad(true))}>
-            {s.loop < view.setup.params.loops ? `⟳ Reboot : boucle ${s.loop + 1}` : "Mauvaise fin"}
-            <small>{s.loop < view.setup.params.loops ? "chambres des morts scellées · objets trouvés gardés, porteurs effacés" : "dernière boucle : les indices manqués défilent"}</small>
+            {s.loop < view.setup.params.loops ? `⟳ Reboot : partie ${s.loop + 1}` : "Mauvaise fin"}
+            <small>{s.loop < view.setup.params.loops ? "portes et chambres scellées gardées · objets retournés dans leurs cachettes · tout le monde sain" : "dernière partie : les indices manqués défilent"}</small>
           </button>
         </>
       )}
@@ -653,30 +661,16 @@ function VoteControl({
 }
 
 /** The meneur names who carries an item (« le dé » is staging: nothing is drawn). */
-function GiveRow({ item, view, busy, act }: { item: { id: string; name: string }; view: ConsoleView; busy: boolean; act: Act }) {
+function GiveRow({ def, item, view, busy, act }: { def: PublicScenario; item: { id: string; name: string }; view: ConsoleView; busy: boolean; act: Act }) {
   const [to, setTo] = useState("");
+  // A volunteer who carries nothing yet; several: the room points at one (R-19).
   return (
     <Row>
-      <PlayerSelect players={alive(view.state)} value={to} onChange={setTo} label={`Porteur : ${item.name}`} none={`${item.name}…`} />
+      <PlayerSelect players={free(def, view.state)} value={to} onChange={setTo} label={`Porteur : ${item.name}`} none={`${item.name}… (ceux qui n'ont rien)`} />
       <button type="button" className="scn-btn" disabled={busy || !to} onClick={() => void act({ t: "giveItem", item: item.id, player: to })}>
         Confier
       </button>
     </Row>
-  );
-}
-
-/** Loop 2: what was found in loop 1 stays found; the meneur hands each item out again, one by one. */
-function Reassign({ def, view, busy, act }: Props) {
-  const s = view.state;
-  const list = HANDED(def).filter((i) => s.found.includes(i.id) && !holderOf(s, i.id));
-  if (list.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-1.5 rounded-xl border border-[var(--scn-line)] p-3">
-      <p className="scn-head">OBJETS À REDISTRIBUER</p>
-      {list.map((i) => (
-        <GiveRow key={i.id} item={i} view={view} busy={busy} act={act} />
-      ))}
-    </div>
   );
 }
 
@@ -731,9 +725,9 @@ function DayPlan({ def, view, busy, act, onGood }: Props & { onGood: () => void 
             choices={available.map((id) => ({ id, label: labelOf(id), sub: id === "fouiller" ? "aucun effet de jeu" : def.dayActions.find((a) => a.id === id)?.sentence }))}
             initial={doors}
           />
-          {doors.includes("labo") && !s.flags.badge3 && (
+          {doors.includes("labo") && !s.flags.badge2 && (
             <button type="button" className="scn-btn scn-btn-fault" disabled={busy} onClick={() => void act({ t: "labForce" })}>
-              Marga force la porte<small>le village n&apos;a pas le badge de niveau 3 : le laboratoire s&apos;ouvre quand même, avec une faille</small>
+              Marga force la porte<small>le village n&apos;a pas le badge de niveau 2 : le laboratoire s&apos;ouvre quand même, avec une faille</small>
             </button>
           )}
         </>
@@ -744,10 +738,9 @@ function DayPlan({ def, view, busy, act, onGood }: Props & { onGood: () => void 
           {found.map((i) => (
             <div key={i.id} className="flex flex-col gap-1">
               <p className="text-xs">
-                {i.name} : {holderOf(s, i.id) ? <b>{nameIn(s, holderOf(s, i.id))}</b> : <span className="text-[var(--scn-amber)]">porteur à choisir</span>}
-                {i.secret ? " · remis cette nuit, en secret" : " · remis devant tous"}
+                {i.name} : {holderOf(s, i.id) ? <b>{nameIn(s, holderOf(s, i.id))}</b> : <span className="text-[var(--scn-amber)]">porteur à choisir</span>} · remis devant tous
               </p>
-              {!holderOf(s, i.id) && <GiveRow item={i} view={view} busy={busy} act={act} />}
+              {!holderOf(s, i.id) && <GiveRow def={def} item={i} view={view} busy={busy} act={act} />}
             </div>
           ))}
         </div>
@@ -766,7 +759,7 @@ function DayPlan({ def, view, busy, act, onGood }: Props & { onGood: () => void 
       {s.lastExile && (
         <p className="rounded-lg border border-[var(--scn-bad)] px-3 py-2 text-sm">
           <b className="text-[var(--scn-bad)]">✕ {nameIn(s, s.lastExile.player)}</b> est exilé
-          <span className="text-[var(--scn-muted)]"> ({s.lastExile.healthy ? "il était sain" : "il était contaminé"} ; la salle voit seulement « exilé »)</span>.
+          <span className="text-[var(--scn-muted)]"> ({s.lastExile.healthy ? "il était sain" : "il était contaminé"} : la salle le voit aussi)</span>.
         </p>
       )}
       <PlayerSelect players={living} value={choice} onChange={setChoice} label="Exilé par le vote" none="Le village exile…" />
@@ -863,6 +856,7 @@ const STEP_LABELS: Record<NightStepId, string> = {
   handover: "Remise des objets",
   panic: "Panic room",
   tapes: "Bandes de surveillance",
+  seer: "La voyante",
   infect: "La meute contamine",
   victim: "La meute tue",
   items: "Seringues",
@@ -883,6 +877,8 @@ function NightWizard({ def, view, busy, act }: Props) {
   const name = (id: string | null) => nameIn(s, id);
   const deaths = dawnDeaths(s);
   const pool = view.setup.events.filter((e) => !s.eventsPlayed.includes(e.id));
+  const notImmune = (p: { id: string }) => !immune(s, params, p.id);
+  const keyHolder = s.items.cle?.holder ?? null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -894,47 +890,19 @@ function NightWizard({ def, view, busy, act }: Props) {
         ))}
       </ol>
       {s.locked && <p className="rounded-lg border border-[var(--scn-bad)] p-2 text-xs text-[var(--scn-bad)]">Verrouillage général : pas de panic room, d&apos;objets ni de pouvoirs jusqu&apos;à la fin de la boucle.</p>}
-      {s.tonight.tapes && (
-        <p className={`scn-vt rounded-xl border-2 py-2 text-center text-4xl tracking-[0.2em] ${s.tonight.tapes.infected ? "border-[var(--scn-bad)] text-[var(--scn-bad)]" : "border-[var(--scn-ok)] text-[var(--scn-ok)]"}`}>
-          {name(s.tonight.tapes.target).toUpperCase()} : {s.tonight.tapes.infected ? "CONTAMINÉ" : "SAIN"}
-        </p>
-      )}
+
       <p className="text-xs text-[var(--scn-muted)]">
         Meute : {pack(s).map((x) => x.name).join(", ") || "personne"}
         {contagionActive(s, params) ? "" : " · la contagion est finie"}
-        {s.chief && !s.chiefResisted ? ` · le chef ${name(s.chief)} résistera à la première attaque` : ""}
+        {s.chief ? ` · le chef ${name(s.chief)} ne peut pas être contaminé${s.chiefResisted ? "" : ", et résistera à la première attaque"}` : ""}
         {s.quarantine.length ? ` · quarantaine : ${s.quarantine.map(name).join(", ")}` : ""}
       </p>
       {current === "pz" && (
         <>
-          <p className="text-sm">Le patient zéro ({name(s.patientZero)}) ouvre les yeux.</p>
-          <button type="button" className="scn-btn scn-btn-primary" disabled={busy} onClick={() => void go({ t: "skip", step: "pz" })}>
-            Fait
-          </button>
-        </>
-      )}
-      {current === "handover" && (
-        <>
-          <p className="text-sm">Remise des objets secrets trouvés aujourd&apos;hui :</p>
-          <ul className="flex flex-col gap-1 text-sm">
-            {secretFoundToday(def, s).map((id) => {
-              const item = id === "vie" ? "seringues" : id;
-              const h = holderOf(s, item);
-              return (
-                <li key={id} className="rounded-lg border border-[var(--scn-line)] px-2 py-1.5">
-                  {h ? (
-                    <>
-                      Toucher l&apos;épaule de <b>{name(h)}</b> : {HANDED(def).find((x) => x.id === item)?.name}
-                    </>
-                  ) : (
-                    <span className="text-[var(--scn-amber)]">{HANDED(def).find((x) => x.id === item)?.name} : pas encore de porteur (Pouvoirs)</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <button type="button" className="scn-btn scn-btn-primary" disabled={busy} onClick={() => void go({ t: "skip", step: "handover" })}>
-            Fait
+          <p className="text-sm">N-02 : choisis le patient zéro et touche-lui l&apos;épaule (« Sauf un »). Jamais le chef.</p>
+          <PlayerSelect players={living.filter(notImmune)} value={choice || s.patientZero || ""} onChange={setChoice} label="Patient zéro" none="Patient zéro…" />
+          <button type="button" className="scn-btn scn-btn-danger" disabled={busy || !(choice || s.patientZero)} onClick={() => void go(choice ? { t: "patientZero", player: choice } : { t: "skip", step: "pz" })}>
+            {choice ? "Désigner le patient zéro" : `Garder ${name(s.patientZero)}`}
           </button>
         </>
       )}
@@ -947,25 +915,44 @@ function NightWizard({ def, view, busy, act }: Props) {
           </button>
         </>
       )}
-      {current === "tapes" && (
+      {current === "seer" && (
         <>
-          <p className="text-sm">Réveille {name(s.items.bandes?.holder ?? null)} (bandes de surveillance) : qui veut-il regarder ? La console te montre son camp, montre-le d&apos;un geste.</p>
-          <PlayerSelect players={living} value={choice} onChange={setChoice} label="Joueur regardé sur les bandes" none="Il regarde…" />
+          <p className="text-sm">N-04 : réveille {name(keyHolder)} (la clé du PC sécurité). Quelle chambre ? L&apos;écran montre si son occupant est sain ou contaminé, jusqu&apos;à « Cacher ».</p>
+          <select aria-label="Chambre révélée" value={choice} onChange={(e) => setChoice(e.target.value)} className="scn-field">
+            <option value="">Chambre…</option>
+            {s.players
+              .slice()
+              .sort((a, b) => a.room - b.room)
+              .map((p) => (
+                <option key={p.id} value={p.room}>
+                  {p.room} · {p.name}
+                  {p.status !== "alive" ? " (mort)" : ""}
+                </option>
+              ))}
+          </select>
           <Row>
-            <button type="button" className="scn-btn scn-btn-primary" disabled={busy || !choice} onClick={() => void go({ t: "tapes", target: choice })}>
-              Voir son camp
+            <button type="button" className="scn-btn scn-btn-primary" disabled={busy || !choice} onClick={() => void go({ t: "seerRoom", room: Number(choice) })}>
+              Révéler
             </button>
-            <button type="button" className="scn-btn" disabled={busy} onClick={() => void go({ t: "tapes", target: null })}>
+            <button type="button" className="scn-btn" disabled={busy} onClick={() => void go({ t: "skip", step: "seer" })}>
               Passer
             </button>
           </Row>
         </>
       )}
+      {s.seerRoom !== null && s.phase === "night" && (
+        <button type="button" className="scn-btn scn-btn-on" disabled={busy} onClick={() => void act({ t: "seerRoom", room: null })}>
+          {`Cacher la chambre ${s.seerRoom}`}
+          <small>{(() => {
+            const p = s.players.find((x) => x.room === s.seerRoom);
+            return p ? `${p.name} : ${p.infected ? "contaminé" : "sain"}` : "";
+          })()}</small>
+        </button>
+      )}
       {current === "infect" && (
         <>
-          <p className="text-sm">La meute contamine une personne.</p>
-          <PlayerSelect players={living.filter((x) => !x.infected)} value={choice} onChange={setChoice} label="Personne contaminée" none="Contaminer…" />
-          {choice === s.chief && !s.chiefResisted && <p className="text-xs text-[var(--scn-amber)]">C&apos;est le chef : première attaque, elle échoue. Ne touche personne, ne dis rien.</p>}
+          <p className="text-sm">N-05 : la meute désigne une personne, tu lui touches l&apos;épaule. Jamais le chef ({contagionActive(s, params) ? `${pack(s).length} contaminés sur ${params.packMax} au plus` : ""}).</p>
+          <PlayerSelect players={living.filter((x) => !x.infected && notImmune(x))} value={choice} onChange={setChoice} label="Personne contaminée" none="Contaminer…" />
           <Row>
             <button type="button" className="scn-btn scn-btn-danger" disabled={busy || !choice} onClick={() => void go({ t: "infect", player: choice })}>
               Contaminer
@@ -1037,7 +1024,7 @@ function ItemsStep({ def, view, busy, act }: Props) {
   return (
     <>
       <p className="rounded-xl border border-[var(--scn-line)] p-2 text-sm">
-        Réveille {holderName("vie")}. Victime de la nuit : {victim ? <b className="text-[var(--scn-bad)]">{victim.name}</b> : s.tonight.victim ? "aucune (panic room)" : "aucune"}
+        N-08 : réveille {holderName("vie")} (la trousse de secours). Victime de la nuit : {victim ? <b className="text-[var(--scn-bad)]">{victim.name}</b> : s.tonight.victim ? "aucune (panic room)" : "aucune"}
       </p>
       {held
         .filter((i) => i.effect === "life")
@@ -1059,7 +1046,7 @@ function ItemsStep({ def, view, busy, act }: Props) {
           </div>
         ))}
       <button type="button" className="scn-btn scn-btn-primary" disabled={busy} onClick={() => void act({ t: "skip", step: "items" })}>
-        Fini avec les seringues
+        Fini avec la trousse
       </button>
     </>
   );
@@ -1076,21 +1063,22 @@ function Powers({ def, view, busy, act }: Props) {
   const gun = s.items.pistolet;
   return (
     <Section title="POUVOIRS" chip={<span className={`scn-chip ${s.locked ? "scn-chip-bad" : ""}`}>{s.locked ? "VERROUILLÉS" : `${s.found.length} trouvés`}</span>}>
-      {s.locked && <p className="rounded-lg border border-[var(--scn-bad)] p-2 text-xs text-[var(--scn-bad)]">Le chef sain a été exilé : objets, panic room, test et radio sont verrouillés jusqu&apos;à la fin de la boucle.</p>}
+      {s.locked && <p className="rounded-lg border border-[var(--scn-bad)] p-2 text-xs text-[var(--scn-bad)]">Le chef sain a été exilé : objets, panic room, test et radio sont verrouillés jusqu&apos;à la fin de la partie.</p>}
 
-      <p className="scn-head">PORTEURS</p>
+      <p className="scn-head">PORTEURS · UN OBJET PAR JOUEUR, LE CHEF COMPRIS</p>
       {HANDED(def).map((i) => {
         const h = holderOf(s, i.id);
-        const used = i.id === "seringues" ? !!s.items.vie?.used && !!s.items.mort?.used : !!s.items[i.id]?.used;
+        const used = i.id === "trousse" ? !!s.items.vie?.used && !!s.items.mort?.used : !!s.items[i.id]?.used;
+        const deadHolder = h && s.players.find((p) => p.id === h)?.status !== "alive";
         return (
           <div key={i.id} className="flex flex-col gap-1">
             <p className="text-xs">
-              <b>{i.name}</b> · {s.found.includes(i.id) ? (h ? nameIn(s, h) : "pas de porteur") : "pas encore trouvé"}
+              <b>{i.name}</b> · {h ? nameIn(s, h) : s.found.includes(i.id) ? "pas de porteur" : "pas encore trouvé"}
               {used ? " · utilisé" : ""}
-              {i.secret ? " · secret" : " · public"}
+              {deadHolder && !used ? <b className="text-[var(--scn-amber)]"> · porteur mort : à qui le donne-t-il ? (J-08)</b> : ""}
             </p>
             <Row>
-              <PlayerSelect players={living} value={pick[i.id] ?? ""} onChange={set(i.id)} label={`Nouveau porteur : ${i.name}`} none="Personne" />
+              <PlayerSelect players={free(def, s)} value={pick[i.id] ?? ""} onChange={set(i.id)} label={`Nouveau porteur : ${i.name}`} none="Personne" />
               <button type="button" className="scn-btn" disabled={busy} onClick={() => void act({ t: "giveItem", item: i.id, player: pick[i.id] || null })}>
                 {pick[i.id] ? "Confier" : "Retirer"}
               </button>
@@ -1104,18 +1092,17 @@ function Powers({ def, view, busy, act }: Props) {
         <>
           <PlayerSelect players={living.filter((p) => p.id !== gun.holder)} value={pick.shoot ?? ""} onChange={set("shoot")} label="Cible du pistolet" none={`${nameIn(s, gun.holder)} vise…`} />
           <button type="button" className="scn-btn scn-btn-danger" disabled={busy || !day || s.locked || !pick.shoot} onClick={() => void act({ t: "shoot", target: pick.shoot! })}>
-            Tir du pistolet<small>{day ? "cible contaminée : elle meurt · saine : la cible et le tireur meurent" : "de jour seulement"}</small>
+            Tir du pistolet (J-14)<small>{day ? "cible contaminée : elle meurt, le tireur survit · saine : la cible meurt, le tireur part dans le froid" : "de jour seulement"}</small>
           </button>
         </>
       ) : (
-        <p className="text-xs text-[var(--scn-muted)]">{gun?.used ? "Cartouche tirée pour cette boucle." : "Pas de porteur."}</p>
+        <p className="text-xs text-[var(--scn-muted)]">{gun?.used ? "La balle est tirée pour cette partie." : "Pas de porteur."}</p>
       )}
       {s.lastShot && (
         <p className="text-xs">
-          Dernier tir : {nameIn(s, s.lastShot.shooter)} sur {nameIn(s, s.lastShot.target)} ({s.lastShot.infected ? "contaminé" : "sain : tir sans motif"})
+          Dernier tir : {nameIn(s, s.lastShot.shooter)} sur {nameIn(s, s.lastShot.target)} ({s.lastShot.infected ? "contaminé : le tireur survit" : "sain : le tireur part dans le froid"})
         </p>
       )}
-      {s.trusted.length > 0 && <p className="text-xs text-[var(--scn-ok)]">De confiance : {s.trusted.map((id) => nameIn(s, id)).join(", ")}</p>}
 
       <p className="scn-head mt-2">PANIC ROOM</p>
       {s.panicReady ? (
@@ -1159,7 +1146,7 @@ function Powers({ def, view, busy, act }: Props) {
       <details className="text-xs">
         <summary className="cursor-pointer py-2 text-[var(--scn-muted)]">Accès du village (corriger)…</summary>
         <div className="flex flex-col gap-1">
-          {(["key", "badge2", "code", "power", "badge3"] as const).map((f) => (
+          {(["badge0", "badge1", "badge2", "code", "power"] as const).map((f) => (
             <label key={f} className="flex min-h-10 items-center justify-between gap-2">
               <span>{flagName(f)}</span>
               <input type="checkbox" checked={s.flags[f]} disabled={busy} onChange={(e) => void act({ t: "flag", flag: f, on: e.target.checked })} className="h-6 w-6" />
@@ -1171,27 +1158,30 @@ function Powers({ def, view, busy, act }: Props) {
   );
 }
 
-function Chief({ view, busy, act }: Props) {
+function Chief({ def, view, busy, act }: Props) {
   const s = view.state;
   const [next, setNext] = useState("");
+  // A dead chief gives his medal to someone who carries nothing (R-28, J-13): an heir, not an election.
+  const heir = !s.chief && !!s.formerChief;
   return (
-    <Section title="CHEF DE MISSION" chip={<span className={`scn-chip ${s.chief ? "scn-chip-ok" : "scn-chip-warn"}`}>{s.chief ? nameIn(s, s.chief) : "aucun"}</span>}>
+    <Section title="CHEF D'ÉQUIPE" chip={<span className={`scn-chip ${s.chief ? "scn-chip-ok" : "scn-chip-warn"}`}>{s.chief ? nameIn(s, s.chief) : "aucun"}</span>}>
       <p className="text-xs text-[var(--scn-muted)]">
-        Voix double à l&apos;exil · résiste à la première attaque de la meute dans la boucle{s.chief ? (s.chiefResisted ? " (déjà utilisée)" : " (encore disponible)") : ""} · exilé alors qu&apos;il était sain : verrouillage général.
+        Voix double à l&apos;exil · ne peut pas être contaminé · résiste à la première attaque de la meute dans la partie{s.chief ? (s.chiefResisted ? " (déjà utilisée)" : " (encore disponible)") : ""} · exilé alors qu&apos;il était sain : verrouillage général.
+        {s.chief && s.chief !== s.chiefElected ? (view.setup.params.heirImmune === false ? " Héritier de la médaille : il peut être contaminé (réglage)." : " Héritier de la médaille : il ne peut pas être contaminé s'il était sain.") : ""}
       </p>
-      {s.chiefB1 && s.loop >= 2 && <p className="text-xs">Chef de la boucle 1 : {nameIn(s, s.chiefB1)}</p>}
-      <p className="text-xs">{s.chief ? "Successeur ou correction :" : s.formerChief ? `${nameIn(s, s.formerChief)} a transmis son titre à :` : "Nommer le chef :"}</p>
+      {s.chiefB1 && s.loop >= 2 && <p className="text-xs">Chef de la partie 1 : {nameIn(s, s.chiefB1)}</p>}
+      <p className="text-xs">{s.chief ? "Correction :" : heir ? `${nameIn(s, s.formerChief)} donne sa médaille à (quelqu'un qui n'a rien) :` : "Nommer le chef :"}</p>
       <Row>
-        <PlayerSelect players={alive(s)} value={next} onChange={setNext} label="Chef de mission" none="Choisir…" />
+        <PlayerSelect players={heir ? free(def, s) : alive(s)} value={next} onChange={setNext} label="Chef d'équipe" none="Choisir…" />
         <button
           type="button"
           className="scn-btn"
           disabled={busy || !next}
           onClick={async () => {
-            if (!(await act({ t: "chief", player: next }))) setNext("");
+            if (!(await act({ t: "chief", player: next, ...(heir ? { heir: true } : {}) }))) setNext("");
           }}
         >
-          Nommer
+          {heir ? "Donner la médaille" : "Nommer"}
         </button>
       </Row>
     </Section>
@@ -1207,14 +1197,14 @@ function Players({ def, view, busy, act }: Props) {
       <ul className="flex flex-col gap-1">
         {s.players.map((p) => {
           const items = HANDED(def).filter((i) => holderOf(s, i.id) === p.id);
+          const medal = s.chief === p.id;
           return (
             <li key={p.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[var(--scn-line)] px-2 py-1.5 text-sm">
               <span className={`min-w-0 flex-1 ${p.status === "alive" ? "" : "text-[var(--scn-muted)] line-through"}`}>
                 {p.name} <span className="text-[0.66rem] text-[var(--scn-muted)]">ch. {p.room}</span>
               </span>
-              {s.chief === p.id && <span className="scn-chip scn-chip-ok">chef</span>}
+              {medal && <span className="scn-chip scn-chip-ok">chef · médaille</span>}
               {p.infected && <span className="scn-chip scn-chip-bad">contaminé · {p.infectedAt}</span>}
-              {s.trusted.includes(p.id) && <span className="scn-chip scn-chip-ok">de confiance</span>}
               {(s.tonight.panic === p.id || s.panicNext === p.id) && <span className="scn-chip scn-chip-ok">panic room</span>}
               {s.quarantine.includes(p.id) && <span className="scn-chip">quarantaine</span>}
               {items.map((i) => (

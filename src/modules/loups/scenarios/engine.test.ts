@@ -1,7 +1,7 @@
 import { publicRecent } from "./public";
 import { describe, expect, it } from "vitest";
 import { ANTARCTICA } from "./antarctica";
-import { LOADING_MS, protocolOf, actionAvailable, alive, contagionActive, dawnDeaths, doorProposals, missedClues, nightSteps, pack, proposals, recap, registry, replay, suggestedWinner, timeLeft, type Action, type Setup } from "./engine";
+import { LOADING_MS, doorsOf, lockOf, windFor, protocolOf, actionAvailable, alive, contagionActive, dawnDeaths, doorProposals, missedClues, nightSteps, pack, proposals, recap, registry, replay, suggestedWinner, timeLeft, type Action, type Setup } from "./engine";
 import { checkPassword } from "./index";
 
 const NAMES = ["Ana", "Ben", "Cléo", "Dan", "Eli", "Fanny", "Gus", "Hugo", "Inès", "Jade"];
@@ -29,16 +29,16 @@ const night = (infect: string | null, victim: string | null, chosen = "blizzard"
 
 describe("the sandbox (V1.4)", () => {
   const search = (key: string): Action => ({ t: "gesture", key, on: true });
-  it("finds the key of Bêta under the reception computer's keyboard, the post-it under the mouse, the log book in the drawer", () => {
+  it("finds badge 0 under the reception computer's keyboard, the post-it under the mouse, the log book in the drawer", () => {
     const s = run([{ t: "light", on: true }, { t: "prop", id: "ordi" }, search("ordi.clavier")]);
-    expect(s).toMatchObject({ at: "hall", prop: "ordi", inventory: ["cle_beta"] });
-    expect(s.flags.key).toBe(true);
-    expect(s.opened["ordi.clavier"]).toMatchObject({ objet: "cle_beta", texte: "FOU-01" });
-    expect(s.log.at(-1)?.text).toBe("Fouille (FOU-01) : La clé de l'aile Bêta.");
+    expect(s).toMatchObject({ at: "hall", prop: "ordi", inventory: ["badge_0"] });
+    expect(s.flags.badge0).toBe(true);
+    expect(s.opened["ordi.clavier"]).toMatchObject({ objet: "badge_0", texte: "FOU-01" });
+    expect(s.log.at(-1)?.text).toBe("Fouille (FOU-01) : Le badge de niveau 0.");
     expect(run([search("ordi.souris")]).inventory).toEqual(["postit_mdp"]);
     expect(run([search("comptoir.fouiller")])).toMatchObject({ inventory: [], opened: { "comptoir.fouiller": { texte: "FOU-03", objet: null } } });
     // Opened once: putting it back and opening it again finds nothing more.
-    expect(run([search("ordi.clavier"), { t: "gesture", key: "ordi.clavier", on: false }, search("ordi.clavier")]).inventory).toEqual(["cle_beta"]);
+    expect(run([search("ordi.clavier"), { t: "gesture", key: "ordi.clavier", on: false }, search("ordi.clavier")]).inventory).toEqual(["badge_0"]);
   });
 
   it("opens one hiding place per visit in the game, swaps two in secret, and noted as décor from the BASE face", () => {
@@ -47,16 +47,16 @@ describe("the sandbox (V1.4)", () => {
     expect(one.at).toBe("hall");
     expect(one.inventory).toEqual([]); // the drawer had the log book; the keyboard waits for another visit
     expect(one.log.at(-1)?.text).toContain("une seule cachette par visite");
-    // The meneur swaps, before the gesture: the drawer now holds the key.
+    // The meneur swaps, before the gesture: the drawer now holds the badge.
     const swapped = run([...day1, { t: "swap", a: "comptoir.fouiller", b: "ordi.clavier" }, search("comptoir.fouiller")]);
-    expect(swapped.inventory).toEqual(["cle_beta"]);
+    expect(swapped.inventory).toEqual(["badge_0"]);
     expect(swapped.log.some((l) => l.text.startsWith("(Secret) Contenus échangés"))).toBe(true);
     // From the BASE face during the game: décor, nothing found, noted as such.
     const decor = run([...day1, { ...search("ordi.clavier"), decor: true } as unknown as Action]);
     expect(decor.inventory).toEqual([]);
     expect(decor.log.at(-1)?.text).toMatch(/\(décor\)$/);
     // Before the game, the sandbox has no limit.
-    expect(run([search("comptoir.fouiller"), search("ordi.clavier")]).inventory).toEqual(["cle_beta"]);
+    expect(run([search("comptoir.fouiller"), search("ordi.clavier")]).inventory).toEqual(["badge_0"]);
   });
 
   it("signs a co-organizer's gestures in the journal, and keeps the room from knowing who", () => {
@@ -72,9 +72,10 @@ describe("the sandbox (V1.4)", () => {
     expect(run([{ t: "terminal", id: "accueil" }, { t: "go", space: "hall" }]).terminal).toBe("accueil"); // same room
   });
 
-  it("unlocks the archives' terminal with LYSSA only, and Bêta with the key only", () => {
+  it("unlocks the archives' terminal with LYSSA (or LYSSA-ALPHA), and Bêta with badge 0 only", () => {
     expect(run([{ t: "password", prop: "beta", text: "hiver" }]).pwTries).toBe(1);
     expect(run([{ t: "password", prop: "beta", text: " lyssa " }]).unlocked).toEqual(["beta"]);
+    expect(run([{ t: "password", prop: "beta", text: "lyssa-alpha" }]).unlocked).toEqual(["beta"]);
     expect(run([{ t: "password", prop: "accueil", text: "lyssa" }]).unlocked).toEqual([]); // no lock there
     expect(run([{ t: "unlock", door: "beta" }]).doors.beta).toBe(false);
     expect(run([search("ordi.clavier"), { t: "unlock", door: "beta" }]).doors.beta).toBe(true);
@@ -109,7 +110,7 @@ describe("the station before the game", () => {
   it("is piloted on its own, then loads the scenario, and the game starts in the base the scenario expects", () => {
     const base: Action[] = [{ t: "screen", mode: "plan" }, { t: "light", on: true }, { t: "door", door: "beta", open: true }, { t: "blizzard", on: true }, { t: "sound", slot: "son-vent" }];
     const piloted = run(base);
-    expect(piloted).toMatchObject({ phase: "welcome", screen: "plan", light: true, blizzard: true, ambiances: ["son-vent"] });
+    expect(piloted).toMatchObject({ phase: "welcome", screen: "plan", light: true, blizzard: true, ambiances: [], wind: 1 });
     expect(piloted.doors.beta).toBe(true);
     expect(protocolOf(piloted, 0)).toBe("none");
 
@@ -119,7 +120,7 @@ describe("the station before the game", () => {
     expect(run([...base, { t: "load" }, { t: "unload" }]).loadingAt).toBeNull();
 
     const started = run([...base, { t: "room", player: "p1", room: 2 }, { t: "load" }, { t: "start" }]);
-    expect(started).toMatchObject({ phase: "bus", light: false, blizzard: false, ambiances: [] });
+    expect(started).toMatchObject({ phase: "bus", light: false, blizzard: false, ambiances: [], wind: 0, at: "dehors" });
     expect(started.doors.beta).toBe(false);
     expect(started.players.find((p) => p.id === "p1")?.room).toBe(2);
     expect(started.log.at(-1)?.text).toBe("Prologue du bus.");
@@ -148,10 +149,13 @@ describe("the station before the game", () => {
 });
 
 describe("the evening's course", () => {
-  it("goes from the welcome screen to the bus, the arrival, and the first night only once patient zero is known", () => {
+  it("goes from the welcome screen to the bus, the arrival, and the first night, where patient zero is chosen (N-02)", () => {
     const s = run([{ t: "start" }, { t: "arrive" }, { t: "night" }]);
-    expect(s.phase).toBe("arrival");
-    expect(run([...start, { t: "night" }])).toMatchObject({ phase: "night", round: 1, loop: 1 });
+    expect(s).toMatchObject({ phase: "night", round: 1, loop: 1 });
+    expect(nightSteps(s, setup().params)[0]).toBe("pz");
+    const chosen = run([{ t: "start" }, { t: "arrive" }, { t: "night" }, { t: "patientZero", player: "p2" }]);
+    expect(chosen.patientZero).toBe("p2");
+    expect(chosen.tonight.done).toContain("pz");
   });
 
   it("kills the victim at dawn, contaminates, and names the day's event", () => {
@@ -251,22 +255,29 @@ describe("the password", () => {
   });
 });
 
-describe("V1.1: the surveillance tapes", () => {
-  it("come up every night while their holder lives, and show the side as the night began", () => {
-    const given: Action[] = [...start, { t: "giveItem", item: "bandes", player: "p5" }];
+describe("V1.5: the seer (the key of the security room)", () => {
+  it("comes up every night while the key's holder lives, and shows one room's occupant healthy or contaminated", () => {
+    const given: Action[] = [...start, { t: "giveItem", item: "cle", player: "p5" }];
+    expect(nightSteps(run([...given, { t: "night" }]), setup().params)).toEqual(["pz", "seer", "infect", "victim"]);
     const night2: Action[] = [...given, ...night(null, "p9"), { t: "exile", player: null }, { t: "night" }];
-    expect(nightSteps(run([...given, { t: "night" }]), setup().params)).toEqual(["pz", "infect", "victim"]); // night 1: no tapes yet
-    let s = run(night2);
-    expect(nightSteps(s, setup().params)).toEqual(["tapes", "infect", "victim", "dead"]);
-    s = run([...night2, { t: "infect", player: "p2" }, { t: "tapes", target: "p2" }]);
-    expect(s.tonight.tapes).toEqual({ target: "p2", infected: false }); // contaminated tonight, but only at dawn
-    expect(s.log.at(-1)?.text).toBe("Bandes : Eli regarde Ben (sain).");
-    expect(run([...night2, { t: "tapes", target: "p1" }]).tonight.tapes?.infected).toBe(true);
+    expect(nightSteps(run(night2), setup().params)).toEqual(["seer", "infect", "victim", "dead"]);
+    // Room 1 is patient zero's (Ana): contaminated; room 2 is Ben's: healthy.
+    let s = run([...night2, { t: "seerRoom", room: 1 }]);
+    expect(s.seerRoom).toBe(1);
+    expect(s.tonight.done).toContain("seer");
+    expect(s.log.at(-1)?.text).toBe("Voyante : chambre 1 révélée à l'écran (Ana, contaminé).");
+    expect(run([...night2, { t: "seerRoom", room: 2 }]).log.at(-1)?.text).toContain("(Ben, sain)");
+    // Any room, a dead player's too (Arthur, 28/11: the camp of the dead is no secret any more).
+    expect(run([...night2, { t: "seerRoom", room: 9 }]).seerRoom).toBe(9);
+    s = run([...night2, { t: "seerRoom", room: 2 }, { t: "seerRoom", room: null }]);
+    expect(s.seerRoom).toBeNull();
+    expect(run([...night2, { t: "seerRoom", room: 2 }, { t: "stop" }]).seerRoom).toBeNull();
+    // The holder dead: no seer; the key passed on: the seer is back.
     const dead = run([...given, ...night(null, "p5"), { t: "exile", player: null }, { t: "night" }]);
-    expect(nightSteps(dead, setup().params)).not.toContain("tapes");
-    const passed = run([...given, ...night(null, "p5"), { t: "giveItem", item: "bandes", player: "p6" }, { t: "exile", player: null }, { t: "night" }]);
-    expect(nightSteps(passed, setup().params)).toContain("tapes");
-    expect(run([...given, ...night(null, "p3"), { t: "exile", player: "p7" }, { t: "endLoop", winner: "meute" }, { t: "reboot" }]).items.bandes?.holder).toBeNull();
+    expect(nightSteps(dead, setup().params)).not.toContain("seer");
+    const passed = run([...given, ...night(null, "p5"), { t: "giveItem", item: "cle", player: "p6" }, { t: "exile", player: null }, { t: "night" }]);
+    expect(nightSteps(passed, setup().params)).toContain("seer");
+    expect(run([...given, ...night(null, "p3"), { t: "exile", player: "p7" }, { t: "endLoop", winner: "meute" }, { t: "reboot" }]).items.cle?.holder).toBeNull();
   });
 });
 
@@ -362,9 +373,9 @@ describe("V1.2: the access chain and the two doors", () => {
   it("proposes the plan's doors once their access is found, skips what's done, and searches when only one is left", () => {
     let s = run([...lit, ...quiet()]);
     expect(doorProposals(ANTARCTICA, s)).toEqual(["accueil", "sas"]);
-    expect(actionAvailable(ANTARCTICA, s, "archives-fouille")).toBe(false); // no key yet
+    expect(actionAvailable(ANTARCTICA, s, "archives-fouille")).toBe(false); // no badge 0 yet
     s = run([...lit, ...quiet(), ...door("accueil"), { t: "gesture", key: "ordi.clavier", on: true }]);
-    expect(s.flags.key).toBe(true);
+    expect(s.flags.badge0).toBe(true);
     expect(s.actionsDone).toEqual(["accueil"]);
     s = run([...lit, ...quiet(), ...door("accueil"), { t: "gesture", key: "ordi.clavier", on: true }, { t: "exile", player: null }, ...quiet()]);
     expect(doorProposals(ANTARCTICA, s)).toEqual(["archives-panic", "archives-fouille"]);
@@ -373,15 +384,15 @@ describe("V1.2: the access chain and the two doors", () => {
     expect(doorProposals(ANTARCTICA, { ...one, round: 4 })).toEqual(["sas", "fouiller"]);
   });
 
-  it("the first entry into the archives opens their terminal on log 2; the search finds badge 2 (red folder) or the tapes (unlabelled box)", () => {
+  it("the first entry into the archives opens their terminal behind LYSSA; the red folder and the boxes wait for the narrative", () => {
     const s = run([...lit, ...quiet(), ...door("archives-fouille"), { t: "gesture", key: "classeur.fouiller", on: true }]);
-    // V1.4: the archives' terminal wakes up, but behind its password (LYSSA): no log 2 until then.
     expect(s).toMatchObject({ terminal: "beta", playing: null, at: "archives" });
     expect(run([...lit, ...quiet(), ...door("archives-fouille"), { t: "play", file: "log2" }]).playing).toBeNull();
     expect(run([...lit, ...quiet(), ...door("archives-fouille"), { t: "password", prop: "beta", text: "LYSSA" }, { t: "play", file: "log2" }]).playing).toBe("log2");
-    expect(s.flags.badge2).toBe(true);
     expect(s.doors.beta).toBe(true);
-    expect(run([...lit, ...quiet(), ...door("archives-fouille"), { t: "gesture", key: "carton.fouiller", on: true }]).found).toContain("bandes");
+    // v0.4: « Un badge (niveau à reprendre) », « Des cassettes » — read, nothing in hand until badges 1/2 are placed.
+    expect(s.opened["classeur.fouiller"]).toMatchObject({ texte: "FOU-07", objet: null });
+    expect(run([...lit, ...quiet(), ...door("archives-fouille"), { t: "gesture", key: "carton.fouiller", on: true }]).opened["carton.fouiller"]).toMatchObject({ texte: "FOU-08", objet: null });
   });
 
   it("imposes the laboratory on loop 2 day 3, and Marga forces it without the badge", () => {
@@ -397,21 +408,31 @@ describe("V1.2: the access chain and the two doors", () => {
 });
 
 describe("V1.2: the chief", () => {
-  it("resists the pack's first attack in a loop, to kill or to contaminate; the second one works", () => {
+  it("resists the pack's first kill in a loop, the second one works; and can't be contaminated (R-27)", () => {
     let s = run([...lit, ...quiet("p10")]);
     expect(s.players.find((p) => p.id === "p10")?.status).toBe("alive");
     expect(s.chiefResisted).toBe(true);
-    expect(s.log.at(-1)?.text).toContain("Le chef Jade résiste à l'attaque : il perd sa résistance.");
+    expect(s.log.at(-1)?.text).toContain("Le chef d'équipe Jade résiste à l'attaque : il perd sa résistance.");
     s = run([...lit, ...quiet("p10"), { t: "exile", player: null }, ...quiet("p10")]);
     expect(s.players.find((p) => p.id === "p10")?.status).toBe("dead");
     expect(s.chief).toBeNull(); // the title waits for a successor
-    // V1.3: contaminated and killed the same night, the two attacks count as one.
+    // Contamination never works on the chief, and costs nothing: the resistance stays for a kill.
+    s = run([...lit, { t: "night" }, { t: "infect", player: "p10" }, { t: "victim", player: null }, { t: "dawn" }]);
+    expect(s.players.find((p) => p.id === "p10")).toMatchObject({ status: "alive", infected: false });
+    expect(s.chiefResisted).toBe(false);
+    expect(s.log.at(-1)?.text).toContain("Jade est chef d'équipe : il ne peut pas être contaminé.");
+    // Both the same night: not contaminated, and the kill is resisted.
     s = run([...lit, { t: "night" }, { t: "infect", player: "p10" }, { t: "victim", player: "p10" }, { t: "dawn" }]);
     expect(s.players.find((p) => p.id === "p10")).toMatchObject({ status: "alive", infected: false });
     expect(s.chiefResisted).toBe(true);
-    expect(s.log.at(-1)?.text).toContain("résiste à la double attaque de la meute (contamination et mise à mort)");
-    s = run([...lit, { t: "night" }, { t: "infect", player: "p10" }, { t: "victim", player: "p10" }, { t: "dawn" }, { t: "exile", player: null }, ...quiet("p10")]);
-    expect(s.players.find((p) => p.id === "p10")?.status).toBe("dead"); // the next night, the first attack works
+    // Patient zero can't be the chief either.
+    expect(run([{ t: "start" }, { t: "arrive" }, { t: "chief", player: "p10" }, { t: "night" }, { t: "patientZero", player: "p10" }]).patientZero).toBeNull();
+  });
+
+  it("an heir of the medal, healthy, is immune too — unless the setting says otherwise", () => {
+    const heir: Action[] = [...lit, ...quiet("p10"), { t: "exile", player: null }, ...quiet("p10"), { t: "exile", player: null }, { t: "chief", player: "p3", heir: true }, { t: "night" }, { t: "infect", player: "p3" }, { t: "victim", player: null }, { t: "dawn" }];
+    expect(run(heir).players.find((p) => p.id === "p3")?.infected).toBe(false);
+    expect(run(heir, setup({ heirImmune: false })).players.find((p) => p.id === "p3")?.infected).toBe(true);
   });
 
   it("exiled while healthy, locks every power of the village until the end of the loop; contaminated, nothing happens", () => {
@@ -508,24 +529,25 @@ describe("V1.2: the dead's moment and the events", () => {
 });
 
 describe("V1.2: the reboot", () => {
-  it("keeps what was found, resets the uses, clears the holders, and asks to confirm the chief", () => {
+  it("puts the objects back in their hiding places, resets the uses, clears the holders, and asks to confirm the chief (R-40)", () => {
     const s = run([
       ...lit,
+      { t: "gesture", key: "ordi.clavier", on: true },
       { t: "dayAction", id: "infirmerie" },
       { t: "gesture", key: "trousse.fouiller", on: true },
       { t: "dayAction", id: "infirmerie" },
       { t: "gesture", key: "armoire.fouiller", on: true },
-      { t: "giveItem", item: "seringues", player: "p4" },
+      { t: "giveItem", item: "trousse", player: "p4" },
       { t: "night" },
       { t: "victim", player: "p5" },
       { t: "useItem", item: "vie", target: "p5" },
       { t: "dawn" },
-      { t: "bloodTest", target: "p2" },
       { t: "endLoop", winner: "meute" },
       { t: "reboot" },
     ]);
-    expect(s.found).toEqual(expect.arrayContaining(["seringues", "test"]));
-    expect(s.flags.code).toBe(true);
+    expect(s).toMatchObject({ found: [], inventory: [], opened: {}, gestures: [] });
+    expect(s.flags.badge0).toBe(false); // to find again under the keyboard
+    expect(s.flags.code).toBe(true); // a code is remembered
     expect(s.items.vie).toEqual({ holder: null, used: false });
     expect(s.roomUsed).toEqual({ test: false, radio: false });
     expect(s.chiefToConfirm).toBe(true);
@@ -555,5 +577,85 @@ describe("V1.3", () => {
     const next = run([...day, { t: "exile", player: null }, ...quiet()]);
     expect(next).toMatchObject({ quarantine: [], lastTest: null, lastRadio: null });
     expect(run([...day, { t: "exile", player: null }, { t: "night" }]).quarantine).toEqual(["p4", "p5"]); // they're protected tonight
+  });
+});
+
+describe("V1.5", () => {
+  const badge: Action = { t: "gesture", key: "ordi.clavier", on: true };
+
+  it("Β opens by day only, with badge 0; the arrival counts as night until the first day", () => {
+    const arrival: Action[] = [{ t: "start" }, { t: "arrive" }, badge];
+    const s = run([...arrival, { t: "unlock", door: "beta" }]);
+    expect(s.doors.beta).toBe(false);
+    expect(s.log.at(-1)?.text).toBe("Porte Β Aile Bêta et archives : ouverture de jour uniquement.");
+    expect(run([...arrival, { t: "night" }, { t: "unlock", door: "beta" }]).doors.beta).toBe(false);
+    expect(run([...arrival, ...quiet(), { t: "unlock", door: "beta" }]).doors.beta).toBe(true);
+    expect(run([{ t: "start" }, { t: "arrive" }, ...quiet(), { t: "unlock", door: "beta" }]).log.at(-1)?.text).toContain("il manque");
+  });
+
+  it("Δ opens with a chief only, and closes its box on the screen (I1-10)", () => {
+    const arrival: Action[] = [{ t: "start" }, { t: "arrive" }, { t: "deltaBox", show: true }];
+    expect(run(arrival).deltaBox).toBe(true);
+    const refused = run([...arrival, { t: "unlock", door: "dortoir" }]);
+    expect(refused.doors.dortoir).toBe(false);
+    expect(refused.deltaBox).toBe(true);
+    const elected = run([...arrival, { t: "vote", kind: "chief", options: ["p2", "p3"] }, { t: "voteResult", choice: "p3" }, { t: "unlock", door: "dortoir" }]);
+    expect(elected).toMatchObject({ chief: "p3", chiefElected: "p3", deltaBox: false });
+    expect(elected.doors.dortoir).toBe(true);
+  });
+
+  it("the locks can be set in the preparation, interim until the narrative places the badges", () => {
+    const free = { ...setup(), locks: { beta: "free" as const, alpha: "badge2" as const } };
+    const doors = doorsOf(ANTARCTICA, free);
+    expect(lockOf(doors.find((d) => d.id === "beta")!)).toBe("free");
+    expect(lockOf(doors.find((d) => d.id === "alpha")!)).toBe("badge2");
+    expect(lockOf(doorsOf(ANTARCTICA, setup()).find((d) => d.id === "beta")!)).toBe("badge0day");
+    expect(run([{ t: "start" }, { t: "arrive" }, { t: "unlock", door: "beta" }], free).doors.beta).toBe(true);
+  });
+
+  it("the security room's password raises badge 0 to level 1, at once or as soon as the badge is found", () => {
+    expect(run([badge, { t: "password", prop: "securite", text: "LYSSA" }]).flags.badge1).toBe(true);
+    expect(run([{ t: "password", prop: "securite", text: "lyssa alpha" }]).flags.badge1).toBe(false);
+    expect(run([{ t: "password", prop: "securite", text: "lyssa alpha" }, badge]).flags.badge1).toBe(true);
+  });
+
+  it("one thing per player: the medal, the pistol, the key, the kit", () => {
+    let s = run([...lit, { t: "giveItem", item: "pistolet", player: "p3" }, { t: "giveItem", item: "cle", player: "p3" }]);
+    expect(s.items.pistolet?.holder).toBe("p3");
+    expect(s.items.cle?.holder).toBeNull();
+    expect(s.log.at(-1)?.text).toContain("un seul objet par joueur");
+    s = run([...lit, { t: "giveItem", item: "trousse", player: "p10" }]); // p10 wears the medal
+    expect(s.items.vie?.holder).toBeNull();
+    // Badges don't count: the group's, not a player's.
+    s = run([...lit, badge, { t: "giveItem", item: "cle", player: "p4" }]);
+    expect(s.items.cle?.holder).toBe("p4");
+  });
+
+  it("the wind follows the airlock: outside at max, the airlock half, the hall silent", () => {
+    expect(windFor({ at: "dehors", doors: {} })).toBe(1);
+    expect(windFor({ at: "sas", doors: {} })).toBe(0.5);
+    expect(windFor({ at: "sas", doors: { sas_ext: true } })).toBe(1);
+    expect(windFor({ at: "hall", doors: {} })).toBe(0);
+    expect(windFor({ at: "hall", doors: { sas: true } })).toBe(0.5);
+    expect(windFor({ at: "hall", doors: { sas: true, sas_ext: true } })).toBe(1);
+    expect(run([{ t: "start" }, { t: "go", space: "sas" }]).wind).toBe(0.5);
+    expect(run([{ t: "start" }, { t: "go", space: "sas" }, { t: "door", door: "sas_ext", open: true }]).wind).toBe(1);
+    // By hand, the meneur has the last word until the group moves.
+    expect(run([{ t: "start" }, { t: "go", space: "sas" }, { t: "wind", level: 0 }]).wind).toBe(0);
+  });
+
+  it("the base's message stays on screen until taken away, or Stop", () => {
+    const shown = run([{ t: "message", text: "SUJET 4. RESTEZ DANS VOTRE CHAMBRE." }]);
+    expect(shown.message).toBe("SUJET 4. RESTEZ DANS VOTRE CHAMBRE.");
+    expect(run([{ t: "message", text: "X" }, { t: "message", text: null }]).message).toBeNull();
+    expect(run([{ t: "message", text: "X" }, { t: "deltaBox", show: true }, { t: "stop" }])).toMatchObject({ message: null, deltaBox: false });
+  });
+});
+
+describe("V1.5: one gesture for the night (Arthur, 28/11)", () => {
+  it("the night puts the base in the dark, the day lights it again; the load shedding keeps only the lamp", () => {
+    const lit: Action[] = [{ t: "start" }, { t: "arrive" }, { t: "light", on: true }];
+    expect(run([...lit, { t: "night" }]).light).toBe(false);
+    expect(run([...lit, { t: "night" }, { t: "victim", player: null }, { t: "dawn" }]).light).toBe(true);
   });
 });

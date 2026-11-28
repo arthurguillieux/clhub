@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ANTARCTICA } from "./antarctica";
 import { alive, apply, doorProposals, initialState, nightSteps, proposals, registry, replay, suggestedWinner, timeLeft, type Action, type Phase, type Setup, type State } from "./engine";
 import { NIGHT_SECRETS, publicRecent, publicState } from "./public";
-import { DEFAULT_TEXTS, suggestTexts, textVars } from "./texts";
+import { DEFAULT_TEXTS, textVars } from "./texts";
+import { SPACES } from "./station";
 
 /**
  * Hundreds of evenings played at random, every gesture of the console in any order (as a tired meneur
@@ -14,7 +15,9 @@ const PLAYERS = Array.from({ length: 12 }, (_, i) => ({ id: `p${i + 1}`, name: `
 const setup: Setup = { players: PLAYERS, params: ANTARCTICA.defaults, events: ANTARCTICA.events, extraFaults: [] };
 const IDS = new Set(DEFAULT_TEXTS.textes.map((t) => t.id));
 const ACTIONS = new Set([...ANTARCTICA.dayActions.map((a) => a.id), "fouiller"]);
-const SECRET_ITEMS = ["bandes", "vie", "mort", "seringues"];
+// V1.5: every object is public now (R-19: the room sees who carries what); only the old alias stays hidden.
+const SECRET_ITEMS = ["seringues"];
+const READ_IDS = ["N-04", "N-08", "J-08", "J-14", "J-11", "I2-04"];
 
 function randomAction(s: State, r: () => number): Action {
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
@@ -49,11 +52,18 @@ function randomAction(s: State, r: () => number): Action {
     { t: "sound", slot: pick(ANTARCTICA.media).id },
     { t: "stopSound", slot: r() < 0.5 ? null : pick(ANTARCTICA.media).id },
     { t: "panic", player: maybe() },
-    { t: "tapes", target: maybe() },
+    { t: "seerRoom", room: r() < 0.3 ? null : 1 + Math.floor(r() * PLAYERS.length) },
+    { t: "message", text: r() < 0.5 ? "SUJET 4. RESTEZ DANS VOTRE CHAMBRE." : null },
+    { t: "wind", level: pick([0, 0.5, 1]) },
+    { t: "deltaBox", show: r() < 0.5 },
+    { t: "unlock", door: pick(ANTARCTICA.doors).id },
+    { t: "go", space: pick(SPACES).id },
+    { t: "password", prop: pick(["securite", "beta"]), text: pick(["LYSSA", "lyssa-alpha", "hiver"]) },
+    { t: "gesture", key: pick(Object.keys(ANTARCTICA.sandbox!.cachettes)), on: r() < 0.8 },
     { t: "infect", player: maybe() },
     { t: "victim", player: maybe() },
     { t: "useItem", item: pick(ANTARCTICA.items).id, target: maybe() },
-    { t: "giveItem", item: pick([...ANTARCTICA.items.map((i) => i.id), "seringues"]), player: maybe() },
+    { t: "giveItem", item: pick([...ANTARCTICA.items.map((i) => i.id), "seringues", "trousse"]), player: maybe() },
     { t: "skip", step: pick(nightSteps(s, setup.params, ANTARCTICA).concat("dead")) },
     { t: "exile", player: maybe() },
     { t: "kill", player: player() },
@@ -67,14 +77,14 @@ function randomAction(s: State, r: () => number): Action {
     { t: "voteResult", choice: s.vote ? pick(s.vote.options) : r() < 0.5 ? null : pick([...ACTIONS]) },
     { t: "dayAction", id: pick([...ACTIONS]) },
     { t: "labForce" },
-    { t: "chief", player: maybe() },
+    { t: "chief", player: maybe(), heir: r() < 0.3 },
     { t: "chiefConfirm" },
     { t: "shoot", target: player() },
     { t: "bloodTest", target: player() },
     { t: "radio" },
     { t: "quarantine", players: [player(), player()] },
     { t: "confinement", on: r() < 0.5 },
-    { t: "flag", flag: pick(["key", "badge2", "badge3", "code", "power"] as const), on: r() < 0.7 },
+    { t: "flag", flag: pick(["badge0", "badge1", "badge2", "code", "power"] as const), on: r() < 0.7 },
   ];
   return pick(all);
 }
@@ -103,12 +113,18 @@ function check(s: State, journal: Action[]) {
   expect(registry(s).join("\n")).not.toMatch(/CONTAMIN|SAIN\b/);
   const recent = publicRecent(journal.map((action, seq) => ({ seq, action })));
   expect(recent.some((r) => NIGHT_SECRETS.has(r.action.t))).toBe(false);
-  // The texts always open something that exists, and never break on a variable.
-  const { ids, at } = suggestTexts(ANTARCTICA, setup, s);
-  for (const id of ids) expect(IDS.has(id)).toBe(true);
-  expect(at).toBeGreaterThanOrEqual(0);
-  if (ids.length) expect(at).toBeLessThan(ids.length);
-  for (const id of ids) textVars(s, id);
+  // One thing per player (R-20): the kit counts once, the medal too.
+  const held = Object.entries(s.items).filter(([id, i]) => i.holder && id !== "mort" && !(id === "pistolet" && i.used));
+  const byPlayer = new Map<string, number>();
+  for (const [, i] of held) byPlayer.set(i.holder!, (byPlayer.get(i.holder!) ?? 0) + 1);
+  for (const n of byPlayer.values()) expect(n).toBeLessThanOrEqual(1);
+  expect(s.wind).toBeGreaterThanOrEqual(0);
+  expect(s.wind).toBeLessThanOrEqual(1);
+  // The texts never break on a variable.
+  for (const id of READ_IDS) {
+    expect(IDS.has(id)).toBe(true);
+    textVars(s, id);
+  }
 }
 
 describe("Antarctica, played at random", () => {

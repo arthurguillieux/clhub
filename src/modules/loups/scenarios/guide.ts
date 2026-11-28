@@ -11,6 +11,8 @@ const norm = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 /** The console's action for a gesture written in a text, or null when it's for the meneur to do by hand. */
 export function gestureAction(def: Pick<ScenarioDef, "media" | "doors" | "terminals">, params: Pick<ScenarioParams, "gaugeSeconds">, gesture: string): Action | null {
+  // V1.5: a gesture written in the text, « ⟦🔊 Porte extérieure : fermer⟧ » — its emoji off.
+  gesture = gesture.replace(/^[^\p{L}{]+/u, "").trim();
   const g = norm(gesture);
   const [head, ...rest] = gesture.split(":");
   const what = norm(rest.join(":"));
@@ -26,10 +28,21 @@ export function gestureAction(def: Pick<ScenarioDef, "media" | "doors" | "termin
     const slot = def.media.find((m) => norm(m.label) === "alarme");
     return slot ? { t: "sound", slot: slot.id } : null;
   }
-  if (h === "lumiere") return what.startsWith("allumer") ? { t: "light", on: true } : what.startsWith("eteindre") || what.startsWith("couper") ? { t: "light", on: false } : null;
+  if (h === "lumiere") return what.startsWith("allumer") || what.startsWith("remonter") ? { t: "light", on: true } : what.startsWith("eteindre") || what.startsWith("couper") || what.startsWith("noir") ? { t: "light", on: false } : null;
+  // The airlock's two doors (R-33): they set the wind as they open and shut.
+  if (h === "porte exterieure" || h === "porte interieure") {
+    const door = h === "porte exterieure" ? "sas_ext" : "sas";
+    return what.startsWith("ouvrir") ? { t: "door", door, open: true } : what.startsWith("fermer") ? { t: "door", door, open: false } : null;
+  }
+  if (g.startsWith("passer en mode nuit") || g.startsWith("passer la base en mode nuit")) return { t: "night" };
+  if (g.startsWith("passer en mode jour") || g.startsWith("passer la base en mode jour")) return { t: "dawn" };
+  if (h.startsWith("boitier de la porte") || h.startsWith("boitier de δ") || h.startsWith("boitier de d")) return what.startsWith("afficher") ? { t: "deltaBox", show: true } : null;
+  if (h === "message a l'ecran" && what && !what.includes("{")) return { t: "message", text: rest.join(":").replace(/\(.*\)\s*$/, "").trim() };
   if (h.startsWith("porte")) {
     const letter = (head ?? "").replace(/^Porte\s*/i, "").trim();
-    const door = h === "porte du sas" ? def.doors.find((d) => d.id === "sas") : def.doors.find((d) => d.letter === letter);
+    // The exile (J-11): « Porte du sas : ouvrir » is the outer door, the wind at its strongest (Arthur, 28/11).
+    if (h === "porte du sas") return what.startsWith("fermer") ? { t: "door", door: "sas_ext", open: false } : { t: "door", door: "sas_ext", open: true };
+    const door = def.doors.find((d) => d.letter === letter);
     if (!door) return null;
     if (door.id === "beta" && letter === "Κ") return null; // the archives open with the wing
     return { t: "unlock", door: door.id };
@@ -53,5 +66,10 @@ export function gestureAction(def: Pick<ScenarioDef, "media" | "doors" | "termin
   }
   if (h.startsWith("enregistrer la salle")) return { t: "record" };
   if ((h.startsWith("palier") || h.startsWith("intrusion")) && quoted) return { t: "intrusion", text: quoted };
+  // A sound named alone (« ⟦🔊 Grognement⟧ »).
+  if (!rest.length) {
+    const slot = def.media.find((m) => m.kind === "audio" && norm(m.label) === g);
+    if (slot) return { t: "sound", slot: slot.id };
+  }
   return null;
 }

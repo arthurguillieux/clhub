@@ -66,7 +66,16 @@ export function ObjectIcon({ id, className = "" }: { id: string; className?: str
       </svg>
     );
   }
-  if (id === "seringues") {
+  if (id === "medaille") {
+    return (
+      <svg viewBox="0 0 40 40" className="h-full w-full" aria-hidden>
+        <path d="M14 4h12l-4 12h-4z" fill="#3a6378" />
+        <circle cx="20" cy="25" r="10" fill="#ffd76b" stroke="#a8822a" strokeWidth="2" />
+        <path d="M20 19l2 4 4 .6-3 2.8.8 4.2-3.8-2-3.8 2 .8-4.2-3-2.8 4-.6z" fill="#a8822a" />
+      </svg>
+    );
+  }
+  if (id === "seringues" || id === "trousse") {
     return (
       <svg viewBox="0 0 64 40" aria-hidden className={className}>
         <path d="M8 32l6-6M14 26l24-24M38 2l6 6M44 8L20 32l-6-6" {...stroke} />

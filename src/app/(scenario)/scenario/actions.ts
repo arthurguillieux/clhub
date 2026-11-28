@@ -107,7 +107,9 @@ const setupSchema = z.object({
     voteDeadSeconds: z.number().int().min(10).max(600).optional(),
     voteChiefSeconds: z.number().int().min(10).max(900).optional(),
     confinementSeconds: z.number().int().min(30).max(1800).optional(),
+    heirImmune: z.boolean().optional(),
   }),
+  locks: z.record(id, z.enum(["free", "never", "chief", "badge0", "badge0day", "badge1", "badge2", "code", "power"])).optional(),
   events: z.array(eventSchema).max(20),
   extraFaults: z.array(faultSchema).max(20),
   files: z
@@ -122,7 +124,22 @@ const setupSchema = z.object({
       imported: z
         .object({
           version: z.string().max(40).optional(),
-          textes: z.array(z.object({ id, partie: z.string().max(80), titre: z.string().max(200), quand: z.string().max(2000), texte: z.string().max(20000) })).max(400),
+          textes: z
+            .array(
+              z.object({
+                id,
+                partie: z.string().max(120),
+                titre: z.string().max(200),
+                quand: z.string().max(2000),
+                texte: z.string().max(20000),
+                gestes: z.array(z.string().max(300)).max(40).optional(),
+                questions: z.array(z.string().max(300)).max(20).optional(),
+                carrefour: z.array(z.object({ choix: z.string().max(200), vers: z.string().max(40) })).max(12).optional(),
+                ensuite: z.string().max(200).nullable().optional(),
+                statut: z.string().max(40).optional(),
+              }),
+            )
+            .max(400),
         })
         .optional(),
       edited: z.record(id, z.string().max(20000)).optional(),
@@ -186,7 +203,7 @@ const actionSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("giveItem"), item: id, player: player.nullable() }),
   z.object({ t: z.literal("propose"), events: z.array(id).max(5) }),
   z.object({ t: z.literal("deadChoose"), event: id.nullable() }),
-  z.object({ t: z.literal("skip"), step: z.enum(["pz", "handover", "panic", "tapes", "infect", "victim", "items", "dead"]) }),
+  z.object({ t: z.literal("skip"), step: z.enum(["pz", "handover", "panic", "tapes", "seer", "infect", "victim", "items", "dead"]) }),
   z.object({ t: z.literal("dawn") }),
   z.object({ t: z.literal("reveal") }),
   z.object({ t: z.literal("exile"), player: player.nullable() }),
@@ -201,14 +218,18 @@ const actionSchema = z.discriminatedUnion("t", [
   z.object({ t: z.literal("voteResult"), choice: id.nullable() }),
   z.object({ t: z.literal("dayAction"), id }),
   z.object({ t: z.literal("labForce") }),
-  z.object({ t: z.literal("chief"), player: player.nullable() }),
+  z.object({ t: z.literal("chief"), player: player.nullable(), heir: z.boolean().optional() }),
   z.object({ t: z.literal("chiefConfirm") }),
   z.object({ t: z.literal("shoot"), target: player }),
   z.object({ t: z.literal("bloodTest"), target: player }),
   z.object({ t: z.literal("radio") }),
   z.object({ t: z.literal("quarantine"), players: z.array(player).max(2) }),
   z.object({ t: z.literal("confinement"), on: z.boolean() }),
-  z.object({ t: z.literal("flag"), flag: z.enum(["key", "badge2", "badge3", "code", "power"]), on: z.boolean() }),
+  z.object({ t: z.literal("flag"), flag: z.enum(["badge0", "badge1", "badge2", "code", "power"]), on: z.boolean() }),
+  z.object({ t: z.literal("message"), text: z.string().trim().max(600).nullable() }),
+  z.object({ t: z.literal("seerRoom"), room: z.number().int().min(1).max(60).nullable() }),
+  z.object({ t: z.literal("wind"), level: z.number().min(0).max(1) }),
+  z.object({ t: z.literal("deltaBox"), show: z.boolean() }),
 ]);
 
 const consoleSchema = z.discriminatedUnion("type", [

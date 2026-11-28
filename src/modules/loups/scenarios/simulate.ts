@@ -3,7 +3,7 @@
  * the engine like a real evening (no shortcut: the console can undo it action by action).
  */
 import { SPOTS_TO_SEARCH } from "./station";
-import { alive, apply, doorProposals, initialState, nightSteps, pack, proposals, type Action, type Setup, type State } from "./engine";
+import { alive, apply, carried, doorProposals, initialState, nightSteps, pack, proposals, type Action, type Setup, type State } from "./engine";
 import type { ScenarioDef } from "./types";
 
 export const START_POINTS = [
@@ -55,7 +55,8 @@ export function simulatedJournal(def: ScenarioDef, setup: Setup, start: StartPoi
     if (s.phase === "welcome") go({ t: "start" });
     go({ t: "arrive" });
     if (!s.light) go({ t: "light", on: true });
-    if (!s.doors.dortoir) go({ t: "door", door: "dortoir", open: true });
+    // V1.5: Δ's box asks for a chief (R-26), then the name typed opens it.
+    if (!s.doors.dortoir) go({ t: "deltaBox", show: true });
     if (s.chiefToConfirm) go({ t: "chiefConfirm" });
     else {
       // Four volunteers, the vote by moving, the elected one.
@@ -63,24 +64,29 @@ export function simulatedJournal(def: ScenarioDef, setup: Setup, start: StartPoi
       go({ t: "vote", kind: "chief", options: volunteers });
       go({ t: "voteResult", choice: pick(volunteers, random)! });
     }
-    // Loop 2: what was found is handed out again.
-    for (const item of handOut()) go({ t: "giveItem", item, player: pick(healthy(), random)!.id });
-    go({ t: "patientZero", player: pick(healthy(), random)!.id });
+    if (!s.doors.dortoir) go({ t: "unlock", door: "dortoir" });
   };
+  /** The objects found today, each to a volunteer who carries nothing yet (R-19, R-20). */
   const handOut = () => {
     const out: string[] = [];
-    if (s.found.includes("pistolet") && !s.items.pistolet?.holder) out.push("pistolet");
-    if (s.found.includes("bandes") && !s.items.bandes?.holder) out.push("bandes");
-    if (s.found.includes("seringues") && !s.items.vie?.holder) out.push("seringues");
+    if (s.foundToday.includes("pistolet") && !s.items.pistolet?.holder) out.push("pistolet");
+    if (s.foundToday.includes("cle") && !s.items.cle?.holder) out.push("cle");
+    if (s.foundToday.includes("trousse") && !s.items.vie?.holder) out.push("trousse");
     return out;
   };
+  const freeOne = () => pick(healthy().filter((p) => carried(def, s, p.id).length === 0), random);
   const night = () => {
     go({ t: "night" });
     for (const step of nightSteps(s, setup.params, def)) {
-      if (step === "tapes") go({ t: "tapes", target: pick(alive(s), random)!.id });
+      // Night 1: the patient zero, never the chief (N-02).
+      if (step === "pz") go({ t: "patientZero", player: pick(healthy(), random)!.id });
+      if (step === "seer") {
+        go({ t: "seerRoom", room: pick(alive(s), random)!.room });
+        go({ t: "seerRoom", room: null });
+      }
       if (step === "infect") go({ t: "infect", player: pick(healthy(), random)!.id });
       if (step === "victim") go({ t: "victim", player: pick(healthy(), random)!.id });
-      if (step === "pz" || step === "handover" || step === "panic" || step === "items") go({ t: "skip", step });
+      if (step === "panic" || step === "items") go({ t: "skip", step });
       if (step === "dead") {
         const proposed = proposals(s, setup);
         if (proposed.length) {
@@ -102,7 +108,10 @@ export function simulatedJournal(def: ScenarioDef, setup: Setup, start: StartPoi
       const best = spots.find((x) => def.sandbox?.objets[def.sandbox.cachettes[x.key]!.objet!]?.items?.length) ?? spots[0];
       if (best) go({ t: "gesture", key: best.key, on: true });
     }
-    for (const item of handOut()) go({ t: "giveItem", item, player: pick(healthy(), random)!.id });
+    for (const item of handOut()) {
+      const to = freeOne();
+      if (to) go({ t: "giveItem", item, player: to.id });
+    }
     if (exile) go({ t: "exile", player: pick(healthy(), random)?.id ?? null });
   };
   // Three nights; the village exiles someone healthy each day, so neither side wins before day 3.

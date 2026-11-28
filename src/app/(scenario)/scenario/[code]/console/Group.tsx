@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { hasRequirement } from "@/modules/loups/scenarios/engine";
 import type { ConsoleView } from "@/modules/loups/scenarios/data";
 import { PROPS, SPACES, doorsFrom, otherSide, propsIn, type SpaceId, type StationDoor } from "@/modules/loups/scenarios/station";
 import type { PublicScenario } from "@/modules/loups/scenarios/types";
@@ -77,7 +78,7 @@ function DoorRow({ d, from, def, view, busy, act, open, onToggle }: Props & { d:
   if (!door) return null;
   const dest = otherSide(d, from);
   const isOpen = !!s.doors[door.id];
-  const has = !door.requires || !!s.flags[door.requires];
+  const has = hasRequirement(s, door.requires);
   const thing = door.requires ? (Object.values(def.sandbox?.objets ?? {}).find((x) => x.flag === door.requires)?.name ?? door.hint) : null;
   const [cls, tag] = isOpen
     ? ["text-[var(--scn-ice)] border-[var(--scn-ice)]", "ouverte"]

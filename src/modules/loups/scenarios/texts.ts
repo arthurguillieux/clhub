@@ -3,21 +3,37 @@
  * comes with the scenario, replaced by an imported one, retouched by hand. Pure: parsing, the
  * variables from the journal, the variants that apply, the import summary.
  */
-import { doorProposals, momentOf, nightSteps, type NightStepId, type Setup, type State } from "./engine";
+import { momentOf, type State } from "./engine";
 import defaults from "./textes_antarctica.json";
-import type { ScenarioDef } from "./types";
 
 export interface ReadText {
   id: string;
+  /** Where it belongs (« 3. La nuit… »): V0.4's `section`, V0.3's `partie`. */
   partie: string;
   titre: string;
   quand: string;
   texte: string;
-  /** V0.3: what the meneur does in the base at that moment (« Écran : plan, hall dans le noir »), in order. */
+  /** What the meneur does in the base at that moment (« Écran : plan, hall dans le noir »), in order. */
   gestes?: string[];
-  /** V0.3: what the meneur asks the room (« Que faites-vous ? »). */
+  /** What the meneur asks the room (« Que faites-vous ? »). */
   questions?: string[];
+  /** V0.4: the room's choices, and the text each one opens (« Essayer la porte Β » → I1-07). */
+  carrefour?: { choix: string; vers: string }[];
+  /** V0.4: what comes next (« I1-04 (retour au carrefour) », « N-02 la nuit 1, sinon N-03 »). */
+  ensuite?: string | null;
+  /** V0.4: « nouveau », « repris », or « à reprendre » (written before the 28/11 rules). */
+  statut?: string;
 }
+
+/** The narrative menu (V0.4, R-04): texts read in order, the parts' days (a night then a day), the endings. */
+export type MenuEntry = {
+  titre: string;
+  textes?: string[];
+  journees?: { nuit: string[]; jour: string[] };
+  journees_au_depart?: number;
+  ajouter_une_journee?: boolean;
+  choix?: { titre: string; texte: string }[];
+};
 
 export interface TextFile {
   scenario?: string;
@@ -25,15 +41,48 @@ export interface TextFile {
   date?: string;
   conventions?: unknown;
   textes: ReadText[];
-  /** V0.3: what the scenario puts in the station (hiding places, passwords, the inventory rule). */
+  menu?: MenuEntry[];
+  /** Texts out of the thread, at hand at any moment (places, searches, password, Marga, faults). */
+  bibliotheque?: Record<string, string[]>;
+  /** What the scenario puts in the station (hiding places, objects, roles, passwords, the inventory rule). */
   station?: {
     cachettes?: { piece: string; geste: string; contenu: string; objet: string | null; texte: string }[];
-    mots_de_passe?: { terminal: string; mot_de_passe: string; indice?: string; aides?: string[]; boucle_2?: string; textes?: string[] }[];
+    mots_de_passe?: { terminal: string; mot_de_passe: string; accepter_aussi?: string[]; indice?: string; aides?: string[]; partie_2?: string; textes?: string[] }[];
     inventaire?: string;
   };
 }
 
-export const DEFAULT_TEXTS: TextFile = defaults as TextFile;
+/** A text as read from a file, V0.3 or V0.4. */
+function normalize(t: Record<string, unknown>): ReadText {
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
+  const carrefour = Array.isArray(t.carrefour)
+    ? (t.carrefour as Record<string, unknown>[]).filter((c) => typeof c?.choix === "string" && typeof c?.vers === "string").map((c) => ({ choix: c.choix as string, vers: c.vers as string }))
+    : undefined;
+  return {
+    id: String(t.id).trim(),
+    partie: String(t.section ?? t.partie ?? ""),
+    titre: String(t.titre ?? ""),
+    quand: String(t.quand ?? ""),
+    texte: String(t.texte ?? ""),
+    gestes: list(t.gestes),
+    questions: list(t.questions),
+    carrefour: carrefour?.length ? carrefour : undefined,
+    ensuite: typeof t.ensuite === "string" ? t.ensuite : null,
+    statut: typeof t.statut === "string" ? t.statut : undefined,
+  };
+}
+
+const raw = defaults as unknown as Record<string, unknown>;
+export const DEFAULT_TEXTS: TextFile = {
+  scenario: raw.scenario as string | undefined,
+  version: raw.version as string | undefined,
+  date: raw.date as string | undefined,
+  conventions: raw.conventions,
+  textes: (raw.textes as Record<string, unknown>[]).map(normalize),
+  menu: raw.menu as MenuEntry[] | undefined,
+  bibliotheque: raw.bibliotheque as Record<string, string[]> | undefined,
+  station: raw.station as TextFile["station"],
+};
 
 /** The file in force: the imported one (or the scenario's), with the hand edits on top. */
 export function resolveTexts(imported: TextFile | undefined, edited: Record<string, string> | undefined): ReadText[] {
@@ -65,12 +114,14 @@ export function parseTextFile(raw: string): { ok: true; file: TextFile } | { ok:
   const clean: ReadText[] = [];
   for (const t of textes as Record<string, unknown>[]) {
     if (typeof t?.id !== "string" || typeof t.texte !== "string") return { ok: false, error: "Un texte n'a pas d'« id » ou de « texte »." };
-    const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : undefined);
-    clean.push({ id: t.id.trim(), partie: String(t.partie ?? ""), titre: String(t.titre ?? ""), quand: String(t.quand ?? ""), texte: t.texte, gestes: list(t.gestes), questions: list(t.questions) });
+    clean.push(normalize(t));
   }
   if (new Set(clean.map((t) => t.id)).size !== clean.length) return { ok: false, error: "Deux textes ont le même identifiant." };
   const d = data as Record<string, unknown>;
-  return { ok: true, file: { scenario: d.scenario as string | undefined, version: d.version as string | undefined, date: d.date as string | undefined, conventions: d.conventions, textes: clean, station: d.station as TextFile["station"] } };
+  return {
+    ok: true,
+    file: { scenario: d.scenario as string | undefined, version: d.version as string | undefined, date: d.date as string | undefined, conventions: d.conventions, textes: clean, menu: d.menu as MenuEntry[] | undefined, bibliotheque: d.bibliotheque as Record<string, string[]> | undefined, station: d.station as TextFile["station"] },
+  };
 }
 
 // ───────── Reading ─────────
@@ -94,16 +145,12 @@ export function blocks(texte: string): Block[] {
 }
 
 /** Which variant applies; null when the console can't tell (they're all shown). */
-export function pickVariant(id: string, labels: string[], ctx: { night: number; targetInfected?: boolean | null; volunteers?: boolean | null }): string | null {
-  if (id === "NUIT-02" || id === "NUIT-03") {
-    // Night 2 → a, 3 → b, 4 → c…: never the same twice in a loop.
-    const variants = labels.filter((l) => l.startsWith("Variante"));
-    if (variants.length && ctx.night >= 2) return variants[(ctx.night - 2) % variants.length] ?? null;
-  }
-  if (id === "JOUR-15" && ctx.targetInfected !== null && ctx.targetInfected !== undefined) {
+export function pickVariant(id: string, labels: string[], ctx: { night: number; targetInfected?: boolean | null; volunteers?: boolean | null; badge?: boolean | null }): string | null {
+  if (id === "J-14" && ctx.targetInfected !== null && ctx.targetInfected !== undefined) {
     return labels.find((l) => (ctx.targetInfected ? /contamin/i.test(l) : /saine/i.test(l))) ?? null;
   }
-  if (id === "ARR-06" && ctx.volunteers === false) return labels.find((l) => /personne/i.test(l)) ?? null;
+  if (id === "I1-07" && ctx.badge !== null && ctx.badge !== undefined) return labels.find((l) => (ctx.badge ? /a le badge/i.test(l) : /pas de badge/i.test(l))) ?? null;
+  if (id === "I1-09" && ctx.volunteers === false) return labels.find((l) => /personne/i.test(l)) ?? null;
   return null;
 }
 
@@ -132,17 +179,19 @@ export function textVars(s: State, id?: string): Record<string, string | null> {
   const name = (pid: string | null | undefined) => (pid ? (s.players.find((p) => p.id === pid)?.name ?? null) : null);
   const night = s.phase === "night";
   const holderOf = (item: string) => name(s.items[item]?.holder);
-  // A holder who died at this moment: OBJ-03 calls them {victime}.
+  // A holder who died at this moment: J-08 calls them {victime}, and what they carried {objet}.
   const deadHolder = deadHolders(s)[0];
-  const porteur = id === "NUIT-12" ? holderOf("bandes") : id === "NUIT-16" ? holderOf("vie") : id === "OBJ-02" ? holderOf("pistolet") : (holderOf("bandes") ?? holderOf("vie") ?? holderOf("pistolet"));
+  const objectName = (item: string | undefined) => (item === "vie" || item === "mort" ? "la trousse de secours" : item === "pistolet" ? "le pistolet de détresse" : item === "cle" ? "la clé du PC sécurité" : null);
+  const porteur = id === "N-04" ? holderOf("cle") : id === "N-08" ? holderOf("vie") : id === "J-14" ? holderOf("pistolet") : (holderOf("cle") ?? holderOf("vie") ?? holderOf("pistolet"));
   const past = s.past[0];
   return {
-    victime: id === "OBJ-03" && deadHolder ? name(deadHolder.holder) : night ? name(s.tonight.victim) : name(s.announced[0]),
+    victime: id === "J-08" && deadHolder ? name(deadHolder.holder) : night ? name(s.tonight.victim) : name(s.announced[0]),
     victime2: night ? name(s.tonight.death) : name(s.announced[1]),
     exilé: name(s.lastExile?.player),
     chef: name(s.chief ?? (s.chiefToConfirm ? s.chiefB1 : s.formerChief)),
     chef_b1: name(s.chiefB1),
     porteur,
+    objet: id === "J-08" && deadHolder ? objectName(deadHolder.id) : objectName(s.foundToday.find((x) => ["pistolet", "trousse", "cle"].includes(x)) === "trousse" ? "vie" : s.foundToday.find((x) => ["pistolet", "cle"].includes(x))),
     tireur: name(s.lastShot?.shooter),
     cible: name(s.lastShot?.target),
     enfermé: name(night ? s.tonight.panic : s.panicNext),
@@ -155,111 +204,11 @@ export function textVars(s: State, id?: string): Record<string, string | null> {
 /** Who died just now: at this moment, or last night when it's the morning after. */
 const diedNow = (s: State, at: string | null) => !!at && (at === momentOf(s) || (s.phase === "day" && at === `Boucle ${s.loop} · Nuit ${s.round}`));
 
-/** Items still in use whose holder just died: they hand them over, in front of everyone (OBJ-03). */
-function deadHolders(s: State) {
-  return Object.values(s.items).filter((i) => !i.used && i.holder && s.players.some((p) => p.id === i.holder && p.status !== "alive" && diedNow(s, p.diedAt)));
-}
-
-/** Whether something was written in the journal at this very moment (« Boucle 1 · Jour 2 »). */
-const happened = (s: State, start: string) => s.log.some((l) => l.at === momentOf(s) && l.text.startsWith(start));
-
-/**
- * The texts of this moment, in reading order, and the one to open first. An empty list means the
- * console can't tell: it opens the list of all the texts rather than a wrong one.
- */
-export function suggestTexts(def: Pick<ScenarioDef, "items" | "dayActions" | "dayPlan">, setup: Pick<Setup, "params" | "events">, s: State): { ids: string[]; at: number } {
-  const only = (ids: (string | false | null | undefined)[], at = 0) => {
-    const list = ids.filter((x): x is string => !!x);
-    return { ids: list, at: Math.min(at, Math.max(0, list.length - 1)) };
-  };
-  if (s.phase === "welcome") return only(["OUV-01"]);
-  if (s.phase === "bus") return s.loop === 1 ? only(["PRO-01", "PRO-02", "PRO-03", "PRO-04"]) : only(["PRO-05"]);
-  if (s.phase === "arrival") {
-    if (s.loop >= 2) return only(["ARR-10", "ARR-11", "ARR-12", "MARGA-02"]);
-    const ids = ["ARR-01", "ARR-02", "ARR-03", "ARR-04", "ARR-05", "ARR-06", "ARR-07"];
-    return only(ids, s.chief ? 5 : s.vote?.kind === "chief" ? 4 : 0);
-  }
-  if (s.phase === "night") {
-    const steps = nightSteps(s, setup.params, def);
-    const holder = (item: string) => {
-      const h = s.items[item];
-      return !!h?.holder && !h.used && s.players.find((p) => p.id === h.holder)?.status === "alive";
-    };
-    const first = s.round === 1;
-    const byStep: Record<NightStepId, string> = {
-      pz: "NUIT-13",
-      handover: "NUIT-10",
-      panic: "NUIT-11",
-      tapes: "NUIT-12",
-      infect: s.round >= 4 ? "NUIT-14" : "NUIT-13",
-      victim: "NUIT-15",
-      items: "NUIT-16",
-      dead: "NUIT-17",
-    };
-    const ids = first
-      ? ["NUIT-01", "NUIT-13", "NUIT-15", holder("vie") || holder("mort") ? "NUIT-16" : null, "NUIT-18"]
-      : [
-          s.loop === 1 ? "NUIT-02" : "NUIT-03",
-          steps.includes("handover") && "NUIT-10",
-          steps.includes("panic") && "NUIT-11",
-          steps.includes("tapes") && "NUIT-12",
-          s.round >= 4 ? "NUIT-14" : "NUIT-13",
-          "NUIT-15",
-          steps.includes("items") && "NUIT-16",
-          steps.includes("dead") && "NUIT-17",
-          "NUIT-18",
-        ];
-    const list = ids.filter((x): x is string => !!x);
-    const current = steps.find((x) => !s.tonight.done.includes(x));
-    const at = s.tonight.done.length === 0 ? 0 : current ? list.indexOf(byStep[current]) : list.indexOf("NUIT-18");
-    return only(list, Math.max(0, at));
-  }
-  if (s.phase === "day") {
-    const event = setup.events.find((e) => e.id === s.event);
-    const last = def.dayActions.find((a) => a.id === s.lastAction);
-    const firstArchives = last?.zone === "beta" && s.actionsDone.filter((id) => def.dayActions.find((a) => a.id === id)?.zone === "beta").length === 1;
-    const secret = new Set(def.items.filter((i) => i.family === "secret").map((i) => i.id).concat("seringues"));
-    const exiled = happened(s, "Exil :");
-    const chiefDied = happened(s, "Le chef est mort") || (exiled && !!s.lastExile?.chief);
-    const holderDied = deadHolders(s).length > 0;
-    const final = s.loop >= 2 && s.round >= 4;
-    // The doors as they were offered this morning, before today's choice opened anything.
-    const beforeDoor = last ? { ...s, actionsDone: s.actionsDone.filter((x) => x !== last.id), flags: { ...s.flags, ...Object.fromEntries((last.gives ?? []).map((f) => [f, false])) } } : s;
-    const ids = [
-      s.announced.length === 0 ? "JOUR-03" : s.announced.length === 1 ? "JOUR-01" : "JOUR-02",
-      event && "JOUR-04",
-      event?.text,
-      final ? "B2-J4" : doorProposals(def, beforeDoor).includes("fouiller") ? "JOUR-06" : "JOUR-05",
-      firstArchives && "SALLE-03",
-      last?.text,
-      happened(s, "Porte Α") && "SALLE-10",
-      s.foundToday.some((x) => secret.has(x)) && "OBJ-01",
-      s.foundToday.includes("pistolet") && "OBJ-02",
-      happened(s, "Tir du pistolet") && "JOUR-15",
-      "JOUR-10",
-      "JOUR-11",
-      "JOUR-12",
-      exiled && s.lastExile?.chief && s.lastExile.healthy && "JOUR-13",
-      chiefDied && "JOUR-14",
-      holderDied && "OBJ-03",
-      "JOUR-16",
-    ];
-    const list = ids.filter((x): x is string => !!x);
-    const at = exiled
-      ? list.indexOf("JOUR-12") + 1
-      : happened(s, "Tir du pistolet")
-        ? list.indexOf("JOUR-15")
-        : s.lastAction
-          ? list.indexOf(firstArchives ? "SALLE-03" : (last?.text ?? "JOUR-10"))
-          : s.vote?.kind === "door"
-            ? list.findIndex((x) => x === "JOUR-05" || x === "JOUR-06" || x === "B2-J4")
-            : 0;
-    return only(list, Math.max(0, at));
-  }
-  if (s.phase === "loopEnd") return only([s.winner === "village" ? "FIN1-V" : "FIN1-M", "REBOOT-01"]);
-  if (s.phase === "good") return only(["FIN-BONNE", "FIN-REEL"]);
-  if (s.phase === "bad") return only(["FIN-MAUVAISE", "FIN-REEL"]);
-  return { ids: [], at: 0 };
+/** Objects still in use whose holder just died: they hand them over, in front of everyone (J-08). */
+export function deadHolders(s: State): { id: string; holder: string }[] {
+  return Object.entries(s.items)
+    .filter(([, i]) => !i.used && i.holder && s.players.some((p) => p.id === i.holder && p.status !== "alive" && diedNow(s, p.diedAt)))
+    .map(([id, i]) => ({ id, holder: i.holder! }));
 }
 
 /** The night 1 version of NUIT-13: from « La bête a besoin d'une meute » on. */

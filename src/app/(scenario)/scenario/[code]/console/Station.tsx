@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { LOADING_MS, momentOf, protocolOf } from "@/modules/loups/scenarios/engine";
+import { LOADING_MS, WIND, hasRequirement, momentOf, protocolOf } from "@/modules/loups/scenarios/engine";
 import type { ConsoleView } from "@/modules/loups/scenarios/data";
 import type { PublicScenario } from "@/modules/loups/scenarios/types";
 import { MediaControls, TimerControls, type Act } from "./controls";
@@ -32,7 +32,8 @@ interface Zone {
 
 const ZONES: Zone[] = [
   { id: "hall", name: "HALL", door: null, extra: "accueil · terminal", terminal: "accueil" },
-  { id: "sas", name: "SAS", door: "sas", extra: "hangar", ambiance: "son-vent" },
+  { id: "sas", name: "SAS", door: "sas", extra: "deux portes, la remise sur le côté", ambiance: "son-vent" },
+  { id: "remise", name: "REMISE", door: "remise", extra: "la motoneige · fermée pour l'instant" },
   { id: "beta", name: "AILE BÊTA", door: "beta", extra: "le couloir, les archives : panic room · terminal", terminal: "beta" },
   { id: "generateurs", name: "GÉNÉRATEURS", door: "generateurs", extra: "la jauge", ambiance: "son-generateurs" },
   { id: "gamma", name: "INFIRMERIE", door: "gamma", extra: "trois lits" },
@@ -95,7 +96,7 @@ export function StationFace({ def, view, busy, act, onSheet, sheet }: Props & { 
           </pattern>
         </defs>
         <rect x="0" y="0" width={STATION_W} height={STATION_H} fill="url(#ph-grid)" />
-        {SPACES.map((sp) => {
+        {SPACES.filter((sp) => !sp.virtual).map((sp) => {
           const z = [...ZONES, DORM_ZONE].find((x) => x.id === sp.zone)!;
           const alpha = sp.id === "alpha";
           const on = reachable(z);
@@ -274,9 +275,10 @@ export function ZoneSheet({ def, view, busy, act, id, space, onClose, onRoom, on
   const door = z.door ? def.doors.find((d) => d.id === z.door) : null;
   const term = z.terminal ? def.terminals.find((t) => t.id === z.terminal) : null;
   const amb = z.ambiance ? def.media.find((m) => m.id === z.ambiance) : null;
-  const ambOn = !!amb && s.ambiances.includes(amb.id);
+  // The wind is the base's (R-34): its level, not a loop on or off.
+  const ambOn = !!amb && (amb.id === WIND ? s.wind > 0 : s.ambiances.includes(amb.id));
   const live = view.status === "live";
-  const flagOk = door?.requires ? s.flags[door.requires] : true;
+  const flagOk = hasRequirement(s, door?.requires);
   return (
     <SheetFrame
       title={`${z.name}${door ? ` · ${door.letter}` : ""}`}
@@ -356,6 +358,23 @@ export function ZoneSheet({ def, view, busy, act, id, space, onClose, onRoom, on
         </Rows>
       )}
       {z.id === "alpha" && <p className="text-xs text-[var(--scn-muted)]">Dans Sang-froid, seule Marga peut forcer le laboratoire ; Alpha reste fermée.</p>}
+      {z.id === "sas" && (
+        <Rows label="LE SAS · PORTE EXTÉRIEURE">
+          <button type="button" className={`scn-btn ${s.doors.sas_ext ? "scn-btn-on" : ""}`} disabled={busy} onClick={() => void act({ t: "door", door: "sas_ext", open: !s.doors.sas_ext })}>
+            {s.doors.sas_ext ? "Fermer la porte extérieure" : "Ouvrir la porte extérieure"}
+            <small>le vent suit : dehors au maximum, sas à moitié, hall en silence</small>
+          </button>
+          <button type="button" className="scn-btn" disabled={busy} onClick={() => void act({ t: "unlock", door: "remise" })}>
+            Tenter la remise<small>fermée pour l&apos;instant</small>
+          </button>
+        </Rows>
+      )}
+      {z.id === "dortoir" && s.seerRoom !== null && (
+        <button type="button" className="scn-btn scn-btn-on" disabled={busy} onClick={() => void act({ t: "seerRoom", room: null })}>
+          {`Cacher la chambre ${s.seerRoom}`}
+          <small>la voyante : son état est à l&apos;écran</small>
+        </button>
+      )}
       {z.id === "dortoir" && (
         <p className="text-sm text-[var(--scn-muted)]">
           {s.players.length
@@ -412,6 +431,14 @@ export function RoomSheet({ view, busy, act, room, onClose }: Props & { room: nu
           <button type="button" className={`scn-btn ${p.status === "alive" ? "scn-btn-danger" : "scn-btn-on"}`} disabled={busy} onClick={() => void act(p.status === "alive" ? { t: "kill", player: p.id } : { t: "revive", player: p.id })}>
             {p.status === "alive" ? "Tuer" : "Remettre vivant"}
             <small>{p.status === "alive" ? "une croix rouge sur sa chambre" : "correction du meneur"}</small>
+          </button>
+        </Rows>
+      )}
+      {p && (
+        <Rows label="LA VOYANTE" color="#bfeaff">
+          <button type="button" aria-pressed={s.seerRoom === room} className={`scn-btn ${s.seerRoom === room ? "scn-btn-on" : ""}`} disabled={busy} onClick={() => void act({ t: "seerRoom", room: s.seerRoom === room ? null : room })}>
+            {s.seerRoom === room ? "Cacher" : "Révéler"}
+            <small>{s.seerRoom === room ? `à l'écran : ${p.infected ? "contaminé" : "sain"} · toucher pour cacher` : "l'écran montre si son occupant est sain ou contaminé"}</small>
           </button>
         </Rows>
       )}
@@ -473,6 +500,7 @@ export function BaseControls({ def, view, busy, act }: Props) {
       <SoundRows def={def} view={view} busy={busy} act={act} />
       <CutSounds busy={busy} act={act} />
       <IntrusionBlock view={view} busy={busy} act={act} />
+      <MessageBlock view={view} busy={busy} act={act} />
       <RecordBlock view={view} busy={busy} act={act} />
       <div className="flex flex-col gap-2">
         <span className="text-[0.66rem] font-bold tracking-[0.14em] text-[var(--scn-amber)]">TERMINAUX</span>
@@ -676,7 +704,7 @@ export function SoundRows({ def, view, busy, act }: Env & { def: PublicScenario 
           {def.media
             .filter((m) => m.category === c)
             .map((m) => {
-              const on = s.ambiances.includes(m.id);
+              const on = m.id === WIND ? s.wind > 0 : s.ambiances.includes(m.id);
               return (
                 <button key={m.id} type="button" className={`scn-btn ${on ? "scn-btn-on" : ""}`} disabled={busy} onClick={() => void act(on ? { t: "stopSound", slot: m.id } : { t: "sound", slot: m.id })}>
                   {on ? "■ " : "▶ "}
@@ -696,6 +724,40 @@ export function CutSounds({ busy, act }: { busy: boolean; act: Act }) {
     <button type="button" className="scn-btn scn-btn-danger" disabled={busy} onClick={() => void act({ t: "stopSound", slot: null })}>
       Couper tous les sons
     </button>
+  );
+}
+
+/**
+ * The base's own message on the room's screen (V1.5 §1.3, R-46): typed letter by letter like an
+ * intrusion, but in the terminals' letters, nothing red, nothing of Marga — for a player at night, or for Rémi.
+ */
+export function MessageBlock({ view, busy, act }: Env) {
+  const s = view.state;
+  const [text, setText] = useState("");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[0.66rem] font-bold tracking-[0.14em] text-[#9fe3b0]">MESSAGE À L&apos;ÉCRAN</span>
+      {s.message ? (
+        <button type="button" className="scn-btn scn-btn-on text-left" disabled={busy} onClick={() => void act({ t: "message", text: null })}>
+          {s.message}
+          <small>à l&apos;écran · toucher pour le retirer</small>
+        </button>
+      ) : (
+        <>
+          <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={600} placeholder="Ce que la base affiche, en lettres de terminal…" aria-label="Texte du message à l'écran" className="scn-field py-2" />
+          <button
+            type="button"
+            className="scn-btn"
+            disabled={busy || !text.trim()}
+            onClick={async () => {
+              if (!(await act({ t: "message", text: text.trim() }))) setText("");
+            }}
+          >
+            Afficher le message
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 

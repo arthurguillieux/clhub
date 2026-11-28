@@ -626,6 +626,25 @@
   justify-content: center;
   text-align: center;
 }
+/* The base's own message (V1.5): the NORDATA terminals' phosphor, no magenta, no glitch. */
+.pj-message {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 22%;
+  z-index: 11;
+  padding: 2% 3%;
+  border: 2px solid #3f8f5a;
+  background: rgba(2, 14, 8, 0.92);
+  color: #9fe3b0;
+  font-family: var(--font-vt, monospace);
+  font-size: 2.8cqw;
+  line-height: 1.25;
+  letter-spacing: 0.06em;
+  white-space: pre-wrap;
+  text-shadow: 0 0 8px rgba(110, 230, 150, 0.45);
+}
+
 .pj-intrusion {
   position: absolute;
   left: 8%;

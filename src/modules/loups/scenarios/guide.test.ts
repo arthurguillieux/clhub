@@ -12,7 +12,7 @@ describe("le meneur guidé: the texts' gestures", () => {
     expect(g("Ambiance : vent")).toEqual({ t: "sound", slot: "son-vent" });
     expect(g("Lumière : allumer le hall")).toEqual({ t: "light", on: true });
     expect(g("Porte Β : utiliser la clé, ouvrir")).toEqual({ t: "unlock", door: "beta" });
-    expect(g("Porte du sas : ouvrir")).toEqual({ t: "unlock", door: "sas" });
+    expect(g("Porte du sas : ouvrir")).toEqual({ t: "door", door: "sas_ext", open: true }); // the exile (J-11): outside, the wind at its strongest
     expect(g("Porte Α : tenter (sans annoncer)")).toEqual({ t: "unlock", door: "alpha" });
     expect(g("Je suis dans : hall")).toEqual({ t: "go", space: "hall" });
     expect(g("Terminal des archives : afficher (mot de passe)")).toEqual({ t: "terminal", id: "beta" });
@@ -34,5 +34,17 @@ describe("le meneur guidé: the texts' gestures", () => {
     const done = all.filter((x) => g(x));
     expect(all.length).toBeGreaterThan(100);
     expect(done.length / all.length).toBeGreaterThan(0.4);
+  });
+});
+
+describe("V1.5: the gestures written in the text", () => {
+  const act = (g: string) => gestureAction(ANTARCTICA, ANTARCTICA.defaults, g);
+  it("the airlock's doors, the growl, the night by hand, Δ's box", () => {
+    expect(act("🔊 Porte extérieure : fermer")).toEqual({ t: "door", door: "sas_ext", open: false });
+    expect(act("🔊 Porte intérieure : ouvrir")).toEqual({ t: "door", door: "sas", open: true });
+    expect(act("🔊 Grognement")).toEqual({ t: "sound", slot: "son-grognement" });
+    expect(act("Passer en mode nuit")).toEqual({ t: "night" });
+    expect(act("Boîtier de la porte Δ : afficher")).toEqual({ t: "deltaBox", show: true });
+    expect(act("Lumière : noir")).toEqual({ t: "light", on: false });
   });
 });

@@ -2,12 +2,24 @@
 
 import { useState } from "react";
 import type { ConsoleView } from "@/modules/loups/scenarios/data";
-import type { Setup } from "@/modules/loups/scenarios/engine";
+import { doorsOf, lockOf, type Setup } from "@/modules/loups/scenarios/engine";
 import { DEFAULT_TEXTS, importSummary, parseTextFile, resolveTexts, type TextFile } from "@/modules/loups/scenarios/texts";
-import type { DayEvent, Fault, PublicScenario } from "@/modules/loups/scenarios/types";
+import type { DayEvent, Fault, LockSetting, PublicScenario } from "@/modules/loups/scenarios/types";
 import { Section, type Send } from "./Console";
 
 /** The scenario's preparation: the players and their rooms, the settings, the events, the faults, the texts, the team. */
+const LOCKS: [LockSetting, string][] = [
+  ["free", "Libre"],
+  ["chief", "Un chef d'équipe"],
+  ["badge0day", "Badge, de jour seulement"],
+  ["badge0", "Badge (niveau 0)"],
+  ["badge1", "Badge de niveau 1"],
+  ["badge2", "Badge de niveau 2"],
+  ["code", "Le code des générateurs"],
+  ["power", "Le courant rétabli"],
+  ["never", "Jamais"],
+];
+
 export function Prep({ def, view, members, busy, send }: { def: PublicScenario; view: ConsoleView; members: { id: string; name: string }[]; busy: boolean; send: Send }) {
   const setup = view.setup;
   const [names, setNames] = useState(setup.players.map((p) => p.name).join("\n"));
@@ -79,6 +91,10 @@ export function Prep({ def, view, members, busy, send }: { def: PublicScenario; 
         {number("voteChiefSeconds", "Élection du chef", 10, 900, "s")}
         {number("confinementSeconds", "Durée du confinement", 1, 30, "min")}
         <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+          <span>L&apos;héritier sain de la médaille ne peut pas être contaminé non plus</span>
+          <input type="checkbox" checked={params.heirImmune !== false} onChange={(e) => void save({ params: { ...params, heirImmune: e.target.checked } })} className="h-5 w-5" />
+        </label>
+        <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
           <span>Hall éclairé au début de la boucle 2</span>
           <input type="checkbox" checked={params.hallLitLoop2} onChange={(e) => void save({ params: { ...params, hallLitLoop2: e.target.checked } })} className="h-5 w-5" />
         </label>
@@ -100,6 +116,25 @@ export function Prep({ def, view, members, busy, send }: { def: PublicScenario; 
             </button>
           ))}
         </div>
+      </Section>
+
+      <Section title="SERRURES DES PORTES">
+        <p className="text-xs text-[var(--scn-muted)]">Ce qui ouvre chaque porte, en attendant le plan narratif. La console et la salle suivent ce réglage.</p>
+        {doorsOf(def, setup).map((d) => (
+          <label key={d.id} className="flex items-center justify-between gap-3 text-sm">
+            <span>
+              {d.letter ? `${d.letter} · ` : ""}
+              {d.label}
+            </span>
+            <select aria-label={`Serrure : ${d.label}`} value={lockOf(d)} disabled={busy} onChange={(e) => void save({ locks: { ...(setup.locks ?? {}), [d.id]: e.target.value as LockSetting } })} className="scn-field w-48">
+              {LOCKS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
       </Section>
 
       <Section title="ÉVÉNEMENTS DU JOUR" chip={<span className="scn-chip">{setup.events.length}</span>}>

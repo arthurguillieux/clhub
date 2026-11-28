@@ -42,7 +42,7 @@ export function Plan({
   // Following the group: the frame closes on what's known (and where they are), in the plan's proportions.
   const frame = (() => {
     if (overview || !at) return "none";
-    const known = SPACES.filter((s) => s.id !== "alpha" && (shown(s) || s.id === at));
+    const known = SPACES.filter((s) => s.id !== "alpha" && !s.virtual && (shown(s) || s.id === at));
     if (!known.length) return "none";
     const x0 = Math.min(...known.map((k) => k.x)) - 70;
     const y0 = Math.min(...known.map((k) => k.y)) - 70;
@@ -89,7 +89,7 @@ export function Plan({
       </text>
 
       <g filter="url(#pj-glow)">
-        {SPACES.filter((s) => s.id !== "alpha").map((s) => (
+        {SPACES.filter((s) => s.id !== "alpha" && !s.virtual).map((s) => (
           <g key={s.id} className={`room ${shown(s) ? "revealed" : "unknown"}`}>
             <rect className="wall" x={s.x} y={s.y} width={s.w} height={s.h} />
             {s.w > 110 && s.h > 100 && (

@@ -3,24 +3,30 @@ import defaults from "./textes_antarctica.json";
 import type { ScenarioDef } from "./types";
 
 /**
- * Sang-froid's things in the station (V1.4), read from the texts file's « station » section so the
- * narration can move them: each hiding place is matched on its gesture's words (or its rank in the
- * room). The things, what they unlock, and the code of the generators (provisional, one place: here).
+ * Sang-froid's things in the station, read from the texts file's « station » section so the narration can
+ * move them: each hiding place is matched on its gesture's words (or its rank in the room). V1.5 (28/11):
+ * no cards, public roles carried by real objects (the pistol, the first-aid kit, the security room's key,
+ * the chief's medal), and the group's access badge — level 0 under the reception keyboard, level 1 once
+ * LYSSA is typed at the security room, level 2 not placed yet (the narrative plan will tell).
  */
 const OBJETS: NonNullable<ScenarioDef["sandbox"]>["objets"] = {
-  cle_beta: { name: "Clé de l'aile Bêta", flag: "key" },
+  badge_0: { name: "Badge d'accès", flag: "badge0" },
+  badge_2: { name: "Badge de niveau 2", flag: "badge2" },
   postit_mdp: { name: "Post-it du mot de passe" },
   pistolet: { name: "Pistolet de détresse", items: ["pistolet"] },
-  badge_2: { name: "Badge de niveau 2", flag: "badge2" },
-  bandes: { name: "Bandes de surveillance", items: ["bandes"], secret: true },
+  trousse: { name: "Trousse de secours", items: ["trousse"] },
+  cle_pc_securite: { name: "Clé du PC sécurité", items: ["cle"] },
   code_generateurs: { name: "Code des générateurs", flag: "code" },
-  seringues: { name: "Seringues", items: ["seringues"], secret: true },
-  badge_3: { name: "Badge de niveau 3", flag: "badge3" },
 };
 export const GENERATORS_CODE = "4-7-1-9";
 
+type StationFile = {
+  cachettes?: { piece: string; geste: string; contenu: string; objet: string | null; texte: string }[];
+  mots_de_passe?: { terminal: string; mot_de_passe: string; accepter_aussi?: string[]; indice?: string; aides?: string[]; textes?: string[] }[];
+};
+
 function sandboxFromTexts(): NonNullable<ScenarioDef["sandbox"]> {
-  const station = (defaults as { station?: { cachettes?: { piece: string; geste: string; contenu: string; objet: string | null; texte: string }[]; mots_de_passe?: { terminal: string; mot_de_passe: string; indice?: string; aides?: string[]; textes?: string[] }[] } }).station;
+  const station = (defaults as { station?: StationFile }).station;
   const norm = (x: string) => x.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
   const room = (piece: string) => (piece === "pc_securite" ? "securite" : piece);
   const cachettes: NonNullable<ScenarioDef["sandbox"]>["cachettes"] = {};
@@ -30,10 +36,17 @@ function sandboxFromTexts(): NonNullable<ScenarioDef["sandbox"]> {
     const inRoom = SPOTS_TO_SEARCH.filter((x) => x.prop.space === space);
     const spot = inRoom.find((x) => norm(x.gesture.on) === norm(c.geste)) ?? inRoom[rank[space] ?? 0];
     rank[space] = (rank[space] ?? 0) + 1;
-    if (spot) cachettes[spot.key] = { contenu: c.contenu, objet: c.objet, texte: c.texte, faille: /\(faille\)/.test(c.contenu) };
+    if (spot) cachettes[spot.key] = { contenu: c.contenu, objet: c.objet && OBJETS[c.objet] ? c.objet : null, texte: c.texte, faille: /\(faille\)/.test(c.contenu) };
   }
   const passwords: NonNullable<ScenarioDef["sandbox"]>["passwords"] = {};
-  for (const m of station?.mots_de_passe ?? []) passwords[m.terminal === "archives" ? "beta" : m.terminal] = { word: m.mot_de_passe, hint: m.indice, aids: m.aides, texts: m.textes };
+  for (const m of station?.mots_de_passe ?? []) {
+    const id = m.terminal === "archives" ? "beta" : m.terminal === "pc_securite" ? "securite" : m.terminal;
+    // The security room's terminal raises the group's badge to level 1 (R-30).
+    passwords[id] = { word: m.mot_de_passe, also: m.accepter_aussi, gives: id === "securite" ? "badge1" : undefined, hint: m.indice, aids: m.aides, texts: m.textes };
+  }
+  // The archives' terminal stays behind LYSSA as in V1.4, the log 2 waiting there, until the narrative plan says where it goes (Arthur, 28/11).
+  const lyssa = passwords.securite;
+  if (lyssa && !passwords.beta) passwords.beta = { word: lyssa.word, also: lyssa.also, hint: lyssa.hint, aids: lyssa.aids, texts: lyssa.texts };
   return { cachettes, objets: OBJETS, passwords, codes: { generateurs: GENERATORS_CODE } };
 }
 
@@ -68,26 +81,32 @@ export const ANTARCTICA: ScenarioDef = {
     voteDeadSeconds: 60,
     voteChiefSeconds: 120,
     confinementSeconds: 360,
+    heirImmune: true,
   },
+  // V1.5: Δ waits for a chief (R-26), Β opens with the badge by day (R-29); the rest of the Bêta wing waits
+  // for the narrative plan (the preparation can change every lock). The airlock has two doors and a storeroom (R-33).
   doors: [
-    { id: "dortoir", letter: "Δ", label: "Dortoir", hint: "libre" },
-    { id: "sas", letter: "Θ", label: "Sas et hangar", hint: "libre" },
-    { id: "beta", letter: "Β", label: "Aile Bêta et archives", hint: "clé", requires: "key" },
+    { id: "sas_ext", letter: "", label: "Porte extérieure", hint: "libre" },
+    { id: "sas", letter: "Θ", label: "Porte intérieure", hint: "libre" },
+    { id: "remise", letter: "", label: "Remise", hint: "fermée pour l'instant", locked: true },
+    { id: "dortoir", letter: "Δ", label: "Dortoir", hint: "un chef d'équipe", requires: "chief" },
+    { id: "beta", letter: "Β", label: "Aile Bêta et archives", hint: "badge, de jour", requires: "badge0", dayOnly: true },
     { id: "gamma", letter: "Γ", label: "Infirmerie", hint: "badge de niveau 2", requires: "badge2" },
     { id: "generateurs", letter: "Ε", label: "Générateurs", hint: "code", requires: "code" },
     { id: "securite", letter: "Ζ", label: "PC sécurité et radio", hint: "courant rétabli", requires: "power" },
-    { id: "labo", letter: "Η", label: "Laboratoire", hint: "badge de niveau 3", requires: "badge3" },
+    { id: "labo", letter: "Η", label: "Laboratoire", hint: "badge de niveau 2", requires: "badge2" },
     { id: "alpha", letter: "Α", label: "Aile Alpha", hint: "ne s'ouvre jamais", locked: true },
   ],
   dayActions: [
-    { id: "accueil", label: "Fouiller le hall", sentence: "Le comptoir, l'ordinateur de l'accueil.", zone: "hall", text: "SALLE-01" },
-    { id: "sas", label: "Fouiller le sas", sentence: "Les casiers, la motoneige, le coffre de survie.", zone: "sas", text: "SALLE-02" },
-    { id: "archives-panic", label: "Archives : réparer la panic room", sentence: "Le boîtier électrique, au fond des archives.", zone: "beta", requires: "key", text: "SALLE-04" },
-    { id: "archives-fouille", label: "Archives : fouiller", sentence: "Les cartons, le classeur rouge, le terminal.", zone: "beta", requires: "key", text: "SALLE-05" },
-    { id: "infirmerie", label: "L'infirmerie", sentence: "Trois lits, l'armoire à pharmacie.", zone: "gamma", requires: "badge2", finds: ["test"], text: "SALLE-06" },
-    { id: "generateurs", label: "Les générateurs", sentence: "Remettre le courant dans toute la base.", zone: "generateurs", requires: "code", gives: ["power"], text: "SALLE-07" },
-    { id: "securite", label: "Le PC sécurité", sentence: "La radio, les écrans de surveillance.", zone: "securite", requires: "power", finds: ["radio"], text: "SALLE-08" },
-    { id: "labo", label: "Le laboratoire", sentence: "Ce que la base cache depuis le début.", zone: "labo", requires: "badge3", text: "SALLE-09" },
+    // Provisional (D-27, D-28): the narrative plan will rewrite the doors of the day.
+    { id: "accueil", label: "Fouiller le hall", sentence: "Le comptoir, l'ordinateur de l'accueil.", zone: "hall", text: "I1-06" },
+    { id: "sas", label: "Fouiller le sas", sentence: "Les casiers, le coffre de survie.", zone: "sas", text: "LIEU-01" },
+    { id: "archives-panic", label: "Archives : réparer la panic room", sentence: "Le boîtier électrique, au fond des archives.", zone: "beta", requires: "badge0", text: "LIEU-03" },
+    { id: "archives-fouille", label: "Archives : fouiller", sentence: "Les cartons, le classeur rouge, le terminal.", zone: "beta", requires: "badge0", text: "LIEU-04" },
+    { id: "infirmerie", label: "L'infirmerie", sentence: "Trois lits, l'armoire à pharmacie.", zone: "gamma", requires: "badge2", finds: ["test"], text: "LIEU-05" },
+    { id: "generateurs", label: "Les générateurs", sentence: "Remettre le courant dans toute la base.", zone: "generateurs", requires: "code", gives: ["power"], text: "LIEU-06" },
+    { id: "securite", label: "Le PC sécurité", sentence: "La radio, les écrans de surveillance.", zone: "securite", requires: "power", finds: ["radio"], text: "LIEU-07" },
+    { id: "labo", label: "Le laboratoire", sentence: "Ce que la base cache depuis le début.", zone: "labo", requires: "badge2", text: "LIEU-08" },
   ],
   dayPlan: {
     "1-1": ["accueil", "sas"],
@@ -157,12 +176,13 @@ export const ANTARCTICA: ScenarioDef = {
       ],
     },
   ],
+  // V1.5: every role is public, carried by a real object (R-19 to R-25).
   items: [
     { id: "pistolet", name: "Pistolet de détresse", family: "public", effect: "pistol" },
-    { id: "bandes", name: "Bandes de surveillance", family: "secret", effect: "tapes" },
-    // The two syringes go together: one holder, each used once per loop.
-    { id: "vie", name: "Seringue de vie", family: "secret", effect: "life" },
-    { id: "mort", name: "Seringue de mort", family: "secret", effect: "death" },
+    { id: "cle", name: "Clé du PC sécurité", family: "public", effect: "seer" },
+    // The first-aid kit holds the two syringes: one holder, each used once per part.
+    { id: "vie", name: "Seringue verte", family: "public", effect: "life" },
+    { id: "mort", name: "Seringue noire", family: "public", effect: "death" },
     { id: "test", name: "Test sanguin", family: "room", effect: "test" },
     { id: "radio", name: "Radio", family: "room", effect: "radio" },
   ],
@@ -180,6 +200,7 @@ export const ANTARCTICA: ScenarioDef = {
     { id: "son-bus-redemarre", label: "Le bus redémarre", kind: "audio", file: "bus-redemarre.mp3", category: "Bus" },
     { id: "son-nuit", label: "La nuit tombe", kind: "audio", file: "nuit.mp3", category: "Nuit" },
     { id: "son-loups", label: "Hurlements", kind: "audio", file: "hurlements.mp3", category: "Nuit" },
+    { id: "son-grognement", label: "Grognement", kind: "audio", file: "grognement.mp3", category: "Nuit" },
     { id: "son-jour", label: "Le jour se lève", kind: "audio", file: "jour.mp3", category: "Jour" },
     { id: "son-mort", label: "Annonce des morts", kind: "audio", file: "morts.mp3", category: "Jour" },
     { id: "son-vent", label: "Vent", kind: "audio", file: "vent.mp3", category: "Ambiances", loop: true },
@@ -210,5 +231,9 @@ export const ANTARCTICA: ScenarioDef = {
     reboot: "SIMULATION ALPHA — SESSION",
     goodEnd: "SIMULATION INTERROMPUE",
     badEnd: "FIN DE SESSION — DONNÉES ENREGISTRÉES",
+    // Proposed to Arthur (D-21), to move into the texts file once he validates the wording.
+    seer: { title: "SUJET {n} · {nom}", healthy: "SAIN", infected: "CONTAMINÉ" },
+    dayOnly: "AILE BÊTA. OUVERTURE DE JOUR UNIQUEMENT. ÉCONOMIE DE CARBURANT.",
+    chiefBox: { ask: "IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE", confirm: "CHEF D'ÉQUIPE : {nom}. CONFIRMER ?" },
   },
 };

@@ -4,7 +4,7 @@ import { getSession } from "@/core/auth/session";
 import { db } from "@/core/db/client";
 import { member, scenarioAction, scenarioCohost, scenarioGame, scenarioUnlock, user, type ScenarioGame } from "@/core/db/schema";
 import { notifyGame } from "@/modules/killer/data/notifier";
-import { apply, initialState, missedClues, momentOf, protocolOf, recap, replay, suggestedWinner, type Action, type Setup, type State } from "./engine";
+import { apply, doorsOf, initialState, missedClues, momentOf, protocolOf, recap, replay, suggestedWinner, type Action, type Setup, type State } from "./engine";
 import { simulatedJournal, simulatedPlayers, type StartPoint } from "./simulate";
 import { checkPassword, scenarioOf } from "./index";
 import { publicRecent, publicState, type PublicState } from "./public";
@@ -307,13 +307,19 @@ export async function getConsoleView(g: ScenarioGame, def: ScenarioDef, role: "h
   };
 }
 
-/** What the room may see: no camp, no night secret. The faults read a little more, on purpose. */
+/**
+ * What the room may see: no night secret. V1.5 (Arthur, 28/11): a dead or exiled player's camp is
+ * shown, and the seer's room (healthy or contaminated); a living player's camp, never otherwise.
+ */
 export interface ProjectionView {
   version: number;
   status: "setup" | "live" | "done";
   scenarioId: string;
   simulated: boolean;
-  players: { id: string; name: string; room: number; status: "alive" | "dead" | "exiled"; diedAt: string | null }[];
+  /** `infected`: only for the dead and the exiled (the room sees their camp), and for the seer's room. */
+  players: { id: string; name: string; room: number; status: "alive" | "dead" | "exiled"; diedAt: string | null; infected?: boolean }[];
+  /** The doors as the preparation set them (what opens them), for the key flying to the lock. */
+  doors: ReturnType<typeof doorsOf>;
   /** Never a side, never a secret item (nor that it was found), never the chief's resistance. */
   state: PublicState;
   /** The last actions, for effects played once (a glitch, a sound, a refused door…). */
@@ -337,7 +343,8 @@ export async function getProjectionView(g: ScenarioGame, def: ScenarioDef): Prom
     status: g.status as ProjectionView["status"],
     scenarioId: def.id,
     simulated: g.simulated,
-    players: full.players.map((p) => ({ id: p.id, name: p.name, room: p.room, status: p.status, diedAt: p.diedAt })),
+    players: full.players.map((p) => ({ id: p.id, name: p.name, room: p.room, status: p.status, diedAt: p.diedAt, ...(p.status !== "alive" || full.seerRoom === p.room ? { infected: p.infected } : {}) })),
+    doors: doorsOf(def, setup),
     state: publicState(def, setup, full),
     // The night's secrets never reach the room's screen, not even in the data.
     recent: publicRecent(rows.map((r) => ({ seq: r.seq, at: r.createdAt.getTime(), action: r.action as unknown as Action }))),

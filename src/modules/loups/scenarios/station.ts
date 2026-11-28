@@ -9,7 +9,7 @@
  * their place.
  */
 
-export type SpaceId = "hall" | "sas" | "dortoir" | "couloir" | "archives" | "infirmerie" | "generateurs" | "securite" | "labo" | "alpha";
+export type SpaceId = "dehors" | "hall" | "sas" | "remise" | "dortoir" | "couloir" | "archives" | "infirmerie" | "generateurs" | "securite" | "labo" | "alpha";
 
 export interface Space {
   id: SpaceId;
@@ -22,6 +22,8 @@ export interface Space {
   zone: string;
   /** What the meneur reads out on entering (« Le groupe est dans… »). */
   desc: string;
+  /** Not a room of the plan: outside, where the group stands before the airlock (V1.5, R-34). */
+  virtual?: boolean;
 }
 
 export const STATION_W = 1000;
@@ -29,7 +31,9 @@ export const STATION_H = 760;
 
 export const SPACES: Space[] = [
   { id: "hall", name: "HALL", x: 340, y: 420, w: 320, h: 220, zone: "hall", desc: "L'accueil : le comptoir et son ordinateur, le coin détente. Trois portes, et le sas par où vous êtes arrivés." },
-  { id: "sas", name: "SAS", x: 440, y: 640, w: 120, h: 90, zone: "sas", desc: "Combinaisons, la porte extérieure. Derrière : −45 °C." },
+  { id: "dehors", name: "DEHORS", x: 380, y: 730, w: 240, h: 30, zone: "dehors", desc: "La neige, le vent, la porte extérieure de la base.", virtual: true },
+  { id: "sas", name: "SAS", x: 440, y: 640, w: 120, h: 90, zone: "sas", desc: "Un espace minuscule : les combinaisons, le coffre, la porte extérieure. Sur le côté, la porte de la remise." },
+  { id: "remise", name: "REMISE", x: 560, y: 640, w: 100, h: 90, zone: "remise", desc: "La motoneige sous sa bâche." },
   { id: "dortoir", name: "DORTOIR", x: 40, y: 330, w: 300, h: 390, zone: "dortoir", desc: "Un long couloir, les chambres numérotées des sujets." },
   { id: "couloir", name: "AILE BÊTA", x: 450, y: 150, w: 100, h: 270, zone: "beta", desc: "Un long couloir. Des portes de chaque côté, une au fond." },
   { id: "archives", name: "ARCHIVES", x: 230, y: 160, w: 220, h: 120, zone: "beta", desc: "Des cartons, des classeurs, un bureau et son terminal. Un boîtier électrique au mur." },
@@ -59,7 +63,10 @@ export interface StationDoor {
 }
 
 export const STATION_DOORS: StationDoor[] = [
+  // The airlock (R-33): the outer door, then the inner one towards the hall; the storeroom on the side.
+  { id: "sas_ext", a: "sas", b: "dehors", letter: "", x: 500, y: 730, v: false, side: "r", into: 1 },
   { id: "sas", a: "hall", b: "sas", letter: "Θ", x: 500, y: 640, v: false, side: "r", into: 1 },
+  { id: "remise", a: "sas", b: "remise", letter: "", x: 560, y: 685, v: true, side: "r", into: 1 },
   { id: "dortoir", a: "hall", b: "dortoir", letter: "Δ", x: 340, y: 600, v: true, side: "l", into: 1 },
   { id: "beta", a: "hall", b: "couloir", letter: "Β", x: 500, y: 420, v: false, side: "r", into: -1 },
   { id: "alpha", a: "hall", b: "alpha", letter: "Α", x: 660, y: 530, v: true, side: "r", into: 1 },
@@ -85,6 +92,7 @@ export function spaceShown(id: SpaceId, light: boolean, doors: Record<string, bo
   const zone = SPACES.find((s) => s.id === id)!.zone;
   if (id === "hall") return light;
   if (id === "dortoir") return light && !!doors.dortoir;
+  if (id === "dehors") return false;
   return !!doors[zone];
 }
 
@@ -129,7 +137,7 @@ export const PROPS: Prop[] = [
   one("comptoir", "hall", "Le comptoir", "Ouvrir le tiroir du comptoir", "Fermer le tiroir"),
   one("coffre", "sas", "Le coffre de survie", "Ouvrir le coffre de survie", "Refermer le coffre"),
   one("casiers", "sas", "Les casiers des combinaisons", "Fouiller les casiers des combinaisons"),
-  one("motoneige", "sas", "La motoneige", "Soulever la bâche de la motoneige", "Remettre la bâche"),
+  one("motoneige", "remise", "La motoneige", "Soulever la bâche de la motoneige", "Remettre la bâche"),
   one("classeur", "archives", "Le classeur rouge", "Ouvrir le classeur rouge", "Refermer le classeur"),
   one("carton", "archives", "Le carton sans étiquette", "Ouvrir le carton sans étiquette", "Refermer le carton"),
   one("noel", "archives", "Le carton « Noël »", "Ouvrir le carton « Noël »", "Refermer le carton"),
