@@ -6,7 +6,7 @@ import { roleName, roleOf } from "@/modules/loups/domain/roles";
 const CAMP: Record<string, string> = { village: "Village", loups: "Loups-garous", solo: "Seul contre tous" };
 const isWolfCard = (role: string | null) => role === "loup" || role === "infect" || role === "loupblanc";
 
-/** The front of a card: the meneur's own picture of it when they uploaded one, else ours in the poster's colours. */
+/** The front of a card: the meneur's own picture of it when they uploaded one, else the CLHUB's own card. */
 export function CardFace({ role, art, className = "" }: { role: string | null; art: Record<string, string>; className?: string }) {
   const picture = role ? art[role] : undefined;
   if (picture)
@@ -27,7 +27,7 @@ export function CardFace({ role, art, className = "" }: { role: string | null; a
   );
 }
 
-/** The back, the same for every card: the meneur's picture of it, else a rust moon. */
+/** The back, the same for every card: the meneur's picture of it, else « LE CLHUB » in a neon frame. */
 export function CardBack({ art, className = "" }: { art: Record<string, string>; className?: string }) {
   if (art.verso)
     return (
@@ -36,7 +36,16 @@ export function CardBack({ art, className = "" }: { art: Record<string, string>;
         <img src={art.verso} alt="Dos de carte" />
       </div>
     );
-  return <div className={`lg-card-art lg-card-back ${className}`} role="img" aria-label="Dos de carte" />;
+  return (
+    <div className={`lg-card-art lg-card-back ${className}`} role="img" aria-label="Dos de carte">
+      <span className="lg-card-logo" aria-hidden>
+        LE CL<b>HUB</b>
+      </span>
+      <span className="lg-card-game" aria-hidden>
+        Loups-garous
+      </span>
+    </div>
+  );
 }
 
 /** A card that turns over: back first, then the face once `face` is true. Sized by its parent's width. */
@@ -70,15 +79,15 @@ export function Reveal({ name, role, art, onClose, big = false }: { name: string
       role="dialog"
       aria-modal="true"
       aria-label={`La carte de ${name}`}
-      className={big ? "lg-screen-veil" : "fixed inset-0 z-[60] flex flex-col items-center justify-center gap-5 bg-[rgba(8,5,4,0.96)] p-6"}
+      className={big ? "lg-screen-veil" : "fixed inset-0 z-[60] flex flex-col items-center justify-center gap-5 bg-[rgba(8,8,13,0.96)] p-6"}
       onClick={onClose}
     >
-      <p className={big ? "lg-screen-caps text-[2cqw] text-[#d0552d]" : "loups-label"}>La carte de</p>
-      <p className={big ? "lg-screen-title lg-rise text-[4.6cqw]" : "loups-title lg-rise text-4xl text-[#efe6cf]"}>{name}</p>
+      <p className={big ? "lg-screen-caps text-[2cqw] text-primary" : "loups-label"}>La carte de</p>
+      <p className={big ? "lg-screen-title lg-rise text-[4.6cqw]" : "loups-title lg-rise text-4xl text-ink"}>{name}</p>
       <div className={big ? "w-[18cqw]" : "w-[min(62vw,280px)]"}>
         <FlipCard role={role} art={art} face={face} />
       </div>
-      <p className={`${big ? "lg-screen-title text-[3.4cqw]" : "loups-title text-3xl text-[#efe6cf]"} transition-opacity duration-700 ${face ? "opacity-100" : "opacity-0"}`}>{roleName(role)}</p>
+      <p className={`${big ? "lg-screen-title text-[3.4cqw]" : "loups-title text-3xl text-ink"} transition-opacity duration-700 ${face ? "opacity-100" : "opacity-0"}`}>{roleName(role)}</p>
       {onClose && (
         <button type="button" className="loups-btn min-h-12 px-6" onClick={onClose}>
           Fermer

@@ -44,7 +44,7 @@ export function CardUploads({ art, faces }: { art: Record<string, string>; faces
   return (
     <>
       {error && (
-        <p role="alert" className="mt-4 text-sm text-[var(--w-blood)]">
+        <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
@@ -53,7 +53,7 @@ export function CardUploads({ art, faces }: { art: Record<string, string>; faces
           <li key={f.id} className="flex flex-col gap-2">
             <div className="text-[9px]">{f.id === "verso" ? <CardBack art={art} /> : <CardFace role={f.id} art={art} />}</div>
             <p className="loups-label text-[0.7rem]">{f.name}</p>
-            <label className={`loups-btn min-h-10 cursor-pointer px-2 text-xs ${busy ? "opacity-50" : ""}`}>
+            <label className={`loups-btn-ghost min-h-10 cursor-pointer px-2 text-xs ${busy ? "opacity-50" : ""}`}>
               {busy === f.id ? "Envoi…" : art[f.id] ? "Changer l'image" : "Choisir une image"}
               <input
                 type="file"

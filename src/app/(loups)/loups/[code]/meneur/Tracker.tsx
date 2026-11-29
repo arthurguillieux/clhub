@@ -46,7 +46,7 @@ export function Tracker({ view, busy, send }: { view: HostView; busy: boolean; s
       </div>
 
       {result && (
-        <div className="loups-panel flex flex-wrap items-center justify-between gap-3 border-[var(--w-rust)] p-4">
+        <div className="loups-panel flex flex-wrap items-center justify-between gap-3 border-[var(--primary)] p-4">
           <p className="font-semibold">🏁 {WINNER_LABELS[result]} ?</p>
           <button type="button" className="loups-btn min-h-11 px-4 text-sm" onClick={() => setEnding(result)}>
             Terminer la partie
@@ -103,7 +103,7 @@ function Night({ view, busy, play }: { view: HostView; busy: boolean; play: Play
                 type="checkbox"
                 checked={t.tonight.done.includes(step.id)}
                 onChange={(e) => void play({ t: "step", step: step.id, done: e.target.checked })}
-                className="mt-1 h-5 w-5 shrink-0 accent-[var(--w-rust)]"
+                className="mt-1 h-5 w-5 shrink-0 accent-[var(--primary)]"
                 aria-label={`${step.label} : fait`}
               />
               <span className="min-w-0">
@@ -234,7 +234,7 @@ function StepInput({ step, view, busy, play }: { step: NightStep; view: HostView
     case "infect":
       return (
         <label className="flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" checked={t.tonight.infect} disabled={busy || !t.tonight.victim} onChange={(e) => void play({ t: "infect", on: e.target.checked })} className="h-5 w-5 accent-[var(--w-blood)]" />
+          <input type="checkbox" checked={t.tonight.infect} disabled={busy || !t.tonight.victim} onChange={(e) => void play({ t: "infect", on: e.target.checked })} className="h-5 w-5 accent-[var(--accent)]" />
           {t.tonight.victim ? `Infecter ${nameOf(view.seats, t.tonight.victim)} au lieu de le tuer` : "Note d'abord la victime des loups"}
         </label>
       );
@@ -255,7 +255,7 @@ function StepInput({ step, view, busy, play }: { step: NightStep; view: HostView
           <p>Tu lui montres : {t.tonight.victim ? <b>{nameOf(view.seats, t.tonight.victim)}</b> : "personne (pas de victime notée)"}</p>
           {!t.used.heal && (
             <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" checked={t.tonight.heal} disabled={busy || !t.tonight.victim} onChange={(e) => void play({ t: "witch", heal: e.target.checked, poison: t.tonight.poison })} className="h-5 w-5 accent-[var(--w-village)]" />
+              <input type="checkbox" checked={t.tonight.heal} disabled={busy || !t.tonight.victim} onChange={(e) => void play({ t: "witch", heal: e.target.checked, poison: t.tonight.poison })} className="h-5 w-5 accent-[var(--primary)]" />
               🧪 Potion de vie : elle le sauve
             </label>
           )}
@@ -274,8 +274,8 @@ function StepInput({ step, view, busy, play }: { step: NightStep; view: HostView
 function PlagueStep({ view, busy, play }: { view: HostView; busy: boolean; play: Play }) {
   const t = view.tracker;
   return (
-    <article className="loups-panel border-[var(--w-blood)] p-4">
-      <p className="loups-title text-lg text-[var(--w-blood)]">☣️ Peste noire</p>
+    <article className="loups-panel border-[var(--accent)] p-4">
+      <p className="loups-title text-lg text-[var(--accent)]">☣️ Peste noire</p>
       <p className="loups-muted text-sm">Aucun loup ne joue : c&apos;est toi qui choisis la victime. Le village gagne s&apos;il vote contre toi.</p>
       <div className="mt-3">
         <SeatSelect seats={view.seats.filter((s) => s.alive)} value={t.tonight.victim} label="Victime de la peste" none="Ta victime…" disabled={busy} onChange={(id) => void play({ t: "victim", seat: id })} />
@@ -348,7 +348,7 @@ function Deaths({
                 type="checkbox"
                 checked={!off.includes(d.seat)}
                 onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== d.seat) : [...off, d.seat])}
-                className="h-5 w-5 accent-[var(--w-blood)]"
+                className="h-5 w-5 accent-[var(--accent)]"
               />
               <span>
                 <b>☠️ {seat?.name}</b> <span className="loups-muted text-sm">— {CAUSE_LABELS[d.cause]}</span>
@@ -373,7 +373,7 @@ function Deaths({
           </div>
         );
       })}
-      {notes && <p className="text-xs text-[var(--w-blood)]">Attention : en décochant, un amoureux resterait sans l&apos;autre.</p>}
+      {notes && <p className="text-xs text-[var(--accent)]">Attention : en décochant, un amoureux resterait sans l&apos;autre.</p>}
       <button
         type="button"
         className="loups-btn-red min-h-12 px-4"
@@ -455,7 +455,7 @@ function Vote({ view, busy, play }: { view: HostView; busy: boolean; play: Play 
         <SeatSelect seats={alive} value={target} onChange={setTarget} label="Joueur éliminé par le vote" none="Le village désigne…" disabled={busy} />
         {target && maid && !t.used.servante && maid.id !== target && (
           <label className="flex min-h-11 items-center gap-3 text-sm">
-            <input type="checkbox" checked={servant} onChange={(e) => setServant(e.target.checked)} className="h-5 w-5 accent-[var(--w-rust)]" />
+            <input type="checkbox" checked={servant} onChange={(e) => setServant(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
             La servante ({maid.name}) se dévoile et prend sa carte
           </label>
         )}
@@ -679,13 +679,13 @@ function EndDialog({ initial, plague, busy, send, onClose }: { initial: Winner; 
         <legend className="loups-muted mb-1 text-sm">Qui a gagné ?</legend>
         {(Object.keys(WINNER_LABELS) as Winner[]).map((w) => (
           <label key={w} className="flex min-h-11 items-center gap-3">
-            <input type="radio" name="winner" checked={winner === w} onChange={() => setWinner(w)} className="h-5 w-5 accent-[var(--w-rust)]" />
+            <input type="radio" name="winner" checked={winner === w} onChange={() => setWinner(w)} className="h-5 w-5 accent-[var(--primary)]" />
             {WINNER_LABELS[w]}
           </label>
         ))}
       </fieldset>
       <label className="flex min-h-11 items-center gap-3 text-sm">
-        <input type="checkbox" checked={black} onChange={(e) => setBlack(e.target.checked)} className="h-5 w-5 accent-[var(--w-blood)]" />
+        <input type="checkbox" checked={black} onChange={(e) => setBlack(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />
         C&apos;était une peste noire (aucun loup tiré)
       </label>
       {black && <p className="loups-muted text-xs">Le village gagne s&apos;il a voté contre toi ; sinon, personne ne gagne.</p>}

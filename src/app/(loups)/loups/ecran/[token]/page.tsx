@@ -5,7 +5,7 @@ import { getGameByToken, getScreenView } from "@/modules/loups/data/games";
 import { Screen } from "./Screen";
 
 export const metadata: Metadata = { title: "Loups-garous", robots: { index: false, follow: false } };
-export const viewport: Viewport = { themeColor: "#141011" };
+export const viewport: Viewport = { themeColor: "#08080d" };
 
 /** The room's screen, on a projector: public facts only. The meneur opens it from their phone. */
 export default async function ScreenPage({ params }: { params: Promise<{ token: string }> }) {

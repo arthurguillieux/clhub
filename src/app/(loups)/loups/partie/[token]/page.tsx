@@ -3,7 +3,7 @@ import { getGameByToken, getPlayerView } from "@/modules/loups/data/games";
 import { PlayerScreen } from "./PlayerScreen";
 
 export const metadata: Metadata = { title: "Loups-garous", robots: { index: false, follow: false }, referrer: "no-referrer" };
-export const viewport: Viewport = { themeColor: "#0e1220" };
+export const viewport: Viewport = { themeColor: "#08080d" };
 
 /** Where the QR code lands, no account needed: the deck and its rules, and your own card when the CLHUB deals. */
 export default async function PlayerPage({ params }: { params: Promise<{ token: string }> }) {

@@ -87,7 +87,7 @@ export function Setup({
             {players.map((p) => (
               <li key={p.id} className="loups-raised flex items-center gap-1 py-0.5 pr-0.5 pl-3">
                 <span className="min-w-0 flex-1 truncate font-semibold">{p.name}</span>
-                <button type="button" aria-label={`Retirer ${p.name}`} className="h-10 w-10 rounded-full text-[var(--w-blood)]" disabled={busy} onClick={() => void save({ players: players.filter((x) => x.id !== p.id) })}>
+                <button type="button" aria-label={`Retirer ${p.name}`} className="h-10 w-10 rounded-full text-[var(--accent)]" disabled={busy} onClick={() => void save({ players: players.filter((x) => x.id !== p.id) })}>
                   ✕
                 </button>
               </li>
@@ -138,7 +138,7 @@ export function Setup({
           </div>
         )}
         {member && <p className="loups-muted mt-1 text-xs">Un nom déjà dans ton carnet (« Marine ») se rattache à ce compte, avec ses parties.</p>}
-        {adding && <p className="mt-2 text-sm text-[var(--w-blood)]">{adding}</p>}
+        {adding && <p className="mt-2 text-sm text-red-400">{adding}</p>}
         {players.length > 0 && (
           <button
             type="button"
@@ -162,7 +162,7 @@ export function Setup({
         <ul className="mt-3 flex flex-col gap-1.5">
           {deckEntries(deck).map((e) => (
             <li key={e.id} className="loups-raised flex items-center gap-2 py-1 pr-1 pl-3">
-              <span className={`min-w-0 flex-1 truncate font-semibold ${ROLES.find((r) => r.id === e.id)?.camp !== "village" ? "text-[var(--w-blood)]" : ""}`}>{roleName(e.id)}</span>
+              <span className={`min-w-0 flex-1 truncate font-semibold ${ROLES.find((r) => r.id === e.id)?.camp !== "village" ? "text-[var(--accent)]" : ""}`}>{roleName(e.id)}</span>
               <button type="button" aria-label={`Une carte ${roleName(e.id)} de moins`} className="h-10 w-10 rounded-full text-lg" disabled={busy} onClick={() => setCount(e.id, e.count - 1)}>
                 −
               </button>
@@ -189,7 +189,7 @@ export function Setup({
           </select>
         )}
         <label className="mt-3 flex min-h-11 items-center gap-3 text-sm">
-          <input type="checkbox" checked={plague} onChange={(e) => void save({ plague: e.target.checked })} className="h-5 w-5 accent-[var(--w-rust)]" />
+          <input type="checkbox" checked={plague} onChange={(e) => void save({ plague: e.target.checked })} className="h-5 w-5 accent-[var(--primary)]" />
           <span>
             <b>Peste noire</b> : autant de cartes en plus que de loups ({wolfCount(deck)}), pour qu&apos;il arrive qu&apos;aucun loup ne soit tiré.
           </span>
@@ -205,14 +205,14 @@ export function Setup({
         <p className="loups-label">La distribution</p>
         <div className="mt-2 flex flex-col gap-1">
           <label className="flex min-h-11 items-center gap-3">
-            <input type="radio" name="deal" checked={dealMode === "cards"} onChange={() => void save({ dealMode: "cards" })} className="h-5 w-5 accent-[var(--w-rust)]" />
+            <input type="radio" name="deal" checked={dealMode === "cards"} onChange={() => void save({ dealMode: "cards" })} className="h-5 w-5 accent-[var(--primary)]" />
             <span>
               Je distribue de vraies cartes
               <span className="loups-muted block text-xs">Tu noteras qui a quoi au fil de la première nuit.</span>
             </span>
           </label>
           <label className="flex min-h-11 items-center gap-3">
-            <input type="radio" name="deal" checked={dealMode === "app"} onChange={() => void save({ dealMode: "app" })} className="h-5 w-5 accent-[var(--w-rust)]" />
+            <input type="radio" name="deal" checked={dealMode === "app"} onChange={() => void save({ dealMode: "app" })} className="h-5 w-5 accent-[var(--primary)]" />
             <span>
               Le CLHUB tire les cartes au sort
               <span className="loups-muted block text-xs">Chacun scanne le QR code et découvre sa carte, ou tu fais passer ton téléphone.</span>
@@ -221,7 +221,7 @@ export function Setup({
         </div>
       </section>
 
-      {error && players.length > 0 && <p className="text-center text-sm text-[var(--w-blood)]">{error}</p>}
+      {error && players.length > 0 && <p className="text-center text-sm text-red-400">{error}</p>}
       <button type="button" className="loups-btn min-h-14 px-6 text-lg" disabled={busy || !!error}
         onClick={async () => {
           // The proposed deck lives on this page until something is changed: saved first, then dealt.

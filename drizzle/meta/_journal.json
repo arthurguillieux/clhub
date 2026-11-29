@@ -512,6 +512,13 @@
       "when": 1795987599448,
       "tag": "0072_changelog_autre_nom_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795995019502,
+      "tag": "0073_changelog_loups_clhub",
+      "breakpoints": true
     }
   ]
 }

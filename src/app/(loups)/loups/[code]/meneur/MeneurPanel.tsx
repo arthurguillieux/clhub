@@ -102,7 +102,7 @@ export function MeneurPanel({
           {view.status === "setup" && <h1 className="loups-title mt-1 text-3xl">Nouvelle partie</h1>}
         </header>
         {error && (
-          <p role="alert" className="loups-panel border-[var(--w-blood)] p-3 text-sm text-[var(--w-blood)]">
+          <p role="alert" className="loups-panel border-red-400/60 p-3 text-sm text-red-400">
             {error}
           </p>
         )}
@@ -176,7 +176,7 @@ function Dealing({ view, busy, send }: { view: HostView; busy: boolean; send: Se
           {view.seats.map((s) => (
             <li key={s.id} className="loups-raised flex items-center gap-2 py-1 pr-1 pl-3">
               <span className="min-w-0 flex-1 truncate font-semibold">{s.name}</span>
-              <span className={`text-xs ${s.seen ? "text-[var(--w-village)]" : "loups-muted"}`}>{s.seen ? (s.claimed ? "sur son téléphone ✓" : "vue ✓") : "pas encore"}</span>
+              <span className={`text-xs ${s.seen ? "text-[var(--primary)]" : "loups-muted"}`}>{s.seen ? (s.claimed ? "sur son téléphone ✓" : "vue ✓") : "pas encore"}</span>
               {s.seen ? (
                 <button type="button" className="loups-muted min-h-10 px-2 text-xs underline" disabled={busy} onClick={() => void send({ type: "seen", seat: s.id, seen: false })}>
                   Libérer
@@ -321,7 +321,7 @@ function DeleteGame({ code, done }: { code: string; done: boolean }) {
   const [going, setGoing] = useState(false);
   return (
     <>
-      <button type="button" className="py-2 text-sm text-[var(--w-blood)] underline" onClick={() => setAsking(true)}>
+      <button type="button" className="py-2 text-sm text-[var(--accent)] underline" onClick={() => setAsking(true)}>
         Supprimer cette partie
       </button>
       {asking && (

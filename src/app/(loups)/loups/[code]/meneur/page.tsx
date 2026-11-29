@@ -8,7 +8,7 @@ import { listMembers } from "@/modules/members/data/members";
 import { MeneurPanel } from "./MeneurPanel";
 
 export const metadata: Metadata = { title: "Loups-garous — meneur", robots: { index: false, follow: false } };
-export const viewport: Viewport = { themeColor: "#0e1220" };
+export const viewport: Viewport = { themeColor: "#08080d" };
 
 /** The meneur's phone: the table and the deck, then the nights and days, then the next game. */
 export default async function MeneurPage({ params }: { params: Promise<{ code: string }> }) {

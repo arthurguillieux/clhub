@@ -1,0 +1,3 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entry for the Loups-garous in the club's colours (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-11-30', 'Les Loups-garous prennent les couleurs du CLHUB : la page du jeu, le téléphone du meneur et ceux des joueurs, les cartes et l''écran de la salle, avec « LE CLHUB » au dos des cartes. La nuit, l''écran de la salle s''assombrit et la lune se lève à côté du tour. Les Scénarios spéciaux gardent leur propre allure. Sur l''écran de la salle, une carte révélée s''efface maintenant d''elle-même au bout de quelques secondes.');

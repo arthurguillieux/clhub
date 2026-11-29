@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Container } from "@/core/ui/components/Container";
+import { PageTitle } from "@/core/ui/components/Heading";
 import { getSession } from "@/core/auth/session";
 import { cardArt } from "@/modules/loups/data/games";
 import { ROLES } from "@/modules/loups/domain/roles";
@@ -13,16 +15,18 @@ export default async function CardsPage() {
   if (!session) return null; // guarded by (club)/layout.tsx
   const art = await cardArt(session.member.id);
   return (
-    <div className="loups-poster mx-auto my-4 max-w-3xl px-5 py-7 sm:px-8">
-      <Link href="/jeux/loups" className="loups-muted text-sm">
+    <Container size="md">
+      <Link href="/jeux/loups" className="text-sm font-medium text-muted hover:text-ink">
         ← Loups-garous
       </Link>
-      <h1 className="loups-title mt-3 text-4xl">Tes cartes</h1>
-      <p className="loups-muted mt-2 max-w-prose text-sm">
+      <div className="mt-2">
+        <PageTitle section="jeux">Tes cartes</PageTitle>
+      </div>
+      <p className="mt-3 text-muted max-w-prose text-sm">
         Photographie ou scanne tes propres cartes : le dos une fois, puis la face de chaque carte que tu joues. Elles apparaissent quand une carte se retourne (sur ton téléphone, ceux des joueurs et
         l&apos;écran de la salle). Elles restent sur le NAS du CLHUB, visibles seulement par tes parties. Une carte sans image garde le dessin du CLHUB.
       </p>
       <CardUploads art={art} faces={[{ id: "verso", name: "Le dos des cartes" }, ...ROLES.map((r) => ({ id: r.id, name: r.name }))]} />
-    </div>
+    </Container>
   );
 }

@@ -100,7 +100,7 @@ export function PlayerScreen({ token, initialView }: { token: string; initialVie
               </div>
             )}
             {error && (
-              <p role="alert" className="mt-2 text-sm text-[var(--w-blood)]">
+              <p role="alert" className="mt-2 text-sm text-red-400">
                 {error}
               </p>
             )}
