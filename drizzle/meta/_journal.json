@@ -519,6 +519,13 @@
       "when": 1795995019502,
       "tag": "0073_changelog_loups_clhub",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1795996320677,
+      "tag": "0074_changelog_des",
+      "breakpoints": true
     }
   ]
 }

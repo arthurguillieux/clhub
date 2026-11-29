@@ -1,0 +1,3 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entry for the dice tray (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-11-30', 'Le lancer de dés devient un vrai bac à dés : de vrais d4, d6, d8, d10, d12 et d20 roulent sur le feutre, rebondissent sur les bords et entre eux, et le résultat se lit sur la face du dessus (au coin du haut pour le d4). Le d100 se lance comme à table, avec un dé des dizaines et un dé des unités. On choisit la couleur des dés (ivoire, rouge, nuit, améthyste), on entend les dés s''entrechoquer (ou pas), et on peut aussi toucher le bac pour lancer.');
