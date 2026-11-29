@@ -5,6 +5,8 @@ import { getOrgView } from "@/modules/santa/data/events";
 import { checkOrganizer } from "@/modules/santa/host";
 import { SantaScene } from "../../Scene";
 import { ArchiveTools } from "./ArchiveTools";
+import { ArchiveParticipants } from "./ArchiveParticipants";
+import { listMembers } from "@/modules/members/data/members";
 
 export const metadata: Metadata = { title: "Secret Santa — archive", robots: { index: false, follow: false } };
 
@@ -36,16 +38,7 @@ export default async function SantaArchivePage({ params }: { params: Promise<{ c
           )}
         </header>
 
-        <section className="santa-panel p-4">
-          <p className="santa-label">Participants ({v.participants.length})</p>
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {v.participants.map((p) => (
-              <li key={p.id} className="rounded-full border border-[var(--s-line)] px-3 py-1 text-sm">
-                {p.name}
-              </li>
-            ))}
-          </ul>
-        </section>
+        <ArchiveParticipants code={v.code} participants={v.participants} members={(await listMembers()).map((m) => ({ id: m.id, name: m.name }))} />
 
         {v.exclusions.length > 0 && (
           <section className="santa-panel p-4">

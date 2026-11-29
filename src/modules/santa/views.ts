@@ -9,6 +9,9 @@ export interface OrgParticipant {
   id: string;
   name: string;
   isMember: boolean;
+  /** The account, for a member: the panel says « Kazya » when the name here is « Marine ». */
+  memberId: string | null;
+  accountName: string | null;
   /** Guests only: a member's address stays in their account. */
   email: string | null;
   mailSent: boolean;

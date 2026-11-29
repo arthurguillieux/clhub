@@ -191,6 +191,8 @@ export interface GuestRow {
   id: string;
   name: string;
   isMember: boolean;
+  /** Organizers only: the account, when the name here isn't its name (« Marine » for Kazya). */
+  accountName: string | null;
   answer: Answer;
   days: string[] | null;
   optionId: string | null;
@@ -290,6 +292,8 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const org = viewer.organizer;
   const mine = viewer.guest?.id ?? null;
   const invitedMembers = new Set(guests.map((g) => g.memberId).filter(Boolean));
+  const clubMembers = org ? await listClubMembers() : [];
+  const accountOf = new Map(clubMembers.map((m) => [m.id, m.name]));
   return {
     code: e.code,
     title: e.title,
@@ -311,6 +315,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       id: g.id,
       name: g.name,
       isMember: !!g.memberId,
+      accountName: org && g.memberId ? (accountOf.get(g.memberId) ?? null) : null,
       answer: g.answer as Answer,
       days: g.days,
       optionId: g.optionId,
@@ -333,7 +338,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     headcount: hc,
     budget: org ? b : { ...b, accounts: b.accounts.filter((a) => a.guestId === mine) },
     me: viewer.guest ? { guestId: viewer.guest.id, token: viewer.guest.token } : null,
-    invitable: org ? (await listClubMembers()).filter((m) => !invitedMembers.has(m.id)) : [],
+    invitable: clubMembers.filter((m) => !invitedMembers.has(m.id)),
     memberIds: org ? Object.fromEntries(guests.filter((g) => g.memberId).map((g) => [g.id, g.memberId!])) : {},
   };
 }
@@ -361,12 +366,47 @@ async function guestCount(e: NyeEdition) {
   return r?.n ?? 0;
 }
 
-export async function addMemberGuest(e: NyeEdition, memberId: string): Promise<Result> {
+/** A member, under the name the others know them by here (their account's name by default). */
+export async function addMemberGuest(e: NyeEdition, memberId: string, displayName?: string | null): Promise<Result> {
   if ((await guestCount(e)) >= LIMITS.guests) return fail(`${LIMITS.guests} invités au plus.`);
   const [m] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
   if (!m) return fail("Membre introuvable.");
   if (await guestOfMember(e, memberId)) return fail(`${m.name} est déjà invité·e.`);
-  await db.insert(nyeGuest).values({ editionId: e.id, memberId, name: m.name, token: newToken() });
+  await db.insert(nyeGuest).values({ editionId: e.id, memberId, name: displayName?.trim() || m.name, token: newToken() });
+  return OK;
+}
+
+/** The name a guest goes by in this edition, a member's too (their account keeps its own). */
+export async function renameGuest(e: NyeEdition, id: string, name: string): Promise<Result> {
+  await db.update(nyeGuest).set({ name: name.trim() }).where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id)));
+  return OK;
+}
+
+/** A guest by mail turns out to be a member: tied to the account, under the same name, their link unchanged. */
+export async function linkGuestToMember(e: NyeEdition, id: string, memberId: string): Promise<Result> {
+  const [m] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
+  if (!m) return fail("Membre introuvable.");
+  const already = await guestOfMember(e, memberId);
+  if (already) return fail(`${m.name} est déjà invité·e, sous le nom ${already.name}.`);
+  const [done] = await db
+    .update(nyeGuest)
+    .set({ memberId, email: null, mailError: null })
+    .where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id), sql`${nyeGuest.memberId} is null`))
+    .returning({ id: nyeGuest.id });
+  return done ? OK : fail("Cet invité est déjà rattaché à un compte.");
+}
+
+/** Undoes a wrong tie: a guest by mail again, at the account's address. */
+export async function unlinkGuest(e: NyeEdition, id: string): Promise<Result> {
+  const [row] = await db
+    .select({ email: user.email })
+    .from(nyeGuest)
+    .innerJoin(member, eq(member.id, nyeGuest.memberId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id)))
+    .limit(1);
+  if (!row) return fail("Cet invité n'est rattaché à aucun compte.");
+  await db.update(nyeGuest).set({ memberId: null, email: row.email.toLowerCase() }).where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id)));
   return OK;
 }
 

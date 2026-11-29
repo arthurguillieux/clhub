@@ -25,7 +25,7 @@ export function Setup({
   members: { id: string; name: string }[];
   busy: boolean;
   send: Send;
-  addPlayer: (who: { name: string } | { memberId: string }) => Promise<Player | null>;
+  addPlayer: (who: { name: string } | { memberId: string; name?: string }) => Promise<Player | null>;
 }) {
   const [players, setPlayers] = useState<Player[]>(view.seats.map((s) => ({ id: s.playerId, name: s.name })));
   const [deck, setDeck] = useState<Deck>(deckSize(view.deck) > 0 ? view.deck : suggestDeck(view.seats.length, view.plague));
@@ -34,6 +34,7 @@ export function Setup({
   const [dealMode, setDealMode] = useState(view.dealMode);
   const [name, setName] = useState("");
   const [member, setMember] = useState("");
+  const [alias, setAlias] = useState("");
   const [adding, setAdding] = useState("");
   const [kept, setKept] = useState(false);
 
@@ -50,13 +51,14 @@ export function Setup({
     return send({ type: "setup", playerIds: p.map((x) => x.id), deck: d, plague: pl, dealMode: next.dealMode ?? dealMode });
   };
 
-  const add = async (who: { name: string } | { memberId: string }) => {
+  const add = async (who: { name: string } | { memberId: string; name?: string }) => {
     const player = await addPlayer(who);
     if (!player) return;
     if (players.some((p) => p.id === player.id)) return setAdding(`${player.name} est déjà à la table.`);
     setAdding("");
     setName("");
     setMember("");
+    setAlias("");
     await save({ players: [...players, player] });
   };
 
@@ -110,7 +112,7 @@ export function Setup({
           </button>
         </form>
         {freeMembers.length > 0 && (
-          <div className="mt-2 flex gap-2">
+          <div className="mt-2 flex flex-wrap gap-2">
             <select value={member} onChange={(e) => setMember(e.target.value)} aria-label="Membre du CLHUB à ajouter" className="loups-field min-h-11 min-w-0 flex-1 px-3">
               <option value="">Ou un membre du CLHUB…</option>
               {freeMembers.map((m) => (
@@ -119,11 +121,23 @@ export function Setup({
                 </option>
               ))}
             </select>
-            <button type="button" className="loups-btn-ghost min-h-11 px-4 text-sm" disabled={busy || !member} onClick={() => void add({ memberId: member })}>
+            {member && (
+              <input
+                value={alias}
+                onChange={(e) => setAlias(e.target.value)}
+                list="loups-book"
+                maxLength={40}
+                placeholder={`Nom à la table : ${members.find((m) => m.id === member)?.name ?? ""}`}
+                aria-label="Nom à la table (facultatif)"
+                className="loups-field min-h-11 min-w-32 flex-1 px-3"
+              />
+            )}
+            <button type="button" className="loups-btn-ghost min-h-11 px-4 text-sm" disabled={busy || !member} onClick={() => void add({ memberId: member, name: alias.trim() || undefined })}>
               Ajouter
             </button>
           </div>
         )}
+        {member && <p className="loups-muted mt-1 text-xs">Un nom déjà dans ton carnet (« Marine ») se rattache à ce compte, avec ses parties.</p>}
         {adding && <p className="mt-2 text-sm text-[var(--w-blood)]">{adding}</p>}
         {players.length > 0 && (
           <button

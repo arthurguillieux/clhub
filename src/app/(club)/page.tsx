@@ -90,6 +90,10 @@ function describeActivity(a: ActivityEntry): string {
       const dateLabel = p.eventDate ? ` (${formatFrench(p.eventDate as CalendarDate)})` : "";
       return `Un évènement a été ajouté à l'agenda : « ${p.title ?? "?"} »${dateLabel}.`;
     }
+    case "score.saved": {
+      const p = a.payload as { game?: string };
+      return `Une partie de ${p.game ?? "jeu"} a été notée dans le carnet des scores.`;
+    }
     default:
       return a.kind;
   }

@@ -10,6 +10,9 @@ import {
   addExclusion,
   addGuestParticipant,
   addMemberParticipant,
+  linkParticipantToMember,
+  renameParticipant,
+  unlinkParticipant,
   answerQuestion,
   archivedDraw,
   askQuestion,
@@ -80,7 +83,10 @@ const orgActionSchema = z.discriminatedUnion("type", [
     message: z.string().max(LIMITS.message, "Message trop long."),
   }),
   z.object({ type: z.literal("theme"), theme: z.enum(SANTA_THEME_IDS) }),
-  z.object({ type: z.literal("addMember"), memberId: id }),
+  z.object({ type: z.literal("addMember"), memberId: id, name: name.nullish().or(z.literal("")) }),
+  z.object({ type: z.literal("rename"), id, name }),
+  z.object({ type: z.literal("linkMember"), id, memberId: id }),
+  z.object({ type: z.literal("unlinkMember"), id }),
   z.object({ type: z.literal("addGuest"), name, email }),
   z.object({ type: z.literal("updateGuest"), id, name, email }),
   z.object({ type: z.literal("removeParticipant"), id }),
@@ -129,7 +135,13 @@ export async function santaOrgAction(code: string, action: unknown): Promise<Org
       case "theme":
         return updateTheme(event, a.theme);
       case "addMember":
-        return addMemberParticipant(event, a.memberId);
+        return addMemberParticipant(event, a.memberId, a.name);
+      case "rename":
+        return renameParticipant(event, a.id, a.name);
+      case "linkMember":
+        return linkParticipantToMember(event, a.id, a.memberId);
+      case "unlinkMember":
+        return unlinkParticipant(event, a.id);
       case "addGuest":
         return addGuestParticipant(event, a.name, a.email);
       case "updateGuest":

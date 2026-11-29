@@ -1,0 +1,5 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entries for the name shown per game, and the score book (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-11-29', 'Un membre peut apparaître sous un autre nom là où on l''invite : dans un Secret Santa, un Nouvel an, un potluck ou à la table des Loups-garous, on choisit le nom que les autres connaissent (« Marine » pour la famille), et son compte reste le sien. Un invité ajouté sans compte peut aussi être associé après coup à son compte du club : il retrouve alors ce Secret Santa, ce Nouvel an ou ce potluck dans sa propre liste, sans que rien ne change pour les autres. Les Secret Santa passés sont maintenant listés dans « Secret Santa ».'),
+('2026-11-29', 'Le compteur de points a son carnet : à la fin d''une partie, « Enregistrer la partie dans… » range les scores dans un jeu du carnet, un jeu de la Prêtothèque ou un nouveau jeu. Le carnet des scores garde, jeu par jeu, les parties de tout le club, avec leur date et leurs joueurs.'),
+('2026-11-29', 'Les mails du club arrivent maintenant au nom de « LE CLHUB ».');

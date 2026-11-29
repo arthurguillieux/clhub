@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { daysBetween } from "@/modules/santa/domain/meals";
 import { SANTA_THEMES, type SantaTheme } from "@/modules/santa/themes";
 import type { OrgParticipant, OrgView } from "@/modules/santa/views";
 import { de } from "@/modules/santa/words";
 import { deleteSantaAction, santaNextYearAction, santaOrgAction, santaUnmaskAction } from "../../actions";
 import { SantaDialog } from "../../SantaDialog";
+import { AccountTie } from "../../AccountTie";
 
 type Dialog = { title: string; detail?: string; confirmLabel?: string; cancelLabel: string; danger?: boolean; onConfirm?: () => void };
 
@@ -111,9 +112,11 @@ export function OrgPanel({
         view={view}
         members={members}
         busy={!!busy}
-        onAddMember={(memberId) => send({ type: "addMember", memberId })}
+        onAddMember={(memberId, name) => send({ type: "addMember", memberId, name })}
         onAddGuest={(name, email) => send({ type: "addGuest", name, email })}
         onUpdateGuest={(id, name, email) => send({ type: "updateGuest", id, name, email })}
+        onRename={(id, name) => send({ type: "rename", id, name })}
+        send={send}
         onRemove={(id) => send({ type: "removeParticipant", id })}
         onResend={(id) => send({ type: "resend", id })}
         onUnmask={askUnmask}
@@ -579,6 +582,8 @@ function Participants({
   onAddMember,
   onAddGuest,
   onUpdateGuest,
+  onRename,
+  send,
   onRemove,
   onResend,
   onUnmask,
@@ -586,19 +591,22 @@ function Participants({
   view: OrgView;
   members: { id: string; name: string }[];
   busy: boolean;
-  onAddMember: (memberId: string) => Promise<boolean>;
+  onAddMember: (memberId: string, name: string) => Promise<boolean>;
   onAddGuest: (name: string, email: string) => Promise<boolean>;
   onUpdateGuest: (id: string, name: string, email: string) => Promise<boolean>;
+  onRename: (id: string, name: string) => Promise<boolean>;
+  send: (action: Record<string, unknown>) => Promise<boolean>;
   onRemove: (id: string) => void;
   onResend: (id: string) => Promise<boolean>;
   onUnmask: (p: OrgParticipant) => void;
 }) {
   const launched = view.status === "launched";
   const [memberId, setMemberId] = useState("");
+  const [alias, setAlias] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const taken = new Set(view.participants.map((p) => p.name));
-  const candidates = members.filter((m) => !taken.has(m.name));
+  const taken = new Set(view.participants.flatMap((p) => (p.memberId ? [p.memberId] : [])));
+  const candidates = members.filter((m) => !taken.has(m.id));
 
   return (
     <section className="santa-panel p-4">
@@ -606,7 +614,7 @@ function Participants({
       {view.participants.length === 0 && <p className="mt-2 text-sm text-[var(--s-muted)]">Ajoute des membres du club ou des invités par leur adresse mail. Pense à t&apos;ajouter si tu participes !</p>}
       <ul className="mt-2 flex flex-col divide-y divide-[var(--s-line)]">
         {view.participants.map((p) => (
-          <ParticipantRow key={p.id} p={p} launched={launched} busy={busy} onUpdate={onUpdateGuest} onRemove={onRemove} onResend={onResend} onUnmask={onUnmask} />
+          <ParticipantRow key={p.id} p={p} launched={launched} busy={busy} onUpdate={onUpdateGuest} onRename={onRename} onRemove={onRemove} onResend={onResend} onUnmask={onUnmask} tie={<AccountTie p={p} members={members} taken={taken} busy={busy} send={send} />} />
         ))}
       </ul>
       {!launched && (
@@ -626,12 +634,25 @@ function Participants({
                   </option>
                 ))}
               </select>
+              {memberId && (
+                <input
+                  value={alias}
+                  onChange={(e) => setAlias(e.target.value)}
+                  maxLength={40}
+                  placeholder={`Nom affiché ici : ${members.find((m) => m.id === memberId)?.name ?? ""}`}
+                  aria-label="Nom affiché dans ce Secret Santa (facultatif)"
+                  className="santa-field min-h-11 min-w-32 flex-1 px-3"
+                />
+              )}
               <button
                 type="button"
                 className="santa-btn-ghost min-h-11 px-3 text-sm"
                 disabled={busy || !memberId}
                 onClick={async () => {
-                  if (await onAddMember(memberId)) setMemberId("");
+                  if (await onAddMember(memberId, alias.trim())) {
+                    setMemberId("");
+                    setAlias("");
+                  }
                 }}
               >
                 Ajouter
@@ -680,14 +701,18 @@ function ParticipantRow({
   launched,
   busy,
   onUpdate,
+  onRename,
   onRemove,
   onResend,
   onUnmask,
+  tie,
 }: {
   p: OrgParticipant;
   launched: boolean;
   busy: boolean;
   onUpdate: (id: string, name: string, email: string) => Promise<boolean>;
+  onRename: (id: string, name: string) => Promise<boolean>;
+  tie: ReactNode;
   onRemove: (id: string) => void;
   onResend: (id: string) => Promise<boolean>;
   onUnmask: (p: OrgParticipant) => void;
@@ -700,14 +725,14 @@ function ParticipantRow({
   if (editing) {
     return (
       <li className="flex flex-wrap gap-2 py-2.5">
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Prénom" className="santa-field min-h-10 min-w-28 flex-1 px-3 text-sm" />
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Adresse mail" className="santa-field min-h-10 min-w-40 flex-[2] px-3 text-sm" />
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={p.isMember ? "Nom affiché dans ce Secret Santa" : "Prénom"} className="santa-field min-h-10 min-w-28 flex-1 px-3 text-sm" />
+        {!p.isMember && <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Adresse mail" className="santa-field min-h-10 min-w-40 flex-[2] px-3 text-sm" />}
         <button
           type="button"
           className="santa-btn min-h-10 px-3 text-sm"
           disabled={busy}
           onClick={async () => {
-            if (await onUpdate(p.id, name, email)) setEditing(false);
+            if (await (p.isMember ? onRename(p.id, name) : onUpdate(p.id, name, email))) setEditing(false);
           }}
         >
           Enregistrer
@@ -724,7 +749,7 @@ function ParticipantRow({
       <div className="min-w-0">
         <p className="font-semibold">{p.name}</p>
         <p className="truncate text-xs text-[var(--s-muted)]">
-          {p.isMember ? "Membre du club" : p.email}
+          {p.isMember ? (p.accountName && p.accountName !== p.name ? `Membre du club : ${p.accountName}` : "Membre du club") : p.email}
           {launched && (
             <>
               {" · "}
@@ -740,11 +765,10 @@ function ParticipantRow({
         </p>
       </div>
       <div className="flex gap-3">
-        {!p.isMember && (
-          <button type="button" className={link} onClick={() => setEditing(true)}>
-            Modifier
-          </button>
-        )}
+        <button type="button" className={link} onClick={() => setEditing(true)}>
+          Modifier
+        </button>
+        {tie}
         {launched ? (
           <>
             <button

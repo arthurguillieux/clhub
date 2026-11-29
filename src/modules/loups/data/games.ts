@@ -198,27 +198,38 @@ export async function getStats(hostId: string) {
 
 // ───────── The player book ─────────
 
-/** A club member or a free first name, found in the meneur's book or added to it. */
-export async function findOrAddPlayer(ownerId: string, who: { name: string } | { memberId: string }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+/**
+ * A club member or a free first name, found in the meneur's book or added to it. A member can sit at
+ * the table under the name the table knows (« Marine » for Kazya): that name in the book is then tied
+ * to their account, the games already played under it included.
+ */
+export async function findOrAddPlayer(ownerId: string, who: { name: string } | { memberId: string; name?: string | null }): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if ("memberId" in who) {
     const [m] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, who.memberId)).limit(1);
     if (!m) return fail("Ce membre n'existe pas.");
+    const display = who.name?.replace(/\s+/g, " ").trim() || m.name;
     const [linked] = await db
-      .select({ id: wolfPlayer.id })
+      .select({ id: wolfPlayer.id, name: wolfPlayer.name })
       .from(wolfPlayer)
       .where(and(eq(wolfPlayer.ownerMemberId, ownerId), eq(wolfPlayer.memberId, who.memberId)))
       .limit(1);
-    if (linked) return { ok: true, id: linked.id };
     const [same] = await db
-      .select({ id: wolfPlayer.id })
+      .select({ id: wolfPlayer.id, memberId: wolfPlayer.memberId })
       .from(wolfPlayer)
-      .where(and(eq(wolfPlayer.ownerMemberId, ownerId), sql`lower(${wolfPlayer.name}) = lower(${m.name})`))
+      .where(and(eq(wolfPlayer.ownerMemberId, ownerId), sql`lower(${wolfPlayer.name}) = lower(${display})`))
       .limit(1);
+    if (linked) {
+      if (!who.name?.trim() || linked.name.toLowerCase() === display.toLowerCase()) return { ok: true, id: linked.id };
+      if (same) return fail(`${m.name} est déjà dans ton carnet sous le nom ${linked.name}, et ${display} y est aussi : retire l'un des deux de la table d'abord.`);
+      await db.update(wolfPlayer).set({ name: display }).where(eq(wolfPlayer.id, linked.id));
+      return { ok: true, id: linked.id };
+    }
     if (same) {
+      if (same.memberId && same.memberId !== who.memberId) return fail(`${display} est déjà le nom d'un autre membre dans ton carnet.`);
       await db.update(wolfPlayer).set({ memberId: who.memberId }).where(eq(wolfPlayer.id, same.id));
       return { ok: true, id: same.id };
     }
-    const [row] = await db.insert(wolfPlayer).values({ ownerMemberId: ownerId, name: m.name, memberId: who.memberId }).returning({ id: wolfPlayer.id });
+    const [row] = await db.insert(wolfPlayer).values({ ownerMemberId: ownerId, name: display, memberId: who.memberId }).returning({ id: wolfPlayer.id });
     return row ? { ok: true, id: row.id } : fail("Impossible d'ajouter ce joueur.");
   }
   const name = who.name.replace(/\s+/g, " ").trim();

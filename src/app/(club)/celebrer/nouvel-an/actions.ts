@@ -11,6 +11,9 @@ import {
   addEmailGuest,
   addExpense,
   addMemberGuest,
+  linkGuestToMember,
+  renameGuest,
+  unlinkGuest,
   assignTask,
   buildView,
   createEdition,
@@ -98,7 +101,10 @@ const orgSchema = z.discriminatedUnion("type", [
     headcountOverride: z.preprocess((v) => (v === "" || v === null || v === undefined ? null : Number(v)), z.number().int().min(1).max(500).nullable()),
   }),
   z.object({ type: z.literal("cohost"), memberId: uuid, on: z.boolean() }),
-  z.object({ type: z.literal("addMember"), memberId: uuid }),
+  z.object({ type: z.literal("addMember"), memberId: uuid, name: z.string().trim().max(60).nullish() }),
+  z.object({ type: z.literal("renameGuest"), guestId: uuid, name }),
+  z.object({ type: z.literal("linkMember"), guestId: uuid, memberId: uuid }),
+  z.object({ type: z.literal("unlinkMember"), guestId: uuid }),
   z.object({ type: z.literal("addEmail"), name, email: z.string().trim().email("Cette adresse ne ressemble pas à une adresse mail.").max(200) }),
   z.object({ type: z.literal("editEmail"), guestId: uuid, name, email: z.string().trim().email("Cette adresse ne ressemble pas à une adresse mail.").max(200) }),
   z.object({ type: z.literal("removeGuest"), guestId: uuid }),
@@ -193,7 +199,13 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         if (e.hostMemberId !== m.id) return { ok: false, error: "Seule la personne qui a créé l'édition choisit les co-organisateurs." };
         return setCohost(e, a.memberId, a.on);
       case "addMember":
-        return addMemberGuest(e, a.memberId);
+        return addMemberGuest(e, a.memberId, a.name);
+      case "renameGuest":
+        return renameGuest(e, a.guestId, a.name);
+      case "linkMember":
+        return linkGuestToMember(e, a.guestId, a.memberId);
+      case "unlinkMember":
+        return unlinkGuest(e, a.guestId);
       case "addEmail":
         return addEmailGuest(e, a.name, a.email);
       case "editEmail":

@@ -56,6 +56,9 @@ export interface GuestView {
   id: string;
   name: string;
   member: boolean;
+  /** Organizers only: the account behind a member guest, and its name when the one here differs (« Marine » for Kazya). */
+  memberId: string | null;
+  accountName: string | null;
   status: string | null;
   plusOnes: number;
   vege: boolean;
@@ -110,9 +113,10 @@ export interface MealView {
 
 export async function getMealView(meal: MenuEvent, actor: Actor): Promise<MealView> {
   const guests = await db
-    .select({ guest: mealGuest, tags: member.dietaryTags })
+    .select({ guest: mealGuest, tags: member.dietaryTags, account: user.name })
     .from(mealGuest)
     .leftJoin(member, eq(member.id, mealGuest.memberId))
+    .leftJoin(user, eq(user.id, member.userId))
     .where(eq(mealGuest.eventId, meal.id))
     .orderBy(asc(mealGuest.createdAt));
   const items = await db.select().from(mealItem).where(eq(mealItem.eventId, meal.id)).orderBy(asc(mealItem.position), asc(mealItem.createdAt));
@@ -156,6 +160,8 @@ export async function getMealView(meal: MenuEvent, actor: Actor): Promise<MealVi
     id: g.guest.id,
     name: g.guest.name,
     member: !!g.guest.memberId,
+    memberId: actor.organizer ? g.guest.memberId : null,
+    accountName: actor.organizer ? g.account : null,
     status: g.guest.status,
     plusOnes: g.guest.plusOnes,
     vege: isVege(g),
@@ -282,6 +288,36 @@ export async function inviteGuests(meal: MenuEvent, organizerName: string, input
     added.push(name);
   }
   return added.length ? { ok: true } : fail("Personne de nouveau à inviter.");
+}
+
+/** The name a guest goes by at this meal, a member's too (their account keeps its own). */
+export async function renameGuest(meal: MenuEvent, guestId: string, raw: string): Promise<Result> {
+  const name = raw.replace(/\s+/g, " ").trim().slice(0, 40);
+  if (!name) return fail("Il manque le prénom.");
+  await db.update(mealGuest).set({ name }).where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id)));
+  return { ok: true };
+}
+
+/** A guest without an account turns out to be a member: tied to the account, same name, what they bring kept. */
+export async function linkGuestToMember(meal: MenuEvent, guestId: string, memberId: string): Promise<Result> {
+  const [account] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
+  if (!account) return fail("Membre introuvable.");
+  const already = await guestOfMember(meal.id, memberId);
+  if (already) return fail(`${account.name} est déjà invité·e, sous le nom ${already.name}.`);
+  // The link's « c'est moi » lets go: the member now speaks for this guest from their account.
+  const [row] = await db
+    .update(mealGuest)
+    .set({ memberId, claimKey: null })
+    .where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id), isNull(mealGuest.memberId)))
+    .returning({ id: mealGuest.id });
+  return row ? { ok: true } : fail("Cet invité est déjà rattaché à un compte.");
+}
+
+/** Undoes a wrong tie: a first name without an account again, to be claimed through the link. */
+export async function unlinkGuest(meal: MenuEvent, guestId: string): Promise<Result> {
+  if (meal.createdById && (await guestOfMember(meal.id, meal.createdById))?.id === guestId) return fail("C'est toi, l'organisateur.");
+  await db.update(mealGuest).set({ memberId: null, claimKey: null }).where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id)));
+  return { ok: true };
 }
 
 export async function removeGuest(meal: MenuEvent, guestId: string): Promise<Result> {

@@ -63,9 +63,14 @@ export async function listForMember(memberId: string) {
     .select({ title: santaEvent.title, token: santaParticipant.token, archivedAt: santaEvent.archivedAt })
     .from(santaParticipant)
     .innerJoin(santaEvent, eq(santaEvent.id, santaParticipant.eventId))
-    .where(and(eq(santaParticipant.memberId, memberId), eq(santaEvent.status, "launched"), isNull(santaEvent.archivedAt)))
+    .where(and(eq(santaParticipant.memberId, memberId), eq(santaEvent.status, "launched")))
     .orderBy(desc(santaEvent.launchedAt));
-  return { organized: organized.map((e) => ({ ...e, role: e.hostMemberId === memberId ? ("host" as const) : ("cohost" as const) })), participating };
+  return {
+    organized: organized.map((e) => ({ ...e, role: e.hostMemberId === memberId ? ("host" as const) : ("cohost" as const) })),
+    participating: participating.filter((p) => !p.archivedAt),
+    // Their past ones too: their page stays open, read-only, with what they gave and received.
+    past: participating.filter((p) => p.archivedAt),
+  };
 }
 
 /**
@@ -116,6 +121,11 @@ export async function getOrgView(event: SantaEvent): Promise<OrgView> {
   const participants = await loadParticipants(event.id);
   const rules = await loadRules(event.id);
   const nameOf = new Map(participants.map((p) => [p.id, p.name]));
+  const memberIds = participants.flatMap((p) => (p.memberId ? [p.memberId] : []));
+  const accounts = memberIds.length
+    ? await db.select({ id: member.id, name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(inArray(member.id, memberIds))
+    : [];
+  const accountOf = new Map(accounts.map((a) => [a.id, a.name]));
   const cohosts = await db
     .select({ memberId: santaCohost.memberId, name: user.name })
     .from(santaCohost)
@@ -146,6 +156,8 @@ export async function getOrgView(event: SantaEvent): Promise<OrgView> {
       id: p.id,
       name: p.name,
       isMember: !!p.memberId,
+      memberId: p.memberId,
+      accountName: p.memberId ? (accountOf.get(p.memberId) ?? null) : null,
       email: p.memberId ? null : p.email,
       mailSent: !!p.mailSentAt,
       mailError: p.mailError,
@@ -196,11 +208,16 @@ async function checkNewParticipant(event: SantaEvent, name: string): Promise<Res
   return { ok: true };
 }
 
-export async function addMemberParticipant(event: SantaEvent, memberId: string): Promise<Result> {
+/**
+ * A member, under the name the others know them by here (« Marine » for the family, « Kazya » in the
+ * club): the participant's own `name`, their account's name by default. The account stays theirs.
+ */
+export async function addMemberParticipant(event: SantaEvent, memberId: string, displayName?: string | null): Promise<Result> {
   const blocked = inPreparation(event);
   if (blocked) return blocked;
-  const [found] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
-  if (!found) return fail("Membre introuvable.");
+  const [account] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
+  if (!account) return fail("Membre introuvable.");
+  const found = { name: displayName?.trim() || account.name };
   const [already] = await db
     .select({ id: santaParticipant.id })
     .from(santaParticipant)
@@ -240,6 +257,53 @@ export async function updateGuest(event: SantaEvent, id: string, name: string, e
     .update(santaParticipant)
     .set({ name: name.trim(), email: address, mailError: null, ...(addressChanged && { mailSentAt: null }) })
     .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id), isNull(santaParticipant.memberId)));
+  return { ok: true };
+}
+
+/** The name a participant goes by in this Secret Santa, a member's too (their account keeps its own). */
+export async function renameParticipant(event: SantaEvent, id: string, name: string): Promise<Result> {
+  const participants = await loadParticipants(event.id);
+  if (!participants.some((p) => p.id === id)) return fail("Participant introuvable.");
+  if (participants.some((p) => p.id !== id && p.name.trim().toLowerCase() === name.trim().toLowerCase())) return fail(`Il y a déjà un·e ${name.trim()}.`);
+  await db.update(santaParticipant).set({ name: name.trim() }).where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id)));
+  return { ok: true };
+}
+
+/**
+ * A guest turns out to be a member (Marine is Kazya): the participant is tied to the account, keeps
+ * the name the others know, and comes into the member's own list. Any time, archives included: the
+ * draw, the links and the letters don't move. Their mails go to the account's address from now on.
+ */
+export async function linkParticipantToMember(event: SantaEvent, id: string, memberId: string): Promise<Result> {
+  const participants = await loadParticipants(event.id);
+  const target = participants.find((p) => p.id === id);
+  if (!target) return fail("Participant introuvable.");
+  if (target.memberId) return fail(`${target.name} est déjà rattaché·e à un compte.`);
+  const [account] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
+  if (!account) return fail("Membre introuvable.");
+  const already = participants.find((p) => p.memberId === memberId);
+  if (already) return fail(`${account.name} participe déjà, sous le nom ${already.name}.`);
+  await db
+    .update(santaParticipant)
+    .set({ memberId, email: null, mailError: null })
+    .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id), isNull(santaParticipant.memberId)));
+  return { ok: true };
+}
+
+/** Undoes a wrong tie: the participant is a guest again, at the account's address so their mails still arrive. */
+export async function unlinkParticipant(event: SantaEvent, id: string): Promise<Result> {
+  const [row] = await db
+    .select({ memberId: santaParticipant.memberId, email: user.email })
+    .from(santaParticipant)
+    .innerJoin(member, eq(member.id, santaParticipant.memberId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id)))
+    .limit(1);
+  if (!row) return fail("Ce participant n'est rattaché à aucun compte.");
+  await db
+    .update(santaParticipant)
+    .set({ memberId: null, email: row.email.toLowerCase() })
+    .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id)));
   return { ok: true };
 }
 

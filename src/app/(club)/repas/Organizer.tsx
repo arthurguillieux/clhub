@@ -149,14 +149,82 @@ function Calculator({ view, busy, act }: { view: MealView; busy: boolean; act: A
   );
 }
 
+/** The name a guest goes by here, and their account: a first name that turns out to be a member is tied to it. */
+function GuestIdentity({ guest: g, invitable, self, busy, act, onDone }: { guest: MealView["guests"][number]; invitable: { id: string; name: string }[]; self: boolean; busy: boolean; act: Act; onDone: () => void }) {
+  const [name, setName] = useState(g.name);
+  const [memberId, setMemberId] = useState("");
+  const [confirm, setConfirm] = useState<"link" | "unlink" | null>(null);
+  const chosen = invitable.find((m) => m.id === memberId);
+  return (
+    <div className="repas-raised mb-2 flex w-full flex-col gap-2 p-3">
+      <div className="flex flex-wrap gap-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={`Nom affiché pour ${g.name}`} className="repas-field min-w-32 flex-1" />
+        <button type="button" className="repas-ghost px-3 text-sm" disabled={busy || !name.trim() || name.trim() === g.name} onClick={() => void act({ type: "renameGuest", guestId: g.id, name }).then((e) => !e && onDone())}>
+          Renommer
+        </button>
+      </div>
+      {confirm === "link" && chosen ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <p>
+            {chosen.name} retrouvera ce potluck dans son compte, et répondra pour {g.name} : ce qu&apos;il ou elle ramène reste. Les autres continuent de voir « {g.name} ».
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="repas-btn px-3 text-sm" disabled={busy} onClick={() => void act({ type: "linkMember", guestId: g.id, memberId }).then((e) => !e && onDone())}>
+              Associer au compte {chosen.name}
+            </button>
+            <button type="button" className="repas-ghost px-3 text-sm" onClick={() => setConfirm(null)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      ) : confirm === "unlink" ? (
+        <div className="flex flex-col gap-2 text-sm">
+          <p>{g.name} redevient un prénom sans compte, à reprendre par le lien du potluck. Ce qu&apos;il ou elle ramène reste.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="repas-btn px-3 text-sm" disabled={busy} onClick={() => void act({ type: "unlinkMember", guestId: g.id }).then((e) => !e && onDone())}>
+              Détacher du compte
+            </button>
+            <button type="button" className="repas-ghost px-3 text-sm" onClick={() => setConfirm(null)}>
+              Garder le lien
+            </button>
+          </div>
+        </div>
+      ) : g.member ? (
+        !self && (
+          <button type="button" className="repas-ghost self-start px-3 text-sm" onClick={() => setConfirm("unlink")}>
+            Détacher du compte
+          </button>
+        )
+      ) : (
+        invitable.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <select value={memberId} onChange={(e) => setMemberId(e.target.value)} aria-label={`Compte du club de ${g.name}`} className="repas-field min-w-40 flex-1">
+              <option value="">C&apos;est un membre ? Son compte…</option>
+              {invitable.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="repas-ghost px-3 text-sm" disabled={!memberId} onClick={() => setConfirm("link")}>
+              Associer au compte
+            </button>
+          </div>
+        )
+      )}
+    </div>
+  );
+}
+
 function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }) {
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [names, setNames] = useState("");
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
-  const guestNames = new Set(view.guests.filter((g) => g.member).map((g) => g.name));
-  const invitable = view.members.filter((m) => !guestNames.has(m.name));
+  const [editing, setEditing] = useState<string | null>(null);
+  const invitedMembers = new Set(view.guests.flatMap((g) => (g.memberId ? [g.memberId] : [])));
+  const invitable = view.members.filter((m) => !invitedMembers.has(m.id));
   const typed = names
     .split(/[,\n]/)
     .map((n) => n.trim())
@@ -177,9 +245,10 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
       <p className="repas-title text-xl">Les invités</p>
       <ul className="flex flex-col">
         {view.guests.map((g) => (
-          <li key={g.id} className="flex min-h-11 items-center gap-2 border-b border-[var(--r-line)] text-sm last:border-0">
+          <li key={g.id} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[var(--r-line)] text-sm last:border-0">
             <span className="flex-1">
               <b>{g.name}</b>
+              {g.accountName && g.accountName !== g.name && <span className="repas-muted"> ({g.accountName})</span>}
               <span className="repas-muted">
                 {" "}
                 · {g.status === "yes" ? `vient${g.plusOnes ? ` (+${g.plusOnes})` : ""}` : g.status === "maybe" ? "peut-être" : g.status === "no" ? "ne vient pas" : "pas de réponse"}
@@ -198,12 +267,18 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
                 </button>
               </span>
             ) : (
-              g.id !== view.me?.id && (
-                <button type="button" aria-label={`Retirer ${g.name} des invités`} className="repas-muted h-9 w-9 rounded-full" onClick={() => setRemoving(g.id)}>
-                  ✕
+              <span className="flex">
+                <button type="button" aria-label={`Modifier ${g.name}`} aria-expanded={editing === g.id} className="repas-muted h-9 w-9 rounded-full" onClick={() => setEditing(editing === g.id ? null : g.id)}>
+                  ✎
                 </button>
-              )
+                {g.id !== view.me?.id && (
+                  <button type="button" aria-label={`Retirer ${g.name} des invités`} className="repas-muted h-9 w-9 rounded-full" onClick={() => setRemoving(g.id)}>
+                    ✕
+                  </button>
+                )}
+              </span>
             )}
+            {editing === g.id && <GuestIdentity guest={g} invitable={invitable} self={g.id === view.me?.id} busy={busy} act={act} onDone={() => setEditing(null)} />}
           </li>
         ))}
       </ul>

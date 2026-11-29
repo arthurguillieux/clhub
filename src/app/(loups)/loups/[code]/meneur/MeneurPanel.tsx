@@ -67,7 +67,7 @@ export function MeneurPanel({
     return () => clearInterval(timer);
   }, [code, view.status]);
 
-  const addPlayer = async (who: { name: string } | { memberId: string }) => {
+  const addPlayer = async (who: { name: string } | { memberId: string; name?: string }) => {
     setBusy(true);
     setError("");
     try {
@@ -76,8 +76,9 @@ export function MeneurPanel({
         setError(result.ok ? "Impossible d'ajouter ce joueur." : result.error);
         return null;
       }
-      const name = "name" in who ? who.name.replace(/\s+/g, " ").trim() : (members.find((m) => m.id === who.memberId)?.name ?? "?");
-      return { id: result.playerId, name: book.find((p) => p.id === result.playerId)?.name ?? name };
+      const name = who.name?.replace(/\s+/g, " ").trim() || ("memberId" in who ? (members.find((m) => m.id === who.memberId)?.name ?? "?") : "?");
+      // A name given for a member wins over the book's (it was just written there).
+      return { id: result.playerId, name: "memberId" in who && who.name?.trim() ? name : (book.find((p) => p.id === result.playerId)?.name ?? name) };
     } catch (e) {
       setError(callError(e));
       return null;

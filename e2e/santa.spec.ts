@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { createTestMember } from "./helpers/db";
 import { waitForLoggedUrl } from "./helpers/log";
 
 async function addGuest(page: Page, name: string, email: string) {
@@ -136,4 +137,42 @@ test("secret santa: the co-organization password", async ({ page }) => {
   await page.getByRole("button", { name: "Co-organiser ce Secret Santa" }).click();
   await expect(page.getByText("Aucun Secret Santa ne porte ce code.")).toBeVisible();
   await expect(page.getByLabel("Code")).toHaveValue("ZZZZZZ");
+});
+
+/** A guest added by mail turns out to be a member: tied to her account, she keeps the name the family knows. */
+test("secret santa: Marine, a guest, is tied to Kazya's account and finds her page in her own list", async ({ page, browser, baseURL }) => {
+  await createTestMember("Kazya", "e2e-kazya@example.com");
+  await page.goto("/jeux/santa");
+  await page.getByLabel("Nom du Secret Santa").fill("Guillieux & cie");
+  await page.getByRole("button", { name: "Organiser un Secret Santa" }).click();
+  await expect(page).toHaveURL(/\/santa\/[A-Z0-9]{6}\/panneau$/);
+  await addGuest(page, "Marine", "marine-famille@example.com");
+  await addGuest(page, "Paul", "paul@example.com");
+  await addGuest(page, "Zoé", "zoe@example.com");
+  await page.getByRole("button", { name: /Lancer le tirage/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Tirer au sort et envoyer les mails" }).click();
+  await expect(page.getByText("Tirage effectué")).toBeVisible();
+
+  const marine = page.getByRole("listitem").filter({ has: page.getByText("Marine", { exact: true }) });
+  await marine.getByRole("button", { name: "Associer à un compte" }).click();
+  await page.getByLabel("Compte du club de Marine").selectOption({ label: "Kazya" });
+  await marine.getByRole("button", { name: "Associer", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Associer au compte Kazya" }).click();
+  await expect(page.getByText("Membre du club : Kazya")).toBeVisible();
+  await expect(page.getByText("marine-famille@example.com")).toHaveCount(0);
+
+  // Kazya, signed in: the Secret Santa is in her list, and her page still says « Marine ».
+  const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const kazya = await context.newPage();
+  await kazya.goto("/sign-in");
+  await kazya.getByLabel("Ton adresse mail").fill("e2e-kazya@example.com");
+  await kazya.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await kazya.goto(await waitForLoggedUrl("Magic link for e2e-kazya@example.com:"));
+  await kazya.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  await kazya.goto("/jeux/santa");
+  const card = kazya.locator("section").filter({ hasText: "Tu participes à" });
+  await expect(card.getByText("Guillieux & cie")).toBeVisible();
+  await card.getByRole("link", { name: "Voir ma page" }).first().click();
+  await expect(kazya.getByRole("heading", { name: "Salut Marine !" })).toBeVisible();
+  await context.close();
 });

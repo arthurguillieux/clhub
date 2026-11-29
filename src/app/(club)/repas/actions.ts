@@ -22,6 +22,9 @@ import {
   nudge,
   openCaisse,
   removeGuest,
+  renameGuest,
+  linkGuestToMember,
+  unlinkGuest,
   removeItem,
   setBought,
   setResponse,
@@ -108,6 +111,9 @@ const schema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("update"), ...mealFields }),
   z.object({ type: z.literal("invite"), memberIds: z.array(id).max(60), names: z.array(z.string().max(40)).max(40) }),
   z.object({ type: z.literal("removeGuest"), guestId: id }),
+  z.object({ type: z.literal("renameGuest"), guestId: id, name: z.string().trim().min(1, "Il manque le prénom.").max(40) }),
+  z.object({ type: z.literal("linkMember"), guestId: id, memberId: id }),
+  z.object({ type: z.literal("unlinkMember"), guestId: id }),
   z.object({
     type: z.literal("apply"),
     template: z.enum(TEMPLATES.map((t) => t.id) as [string, ...string[]]),
@@ -192,6 +198,18 @@ export async function mealAction(ref: MealRef, input: unknown): Promise<MealResu
       case "removeGuest": {
         const no = needOrganizer();
         return no ? { ok: false, error: no } : removeGuest(meal, a.guestId);
+      }
+      case "renameGuest": {
+        const no = needOrganizer();
+        return no ? { ok: false, error: no } : renameGuest(meal, a.guestId, a.name);
+      }
+      case "linkMember": {
+        const no = needOrganizer();
+        return no ? { ok: false, error: no } : linkGuestToMember(meal, a.guestId, a.memberId);
+      }
+      case "unlinkMember": {
+        const no = needOrganizer();
+        return no ? { ok: false, error: no } : unlinkGuest(meal, a.guestId);
       }
       case "apply": {
         const no = needOrganizer();

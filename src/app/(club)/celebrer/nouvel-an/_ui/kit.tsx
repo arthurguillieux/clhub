@@ -111,6 +111,6 @@ export function TextButton({ children, ...props }: React.ButtonHTMLAttributes<HT
 }
 
 /** « Retirer… » with its confirmation, named after what it does. */
-export function Remove({ label, confirmLabel, onConfirm }: { label: string; confirmLabel: string; onConfirm: () => void | Promise<unknown> }) {
-  return <ConfirmDeleteButton quiet triggerLabel={label} question={`${confirmLabel} ?`} confirmLabel={confirmLabel} keepLabel="Garder" onConfirm={onConfirm} />;
+export function Remove({ label, confirmLabel, question, onConfirm }: { label: string; confirmLabel: string; question?: string; onConfirm: () => void | Promise<unknown> }) {
+  return <ConfirmDeleteButton quiet triggerLabel={label} question={question ?? `${confirmLabel} ?`} confirmLabel={confirmLabel} keepLabel="Garder" onConfirm={onConfirm} />;
 }

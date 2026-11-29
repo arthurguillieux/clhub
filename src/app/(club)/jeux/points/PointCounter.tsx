@@ -5,6 +5,7 @@ import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input } from "@/core/ui/components/Field";
 import { PLAYER_COLORS, playerColorByKey } from "@/core/ui/playerColors";
+import { SaveSheet, type BookGame } from "./SaveSheet";
 
 interface Player {
   id: string;
@@ -19,7 +20,7 @@ function nextColorKey(players: Player[]): string {
   return PLAYER_COLORS[players.length % PLAYER_COLORS.length]!.key;
 }
 
-export function PointCounter() {
+export function PointCounter({ games, suggestions }: { games: BookGame[]; suggestions: string[] }) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [colorPickerFor, setColorPickerFor] = useState<string | null>(null);
@@ -170,6 +171,8 @@ export function PointCounter() {
           );
         })}
       </div>
+
+      {players.length > 0 && <SaveSheet players={players.map((p) => ({ name: p.name, colorKey: p.colorKey, score: p.score }))} games={games} suggestions={suggestions} onSaved={resetScores} />}
     </div>
   );
 }

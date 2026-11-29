@@ -56,6 +56,7 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
 
 function Guests({ view, run, pending }: P) {
   const [memberId, setMemberId] = useState("");
+  const [alias, setAlias] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const count = (a: string) => view.guests.filter((g) => g.answer === a).length;
@@ -92,7 +93,10 @@ function Guests({ view, run, pending }: P) {
           className="flex flex-wrap gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
-            if (await run({ type: "addMember", memberId })) setMemberId("");
+            if (await run({ type: "addMember", memberId, name: alias.trim() || null })) {
+              setMemberId("");
+              setAlias("");
+            }
           }}
         >
           <Select aria-label="Un membre du CLHUB" value={memberId} onChange={(e) => setMemberId(e.target.value)} className="min-w-48 flex-1">
@@ -103,6 +107,16 @@ function Guests({ view, run, pending }: P) {
               </option>
             ))}
           </Select>
+          {memberId && (
+            <Input
+              aria-label="Nom affiché ici (facultatif)"
+              value={alias}
+              onChange={(e) => setAlias(e.target.value)}
+              placeholder={`Nom affiché ici : ${view.invitable.find((m) => m.id === memberId)?.name ?? ""}`}
+              className="min-w-40 flex-1"
+              maxLength={60}
+            />
+          )}
           <Button type="submit" variant="ghost" disabled={pending || !memberId}>
             Ajouter le membre
           </Button>
@@ -138,7 +152,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
         <span className="min-w-0">
           <span className="block font-semibold text-ink">{g.name}</span>
           <span className="block text-xs text-muted">
-            {g.isMember ? "membre" : g.email} · {ANSWERS.find((a) => a.id === g.answer)?.short}
+            {g.isMember ? (g.accountName && g.accountName !== g.name ? `membre : ${g.accountName}` : "membre") : g.email} · {ANSWERS.find((a) => a.id === g.answer)?.short}
             {g.days ? ` · ${g.days.map(dayLabel).join(", ")}` : ""}
             {option ? ` · ${option.label}` : ""}
             {g.diet ? ` · ${g.diet}` : ""}
@@ -169,6 +183,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
               ))}
             </Select>
           )}
+          <GuestIdentity view={view} run={run} pending={pending} guest={g} />
           <div className="flex flex-wrap items-center gap-3">
             {g.token && (
               <TextButton
@@ -188,6 +203,79 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
             {g.token !== view.me?.token && <Remove label="Retirer de la liste" confirmLabel={`Retirer ${g.name}`} onConfirm={() => void run({ type: "removeGuest", guestId: g.id })} />}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The name a guest goes by here, and their account: a guest by mail who turns out to be a member is
+ * tied to it (they then find the evening in their own list), or a wrong tie undone.
+ */
+function GuestIdentity({ view, run, pending, guest: g }: P & { guest: EditionView["guests"][number] }) {
+  const [name, setName] = useState(g.name);
+  const [memberId, setMemberId] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const chosen = view.invitable.find((m) => m.id === memberId);
+  return (
+    <div className="flex flex-col gap-2">
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run({ type: "renameGuest", guestId: g.id, name });
+        }}
+      >
+        <Input aria-label={`Nom affiché pour ${g.name}`} value={name} onChange={(e) => setName(e.target.value)} className="w-48!" maxLength={60} />
+        <Button type="submit" variant="ghost" disabled={pending || !name.trim() || name.trim() === g.name}>
+          Renommer
+        </Button>
+      </form>
+      {g.isMember ? (
+        g.token !== view.me?.token && (
+          <Remove
+            label="Détacher du compte"
+            confirmLabel="Détacher du compte"
+            question={`${g.name} redevient un·e invité·e par mail, à l'adresse de son compte. Son lien perso ne change pas.`}
+            onConfirm={() => void run({ type: "unlinkMember", guestId: g.id })}
+          />
+        )
+      ) : confirm && chosen ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-line p-3 text-sm">
+          <p>
+            {chosen.name} retrouvera ce Nouvel an dans son compte et ouvrira la page de {g.name}. Les autres continuent de voir « {g.name} », et ses mails partiront à l&apos;adresse du compte.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              disabled={pending}
+              onClick={async () => {
+                if (await run({ type: "linkMember", guestId: g.id, memberId })) setConfirm(false);
+              }}
+            >
+              Associer au compte {chosen.name}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setConfirm(false)}>
+              Annuler
+            </Button>
+          </div>
+        </div>
+      ) : (
+        view.invitable.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <Select aria-label={`Compte du club de ${g.name}`} value={memberId} onChange={(e) => setMemberId(e.target.value)} className="min-w-48 flex-1">
+              <option value="">C&apos;est un membre ? Son compte…</option>
+              {view.invitable.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+            <Button type="button" variant="ghost" disabled={pending || !memberId} onClick={() => setConfirm(true)}>
+              Associer au compte
+            </Button>
+          </div>
+        )
       )}
     </div>
   );

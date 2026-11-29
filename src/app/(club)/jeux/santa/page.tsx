@@ -13,7 +13,7 @@ export default async function SantaHomePage() {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
-  const { organized, participating } = await listForMember(session.member.id);
+  const { organized, participating, past } = await listForMember(session.member.id);
   const others = await listOthers(session.member.id);
   const current = organized.filter((e) => !e.archivedAt);
   const archived = organized.filter((e) => e.archivedAt);
@@ -41,6 +41,22 @@ export default async function SantaHomePage() {
                 <p className="font-display font-bold text-ink">{p.title}</p>
                 <Link href={`/santa/moi/${p.token}`} className={link}>
                   Voir ma page
+                </Link>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {past.length > 0 && (
+        <section className="mt-6">
+          <SectionTitle>Tes Secret Santa passés</SectionTitle>
+          <div className="mt-3 flex flex-col gap-2">
+            {past.map((p) => (
+              <Card key={p.token} className="flex items-center justify-between gap-3 p-4">
+                <p className="font-display font-bold text-ink">{p.title}</p>
+                <Link href={`/santa/moi/${p.token}`} className={link}>
+                  Revoir ma page
                 </Link>
               </Card>
             ))}

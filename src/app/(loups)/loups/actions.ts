@@ -109,7 +109,7 @@ export async function meneurAction(code: string, action: unknown): Promise<Meneu
       case "setup":
         return saveSetup(g, { playerIds: a.playerIds, deck: a.deck, plague: a.plague, dealMode: a.dealMode });
       case "addPlayer": {
-        const found = await findOrAddPlayer(g.hostMemberId, a.memberId ? { memberId: a.memberId } : { name: a.name ?? "" });
+        const found = await findOrAddPlayer(g.hostMemberId, a.memberId ? { memberId: a.memberId, name: a.name } : { name: a.name ?? "" });
         if (!found.ok) return found;
         playerId = found.id;
         return { ok: true };
