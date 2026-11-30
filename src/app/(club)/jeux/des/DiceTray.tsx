@@ -381,7 +381,8 @@ function drawDie(ctx: CanvasRenderingContext2D, cam: Camera, die: TrayScene["dic
     const up = rotate(st.q, f.up);
     const right = cross(up, n);
     if (s.shape === "d6") {
-      onFace(ctx, cam, c, right, up, dpr);
+      // A face's `up` points at a corner; the pips line up with the edges, so turn the grid by 45°.
+      onFace(ctx, cam, c, normalize(sub(right, up)), normalize(add(up, right)), dpr);
       const value = die.labels[fi]!;
       const o = f.inradius * 100 * 0.52;
       const r = f.inradius * 100 * (value === 1 ? 0.25 : 0.17);
