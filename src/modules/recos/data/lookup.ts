@@ -34,33 +34,70 @@ import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
 
 const TIMEOUT = 5000;
 
-async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+/**
+ * Why a catalogue said nothing, in the server's log (Container Manager shows it): the service's
+ * name and the reason (« 401 » = a wrong key), never the address (it may carry a key) nor the
+ * words searched. Once a minute per service and reason, so a broken key doesn't flood the log.
+ */
+const warned = new Map<string, number>();
+function warn(url: string, reason: string) {
+  let host = "?";
   try {
-    const res = await fetch(url, { headers: { Accept: "application/json", "User-Agent": "LeCLHUB/1.0", ...headers }, signal: AbortSignal.timeout(TIMEOUT) });
-    if (!res.ok) return null;
-    const body = await readLimited(res, 2_000_000);
+    host = new URL(url).hostname;
+  } catch {
+    // keep « ? »
+  }
+  const key = `${host} ${reason}`;
+  const now = Date.now();
+  if ((warned.get(key) ?? 0) > now - 60_000) return;
+  warned.set(key, now);
+  console.warn(`[recos] ${host} : ${reason}`);
+}
+
+async function getBody(url: string, headers: Record<string, string>): Promise<Buffer | null> {
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": "LeCLHUB/1.0", ...headers }, signal: AbortSignal.timeout(TIMEOUT) });
+    if (!res.ok) {
+      warn(url, `a répondu ${res.status}${res.status === 401 || res.status === 403 ? " (clé refusée ?)" : res.status === 429 ? " (quota dépassé)" : ""}`);
+      await res.body?.cancel();
+      return null;
+    }
+    return await readLimited(res, 2_000_000);
+  } catch (e) {
+    warn(url, e instanceof Error && e.name === "TimeoutError" ? "trop lent (plus de 5 s)" : "injoignable");
+    return null;
+  }
+}
+
+async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
+  const body = await getBody(url, { Accept: "application/json", ...headers });
+  try {
     return body ? (JSON.parse(body.toString("utf8")) as unknown) : null;
   } catch {
+    warn(url, "réponse illisible");
     return null;
   }
 }
 
 async function getText(url: string, headers: Record<string, string> = {}): Promise<string | null> {
-  try {
-    const res = await fetch(url, { headers: { "User-Agent": "LeCLHUB/1.0", ...headers }, signal: AbortSignal.timeout(TIMEOUT) });
-    if (!res.ok) return null;
-    const body = await readLimited(res, 2_000_000);
-    return body ? body.toString("utf8") : null;
-  } catch {
-    return null;
-  }
+  const body = await getBody(url, headers);
+  return body ? body.toString("utf8") : null;
+}
+
+/** A key from the .env, forgiving the quotes or spaces one may type around it. */
+function envKey(name: string): string | null {
+  const v = process.env[name]?.trim().replace(/^["']|["']$/g, "").trim();
+  return v ? v : null;
 }
 
 const q = encodeURIComponent;
 
 function tmdbAuth(): { headers: Record<string, string>; param: string } | null {
-  const token = process.env.TMDB_TOKEN?.trim();
-  if (!token) return null;
+  const token = envKey("TMDB_TOKEN")?.replace(/^Bearer\s+/i, "");
+  if (!token) {
+    warn("https://api.themoviedb.org", "TMDB_TOKEN absent du .env");
+    return null;
+  }
   // The long « read access token » goes in a header; the short v3 key in the address.
   return token.startsWith("eyJ") ? { headers: { Authorization: `Bearer ${token}` }, param: "" } : { headers: {}, param: `&api_key=${q(token)}` };
 }
@@ -73,7 +110,7 @@ async function tmdb(kind: "movie" | "tv", query: string): Promise<Candidate[]> {
 }
 
 async function books(query: string): Promise<Candidate[]> {
-  const key = process.env.GOOGLE_BOOKS_KEY?.trim();
+  const key = envKey("GOOGLE_BOOKS_KEY");
   const [google, ol] = await Promise.all([
     getJson(`https://www.googleapis.com/books/v1/volumes?q=${q(query)}&maxResults=6&printType=books${key ? `&key=${q(key)}` : ""}`),
     getJson(`https://openlibrary.org/search.json?q=${q(query)}&limit=6&fields=key,title,author_name,first_publish_year,cover_i`),
@@ -109,7 +146,7 @@ async function music(query: string, scope: RecoScope): Promise<Candidate[]> {
 }
 
 async function videoGames(query: string): Promise<Candidate[]> {
-  const key = process.env.RAWG_KEY?.trim();
+  const key = envKey("RAWG_KEY");
   const [steam, rawg] = await Promise.all([
     getJson(`https://store.steampowered.com/api/storesearch/?term=${q(query)}&l=french&cc=FR`),
     key ? getJson(`https://api.rawg.io/api/games?key=${q(key)}&search=${q(query)}&page_size=8`) : Promise.resolve(null),
@@ -118,7 +155,7 @@ async function videoGames(query: string): Promise<Candidate[]> {
 }
 
 async function boardGames(query: string): Promise<Candidate[]> {
-  const token = process.env.BGG_TOKEN?.trim();
+  const token = envKey("BGG_TOKEN");
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   const search = await getText(`https://boardgamegeek.com/xmlapi2/search?query=${q(query)}&type=boardgame`, headers);
   const ids = search ? parseBggSearch(search) : [];
@@ -182,7 +219,7 @@ export async function describeLink(url: string): Promise<Candidate | null> {
 /** The director of a film or the creators of a series, once the member has picked it. */
 export async function catalogueCreator(ref: string): Promise<string | null> {
   const rawg = /^rawg:(\d+)$/.exec(ref);
-  const rawgKey = process.env.RAWG_KEY?.trim();
+  const rawgKey = envKey("RAWG_KEY");
   if (rawg && rawgKey) return parseRawgCreator(await getJson(`https://api.rawg.io/api/games/${rawg[1]}?key=${q(rawgKey)}`));
   const m = /^tmdb:(movie|tv):(\d+)$/.exec(ref);
   const auth = tmdbAuth();
