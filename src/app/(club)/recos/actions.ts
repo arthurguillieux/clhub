@@ -24,6 +24,7 @@ import {
   recoTitle,
   removeVoice,
   setCover,
+  setTop,
   setWish,
   updateFiche,
   type RecoFiche,
@@ -228,6 +229,19 @@ export async function wishAction(recoId: string, wish: boolean): Promise<void> {
   await setWish(recoId, session.member.id, wish);
   revalidatePath("/recos");
   revalidatePath(`/recos/${recoId}`);
+}
+
+/** In or out of one's top 3 for this shelf; `replace` makes room in a full one. */
+export async function topAction(recoId: string, top: boolean, replace?: string | null): Promise<"done" | "full" | "not-mine"> {
+  const session = await getSession();
+  if (!session) return "not-mine";
+  const result = await setTop(recoId, session.member.id, top, replace ?? null);
+  if (result === "done") {
+    revalidatePath("/recos");
+    revalidatePath(`/recos/${recoId}`);
+    revalidatePath(`/membres/${session.member.id}`);
+  }
+  return result;
 }
 
 export async function commentAction(recoId: string, _prev: SmallState, formData: FormData): Promise<SmallState> {

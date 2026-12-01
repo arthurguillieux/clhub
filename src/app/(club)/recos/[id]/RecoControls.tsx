@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { Button } from "@/core/ui/components/Button";
 import { Textarea } from "@/core/ui/components/Field";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
-import { commentAction, deleteCommentAction, deleteRecoAction, removeVoiceAction, voiceAction, wishAction, type SmallState } from "../actions";
+import { commentAction, deleteCommentAction, deleteRecoAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
 
 /** « Je le note » : on one's list, or off it. */
 export function WishButton({ recoId, wished, word }: { recoId: string; wished: boolean; word: string }) {
@@ -112,4 +112,61 @@ export function DeleteCommentButton({ commentId }: { commentId: string }) {
 
 export function DeleteRecoButton({ recoId, title }: { recoId: string; title: string }) {
   return <ConfirmDeleteButton question={`Supprimer « ${title} », toutes ses recos et ses commentaires ?`} confirmLabel="Supprimer la reco" onConfirm={() => deleteRecoAction(recoId)} />;
+}
+
+/**
+ * « Dans mon top 3 » — one's three favourites of the shelf, unordered. A full shelf asks which one
+ * makes room, naming them.
+ */
+export function TopButton({ recoId, inTop, shelfName, others }: { recoId: string; inTop: boolean; shelfName: string; others: { id: string; title: string }[] }) {
+  const [pending, start] = useTransition();
+  const [full, setFull] = useState(false);
+
+  if (full) {
+    return (
+      <div role="group" aria-label={`Ton top 3 ${shelfName} est plein`} className="w-full rounded-xl border border-cat-bricolage/50 bg-cat-bricolage/10 p-3 text-sm">
+        <p className="font-semibold text-ink">Ton top 3 {shelfName} est plein. Laquelle lui laisse sa place ?</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {others.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  await topAction(recoId, true, o.id);
+                  setFull(false);
+                })
+              }
+              className="min-h-10 rounded-md border border-line bg-surface px-3 text-left text-sm font-semibold text-ink hover:bg-surface-raised disabled:opacity-50"
+            >
+              Remplacer « {o.title} »
+            </button>
+          ))}
+          <button type="button" disabled={pending} autoFocus onClick={() => setFull(false)} className="min-h-10 px-3 text-sm font-semibold text-muted hover:text-ink">
+            Garder mon top comme il est
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={inTop}
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const result = await topAction(recoId, !inTop);
+          if (result === "full") setFull(true);
+        })
+      }
+      className={`inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${
+        inTop ? "bg-cat-bricolage text-black" : "border border-line text-ink hover:bg-surface"
+      }`}
+    >
+      <span aria-hidden="true">{inTop ? "★" : "☆"}</span>
+      {inTop ? `Dans mon top 3 ${shelfName}` : `Mettre dans mon top 3 ${shelfName}`}
+    </button>
+  );
 }

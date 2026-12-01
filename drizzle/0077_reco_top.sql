@@ -1,0 +1,1 @@
+ALTER TABLE "reco_voice" ADD COLUMN "is_top" boolean DEFAULT false NOT NULL;

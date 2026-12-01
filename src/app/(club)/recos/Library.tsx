@@ -53,7 +53,10 @@ export function Library({
       ),
     [entries, by, mine, me, q],
   );
-  const shown = shelf ? narrowed.filter((e) => e.shelf === shelf) : narrowed;
+  // One friend's recos: their top 3s first.
+  const inTopOf = (e: LibraryEntry, id: string | null) => !!id && e.voices.some((v) => v.memberId === id && v.isTop);
+  const onShelf = shelf ? narrowed.filter((e) => e.shelf === shelf) : narrowed;
+  const shown = by ? [...onShelf].sort((a, b) => Number(inTopOf(b, by)) - Number(inTopOf(a, by))) : onShelf;
   const count = (id: ShelfId | null) => (id ? narrowed.filter((e) => e.shelf === id).length : narrowed.length);
   const myList = entries.filter((e) => e.wishedBy.includes(me)).length;
   const where = shelf ? shelfOf(shelf).name : "toutes les recos";
@@ -149,6 +152,11 @@ export function Library({
                     </span>
                   )}
                   {wished && <span className="absolute top-2 right-2 rounded-full bg-cat-bricolage px-2 py-0.5 text-[11px] font-bold text-black">Noté</span>}
+                  {inTopOf(e, by) && (
+                    <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-bold text-cat-bricolage backdrop-blur">
+                      ★ Top 3 de {by === me ? "toi" : (people.find((p) => p.id === by)?.name ?? "?")}
+                    </span>
+                  )}
                 </div>
                 <h3 className="mt-2 line-clamp-2 text-sm leading-snug font-bold text-ink">{e.title}</h3>
                 <p className="mt-0.5 line-clamp-1 text-xs text-muted">{[scopeLabel(e.scope), e.creator, e.year].filter(Boolean).join(" · ")}</p>

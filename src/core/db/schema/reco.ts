@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, timestamp, primaryKey, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, timestamp, primaryKey, index, boolean } from "drizzle-orm/pg-core";
 import { member } from "./member";
 
 /**
@@ -41,6 +41,8 @@ export const recoVoice = pgTable(
       .notNull()
       .references(() => member.id, { onDelete: "cascade" }),
     note: text("note"),
+    /** In this member's top 3 of its shelf (unordered; three at most per shelf, checked by the action). */
+    isTop: boolean("is_top").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.recoId, t.memberId] })],

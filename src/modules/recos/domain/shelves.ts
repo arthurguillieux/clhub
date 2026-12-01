@@ -131,3 +131,24 @@ export function voicesLine(names: string[], max = 3): string {
 export function looksLikeUrl(s: string): boolean {
   return /^https?:\/\/\S+\.\S+/i.test(s.trim());
 }
+
+/**
+ * Music and podcasts open in Spotify, the club's player: a search on the title and the artist or
+ * show, which lands on it. No key needed (Spotify's own API would want a developer account).
+ */
+export function spotifySearch(title: string, creator: string | null): string {
+  const words = [title, creator].filter(Boolean).join(" ").replace(/\s+/g, " ").trim().slice(0, 200);
+  return `https://open.spotify.com/search/${encodeURIComponent(words)}`;
+}
+
+/** What the link button says: Spotify, YouTube, or the shelf's own words. */
+export function linkLabel(shelf: ShelfId, link: string): string {
+  try {
+    const host = new URL(link).hostname.replace(/^www\./, "");
+    if (host === "open.spotify.com") return "Écouter sur Spotify";
+    if (host === "youtube.com" || host === "youtu.be" || host === "m.youtube.com") return "Voir sur YouTube";
+  } catch {
+    // fall through
+  }
+  return shelfOf(shelf).linkLabel;
+}

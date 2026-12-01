@@ -18,6 +18,7 @@ export interface Voice {
   name: string;
   image: string | null;
   note: string | null;
+  isTop: boolean;
   createdAt: Date;
 }
 
@@ -30,7 +31,7 @@ export interface LibraryEntry {
   year: number | null;
   imagePath: string | null;
   /** Who recommends it, first one first. */
-  voices: { memberId: string; name: string }[];
+  voices: { memberId: string; name: string; isTop: boolean }[];
   /** The newest voice: the library shows the latest recommendations first. */
   lastAt: string;
   notes: string;
@@ -46,7 +47,7 @@ export async function listLibrary(): Promise<LibraryEntry[]> {
   const [recos, voices, wishes, comments] = await Promise.all([
     db.select().from(reco),
     db
-      .select({ recoId: recoVoice.recoId, memberId: recoVoice.memberId, name: user.name, note: recoVoice.note, createdAt: recoVoice.createdAt })
+      .select({ recoId: recoVoice.recoId, memberId: recoVoice.memberId, name: user.name, note: recoVoice.note, isTop: recoVoice.isTop, createdAt: recoVoice.createdAt })
       .from(recoVoice)
       .innerJoin(member, eq(member.id, recoVoice.memberId))
       .innerJoin(user, eq(user.id, member.userId))
@@ -72,7 +73,7 @@ export async function listLibrary(): Promise<LibraryEntry[]> {
         creator: r.creator,
         year: r.year,
         imagePath: r.imagePath,
-        voices: vs.map((v) => ({ memberId: v.memberId, name: v.name })),
+        voices: vs.map((v) => ({ memberId: v.memberId, name: v.name, isTop: v.isTop })),
         lastAt: last.toISOString(),
         notes: vs.map((v) => v.note ?? "").join(" "),
         comments: commentCount.get(r.id) ?? 0,
@@ -94,7 +95,7 @@ export async function getReco(id: string): Promise<RecoDetail | null> {
   if (!row) return null;
   const [voices, comments, wishes] = await Promise.all([
     db
-      .select({ memberId: recoVoice.memberId, name: user.name, image: user.image, note: recoVoice.note, createdAt: recoVoice.createdAt })
+      .select({ memberId: recoVoice.memberId, name: user.name, image: user.image, note: recoVoice.note, isTop: recoVoice.isTop, createdAt: recoVoice.createdAt })
       .from(recoVoice)
       .innerJoin(member, eq(member.id, recoVoice.memberId))
       .innerJoin(user, eq(user.id, member.userId))
@@ -203,4 +204,55 @@ export async function followers(recoId: string): Promise<string[]> {
 export async function recoTitle(id: string): Promise<string | null> {
   const [row] = await db.select({ title: reco.title }).from(reco).where(eq(reco.id, id)).limit(1);
   return row?.title ?? null;
+}
+
+export const TOP_SIZE = 3;
+
+export interface TopEntry {
+  id: string;
+  shelf: ShelfId;
+  title: string;
+  creator: string | null;
+  year: number | null;
+  imagePath: string | null;
+}
+
+/** A member's tops, every shelf: what they put in their top 3. */
+export async function memberTops(memberId: string): Promise<TopEntry[]> {
+  return (await db
+    .select({ id: reco.id, shelf: reco.shelf, title: reco.title, creator: reco.creator, year: reco.year, imagePath: reco.imagePath })
+    .from(recoVoice)
+    .innerJoin(reco, eq(reco.id, recoVoice.recoId))
+    .where(and(eq(recoVoice.memberId, memberId), eq(recoVoice.isTop, true)))
+    .orderBy(asc(recoVoice.createdAt))) as TopEntry[];
+}
+
+/**
+ * In or out of one's top 3. Full shelf: `replace` names the one that makes room; without it the
+ * answer is `full`, and nothing changes. Only a work one recommends can be in one's top.
+ */
+export async function setTop(recoId: string, memberId: string, top: boolean, replace?: string | null): Promise<"done" | "full" | "not-mine"> {
+  return db.transaction(async (tx) => {
+    const [mine] = await tx
+      .select({ shelf: reco.shelf })
+      .from(recoVoice)
+      .innerJoin(reco, eq(reco.id, recoVoice.recoId))
+      .where(and(eq(recoVoice.recoId, recoId), eq(recoVoice.memberId, memberId)))
+      .limit(1);
+    if (!mine) return "not-mine" as const;
+    if (top) {
+      const others = await tx
+        .select({ recoId: recoVoice.recoId })
+        .from(recoVoice)
+        .innerJoin(reco, eq(reco.id, recoVoice.recoId))
+        .where(and(eq(recoVoice.memberId, memberId), eq(recoVoice.isTop, true), eq(reco.shelf, mine.shelf)));
+      const rest = others.filter((o) => o.recoId !== recoId);
+      if (rest.length >= TOP_SIZE) {
+        if (!replace || !rest.some((o) => o.recoId === replace)) return "full" as const;
+        await tx.update(recoVoice).set({ isTop: false }).where(and(eq(recoVoice.recoId, replace), eq(recoVoice.memberId, memberId)));
+      }
+    }
+    await tx.update(recoVoice).set({ isTop: top }).where(and(eq(recoVoice.recoId, recoId), eq(recoVoice.memberId, memberId)));
+    return "done" as const;
+  });
 }

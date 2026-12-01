@@ -540,6 +540,20 @@
       "when": 1796135734385,
       "tag": "0076_changelog_recos",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796155427727,
+      "tag": "0077_reco_top",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796155623370,
+      "tag": "0078_changelog_reco_top",
+      "breakpoints": true
     }
   ]
 }

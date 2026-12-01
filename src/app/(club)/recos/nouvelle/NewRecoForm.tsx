@@ -6,7 +6,7 @@ import { Button } from "@/core/ui/components/Button";
 import { Input, Label, Textarea } from "@/core/ui/components/Field";
 import { PhotoInput } from "@/core/ui/components/PhotoInput";
 import type { Candidate } from "@/modules/recos/domain/lookup";
-import { SCOPES, SHELVES, creatorLabel, looksLikeUrl, matchesQuery, shelfOf, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
+import { SCOPES, SHELVES, creatorLabel, looksLikeUrl, matchesQuery, shelfOf, spotifySearch, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 import { createRecoAction, creatorOfAction, lookupRecoAction, type RecoFormState } from "../actions";
 import { ShelfIcon } from "../ShelfIcon";
 
@@ -76,7 +76,8 @@ export function NewRecoForm({ initialShelf, known }: { initialShelf: ShelfId | n
     setYear(c.year ? String(c.year) : "");
     // A catalogue's own page (TMDB, Open Library…) is no link to share; a video, a podcast, a
     // record, a store page is.
-    setLink(/^(tmdb|ol|gb|anilist|bgg|rawg):/.test(c.ref) ? "" : (c.link ?? ""));
+    // Music and podcasts found in a catalogue open in Spotify.
+    setLink(/^(tmdb|ol|gb|anilist|bgg|rawg):/.test(c.ref) ? "" : /^(deezer|itunes)/.test(c.ref) ? spotifySearch(c.title, c.creator) : (c.link ?? ""));
     if (c.scope && shelf && SCOPES[shelf]?.some((s) => s.id === c.scope)) setScope(c.scope);
     setFound([]);
     if (!c.creator && /^(tmdb|rawg):/.test(c.ref)) {

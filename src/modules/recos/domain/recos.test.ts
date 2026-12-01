@@ -192,3 +192,15 @@ describe("RAWG", () => {
     expect(mergeGames(steam, rawg).map((c) => c.ref)).toEqual(["steam:1145360", "rawg:22511"]);
   });
 });
+
+describe("Spotify", () => {
+  it("builds a Spotify search and names the link's player", async () => {
+    const { spotifySearch, linkLabel } = await import("./shelves");
+    expect(spotifySearch("Random Access Memories", "Daft Punk")).toBe("https://open.spotify.com/search/Random%20Access%20Memories%20Daft%20Punk");
+    expect(spotifySearch("Affaires sensibles", null)).toBe("https://open.spotify.com/search/Affaires%20sensibles");
+    expect(linkLabel("musique", "https://open.spotify.com/album/x")).toBe("Écouter sur Spotify");
+    expect(linkLabel("audio", "https://youtu.be/dQw4w9WgXcQ")).toBe("Voir sur YouTube");
+    expect(linkLabel("film", "https://example.org")).toBe("Voir le lien");
+    expect(linkLabel("film", "pas un lien")).toBe("Voir le lien");
+  });
+});

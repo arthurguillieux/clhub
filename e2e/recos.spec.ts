@@ -24,6 +24,11 @@ test("recos: recommend, comment, find it on its shelf, no twin, take it back", a
   await page.getByRole("button", { name: "Commenter" }).click();
   await expect(page.getByText("La version Europe est encore mieux.")).toBeVisible();
 
+  // In one's top 3 of the shelf, said on the fiche.
+  await page.getByRole("button", { name: "Mettre dans mon top 3 Jeux de société" }).click();
+  await expect(page.getByRole("button", { name: "Dans mon top 3 Jeux de société" })).toBeVisible();
+  await expect(page.getByText(/Dans le top 3 de toi/)).toBeVisible();
+
   // The library: its shelf, then the search inside it.
   await page.goto("/recos");
   await page.getByRole("button", { name: /Jeux de société/ }).click();

@@ -7,11 +7,12 @@ import { Container } from "@/core/ui/components/Container";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import { ActionLink } from "@/core/ui/components/ActionLink";
 import { RelativeTime } from "@/core/ui/components/RelativeTime";
-import { getReco } from "@/modules/recos/data/recos";
+import { getReco, memberTops } from "@/modules/recos/data/recos";
+import { linkLabel, voicesLine } from "@/modules/recos/domain/shelves";
 import { creatorLabel, scopeLabel, shelfOf, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 import { Cover } from "../Cover";
 import { ShelfIcon } from "../ShelfIcon";
-import { CommentForm, DeleteCommentButton, DeleteRecoButton, VoicePanel, WishButton } from "./RecoControls";
+import { CommentForm, DeleteCommentButton, DeleteRecoButton, TopButton, VoicePanel, WishButton } from "./RecoControls";
 
 const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
@@ -46,6 +47,8 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
   const scope = (r.scope as RecoScope | null) ?? null;
   const myVoice = r.voices.find((v) => v.memberId === me);
   const canEdit = r.createdById === me || admin;
+  const myOtherTops = myVoice ? (await memberTops(me)).filter((t) => t.shelf === r.shelf && t.id !== r.id).map((t) => ({ id: t.id, title: t.title })) : [];
+  const topOf = r.voices.filter((v) => v.isTop).map((v) => (v.memberId === me ? "toi" : v.name));
 
   return (
     <Container size="lg">
@@ -73,11 +76,16 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
               {r.year}
             </p>
           )}
+          {topOf.length > 0 && (
+            <p className="mt-2 text-sm font-semibold text-cat-bricolage">
+              <span aria-hidden="true">★ </span>Dans le top 3 de {voicesLine(topOf, 4)}
+            </p>
+          )}
           <div className="mt-4 hidden flex-wrap items-center gap-2 sm:flex">
             {!myVoice && <WishButton recoId={r.id} wished={r.wishedBy.includes(me)} word={shelf.wish} />}
             {r.link && (
               <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
-                {shelf.linkLabel} ↗
+                {linkLabel(r.shelf as ShelfId, r.link)} ↗
               </a>
             )}
           </div>
@@ -95,7 +103,7 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
         {!myVoice && <WishButton recoId={r.id} wished={r.wishedBy.includes(me)} word={shelf.wish} />}
         {r.link && (
           <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
-            {shelf.linkLabel} ↗
+            {linkLabel(r.shelf as ShelfId, r.link)} ↗
           </a>
         )}
       </div>
@@ -118,6 +126,11 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
             </li>
           ))}
         </ul>
+        {myVoice && (
+          <div className="mt-4">
+            <TopButton recoId={r.id} inTop={myVoice.isTop} shelfName={shelf.name} others={myOtherTops} />
+          </div>
+        )}
         <div className="mt-4">
           <VoicePanel recoId={r.id} mine={!!myVoice} note={myVoice?.note ?? null} onlyVoice={!!myVoice && r.voices.length === 1} />
         </div>

@@ -14,6 +14,7 @@ import { AdminProfileEditor } from "./AdminProfileEditor";
 import { memberLife, statLabel } from "@/core/achievements/club";
 import { SectionTile } from "@/core/ui/components/SectionIcon";
 import { POLES } from "@/core/ui/sections";
+import { MemberTops } from "../../recos/MemberTops";
 import type { Metadata } from "next";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -108,6 +109,8 @@ export default async function MemberProfilePage({
           </div>
         )}
       </section>
+
+      <MemberTops memberId={profile.id} name={profile.name || "ce membre"} self={profile.id === session.member.id} />
 
       <section className="mt-8">
         <SectionTitle>Succès</SectionTitle>
