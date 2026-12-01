@@ -10,6 +10,7 @@ import { RelativeTime } from "@/core/ui/components/RelativeTime";
 import { getReco, memberTops } from "@/modules/recos/data/recos";
 import { linkLabel, voicesLine } from "@/modules/recos/domain/shelves";
 import { creatorLabel, scopeLabel, shelfOf, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
+import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { Cover } from "../Cover";
 import { ShelfIcon } from "../ShelfIcon";
 import { CommentForm, DeleteCommentButton, DeleteRecoButton, TopButton, VoicePanel, WishButton } from "./RecoControls";
@@ -27,8 +28,8 @@ function Avatar({ name, image }: { name: string; image: string | null }) {
     // eslint-disable-next-line @next/next/no-img-element -- a member's avatar
     <img src={image} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
   ) : (
-    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cat-bricolage/20 text-sm font-bold text-ink">
-      {name.slice(0, 1).toUpperCase()}
+    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-[#08080d]" style={{ background: avatarColor(name) }}>
+      {avatarInitial(name)}
     </span>
   );
 }

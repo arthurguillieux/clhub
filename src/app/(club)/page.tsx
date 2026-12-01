@@ -1,7 +1,8 @@
 import { shelfOf } from "@/modules/recos/domain/shelves";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
-import { listRecentActivityWithActors, type ActivityWithActor } from "@/core/activity";
+import { listFeed, type FeedEntry } from "@/core/activity";
+import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { listNotifications } from "@/core/notifications";
 import type { ActivityEntry, Notification } from "@/core/db/schema";
 import { Container } from "@/core/ui/components/Container";
@@ -282,7 +283,7 @@ export default async function HomePage() {
   const me = session.member.id;
 
   const [activityEntries, notifications, latestChangelogDay, borrowings, requests, meals] = await Promise.all([
-    listRecentActivityWithActors(20),
+    listFeed(20),
     listNotifications(me, 20),
     getLatestChangelogDay(),
     listBookingsByBorrower(me),
@@ -377,7 +378,7 @@ export default async function HomePage() {
             <ul className="flex flex-col gap-2">
               {recentActivity.map((a) => (
                 <li key={a.id}>
-                  <ActivityRow entry={a} />
+                  <ActivityRow entry={a} me={me} />
                 </li>
               ))}
             </ul>
@@ -392,7 +393,7 @@ export default async function HomePage() {
                 <ul className="flex flex-col gap-2">
                   {olderActivity.map((a) => (
                     <li key={a.id}>
-                      <ActivityRow entry={a} />
+                      <ActivityRow entry={a} me={me} />
                     </li>
                   ))}
                 </ul>
@@ -451,25 +452,23 @@ function NotificationRow({ notification: n }: { notification: Notification }) {
   );
 }
 
-const AVATAR_COLORS = ["#ffcc29", "#29e0ff", "#c04dff", "#ff7a29", "#baff29", "#ff3ec9", "#39ffb0"];
-const avatarColor = (name: string) => AVATAR_COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_COLORS.length]!;
 
-/** One entry of the club's feed: who, what, when, and which section (its colour). */
-function ActivityRow({ entry: a }: { entry: ActivityWithActor }) {
+/** One entry of the club's feed: who (« Toi » for oneself), what, when, which section; a link when it leads somewhere. */
+function ActivityRow({ entry: a, me }: { entry: FeedEntry; me: string }) {
   const s = sectionOfActivity(a.section);
   const name = a.actorName ?? "Le club";
-  return (
-    <div className="flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3">
+  const body = (
+    <>
       {a.actorImage ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small avatar
         <img src={a.actorImage} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
       ) : (
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-ground" style={{ background: avatarColor(name) }} aria-hidden="true">
-          {name.charAt(0).toUpperCase()}
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-[#08080d]" style={{ background: avatarColor(name) }} aria-hidden="true">
+          {avatarInitial(name)}
         </span>
       )}
       <span className="min-w-0 flex-1 text-sm">
-        <b className="text-ink">{name}</b>
+        <b className="text-ink">{a.actorId === me ? "Toi" : name}</b>
         <span className="block text-ink/90">{describeActivity(a)}</span>
         <span className="text-xs text-muted">
           <RelativeTime date={a.createdAt} />
@@ -481,7 +480,20 @@ function ActivityRow({ entry: a }: { entry: ActivityWithActor }) {
           )}
         </span>
       </span>
-    </div>
+      {a.href && (
+        <span aria-hidden="true" className="shrink-0 text-muted">
+          ›
+        </span>
+      )}
+    </>
+  );
+  const box = "flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3";
+  return a.href ? (
+    <Link href={a.href} className={`${box} transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
   );
 }
 

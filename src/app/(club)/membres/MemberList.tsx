@@ -1,5 +1,6 @@
 "use client";
 
+import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import Link from "next/link";
 import { useState } from "react";
 import { Card } from "@/core/ui/components/Card";
@@ -45,8 +46,8 @@ export function MemberList({ members }: { members: Member[] }) {
                       // eslint-disable-next-line @next/next/no-img-element -- small avatar thumbnail
                       <img src={m.image} alt="" className="h-10 w-10 rounded-full object-cover" />
                     ) : (
-                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-accent font-display text-sm font-extrabold text-accent-ink">
-                        {name.charAt(0).toUpperCase()}
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full font-display text-sm font-extrabold text-[#08080d]" style={{ background: avatarColor(name) }}>
+                        {avatarInitial(name)}
                       </span>
                     )}
                     <div>

@@ -1,11 +1,13 @@
 // Minimal hand-rolled service worker — no Workbox, no next-pwa. The only
 // goal (per docs/01-produit.md §3.4 Lot 3) is that a page you've already
-// visited, like "Mon activité", stays readable with no network. Everything
-// else just falls through to the network untouched.
-const CACHE_NAME = "clhub-v1";
+// visited stays readable with no network, and that any other page says so
+// plainly (offline.html). Everything else falls through to the network.
+const CACHE_NAME = "clhub-v2";
+// Shown when a page that was never opened is asked for without network.
+const OFFLINE_PAGE = "/offline.html";
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(OFFLINE_PAGE)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (event) => {
@@ -35,7 +37,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached ?? caches.match("/pretotheque/mine"))),
+        .catch(() => caches.match(request).then((cached) => cached ?? caches.match(OFFLINE_PAGE))),
     );
     return;
   }

@@ -56,7 +56,8 @@ describe("format", () => {
 
 describe("formatFrench", () => {
   it("renders as DD/MM/YYYY", () => {
-    expect(formatFrench(parse("2026-07-05"))).toBe("05/07/2026");
+    expect(formatFrench(parse("2026-07-05"))).toBe("5 juil. 2026");
+    expect(formatFrench(parse("2026-12-01"))).toBe("1 déc. 2026");
   });
 });
 

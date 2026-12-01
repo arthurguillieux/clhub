@@ -86,9 +86,12 @@ export function format(date: CalendarDate): string {
 }
 
 /** "DD/MM/YYYY" for user-facing display — ISO stays canonical everywhere else (storage, URLs, forms). */
+const SHORT_MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+/** « 5 juil. 2026 » — the club's one way of writing a date (no « 05/07/2026 » next to « 18 oct. »). */
 export function formatFrench(date: CalendarDate): string {
   const [y, m, d] = date.split("-");
-  return `${d}/${m}/${y}`;
+  return `${Number(d)} ${SHORT_MONTHS[Number(m) - 1] ?? m} ${y}`;
 }
 
 /** The civil date a given instant falls on, in the given IANA time zone. */

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 
 interface HeaderUser {
   name: string;
@@ -36,8 +37,8 @@ export function ProfileMenu({ user }: { user: HeaderUser }) {
           // eslint-disable-next-line @next/next/no-img-element -- small avatar thumbnail
           <img src={user.image} alt="" className="h-6 w-6 rounded-full object-cover" />
         ) : (
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-accent-ink">
-            {user.name.charAt(0).toUpperCase()}
+          <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-[#08080d]" style={{ background: avatarColor(user.name) }}>
+            {avatarInitial(user.name)}
           </span>
         )}
         <span className="hidden max-w-[130px] truncate sm:inline">{user.name}</span>

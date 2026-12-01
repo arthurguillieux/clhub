@@ -1,3 +1,4 @@
+import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import type { GaugePosition } from "@/core/achievements/gauge";
 import type { MemberBadge } from "@/core/achievements/engine";
 
@@ -56,8 +57,8 @@ export function MemberCard({
             className="h-9 w-9 rounded-full border-2 border-primary/50 object-cover"
           />
         ) : (
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-primary/50 bg-accent font-display text-sm font-extrabold text-accent-ink">
-            {name.charAt(0).toUpperCase()}
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-primary/50 font-display text-sm font-extrabold text-[#08080d]" style={{ background: avatarColor(name) }}>
+            {avatarInitial(name)}
           </span>
         )}
       </div>
