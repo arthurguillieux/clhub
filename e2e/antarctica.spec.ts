@@ -86,6 +86,12 @@ test("antarctica V1.5: Δ's box and the election, patient zero in the night, a d
   };
   const open = async (title: string) => page.locator("summary", { hasText: new RegExp(`^${title}`) }).click();
   const reader = page.getByRole("dialog", { name: "Texte à lire" });
+  // The room's screen hears of a vote as soon as it's written, before the console's own answer comes back:
+  // until the console shows it running, its candidates are still the ticks of the form (a click would untick one).
+  const launchVote = async (seconds: number) => {
+    await tap(new RegExp(`Lancer le vote · ${seconds} s`));
+    await expect(page.getByText(/ · EN COURS$/)).toBeVisible();
+  };
   await expect(page.getByText("Prologue du bus", { exact: true }).first()).toBeVisible(); // written down before reading
   // The game starts in the base the scenario expects: what was tried before doesn't follow.
   await page.getByRole("button", { name: "BASE", exact: true }).click();
@@ -110,7 +116,7 @@ test("antarctica V1.5: Δ's box and the election, patient zero in the night, a d
   await expect(screen.getByText("IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE")).toBeVisible();
   await tap("Joueur10 · ch. 10");
   await tap("Joueur11 · ch. 11");
-  await tap(/Lancer le vote · 120 s/);
+  await launchVote(120);
   await expect(screen.getByText("JOUEUR11", { exact: true }).last()).toBeVisible();
   await page.getByRole("button", { name: "Joueur10 · ch. 10", exact: true }).click();
   // The banner is fleeting (5 s); the header keeps the chief's name: that's what is checked, CI being slow.
@@ -144,7 +150,7 @@ test("antarctica V1.5: Δ's box and the election, patient zero in the night, a d
   await expect(screen.getByText("CETTE NUIT, SIGNAL PERDU :")).toBeVisible();
 
   // Day 1: the two doors of the plan, the vote by moving, the airlock and its pistol.
-  await tap(/Lancer le vote · 60 s/);
+  await launchVote(60);
   await expect(screen.getByText("CHOIX DE LA PORTE")).toBeVisible();
   await expect(screen.getByText("FOUILLER LE HALL")).toBeVisible();
   await expect(screen.getByText("FOUILLER LE SAS")).toBeVisible();
@@ -182,7 +188,7 @@ test("antarctica V1.5: Δ's box and the election, patient zero in the night, a d
   await page.getByLabel("Victime").selectOption({ label: "Joueur08 · ch. 8" });
   await tap("Noter la victime");
   await expect(page.getByText(/Joueur08 \(victime de cette nuit\) ne vote pas/)).toBeVisible();
-  await tap(/Lancer le vote · 60 s/);
+  await launchVote(60);
   await expect(screen.getByText("LES MORTS CHOISISSENT")).toBeVisible();
   await page.getByRole("button", { name: "Délestage", exact: true }).click();
   await tap("☀️ Le jour se lève");
