@@ -31,7 +31,7 @@ const DICE = (
 );
 
 /** Stroke icons for the poles, the modules and the shell: drawn in currentColor. */
-const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil", React.ReactNode> = {
+const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil" | "loups" | "killer" | "points" | "des" | "buzzer", React.ReactNode> = {
   partager: (
     <>
       <path d="m17 2 4 4-4 4" />
@@ -106,7 +106,31 @@ const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil", React.R
     </>
   ),
   accueil: <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
+  // The games and the evening's tools (Jouer), drawn like the modules rather than as emoji.
+  loups: (
+    <>
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+      <path d="M17 4h.01M20 7h.01" />
+    </>
+  ),
+  killer: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 1v4M12 19v4M1 12h4M19 12h4" />
+    </>
+  ),
+  points: <path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18" />,
+  des: DICE,
+  buzzer: (
+    <>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
 };
+
+export type GlyphName = keyof typeof PATHS;
 
 export function Glyph({ name, size = 24, className }: { name: keyof typeof PATHS; size?: number; className?: string }) {
   return (

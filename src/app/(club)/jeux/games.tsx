@@ -1,36 +1,42 @@
 import Link from "next/link";
 import { GroupLabel } from "@/core/ui/components/Heading";
+import { Glyph, type GlyphName } from "@/core/ui/components/SectionIcon";
+import { poleById } from "@/core/ui/sections";
 
-/** One game or tool: its emoji tile, its name, one line of what it's for. */
+/** One game or tool: its icon on its pole's colour (like every module's tile), its name, one line of what it's for. */
 export interface Game {
   href: string;
-  icon: string;
+  icon: GlyphName;
   name: string;
   line: string;
   color: string;
+  ink: string;
 }
 
+const JOUER = { color: poleById("jouer").color, ink: poleById("jouer").ink };
+const CELEBRER = { color: poleById("celebrer").color, ink: poleById("celebrer").ink };
+
 export const EVENING: Game[] = [
-  { href: "/jeux/points", icon: "🔢", name: "Points", line: "Le compteur de scores", color: "#29e0ff" },
-  { href: "/jeux/des", icon: "🎲", name: "Dés", line: "d4 à d100", color: "#ff7a29" },
-  { href: "/jeux/buzzer", icon: "🔔", name: "Buzzer", line: "Pour vos quiz", color: "#ffcc29" },
+  { href: "/jeux/points", icon: "points", name: "Points", line: "Le compteur de scores", ...JOUER },
+  { href: "/jeux/des", icon: "des", name: "Dés", line: "d4 à d100", ...JOUER },
+  { href: "/jeux/buzzer", icon: "buzzer", name: "Buzzer", line: "Pour vos quiz", ...JOUER },
 ];
 
 export const BIG: Game[] = [
-  { href: "/jeux/loups", icon: "🐺", name: "Loups-garous", line: "L'aide du meneur : le deck, les cartes, les nuits, la mémoire de la partie.", color: "#c04dff" },
-  { href: "/jeux/killer", icon: "🎯", name: "Killer", line: "Des agents, des missions secrètes, et un grand écran qui suit la partie.", color: "#ff4d4d" },
+  { href: "/jeux/loups", icon: "loups", name: "Loups-garous", line: "L'aide du meneur : le deck, les cartes, les nuits, la mémoire de la partie.", ...JOUER },
+  { href: "/jeux/killer", icon: "killer", name: "Killer", line: "Des agents, des missions secrètes, et un grand écran qui suit la partie.", ...JOUER },
 ];
 
 export const CHRISTMAS: Game[] = [
-  { href: "/jeux/santa", icon: "🎁", name: "Secret Santa", line: "Le tirage au sort des cadeaux, un lien perso pour chacun.", color: "#ff3ec9" },
-  { href: "/jeux/lettre", icon: "💌", name: "Lettre au Père Noël", line: "La liste d'un enfant pour toute la famille, et une cagnotte.", color: "#39ffb0" },
+  { href: "/jeux/santa", icon: "santa", name: "Secret Santa", line: "Le tirage au sort des cadeaux, un lien perso pour chacun.", ...CELEBRER },
+  { href: "/jeux/lettre", icon: "lettre", name: "Lettre au Père Noël", line: "La liste d'un enfant pour toute la famille, et une cagnotte.", ...CELEBRER },
 ];
 
-/** A game's tile: its emoji on its own colour, like the modules' tiles. */
+/** A game's tile: the same as a module's (SectionTile) — its pole's colour, its icon. */
 export function Tile({ game, size = 48 }: { game: Game; size?: number }) {
   return (
-    <span className="grid shrink-0 place-items-center" style={{ width: size, height: size, borderRadius: Math.round(size * 0.31), background: `color-mix(in srgb, ${game.color} 22%, var(--surface))`, border: `1px solid color-mix(in srgb, ${game.color} 45%, transparent)`, fontSize: Math.round(size * 0.5) }} aria-hidden="true">
-      {game.icon}
+    <span className="grid shrink-0 place-items-center" style={{ width: size, height: size, borderRadius: Math.round(size * 0.31), background: game.color, color: game.ink }} aria-hidden="true">
+      <Glyph name={game.icon} size={Math.round(size * 0.5)} />
     </span>
   );
 }
@@ -82,10 +88,10 @@ export function GameRows({ label, games }: { label: string; games: Game[] }) {
       <ul className="flex flex-col gap-2">
         {games.map((g) => (
           <li key={g.href}>
-            <Link href={g.href} className="flex items-center gap-3.5 rounded-card border border-line bg-surface p-3.5 hover:border-[color:var(--muted)]">
+            <Link href={g.href} className="flex items-center gap-3.5 rounded-card border bg-surface p-4 hover:brightness-110" style={{ borderColor: `color-mix(in srgb, ${g.color} 30%, var(--line))` }}>
               <Tile game={g} size={52} />
               <span className="min-w-0 flex-1">
-                <b className="font-display text-base text-ink">{g.name}</b>
+                <b className="block font-display text-lg font-extrabold text-ink">{g.name}</b>
                 <span className="block text-sm text-muted">{g.line}</span>
               </span>
               <span className="text-muted" aria-hidden="true">
@@ -106,7 +112,7 @@ export function EveningTiles() {
       <GroupLabel>Pour une soirée</GroupLabel>
       <div className="grid grid-cols-3 gap-2">
         {EVENING.map((g) => (
-          <Link key={g.href} href={g.href} className="flex flex-col items-center gap-2 rounded-card border border-line bg-surface p-3 text-center hover:border-[color:var(--muted)]">
+          <Link key={g.href} href={g.href} className="flex flex-col items-center gap-2 rounded-card border bg-surface p-3 text-center hover:brightness-110" style={{ borderColor: `color-mix(in srgb, ${g.color} 30%, var(--line))` }}>
             <Tile game={g} size={52} />
             <span className="flex flex-col">
               <b className="font-display text-sm text-ink">{g.name}</b>

@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { PoleHeader } from "@/core/ui/components/PolePage";
+import { poleById } from "@/core/ui/sections";
 import { listForMember as letters } from "@/modules/lettre/data/letters";
 import { listForMember as santas } from "@/modules/santa/data/events";
 import { listForMember as birthdays } from "@/modules/anniversaire/data";
 import { listForMember as newYears } from "@/modules/nouvel-an/data";
 import { CHRISTMAS, GameRows, RunningList, type Game, type Running } from "../jeux/games";
 
-const NEW_YEAR: Game = { href: "/celebrer/nouvel-an", icon: "🥂", name: "Nouvel an", line: "Le réveillon à plusieurs : invités, qui fait quoi, listes calculées, budget et paiements.", color: "#ff3ec9" };
-const BIRTHDAY: Game = { href: "/celebrer/anniversaires", icon: "🎂", name: "Un anniversaire", line: "Le cadeau d'un ami, préparé à plusieurs dans son dos : idées, pouces, prix partagé.", color: "#ffcc29" };
+const tint = { color: poleById("celebrer").color, ink: poleById("celebrer").ink };
+const NEW_YEAR: Game = { href: "/celebrer/nouvel-an", icon: "nouvelan", name: "Nouvel an", line: "Le réveillon à plusieurs : invités, qui fait quoi, listes calculées, budget et paiements.", ...tint };
+const BIRTHDAY: Game = { href: "/celebrer/anniversaires", icon: "anniversaire", name: "Un anniversaire", line: "Le cadeau d'un ami, préparé à plusieurs dans son dos : idées, pouces, prix partagé.", ...tint };
 
 export const metadata: Metadata = { title: "Célébrer" };
 

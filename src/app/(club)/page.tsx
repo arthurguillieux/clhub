@@ -13,7 +13,10 @@ import { categoryLabel } from "@/core/ui/categories";
 import { POLES, sectionById, sectionOfActivity, type SectionId } from "@/core/ui/sections";
 import { listBookingsByBorrower, listPendingRequestsForOwner } from "@/modules/pretotheque/data/bookings";
 import { listMealsFor } from "@/modules/repas/data/meals";
-import { formatFrench, type CalendarDate } from "@/core/date";
+import { addDays, formatFrench, today as todayDate, type CalendarDate } from "@/core/date";
+import { listClubEventsInRange } from "@/modules/agenda/data/clubEvents";
+import { listForMember as birthdaysFor } from "@/modules/anniversaire/data";
+import { listForMember as newYearsFor } from "@/modules/nouvel-an/data";
 import { getLatestChangelogDay } from "@/modules/changelog/data/entries";
 import { offerSentence } from "@/modules/lettre/domain/letter";
 import { RelativeTime } from "@/core/ui/components/RelativeTime";
@@ -266,6 +269,44 @@ const today = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekd
 const shortDay = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
 
 /** One line of « Pour toi »: what needs you, its section's colour, one tap to it. */
+/** How far ahead « Bientôt » looks. */
+const SOON_DAYS = 45;
+
+interface Soon {
+  key: string;
+  date: string;
+  section: SectionId;
+  href: string;
+  title: string;
+  detail: string | null;
+}
+
+const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+
+/** One thing coming: its date as a small calendar leaf, what it is, in its module's colour. */
+function SoonRow({ item }: { item: Soon }) {
+  const s = sectionById(item.section);
+  const [, m, d] = item.date.split("-");
+  return (
+    <Link href={item.href} className="flex items-center gap-3 rounded-card border border-line bg-surface px-3 py-2.5 hover:border-primary/40">
+      <span className="flex w-11 shrink-0 flex-col items-center rounded-xl py-1 leading-none" style={{ background: s.color, color: s.ink }}>
+        <span className="font-display text-lg font-extrabold">{Number(d)}</span>
+        <span className="text-[11px] font-semibold">{MONTHS_SHORT[Number(m) - 1]}</span>
+      </span>
+      <span className="min-w-0 flex-1 text-sm">
+        <b className="block truncate text-ink">{item.title}</b>
+        <span className="block truncate text-xs text-muted">
+          {s.short}
+          {item.detail ? ` · ${item.detail}` : ""}
+        </span>
+      </span>
+      <span aria-hidden="true" className="text-muted">
+        ›
+      </span>
+    </Link>
+  );
+}
+
 interface ForYou {
   key: string;
   section: SectionId | null;
@@ -282,14 +323,35 @@ export default async function HomePage() {
   if (!session) return null; // guarded by (club)/layout.tsx
   const me = session.member.id;
 
-  const [activityEntries, notifications, latestChangelogDay, borrowings, requests, meals] = await Promise.all([
+  const now = todayDate();
+  const [activityEntries, notifications, latestChangelogDay, borrowings, requests, meals, clubEvents, birthdays, newYears] = await Promise.all([
     listFeed(20),
     listNotifications(me, 20),
     getLatestChangelogDay(),
     listBookingsByBorrower(me),
     listPendingRequestsForOwner(me),
     listMealsFor(me, false),
+    listClubEventsInRange(now, addDays(now, SOON_DAYS)),
+    birthdaysFor(me),
+    newYearsFor(me),
   ]);
+  const horizon = addDays(now, SOON_DAYS);
+  // « Bientôt » : what's coming for the club and for you, in date order (the next few only).
+  const soon: Soon[] = [
+    ...clubEvents.map((e) => ({ key: `e-${e.id}`, date: e.eventDate, section: "agenda" as const, href: "/agenda", title: e.title, detail: null })),
+    ...meals
+      .filter((m) => m.upcoming && m.date <= horizon && (m.invited || m.organizer || m.mine))
+      .map((m) => ({ key: `m-${m.id}`, date: m.date, section: "repas" as const, href: `/repas/${m.id}`, title: m.title, detail: m.place })),
+    ...birthdays
+      .filter((b) => b.date >= now && b.date <= horizon)
+      .map((b) => ({ key: `b-${b.id}`, date: b.date, section: "anniversaire" as const, href: `/celebrer/anniversaires/${b.id}`, title: `Anniversaire de ${b.name}`, detail: b.bought ? "cadeau acheté" : "cadeau à préparer" })),
+    ...newYears
+      .filter((n) => n.endsOn >= now && n.startsOn <= horizon)
+      .map((n) => ({ key: `n-${n.code}`, date: n.startsOn < now ? now : n.startsOn, section: "nouvelan" as const, href: `/celebrer/nouvel-an/${n.code}`, title: n.title, detail: n.place })),
+  ]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 5);
+  const wrappedTime = new Date().getMonth() === 11;
   const unread = notifications.filter((n) => !n.readAt);
   const todayIso = new Date().toISOString().slice(0, 10);
 
@@ -359,6 +421,31 @@ export default async function HomePage() {
           </FoldedList>
         )}
       </section>
+
+      {soon.length > 0 && (
+        <section aria-label="Bientôt" className="mt-8 flex flex-col gap-2">
+          <GroupLabel>Bientôt</GroupLabel>
+          <ul className="flex flex-col gap-1.5">
+            {soon.map((item) => (
+              <li key={item.key}>
+                <SoonRow item={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {wrappedTime && (
+        <Link href="/wrapped" className="mt-8 flex items-center gap-3 rounded-card border border-primary/40 bg-surface p-4 hover:border-primary">
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-extrabold text-primary">CLHUB Wrapped {new Date().getFullYear()}</span>
+            <span className="block text-sm text-muted">L&apos;année du club en un coup d&apos;œil : ce qu&apos;on a partagé, cuisiné, joué et fêté ensemble.</span>
+          </span>
+          <span aria-hidden="true" className="text-primary">
+            →
+          </span>
+        </Link>
+      )}
 
       <section aria-label="Dans le club" className="mt-8 flex flex-col gap-2.5">
         <GroupLabel>Dans le club</GroupLabel>
