@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 
-const E2E_DB_URL = "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
+// CI runs the tests inside Playwright's own container, where the database is the `postgres` service.
+const E2E_DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
 
 /**
  * Seeds a second participant directly in the database — for tests whose

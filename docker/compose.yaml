@@ -59,7 +59,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # Polls GHCR every 5 minutes for a newer `web` image and, when one shows
+  # Polls GHCR every minute for a newer `web` image and, when one shows
   # up, pulls it and recreates just that container — the same effect as
   # deploy.sh, minus the trip to Container Manager. WATCHTOWER_LABEL_ENABLE
   # means it only ever touches containers carrying the label above; without
@@ -74,4 +74,4 @@ services:
     environment:
       WATCHTOWER_LABEL_ENABLE: "true"
       WATCHTOWER_CLEANUP: "true"
-      WATCHTOWER_POLL_INTERVAL: "300"
+      WATCHTOWER_POLL_INTERVAL: "60"

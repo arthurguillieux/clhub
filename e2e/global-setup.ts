@@ -3,7 +3,8 @@ import { writeFileSync, mkdirSync, openSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
 
-const E2E_DB_URL = "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
+// CI runs the tests inside Playwright's own container, where the database is the `postgres` service.
+const E2E_DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
 const PORT = 3100;
 export const BASE_URL = `http://localhost:${PORT}`;
 

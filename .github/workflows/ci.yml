@@ -3,12 +3,17 @@ name: CI
 on:
   push:
     branches: [main]
+    # Words only (docs, notes): nothing on the site changes, nothing to test or ship.
+    paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
     branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
 
+# On main, a run in progress finishes (and ships) even when a newer commit arrives: the newer one
+# waits its turn instead of throwing away ten minutes of tests. Pull requests just keep the latest.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -52,27 +57,35 @@ jobs:
       - run: pnpm db:migrate
       - run: pnpm test
 
-  # Full browser parcours (invitation → magic-link sign-in, a Tricount
-  # split) against a real running instance — see e2e/global-setup.ts for
-  # how that instance and its own database are provisioned. Depends on
-  # `test` so a broken build never wastes a browser install.
+  # Full browser parcours against a real running instance — see e2e/global-setup.ts for how that
+  # instance and its own database are provisioned. Runs alongside `test` rather than after it, in
+  # Playwright's own image (the browser and its system libraries are already there: installing
+  # them took three minutes a run), split in two halves on two machines.
   e2e:
-    needs: test
     runs-on: ubuntu-latest
+    container:
+      # Keep in step with @playwright/test in package.json.
+      image: mcr.microsoft.com/playwright:v1.62.0-noble
+    strategy:
+      fail-fast: true
+      matrix:
+        shard: [1, 2]
     services:
       postgres:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: clhub
           POSTGRES_PASSWORD: clhub
-          POSTGRES_DB: clhub
-        ports:
-          - 5432:5432
+          POSTGRES_DB: clhub_e2e
         options: >-
-          --health-cmd "pg_isready -U clhub -d clhub"
+          --health-cmd "pg_isready -U clhub -d clhub_e2e"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+    env:
+      # Inside a job container, the database answers by its service name, not localhost.
+      E2E_DATABASE_URL: postgresql://clhub:clhub@postgres:5432/clhub_e2e
+      HOME: /root
     steps:
       - uses: actions/checkout@v4
 
@@ -84,32 +97,29 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-
-      - name: Create the e2e database
-        run: |
-          PGPASSWORD=clhub psql -h localhost -U clhub -d clhub -c "CREATE DATABASE clhub_e2e OWNER clhub;"
-          PGPASSWORD=clhub psql -h localhost -U clhub -d clhub_e2e -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
 
       - name: Migrate the e2e database
         env:
-          DATABASE_URL: postgresql://clhub:clhub@localhost:5432/clhub_e2e
+          DATABASE_URL: postgresql://clhub:clhub@postgres:5432/clhub_e2e
         run: pnpm db:migrate
 
-      - run: pnpm test:e2e
+      - run: pnpm test:e2e --shard=${{ matrix.shard }}/2
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
-          path: playwright-report/
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report/
+            test-results/
+            e2e/.server.log
           retention-days: 7
 
-  # Publishes ghcr.io/arthurguillieux/clhub — the Synology NAS only ever pulls
-  # this image, it never builds it (a `next build` needs more RAM than the
-  # NAS can spare; see ADR-010 in docs/02-architecture.md).
-  build-and-push:
-    needs: [test, e2e]
+  # The image is built while the tests run, and pushed under its commit's tag only
+  # (sha-xxxxxxx), which nothing on the NAS watches. Only once every test has passed does
+  # `publish` point `latest` at it — that's the tag Watchtower pulls. The Synology NAS never
+  # builds anything itself (a `next build` needs more RAM than it can spare; ADR-010).
+  build:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -131,7 +141,6 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest
             type=sha,format=short
 
       - uses: docker/build-push-action@v6
@@ -144,3 +153,23 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  publish:
+    needs: [test, e2e, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Point latest at this commit's image
+        run: |
+          image=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          docker buildx imagetools create -t "$image:latest" "$image:sha-${GITHUB_SHA::7}"
