@@ -73,7 +73,7 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "/icons/icon-192.png",
       // Android draws it in the status bar: a white silhouette on transparent, not the colour icon.
-      badge: "/icons/badge-96.png",
+      badge: "/icons/badge-hub-96.png",
       tag: data.tag,
       data: { url: data.url || "/" },
     }),
