@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getSession } from "@/core/auth/session";
 import {
   cancelBooking,
+  hideBookingFromBorrower,
   markPickedUp,
   markReturned,
   respondToBooking,
@@ -47,6 +48,13 @@ export async function cancelMyBooking(bookingId: string): Promise<void> {
   const memberId = await requireMemberId();
   if (!memberId) return;
   await cancelBooking(bookingId, memberId);
+  revalidatePath("/pretotheque/mine");
+}
+
+export async function hideMyBooking(bookingId: string): Promise<void> {
+  const memberId = await requireMemberId();
+  if (!memberId) return;
+  await hideBookingFromBorrower(bookingId, memberId);
   revalidatePath("/pretotheque/mine");
 }
 

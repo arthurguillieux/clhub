@@ -41,6 +41,9 @@ export const booking = pgTable("booking", {
   pickedUpAt: timestamp("picked_up_at", { withTimezone: true }),
   returnedAt: timestamp("returned_at", { withTimezone: true }),
   returnCondition: text("return_condition"),
+  // The borrower took it off their own « Mes emprunts » list (a finished one): hidden from them
+  // only — the owner's history, the stats and the badges still count it.
+  borrowerHiddenAt: timestamp("borrower_hidden_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

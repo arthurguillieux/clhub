@@ -1,0 +1,1 @@
+ALTER TABLE "booking" ADD COLUMN "borrower_hidden_at" timestamp with time zone;

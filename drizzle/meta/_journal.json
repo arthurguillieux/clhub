@@ -582,6 +582,13 @@
       "when": 1796166148745,
       "tag": "0082_changelog_sans_accueil",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796167087629,
+      "tag": "0083_booking_borrower_hidden",
+      "breakpoints": true
     }
   ]
 }

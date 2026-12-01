@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { booking, item, member, user, type Booking, type Item } from "@/core/db/schema";
 import { logActivity } from "@/core/activity";
@@ -390,16 +390,29 @@ export interface BookingWithItemSummary extends Booking {
   itemSlug: string;
 }
 
-/** "Mes emprunts" — every booking this member has made, most recent first. */
+/** "Mes emprunts" — every booking this member has made and not taken off their list, most recent first. */
 export async function listBookingsByBorrower(memberId: string): Promise<BookingWithItemSummary[]> {
   const rows = await db
     .select({ booking, itemName: item.name, itemSlug: item.slug })
     .from(booking)
     .innerJoin(item, eq(item.id, booking.itemId))
-    .where(eq(booking.borrowerId, memberId))
+    .where(and(eq(booking.borrowerId, memberId), isNull(booking.borrowerHiddenAt)))
     .orderBy(desc(booking.startDate));
 
   return rows.map((r) => ({ ...r.booking, itemName: r.itemName, itemSlug: r.itemSlug }));
+}
+
+/** Statuses a borrower may take off their list: the loan is over, nothing is waiting on it. */
+const HIDEABLE = new Set(["returned", "rejected", "cancelled", "expired"]);
+
+/** « Retirer » on a finished loan: gone from the borrower's list, kept everywhere else. */
+export async function hideBookingFromBorrower(bookingId: string, memberId: string): Promise<TransitionResult> {
+  const existing = await db.query.booking.findFirst({ where: (b, { eq }) => eq(b.id, bookingId) });
+  if (!existing) return { ok: false, reason: "not-found" };
+  if (existing.borrowerId !== memberId) return { ok: false, reason: "forbidden" };
+  if (!HIDEABLE.has(existing.status)) return { ok: false, reason: "wrong-status" };
+  const [updated] = await db.update(booking).set({ borrowerHiddenAt: new Date() }).where(eq(booking.id, bookingId)).returning();
+  return updated ? { ok: true, booking: updated } : { ok: false, reason: "not-found" };
 }
 
 export interface PendingRequestForOwner extends Booking {

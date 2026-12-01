@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HideBookingButton } from "./HideBookingButton";
 import { getSession } from "@/core/auth/session";
 import { listItems } from "@/modules/pretotheque/data/items";
 import {
@@ -32,6 +33,7 @@ const BOOKING_STATUS_LABELS: Record<string, string> = {
   returned: "Rendu",
   rejected: "Refusé",
   cancelled: "Annulé",
+  expired: "Expiré",
 };
 
 function ActionButton({
@@ -132,6 +134,9 @@ export default async function MyPretothequePage() {
                   )}
                   {(b.status === "pending" || b.status === "approved") && (
                     <ActionButton action={cancelMyBooking} bookingId={b.id} label="Annuler" />
+                  )}
+                  {(b.status === "returned" || b.status === "rejected" || b.status === "cancelled" || b.status === "expired") && (
+                    <HideBookingButton bookingId={b.id} itemName={b.itemName} />
                   )}
                 </div>
               </div>
