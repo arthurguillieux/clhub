@@ -337,8 +337,8 @@ Synology DS720+  (DSM 7.2, Container Manager en mode « Projet »)
         web      ghcr.io/arthurguillieux/clhub:latest  →  127.0.0.1:3000
         worker   même image, entrée cron
         db       postgres:16-alpine + btree_gist       (aucun port publié)
-                 volume /volume1/docker/clhub/pg
-        uploads  bind mount /volume1/docker/clhub/uploads
+                 volume /volume1/docker/Clhub/pg
+        uploads  bind mount /volume1/docker/Clhub/uploads
 
 DNS   CNAME clhub.puzzpok.fr → puzzpok.fr
       (hérite automatiquement du mécanisme de suivi d'IP déjà en place sur l'apex)
@@ -389,7 +389,7 @@ serveur — pas `drizzle-kit migrate` (CLI absente de l'image de prod, c'est une
 devDependency), mais le migrateur de `drizzle-orm` directement, avec `pg`, déjà présents en
 prod. Instance unique, donc aucune course possible.
 
-**Secrets** : un fichier `/volume1/docker/clhub/.env` en `chmod 600`, hors du dépôt.
+**Secrets** : un fichier `/volume1/docker/Clhub/.env` en `chmod 600`, hors du dépôt.
 `.env.example` versionné.
 
 ## 10. Décisions consignées

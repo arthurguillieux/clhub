@@ -20,7 +20,7 @@ développement serait le pire scénario possible.
 - [ ] Vérifier le CGNAT : comparer l'IP WAN affichée par DSM et l'IP publique réelle. Si
       elles diffèrent, basculer sur Cloudflare Tunnel avant de continuer.
 - [ ] Vérifier la RAM du DS720+ et ce qui tourne déjà dans Container Manager.
-- [ ] Container Manager installé, dossier partagé `/volume1/docker/clhub` créé.
+- [ ] Container Manager installé, dossier partagé `/volume1/docker/Clhub` créé.
 - [ ] Ports 80 et 443 redirigés vers le NAS. **Jamais 5000 ni 5001.**
 - [ ] Durcissement DSM : pare-feu actif, administration restreinte au LAN, blocage
       automatique, protection de compte, 2FA sur tous les comptes, compte `admin` par
