@@ -1,0 +1,133 @@
+/**
+ * The library's shelves (« rayons »): what can be recommended, and how each one speaks. Pure, so the
+ * pages, the actions and the tests share the same words.
+ */
+
+export const SHELF_IDS = ["film", "serie", "bd", "roman", "musique", "audio", "jeu-video", "jeu-societe"] as const;
+export type ShelfId = (typeof SHELF_IDS)[number];
+
+/**
+ * What exactly is recommended, on the shelves where it varies. Podcasts and YouTube: the whole show
+ * or channel, or one episode or video. Music: an album, an artist, or one track.
+ */
+export type RecoScope = "whole" | "episode" | "album" | "artist" | "track";
+
+export const SCOPES: Partial<Record<ShelfId, { id: RecoScope; label: string; hint: string }[]>> = {
+  musique: [
+    { id: "album", label: "Un album", hint: "Le titre de l'album, ou l'album et l'artiste" },
+    { id: "artist", label: "Un artiste", hint: "Le nom de l'artiste ou du groupe" },
+    { id: "track", label: "Un morceau", hint: "Le titre du morceau, ou le morceau et l'artiste" },
+  ],
+  audio: [
+    { id: "whole", label: "Un podcast ou une chaîne", hint: "Le nom du podcast, ou colle le lien de la chaîne" },
+    { id: "episode", label: "Un épisode ou une vidéo", hint: "Le titre de l'épisode, ou colle le lien de la vidéo" },
+  ],
+};
+
+export const isScopeOf = (shelf: ShelfId, v: unknown): v is RecoScope => !!SCOPES[shelf]?.some((s) => s.id === v);
+
+export interface Shelf {
+  id: ShelfId;
+  /** On the shelf's button: « Films ». */
+  name: string;
+  /** One of them: « un film ». */
+  one: string;
+  /** The « Je le note » list's word for it. */
+  wish: string;
+  /** What the creator field means here. */
+  creatorLabel: string;
+  /** The covers' shape: posters and books stand up, podcasts and videos are square-ish. */
+  cover: "portrait" | "square";
+  /** What the link button says on the fiche. */
+  linkLabel: string;
+}
+
+export const SHELVES: Shelf[] = [
+  { id: "film", name: "Films", one: "un film", wish: "à voir", creatorLabel: "Réalisé par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "serie", name: "Séries", one: "une série", wish: "à voir", creatorLabel: "Créée par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "bd", name: "BD / Manga", one: "une BD ou un manga", wish: "à lire", creatorLabel: "Scénario, dessin", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "roman", name: "Romans", one: "un roman", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "musique", name: "Musique", one: "de la musique", wish: "à écouter", creatorLabel: "De", cover: "square", linkLabel: "Écouter" },
+  { id: "audio", name: "Podcasts / YouTube", one: "un podcast ou une vidéo", wish: "à écouter", creatorLabel: "Par", cover: "square", linkLabel: "Écouter ou regarder" },
+  { id: "jeu-video", name: "Jeux vidéo", one: "un jeu vidéo", wish: "à essayer", creatorLabel: "Studio", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "jeu-societe", name: "Jeux de société", one: "un jeu de société", wish: "à essayer", creatorLabel: "Auteurs", cover: "square", linkLabel: "Voir le lien" },
+];
+
+export const isShelfId = (v: unknown): v is ShelfId => typeof v === "string" && (SHELF_IDS as readonly string[]).includes(v);
+
+export function shelfOf(id: string): Shelf {
+  return SHELVES.find((s) => s.id === id) ?? SHELVES[0]!;
+}
+
+/** The creator field's label, an episode naming the show it belongs to. */
+export function creatorLabel(shelf: ShelfId, scope: RecoScope | null): string {
+  if (shelf === "audio") return scope === "episode" ? "Dans le podcast ou la chaîne" : "Par";
+  if (shelf === "musique") return scope === "artist" ? "Genre, style" : "De";
+  return shelfOf(shelf).creatorLabel;
+}
+
+/** « Podcast ou chaîne », « Album » — the little words under a cover, where the shelf mixes kinds. */
+export function scopeLabel(scope: RecoScope | null): string | null {
+  switch (scope) {
+    case "whole":
+      return "Podcast ou chaîne";
+    case "episode":
+      return "Épisode ou vidéo";
+    case "album":
+      return "Album";
+    case "artist":
+      return "Artiste";
+    case "track":
+      return "Morceau";
+    default:
+      return null;
+  }
+}
+
+/** Fold accents and case, drop punctuation: « L'Étranger » and « l etranger » are the same title. */
+export function fold(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Every word of the query somewhere in the fields, in any order, accents and case aside. */
+export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
+  const words = fold(query).split(" ").filter(Boolean);
+  if (words.length === 0) return true;
+  const hay = fold(fields.filter(Boolean).join(" "));
+  return words.every((w) => hay.includes(w));
+}
+
+/**
+ * The same work twice? The same source and id says so for sure; otherwise the same shelf, the same
+ * title and, when both have one, the same creator (two « Dune » films are told apart by their director).
+ */
+export function sameWork(
+  a: { shelf: string; title: string; creator: string | null; externalRef: string | null; scope?: string | null },
+  b: { shelf: string; title: string; creator: string | null; externalRef: string | null; scope?: string | null },
+): boolean {
+  if (a.shelf !== b.shelf) return false;
+  if (a.externalRef && b.externalRef) return a.externalRef === b.externalRef;
+  if ((a.scope ?? null) !== (b.scope ?? null)) return false;
+  if (fold(a.title) !== fold(b.title)) return false;
+  if (a.creator && b.creator) return fold(a.creator) === fold(b.creator);
+  return true;
+}
+
+/** « Léa », « Léa et Tom », « Léa, Tom et Sam », « Léa, Tom et 3 autres ». */
+export function voicesLine(names: string[], max = 3): string {
+  if (names.length === 0) return "";
+  if (names.length === 1) return names[0]!;
+  if (names.length <= max) return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
+  const rest = names.length - (max - 1);
+  return `${names.slice(0, max - 1).join(", ")} et ${rest} autres`;
+}
+
+/** Whether a string is a web link a member pasted, rather than a title to look up. */
+export function looksLikeUrl(s: string): boolean {
+  return /^https?:\/\/\S+\.\S+/i.test(s.trim());
+}

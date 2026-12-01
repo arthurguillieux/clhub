@@ -31,3 +31,4 @@ export * from "./bugReport";
 export * from "./birthday";
 export * from "./nouvelAn";
 export * from "./scoreBook";
+export * from "./reco";

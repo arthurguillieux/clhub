@@ -52,6 +52,14 @@ const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil", React.R
       <path d="M12 22V12" />
     </>
   ),
+  recos: (
+    <>
+      <path d="m16 6 4 14" />
+      <path d="M12 6v14" />
+      <path d="M8 8v12" />
+      <path d="M4 4v16" />
+    </>
+  ),
   repas: CUTLERY,
   recettes: <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />,
   agenda: CALENDAR,

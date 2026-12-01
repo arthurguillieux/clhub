@@ -1,0 +1,152 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
+import { Container } from "@/core/ui/components/Container";
+import { SectionTitle } from "@/core/ui/components/Heading";
+import { ActionLink } from "@/core/ui/components/ActionLink";
+import { RelativeTime } from "@/core/ui/components/RelativeTime";
+import { getReco } from "@/modules/recos/data/recos";
+import { creatorLabel, scopeLabel, shelfOf, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
+import { Cover } from "../Cover";
+import { ShelfIcon } from "../ShelfIcon";
+import { CommentForm, DeleteCommentButton, DeleteRecoButton, VoicePanel, WishButton } from "./RecoControls";
+
+const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const r = isUuid(id) ? await getReco(id) : null;
+  return { title: r?.title ?? "Les recos" };
+}
+
+function Avatar({ name, image }: { name: string; image: string | null }) {
+  return image ? (
+    // eslint-disable-next-line @next/next/no-img-element -- a member's avatar
+    <img src={image} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+  ) : (
+    <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cat-bricolage/20 text-sm font-bold text-ink">
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+export default async function RecoPage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await getSession();
+  if (!session) return null; // guarded by (club)/layout.tsx
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const r = await getReco(id);
+  if (!r) notFound();
+
+  const me = session.member.id;
+  const admin = await isAdminModeActive();
+  const shelf = shelfOf(r.shelf);
+  const scope = (r.scope as RecoScope | null) ?? null;
+  const myVoice = r.voices.find((v) => v.memberId === me);
+  const canEdit = r.createdById === me || admin;
+
+  return (
+    <Container size="lg">
+      <Link href={`/recos?rayon=${r.shelf}`} className="text-sm font-medium text-muted hover:text-ink">
+        ← {shelf.name}
+      </Link>
+
+      <div className="mt-5 grid grid-cols-[7.5rem_1fr] gap-5 sm:grid-cols-[13rem_1fr] sm:gap-8">
+        <Cover shelf={r.shelf as ShelfId} title={r.title} src={r.imagePath} className="shadow-xl" />
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-cat-bricolage uppercase">
+            <ShelfIcon shelf={r.shelf as ShelfId} size={14} />
+            {shelf.name}
+            {scopeLabel(scope) && <span className="text-muted">· {scopeLabel(scope)}</span>}
+          </p>
+          <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink text-balance sm:text-4xl">{r.title}</h1>
+          {(r.creator || r.year) && (
+            <p className="mt-2 text-sm text-muted">
+              {r.creator && (
+                <>
+                  {creatorLabel(r.shelf as ShelfId, scope)} <span className="font-semibold text-ink">{r.creator}</span>
+                </>
+              )}
+              {r.creator && r.year ? " · " : ""}
+              {r.year}
+            </p>
+          )}
+          <div className="mt-4 hidden flex-wrap items-center gap-2 sm:flex">
+            {!myVoice && <WishButton recoId={r.id} wished={r.wishedBy.includes(me)} word={shelf.wish} />}
+            {r.link && (
+              <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
+                {shelf.linkLabel} ↗
+              </a>
+            )}
+          </div>
+          {canEdit && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4">
+              <ActionLink href={`/recos/${r.id}/modifier`}>Modifier la fiche</ActionLink>
+              {admin && <DeleteRecoButton recoId={r.id} title={r.title} />}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* On a phone, the buttons get the full width under the cover. */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 sm:hidden">
+        {!myVoice && <WishButton recoId={r.id} wished={r.wishedBy.includes(me)} word={shelf.wish} />}
+        {r.link && (
+          <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
+            {shelf.linkLabel} ↗
+          </a>
+        )}
+      </div>
+
+      <section className="mt-8">
+        <SectionTitle>Recommandé par</SectionTitle>
+        <ul className="mt-3 flex flex-col gap-3">
+          {r.voices.map((v) => (
+            <li key={v.memberId} className="flex gap-3 rounded-xl border border-line bg-surface p-4">
+              <Avatar name={v.name} image={v.image} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm">
+                  <Link href={`/recos?par=${v.memberId}`} className="font-semibold text-ink hover:underline">
+                    {v.memberId === me ? "Toi" : v.name}
+                  </Link>{" "}
+                  <RelativeTime date={v.createdAt} className="text-xs text-muted" />
+                </p>
+                {v.note ? <p className="mt-1 text-sm whitespace-pre-line text-ink [text-align:justify] hyphens-auto">{v.note}</p> : <p className="mt-1 text-sm text-muted italic">Sans un mot, mais recommandé quand même.</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4">
+          <VoicePanel recoId={r.id} mine={!!myVoice} note={myVoice?.note ?? null} onlyVoice={!!myVoice && r.voices.length === 1} />
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <SectionTitle>Commentaires{r.comments.length > 0 ? ` (${r.comments.length})` : ""}</SectionTitle>
+        {r.comments.length > 0 && (
+          <ul className="mt-3 flex flex-col gap-3">
+            {r.comments.map((c) => (
+              <li key={c.id} className="flex gap-3">
+                <Avatar name={c.name} image={c.image} />
+                <div className="min-w-0 flex-1 rounded-xl bg-surface px-4 py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="text-sm">
+                      <span className="font-semibold text-ink">{c.authorId === me ? "Toi" : c.name}</span> <RelativeTime date={c.createdAt} className="text-xs text-muted" />
+                    </p>
+                    {(c.authorId === me || admin) && <DeleteCommentButton commentId={c.id} />}
+                  </div>
+                  <p className="mt-1 text-sm whitespace-pre-line text-ink">{c.body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-4">
+          <CommentForm recoId={r.id} />
+        </div>
+      </section>
+    </Container>
+  );
+}

@@ -43,6 +43,7 @@ export async function clubYear(year: number): Promise<{ poles: PoleLife[]; spent
       (select count(*) from meal_guest g join menu_event m on m.id = g.event_id where g.status = 'yes' and m.event_date >= ${d0} and m.event_date < ${d1}) as guests,
       (select count(*) from meal_item i join menu_event m on m.id = i.event_id where m.event_date >= ${d0} and m.event_date < ${d1}) as dishes,
       (select count(*) from recipe r where r.created_at >= ${t0} and r.created_at < ${t1}) as recipes,
+      (select count(*) from reco_voice v where v.created_at >= ${t0} and v.created_at < ${t1}) as recos,
       (select count(*) from club_event e where e.event_date >= ${d0} and e.event_date < ${d1}) as events,
       (select count(*) from expense_event x where x.created_at >= ${t0} and x.created_at < ${t1}) as caisses,
       (select coalesce(sum(e.amount_cents), 0) from expense e where e.created_at >= ${t0} and e.created_at < ${t1}) as spent,
@@ -63,6 +64,7 @@ export async function clubYear(year: number): Promise<{ poles: PoleLife[]; spent
       union all select d.created_at from don_listing d
       union all select m.event_date::timestamptz from menu_event m
       union all select r.created_at from recipe r
+      union all select v.created_at from reco_voice v
       union all select e.event_date::timestamptz from club_event e
       union all select x.created_at from expense_event x
       union all select coalesce(g.started_at, g.created_at) from wolf_game g where g.status <> 'setup'
@@ -75,7 +77,7 @@ export async function clubYear(year: number): Promise<{ poles: PoleLife[]; spent
   const top = months.rows[0] as { m?: number; n?: number } | undefined;
   return {
     poles: keep([
-      { pole: "partager", stats: [s(r.loans, "prêt", "prêts"), s(r.dons, "don qui a trouvé preneur", "dons qui ont trouvé preneur")] },
+      { pole: "partager", stats: [s(r.loans, "prêt", "prêts"), s(r.dons, "don qui a trouvé preneur", "dons qui ont trouvé preneur"), s(r.recos, "reco partagée", "recos partagées")] },
       { pole: "manger", stats: [s(r.potlucks, "potluck", "potlucks"), s(r.guests, "convive", "convives"), s(r.dishes, "plat apporté", "plats apportés"), s(r.recipes, "recette ajoutée au carnet", "recettes ajoutées au carnet")] },
       { pole: "retrouver", stats: [s(r.events, "date à l'agenda", "dates à l'agenda"), s(r.caisses, "caisse commune", "caisses communes")] },
       { pole: "jouer", stats: [s(r.wolves, "partie de loups-garous", "parties de loups-garous"), s(r.killers, "Killer", "Killers"), s(r.scenarios, "soirée scénario", "soirées scénario")] },
@@ -97,6 +99,7 @@ export async function memberLife(memberId: string): Promise<PoleLife[]> {
       (select count(*) from menu_event m where m.created_by_id = ${memberId}) as potlucks_hosted,
       (select count(*) from meal_guest g join menu_event m on m.id = g.event_id where g.member_id = ${memberId} and g.status = 'yes' and m.created_by_id <> ${memberId}) as potlucks_joined,
       (select count(*) from recipe r where r.created_by_id = ${memberId}) as recipes,
+      (select count(*) from reco_voice v where v.member_id = ${memberId}) as recos,
       (select count(*) from club_event e where e.created_by_id = ${memberId}) as events,
       (select count(*) from event_participant p where p.member_id = ${memberId}) as caisses,
       (select count(distinct s.game_id) from wolf_seat s join wolf_player p on p.id = s.player_id join wolf_game g on g.id = s.game_id where p.member_id = ${memberId} and g.status <> 'setup') as wolves_played,
@@ -109,7 +112,7 @@ export async function memberLife(memberId: string): Promise<PoleLife[]> {
   `);
   const r = (res.rows[0] ?? {}) as Record<string, unknown>;
   return keep([
-    { pole: "partager", stats: [s(r.lent, "prêt de ses objets", "prêts de ses objets"), s(r.borrowed, "emprunt", "emprunts"), s(r.dons, "don proposé", "dons proposés")] },
+    { pole: "partager", stats: [s(r.lent, "prêt de ses objets", "prêts de ses objets"), s(r.borrowed, "emprunt", "emprunts"), s(r.dons, "don proposé", "dons proposés"), s(r.recos, "reco partagée", "recos partagées")] },
     { pole: "manger", stats: [s(r.potlucks_hosted, "potluck organisé", "potlucks organisés"), s(r.potlucks_joined, "potluck rejoint", "potlucks rejoints"), s(r.recipes, "recette partagée", "recettes partagées")] },
     { pole: "retrouver", stats: [s(r.events, "date proposée à l'agenda", "dates proposées à l'agenda"), s(r.caisses, "caisse commune", "caisses communes")] },
     { pole: "jouer", stats: [s(r.wolves_played, "partie de loups-garous", "parties de loups-garous"), s(r.wolves_hosted, "partie menée", "parties menées"), s(r.killers, "Killer organisé", "Killers organisés"), s(r.scenarios, "soirée scénario menée", "soirées scénario menées")] },

@@ -1,0 +1,115 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { Button } from "@/core/ui/components/Button";
+import { Textarea } from "@/core/ui/components/Field";
+import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
+import { commentAction, deleteCommentAction, deleteRecoAction, removeVoiceAction, voiceAction, wishAction, type SmallState } from "../actions";
+
+/** « Je le note » : on one's list, or off it. */
+export function WishButton({ recoId, wished, word }: { recoId: string; wished: boolean; word: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      aria-pressed={wished}
+      disabled={pending}
+      onClick={() => start(() => wishAction(recoId, !wished))}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${
+        wished ? "bg-cat-bricolage text-black" : "border border-line text-ink hover:bg-surface"
+      }`}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill={wished ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden="true">
+        <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+      </svg>
+      {wished ? `Dans ma liste ${word}` : "Je le note"}
+    </button>
+  );
+}
+
+/** « Moi aussi je recommande », with a word — or one's own word, changed, or taken back. */
+export function VoicePanel({ recoId, mine, note, onlyVoice }: { recoId: string; mine: boolean; note: string | null; onlyVoice: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState<SmallState, FormData>(voiceAction.bind(null, recoId), { status: "idle" });
+  const seen = useRef(state);
+  useEffect(() => {
+    if (state !== seen.current && state.status === "done") setOpen(false);
+    seen.current = state;
+  }, [state]);
+
+  if (!open) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button type="button" variant={mine ? "ghost" : "accent"} onClick={() => setOpen(true)} className="min-h-11">
+          {mine ? (note ? "Changer mon mot" : "Ajouter un mot") : "Moi aussi, je recommande"}
+        </Button>
+        {mine && (
+          <ConfirmDeleteButton
+            triggerLabel="Retirer ma reco"
+            question={onlyVoice ? "Tu es seul·e à la recommander : elle quittera la bibliothèque, avec ses commentaires." : "Retirer ta reco ? Elle reste dans la bibliothèque pour les autres."}
+            confirmLabel="Retirer ma reco"
+            pendingLabel="Retrait…"
+            onConfirm={() => removeVoiceAction(recoId)}
+          />
+        )}
+      </div>
+    );
+  }
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <label htmlFor="voice-note" className="text-sm font-medium text-ink">
+        {mine ? "Ton mot" : "Pourquoi tu le recommandes aussi ? (facultatif)"}
+      </label>
+      <Textarea id="voice-note" name="note" maxLength={2000} defaultValue={note ?? ""} autoFocus />
+      {state.status === "error" && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {state.message}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="accent" disabled={pending}>
+          {pending ? "Enregistrement…" : mine ? "Enregistrer mon mot" : "Je le recommande aussi"}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Laisser comme c’était
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function CommentForm({ recoId }: { recoId: string }) {
+  const [state, action, pending] = useActionState<SmallState, FormData>(commentAction.bind(null, recoId), { status: "idle" });
+  const form = useRef<HTMLFormElement>(null);
+  const seen = useRef(state);
+  useEffect(() => {
+    if (state !== seen.current && state.status === "done") form.current?.reset();
+    seen.current = state;
+  }, [state]);
+  return (
+    <form ref={form} action={action} className="flex flex-col gap-2">
+      <label htmlFor="comment" className="sr-only">
+        Ton commentaire
+      </label>
+      <Textarea id="comment" name="body" required maxLength={2000} placeholder="Tu l'as vu, lu, écouté, joué ? Dis-le…" />
+      {state.status === "error" && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {state.message}
+        </p>
+      )}
+      <div>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Envoi…" : "Commenter"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function DeleteCommentButton({ commentId }: { commentId: string }) {
+  return <ConfirmDeleteButton quiet question="Supprimer ce commentaire ?" confirmLabel="Supprimer le commentaire" onConfirm={() => deleteCommentAction(commentId)} />;
+}
+
+export function DeleteRecoButton({ recoId, title }: { recoId: string; title: string }) {
+  return <ConfirmDeleteButton question={`Supprimer « ${title} », toutes ses recos et ses commentaires ?`} confirmLabel="Supprimer la reco" onConfirm={() => deleteRecoAction(recoId)} />;
+}

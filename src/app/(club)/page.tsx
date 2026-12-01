@@ -1,3 +1,4 @@
+import { shelfOf } from "@/modules/recos/domain/shelves";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { listRecentActivityWithActors, type ActivityWithActor } from "@/core/activity";
@@ -90,6 +91,14 @@ function describeActivity(a: ActivityEntry): string {
       const dateLabel = p.eventDate ? ` (${formatFrench(p.eventDate as CalendarDate)})` : "";
       return `Un évènement a été ajouté à l'agenda : « ${p.title ?? "?"} »${dateLabel}.`;
     }
+    case "reco.added": {
+      const p = a.payload as { title?: string; shelf?: string };
+      return `Une nouvelle reco ${p.shelf ? `en ${shelfOf(p.shelf).name} ` : ""}: « ${p.title ?? "?"} ».`;
+    }
+    case "reco.voice": {
+      const p = a.payload as { title?: string };
+      return `Recommande aussi « ${p.title ?? "?"} ».`;
+    }
     case "score.saved": {
       const p = a.payload as { game?: string };
       return `Une partie de ${p.game ?? "jeu"} a été notée dans le carnet des scores.`;
@@ -107,6 +116,8 @@ function notificationHref(n: Notification): string | null {
   if (n.kind.startsWith("birthday.") && typeof birthdayId === "string" && /^[0-9a-f-]{36}$/i.test(birthdayId)) return `/celebrer/anniversaires/${birthdayId}`;
   const nyeCode = (n.payload as { code?: unknown }).code;
   if (n.kind.startsWith("nye.") && typeof nyeCode === "string" && /^[A-Z0-9]{6}$/.test(nyeCode)) return `/celebrer/nouvel-an/${nyeCode}`;
+  const recoId = (n.payload as { recoId?: unknown }).recoId;
+  if (n.kind.startsWith("reco.") && typeof recoId === "string" && /^[0-9a-f-]{36}$/i.test(recoId)) return `/recos/${recoId}`;
   const mealId = (n.payload as { mealId?: unknown }).mealId;
   if (n.kind.startsWith("meal.") && typeof mealId === "string" && /^[0-9a-f-]{36}$/i.test(mealId)) return `/repas/${mealId}`;
   return n.kind.startsWith("lettre.") && typeof code === "string" && /^[A-Z0-9]{6}$/.test(code) ? `/lettre/${code}/panneau` : null;
@@ -208,6 +219,14 @@ function describeNotification(n: Notification): string {
     case "meal.reminder": {
       const p = n.payload as { text?: string; title?: string };
       return `🍽️ ${p.text ?? p.title ?? "Un potluck"}`;
+    }
+    case "reco.voice": {
+      const p = n.payload as { by?: string; title?: string };
+      return `📚 ${p.by ?? "Quelqu'un"} recommande aussi « ${p.title ?? "?"} ».`;
+    }
+    case "reco.comment": {
+      const p = n.payload as { by?: string; title?: string };
+      return `💬 ${p.by ?? "Quelqu'un"} a commenté la reco « ${p.title ?? "?"} ».`;
     }
     case "don.interest": {
       const p = n.payload as { memberName?: string; title?: string };

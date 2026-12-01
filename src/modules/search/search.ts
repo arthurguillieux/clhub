@@ -1,6 +1,7 @@
 import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { clubEvent, donListing, item, member, recipe, user } from "@/core/db/schema";
+import { clubEvent, donListing, item, member, recipe, reco, user } from "@/core/db/schema";
+import { shelfOf } from "@/modules/recos/domain/shelves";
 import { listMealsFor } from "@/modules/repas/data/meals";
 import { formatFrench, type CalendarDate } from "@/core/date";
 
@@ -38,7 +39,7 @@ export async function searchClub(query: string, memberId: string, admin: boolean
   const q = query.trim();
   if (q.length < 2) return [];
 
-  const [items, dons, recipes, events, members, meals] = await Promise.all([
+  const [items, dons, recipes, events, members, meals, recos] = await Promise.all([
     db
       .select({ slug: item.slug, name: item.name, description: item.description, brand: item.brand, model: item.model, owner: user.name })
       .from(item)
@@ -50,6 +51,7 @@ export async function searchClub(query: string, memberId: string, admin: boolean
     db.select({ id: clubEvent.id, title: clubEvent.title, description: clubEvent.description, date: clubEvent.eventDate }).from(clubEvent).orderBy(desc(clubEvent.eventDate)),
     db.select({ id: member.id, name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).orderBy(asc(user.name)),
     listMealsFor(memberId, admin),
+    db.select({ id: reco.id, title: reco.title, creator: reco.creator, shelf: reco.shelf }).from(reco).orderBy(asc(reco.title)),
   ]);
 
   const groups: SearchGroup[] = [
@@ -70,6 +72,12 @@ export async function searchClub(query: string, memberId: string, admin: boolean
       hits: recipes
         .filter((r) => matches(q, r.title, r.ingredients))
         .map((r) => ({ href: `/recettes/${r.id}`, title: r.title, detail: matches(q, r.title) ? undefined : "dans les ingrédients" })),
+    },
+    {
+      label: "Les recos",
+      hits: recos
+        .filter((r) => matches(q, r.title, r.creator))
+        .map((r) => ({ href: `/recos/${r.id}`, title: r.title, detail: [shelfOf(r.shelf).name, r.creator].filter(Boolean).join(" · ") })),
     },
     {
       label: "Potlucks",
