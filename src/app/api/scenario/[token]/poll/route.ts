@@ -1,4 +1,4 @@
-import { waitForChange } from "@/modules/killer/data/notifier";
+import { waitForChangeSince } from "@/modules/killer/data/notifier";
 import { getByToken, getProjectionView } from "@/modules/loups/scenarios/data";
 import { scenarioOf } from "@/modules/loups/scenarios";
 import { jsonError, jsonOk } from "../../../buzzer/readJson";
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   if (!game || !def) return jsonError("Cette soirée n'existe plus", 404);
   const since = Number(new URL(request.url).searchParams.get("v"));
   if (Number.isFinite(since) && since === game.version) {
-    await waitForChange(game.id, POLL_TIMEOUT_MS, request.signal);
+    await waitForChangeSince(game.id, POLL_TIMEOUT_MS, request.signal, async () => (await getByToken(token))?.version === since);
     game = await getByToken(token);
     if (!game) return jsonError("Cette soirée n'existe plus", 404);
   }

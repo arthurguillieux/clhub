@@ -1,5 +1,5 @@
 import { getGameByCode, getPlayerView, getPublicView } from "@/modules/killer/data/games";
-import { waitForChange } from "@/modules/killer/data/notifier";
+import { waitForChangeSince } from "@/modules/killer/data/notifier";
 import { jsonError, jsonOk } from "../../../buzzer/readJson";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +21,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   const since = Number(url.searchParams.get("v"));
 
   if (Number.isFinite(since) && since === game.version) {
-    await waitForChange(game.id, POLL_TIMEOUT_MS, request.signal);
+    await waitForChangeSince(game.id, POLL_TIMEOUT_MS, request.signal, async () => (await getGameByCode(code))?.version === since);
     game = await getGameByCode(code);
     if (!game) return jsonError("Cette partie n'existe plus", 404);
   }

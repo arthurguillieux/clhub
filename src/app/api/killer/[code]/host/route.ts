@@ -1,5 +1,5 @@
 import { getGameByCode, getHostView } from "@/modules/killer/data/games";
-import { waitForChange } from "@/modules/killer/data/notifier";
+import { waitForChangeSince } from "@/modules/killer/data/notifier";
 import { checkKillerHost } from "@/modules/killer/host";
 import { jsonError, jsonOk } from "../../../buzzer/readJson";
 
@@ -14,7 +14,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ code
   let game = check.game;
   const since = Number(new URL(request.url).searchParams.get("v"));
   if (Number.isFinite(since) && since === game.version) {
-    await waitForChange(game.id, 20_000, request.signal);
+    await waitForChangeSince(game.id, 20_000, request.signal, async () => (await getGameByCode(code))?.version === since);
     const fresh = await getGameByCode(code);
     if (!fresh) return jsonError("Cette partie n'existe plus", 404);
     game = fresh;

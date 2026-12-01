@@ -17,6 +17,26 @@ export function notifyGame(gameId: string): void {
   for (const wake of [...set]) wake();
 }
 
+/**
+ * The long-poll's wait: until the game's next change, unless it already changed. Listens first, then
+ * looks again (`stillSame`), so a change written between the caller's first look and the listening is
+ * never missed. Without that second look its wake-up went to nobody and the screen stayed behind for
+ * the whole timeout — long enough for the projection to drop the gesture's effect as stale.
+ */
+export async function waitForChangeSince(gameId: string, timeoutMs: number, signal: AbortSignal | undefined, stillSame: () => Promise<boolean>): Promise<void> {
+  if (signal?.aborted) return;
+  const stop = new AbortController();
+  const onAbort = () => stop.abort();
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const change = waitForChange(gameId, timeoutMs, stop.signal);
+  try {
+    if (await stillSame()) await change;
+  } finally {
+    stop.abort();
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
 /** Resolves on the game's next change, after `timeoutMs`, or when the client goes away. */
 export function waitForChange(gameId: string, timeoutMs: number, signal?: AbortSignal): Promise<void> {
   const set = waiters.get(gameId) ?? new Set<Waker>();
