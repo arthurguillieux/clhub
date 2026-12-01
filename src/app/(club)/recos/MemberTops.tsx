@@ -13,7 +13,7 @@ export async function MemberTops({ memberId, name, self }: { memberId: string; n
       <section className="mt-8">
         <SectionTitle>Mes tops</SectionTitle>
         <p className="mt-2 text-sm text-muted">
-          Sur une reco que tu recommandes, touche « Dans mon top 3 » : tes trois préférés de chaque rayon s&apos;afficheront ici.{" "}
+          Sur une reco que tu recommandes, touche « Mettre dans mon top 3 » : tes trois préférés de chaque rayon s&apos;afficheront ici.{" "}
           <Link href="/recos" className="font-semibold text-ink underline underline-offset-2">
             Les recos
           </Link>

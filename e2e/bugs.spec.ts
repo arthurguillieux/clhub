@@ -43,7 +43,7 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   expect(copied).toContain("La partie ne se lance pas à 9 joueurs.");
   // In admin mode, the header's menus open above the admin banner (a click checks nothing covers them).
   await page.getByRole("button", { expanded: false }).filter({ hasText: /e2e/i }).first().click();
-  await page.getByRole("link", { name: "Réglages" }).click({ trial: true, timeout: 5000 });
+  await page.getByRole("link", { name: "Paramètres" }).click({ trial: true, timeout: 5000 });
   await page.keyboard.press("Escape");
   await page.mouse.click(5, 400);
   // « Voir comme un membre »: no admin page any more, then back without the code.

@@ -9,7 +9,7 @@ import { Library } from "./Library";
 
 export const metadata: Metadata = { title: "Les recos" };
 
-export default async function RecosPage({ searchParams }: { searchParams: Promise<{ rayon?: string; q?: string; par?: string; liste?: string }> }) {
+export default async function RecosPage({ searchParams }: { searchParams: Promise<{ rayon?: string; q?: string; par?: string; liste?: string; vue?: string }> }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
   const sp = await searchParams;
@@ -30,7 +30,7 @@ export default async function RecosPage({ searchParams }: { searchParams: Promis
       <Library
         entries={entries}
         me={session.member.id}
-        initial={{ shelf, q: (sp.q ?? "").slice(0, 100), by: sp.par && /^[0-9a-f-]{36}$/i.test(sp.par) ? sp.par : null, mine: sp.liste === "1" }}
+        initial={{ shelf, q: (sp.q ?? "").slice(0, 100), by: sp.par && /^[0-9a-f-]{36}$/i.test(sp.par) ? sp.par : null, mine: sp.liste === "1", tops: sp.vue === "tops" }}
       />
     </Container>
   );

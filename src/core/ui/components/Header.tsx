@@ -14,7 +14,7 @@ interface HeaderUser {
 
 /**
  * Deliberately light: Accueil is one click away via the logo, and Mon
- * activité / Inviter live in the profile menu instead of competing for
+ * profil / Paramètres live in the profile menu instead of competing for
  * space here. Each section adds its own contextual bar via
  * `SectionSubNav` (see e.g. pretotheque/layout.tsx) rather than cramming
  * every section's sub-pages into this one bar.
@@ -34,7 +34,14 @@ export async function Header({ user }: { user: HeaderUser }) {
               <path d="m20 20-3.5-3.5" />
             </svg>
           </Link>
-          {/* On a phone, the sections and the members are in the shortcut bar at the bottom. */}
+          {/* On a phone the sections are in the bar at the bottom; the members, here as an icon. */}
+          <Link href="/membres" aria-label="Membres" title="Membres" className="-m-2 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink md:hidden">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </Link>
           <span className="hidden items-center gap-5 md:flex">
             <Link href="/membres" className="-mx-1 -my-2.5 px-1 py-2.5 text-sm font-medium text-muted hover:text-ink">
               Membres

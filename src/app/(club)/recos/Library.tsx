@@ -19,12 +19,13 @@ export function Library({
 }: {
   entries: LibraryEntry[];
   me: string;
-  initial: { shelf: ShelfId | null; q: string; by: string | null; mine: boolean };
+  initial: { shelf: ShelfId | null; q: string; by: string | null; mine: boolean; tops: boolean };
 }) {
   const [shelf, setShelf] = useState<ShelfId | null>(initial.shelf);
   const [q, setQ] = useState(initial.q);
   const [by, setBy] = useState<string | null>(initial.by);
   const [mine, setMine] = useState(initial.mine);
+  const [tops, setTops] = useState(initial.tops);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -32,9 +33,10 @@ export function Library({
     if (q.trim()) params.set("q", q.trim());
     if (by) params.set("par", by);
     if (mine) params.set("liste", "1");
+    if (tops) params.set("vue", "tops");
     const qs = params.toString();
     window.history.replaceState(null, "", qs ? `/recos?${qs}` : "/recos");
-  }, [shelf, q, by, mine]);
+  }, [shelf, q, by, mine, tops]);
 
   const people = useMemo(() => {
     const names = new Map<string, string>();
@@ -100,7 +102,7 @@ export function Library({
             className="min-h-11 w-full rounded-full border border-line bg-surface-raised py-2 pr-4 pl-10 text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-primary focus:outline-none"
           />
         </label>
-        <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm text-muted sm:flex-none">
+        <label className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm text-muted sm:flex-none sm:basis-auto">
           <span className="shrink-0">
             <span className="sm:hidden">Par</span>
             <span className="hidden sm:inline">Recommandé par</span>
@@ -125,8 +127,20 @@ export function Library({
           </svg>
           Ma liste <span className="tabular-nums opacity-70">{myList}</span>
         </button>
+        <button
+          type="button"
+          aria-pressed={tops}
+          onClick={() => setTops(!tops)}
+          className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${tops ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}
+        >
+          <span aria-hidden="true">★</span> Les tops
+        </button>
       </div>
 
+      {tops ? (
+        <TopsView entries={entries} me={me} shelf={shelf} by={by} />
+      ) : (
+        <>
       <p className="mt-4 text-sm text-muted" aria-live="polite">
         {shown.length === 0
           ? entries.length === 0
@@ -169,6 +183,74 @@ export function Library({
           );
         })}
       </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * « Les tops » : each member's top 3, side by side — one shelf when one is chosen, every shelf
+ * otherwise. Members without a top aren't listed; nobody is ranked, each just shows their favourites.
+ */
+function TopsView({ entries, me, shelf, by }: { entries: LibraryEntry[]; me: string; shelf: ShelfId | null; by: string | null }) {
+  const people = new Map<string, { name: string; items: LibraryEntry[] }>();
+  for (const e of entries) {
+    if (shelf && e.shelf !== shelf) continue;
+    for (const v of e.voices) {
+      if (!v.isTop || (by && v.memberId !== by)) continue;
+      const p = people.get(v.memberId) ?? { name: v.name, items: [] };
+      p.items.push(e);
+      people.set(v.memberId, p);
+    }
+  }
+  // Oneself first, then everyone by name.
+  const list = [...people].sort(([a, pa], [b, pb]) => (a === me ? -1 : b === me ? 1 : pa.name.localeCompare(pb.name, "fr")));
+  if (list.length === 0) {
+    return (
+      <p className="mt-5 text-sm text-muted">
+        {shelf ? `Personne n'a encore de top 3 en ${shelfOf(shelf).name}.` : "Personne n'a encore de top 3."} Sur une reco que tu recommandes, touche « Mettre dans mon top 3 ».
+      </p>
+    );
+  }
+  const covers = (items: LibraryEntry[]) => (
+    <ul className="mt-2 grid grid-cols-3 gap-3 sm:max-w-md">
+      {items.map((e) => (
+        <li key={e.id}>
+          <Link href={`/recos/${e.id}`} className="block rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
+            <Cover shelf={e.shelf} title={e.title} src={e.imagePath} />
+            <p className="mt-1.5 line-clamp-2 text-xs leading-snug font-semibold text-ink">{e.title}</p>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="mt-6 flex flex-col gap-8">
+      {list.map(([id, p]) => (
+        <section key={id} aria-label={`Les tops de ${p.name}`}>
+          <h2 className="font-display text-lg font-extrabold text-ink">
+            <Link href={`/membres/${id}`} className="hover:underline">
+              {id === me ? "Mes tops" : `Les tops de ${p.name}`}
+            </Link>
+          </h2>
+          {shelf
+            ? covers(p.items)
+            : SHELVES.map((s) => {
+                const items = p.items.filter((e) => e.shelf === s.id);
+                if (items.length === 0) return null;
+                return (
+                  <div key={s.id} className="mt-3">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-cat-bricolage uppercase">
+                      <ShelfIcon shelf={s.id} size={14} />
+                      {s.name}
+                    </p>
+                    {covers(items)}
+                  </div>
+                );
+              })}
+        </section>
+      ))}
     </div>
   );
 }

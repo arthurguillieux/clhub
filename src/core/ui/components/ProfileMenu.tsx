@@ -60,33 +60,11 @@ export function ProfileMenu({ user }: { user: HeaderUser }) {
 
       {open && (
         <div className="absolute right-0 z-40 mt-2 w-48 rounded-md border border-line bg-surface-raised p-1.5 shadow-lg">
-          <Link
-            href="/settings"
-            onClick={() => setOpen(false)}
-            className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface"
-          >
-            Réglages
+          <Link href="/membres/moi" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
+            Mon profil
           </Link>
-          <Link
-            href="/pretotheque/mine"
-            onClick={() => setOpen(false)}
-            className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface"
-          >
-            Mon activité
-          </Link>
-          <Link
-            href="/invite"
-            onClick={() => setOpen(false)}
-            className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface"
-          >
-            Inviter
-          </Link>
-          {/* On a phone, the bar at the bottom is the club's five verbs: the members and the news live here. */}
-          <Link href="/membres" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
-            Membres
-          </Link>
-          <Link href="/nouveautes" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
-            Nouveautés
+          <Link href="/settings" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
+            Paramètres
           </Link>
           <Link
             href={`/signaler?page=${encodeURIComponent(pathname)}`}

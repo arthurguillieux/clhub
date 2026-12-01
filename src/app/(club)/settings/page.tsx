@@ -19,12 +19,16 @@ import { cookies } from "next/headers";
 import { ThemePicker } from "@/core/ui/components/ThemePicker";
 import { parseTheme, THEME_COOKIE } from "@/core/ui/theme";
 import type { Metadata } from "next";
+import { listInvitations } from "@/modules/invitations/data";
+import { InviteForm } from "../invite/InviteForm";
+import { InvitationList } from "../invite/InvitationList";
 
-export const metadata: Metadata = { title: "Réglages" };
+export const metadata: Metadata = { title: "Paramètres" };
 
-/** Four short tabs instead of one long page; each is a link (`?onglet=`), so the agenda can point straight at « Calendriers ». */
+/** Short tabs instead of one long page; each is a link (`?onglet=`), so the agenda can point straight at « Calendriers ». */
 const TABS = [
   { id: "profil", label: "Profil" },
+  { id: "inviter", label: "Inviter" },
   { id: "notifications", label: "Notifications" },
   { id: "calendriers", label: "Calendriers" },
   { id: "ecussons", label: "Écussons" },
@@ -58,9 +62,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <Container>
-      <PageTitle>Réglages</PageTitle>
+      <PageTitle>Paramètres</PageTitle>
 
-      <nav aria-label="Rubriques des réglages" className="mt-5 flex gap-2 overflow-x-auto pb-1 text-sm font-medium">
+      <nav aria-label="Rubriques des paramètres" className="mt-5 flex gap-2 overflow-x-auto pb-1 text-sm font-medium">
         {TABS.map((t) => (
           <Link
             key={t.id}
@@ -127,6 +131,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </>
       )}
 
+      {tab === "inviter" && <InviteTab memberId={session.member.id} />}
+
       {tab === "notifications" && (
         <section className="mt-8">
           <SectionTitle>Notifications par mail</SectionTitle>
@@ -181,5 +187,37 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
       )}
     </Container>
+  );
+}
+
+/** Inviting someone, the same as the /invite page (which links in invitation mails keep using). */
+async function InviteTab({ memberId }: { memberId: string }) {
+  const invitations = await listInvitations(memberId);
+  const joined = invitations.filter((i) => i.status === "joined").length;
+  return (
+    <>
+      <section className="mt-8">
+        <SectionTitle>Inviter quelqu&apos;un</SectionTitle>
+        <p className="mt-1 text-sm text-muted">La personne reçoit un lien par mail, valable 14 jours.</p>
+        <Card className="mt-3 p-5">
+          <InviteForm />
+        </Card>
+      </section>
+      <section className="mt-8" aria-label="Tes invitations">
+        <SectionTitle>Tes invitations</SectionTitle>
+        {invitations.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">Tu n&apos;as encore invité personne.</p>
+        ) : (
+          <>
+            <p className="mt-1 text-sm text-muted">
+              {invitations.length} {invitations.length > 1 ? "adresses invitées" : "adresse invitée"}, {joined} {joined > 1 ? "ont rejoint" : "a rejoint"} le CLHUB. Si quelqu&apos;un n&apos;a pas vu le mail (ou si le lien a expiré), renvoie-lui l&apos;invitation.
+            </p>
+            <div className="mt-3">
+              <InvitationList invitations={invitations} />
+            </div>
+          </>
+        )}
+      </section>
+    </>
   );
 }

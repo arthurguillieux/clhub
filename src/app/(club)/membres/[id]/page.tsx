@@ -61,6 +61,17 @@ export default async function MemberProfilePage({
           joinedAt={profile.joinedAt}
           badges={badges}
         />
+        {profile.id === session.member.id && (
+          // Discreet on purpose: the loans and borrowings have their own page, one tap away.
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Link href="/pretotheque/mine" className="font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
+              Mon activité →
+            </Link>
+            <Link href="/settings" className="font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
+              Modifier mon profil →
+            </Link>
+          </p>
+        )}
         {isAdmin && editable && (
           <div className="mt-3">
             <AdminProfileEditor
