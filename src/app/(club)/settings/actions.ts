@@ -145,7 +145,9 @@ export async function updateNotifPrefsAction(
   const session = await getSession();
   if (!session) return { status: "error", message: "Tu dois être connecté." };
 
-  const notifPrefs: Record<string, boolean> = {};
+  // Merged: the phone's choices (push_…) live in the same column and must survive.
+  const [row] = await db.select({ prefs: member.notifPrefs }).from(member).where(eq(member.id, session.member.id));
+  const notifPrefs: Record<string, unknown> = { ...((row?.prefs as Record<string, unknown> | null) ?? {}) };
   for (const category of NOTIFICATION_CATEGORIES) {
     notifPrefs[category.key] = formData.get(category.key) === "on";
   }

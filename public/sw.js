@@ -58,3 +58,38 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// Notifications on the phone (see src/core/notifications/push.ts): show them, and open the page
+// they talk about when tapped — in the app's window if it's open, a new one otherwise.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "LE CLHUB", {
+      body: data.body || "",
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: data.tag,
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      for (const w of windows) {
+        if ("focus" in w && new URL(w.url).origin === self.location.origin) {
+          return w.focus().then((focused) => ("navigate" in focused ? focused.navigate(url) : focused));
+        }
+      }
+      return self.clients.openWindow(url);
+    }),
+  );
+});

@@ -1,0 +1,4 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entries for the evening's tidy-up (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-01', 'Le CLHUB peut maintenant te prévenir sur ton téléphone : dans Paramètres › Notifications, touche « Activer sur cet appareil » (sur iPhone, ajoute d''abord le CLHUB à ton écran d''accueil). Tu choisis ce qui arrive : les invitations, les prêts et dons, les recos, tes évènements.'),
+('2026-12-01', 'L''accueil change : un bloc « Bientôt » montre ce qui arrive (l''agenda, tes potlucks, les anniversaires que tu prépares, ton nouvel an), les lignes de « Dans le club » s''ouvrent d''un toucher, et la barre du bas commence par Accueil. Mon profil et Paramètres sont rangés : ta carte, tes tops et tes écussons d''un côté, les réglages du site en une seule liste de l''autre.');

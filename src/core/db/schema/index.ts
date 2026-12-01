@@ -32,3 +32,4 @@ export * from "./birthday";
 export * from "./nouvelAn";
 export * from "./scoreBook";
 export * from "./reco";
+export * from "./push";

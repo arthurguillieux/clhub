@@ -1,0 +1,30 @@
+/** The kinds of phone notifications a member can turn off — pure, for the settings page and the sender alike. */
+
+export interface PushCategory {
+  key: string;
+  label: string;
+  description: string;
+}
+
+export const PUSH_CATEGORIES: PushCategory[] = [
+  { key: "invitations", label: "Les invitations", description: "On t'invite à un potluck, à préparer un anniversaire, à un nouvel an, ou on te confie une lettre au Père Noël." },
+  { key: "prets", label: "Prêts et dons", description: "Une demande de prêt sur ton objet, sa réponse, un rappel de retour, quelqu'un intéressé par ton don." },
+  { key: "recos", label: "Les recos", description: "Quelqu'un recommande la même chose que toi, ou commente une reco que tu suis." },
+  { key: "evenements", label: "Tes évènements", description: "La veille d'un potluck, les relances, le cadeau choisi ou acheté, les nouvelles d'un nouvel an." },
+];
+
+/** Which category a notification belongs to, or null when it doesn't go to the phone (écussons…). */
+export function pushCategoryOf(kind: string): string | null {
+  if (kind.endsWith(".invited") || kind === "lettre.entrusted") return "invitations";
+  if (kind.startsWith("booking.") || kind.startsWith("don.")) return "prets";
+  if (kind.startsWith("reco.")) return "recos";
+  if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.")) return "evenements";
+  return null;
+}
+
+/** Opt-out, like the mails: absent means yes. Stored next to the mail choices as `push_<key>`. */
+export function wantsPush(notifPrefs: unknown, key: string): boolean {
+  if (typeof notifPrefs !== "object" || notifPrefs === null) return true;
+  return (notifPrefs as Record<string, unknown>)[`push_${key}`] !== false;
+}
+

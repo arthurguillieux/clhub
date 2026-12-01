@@ -21,6 +21,8 @@ export async function createNotification(entry: {
   if (!row) {
     throw new Error("Failed to create notification");
   }
+  // The phone's echo, without holding up whatever created the notification.
+  void import("./push").then(({ pushNotification }) => pushNotification(row)).catch((error) => console.error("Push failed", error));
   return row;
 }
 
