@@ -76,10 +76,10 @@ export function NewRecoForm({ initialShelf, known }: { initialShelf: ShelfId | n
     setYear(c.year ? String(c.year) : "");
     // A catalogue's own page (TMDB, Open Library…) is no link to share; a video, a podcast, a
     // record, a store page is.
-    setLink(/^(tmdb|ol|gb|anilist|bgg):/.test(c.ref) ? "" : (c.link ?? ""));
+    setLink(/^(tmdb|ol|gb|anilist|bgg|rawg):/.test(c.ref) ? "" : (c.link ?? ""));
     if (c.scope && shelf && SCOPES[shelf]?.some((s) => s.id === c.scope)) setScope(c.scope);
     setFound([]);
-    if (!c.creator && c.ref.startsWith("tmdb:")) {
+    if (!c.creator && /^(tmdb|rawg):/.test(c.ref)) {
       const who = await creatorOfAction(c.ref).catch(() => null);
       if (who) setCreator((now) => now || who);
     }

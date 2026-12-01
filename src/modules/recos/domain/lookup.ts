@@ -375,6 +375,53 @@ export function parseSteam(json: unknown): Candidate[] {
   return out;
 }
 
+// — Video games: RAWG (consoles included; its pictures are wide screenshots, not box art) ————
+
+const rawgGame = z.object({
+  id: z.number().int().positive(),
+  slug: z.string().regex(/^[\w-]+$/).optional().catch(undefined),
+  name: text,
+  released: z.string().nullable().optional().catch(null),
+  background_image: optUrl,
+});
+
+export function parseRawg(json: unknown): Candidate[] {
+  const results = z.object({ results: z.array(z.unknown()) }).safeParse(json);
+  if (!results.success) return [];
+  const out: Candidate[] = [];
+  for (const raw of results.data.results) {
+    const r = rawgGame.safeParse(raw);
+    if (!r.success) continue;
+    // RAWG resizes on the fly under /media/crop/…: a lighter picture for the suggestions.
+    const image = r.data.background_image ?? null;
+    out.push({
+      ref: `rawg:${r.data.id}`,
+      title: r.data.name,
+      creator: null,
+      year: yearOf(r.data.released),
+      image,
+      thumb: image ? image.replace("/media/games/", "/media/crop/600/400/games/") : null,
+      link: r.data.slug ? `https://rawg.io/games/${r.data.slug}` : null,
+      source: "RAWG",
+    });
+  }
+  return out;
+}
+
+/** The studios of a RAWG game, from its details. */
+export function parseRawgCreator(json: unknown): string | null {
+  const d = z.object({ developers: z.array(z.object({ name: z.string() }).catch({ name: "" })).catch([]) }).safeParse(json);
+  return d.success ? listOf(d.data.developers.map((x) => x.name)) : null;
+}
+
+/** Steam first (upright box art), then what only RAWG knows (console games), each game once. */
+export function mergeGames(steam: Candidate[], rawg: Candidate[], max = 8): Candidate[] {
+  const key = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const seen = new Set(steam.map((c) => key(c.title)));
+  const extra = rawg.filter((c) => !seen.has(key(c.title)));
+  return interleave([steam, extra], max);
+}
+
 // — Board games: BoardGameGeek's XML API ————————————————————————————————————————————
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };

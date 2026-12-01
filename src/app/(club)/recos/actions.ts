@@ -49,10 +49,10 @@ export async function lookupRecoAction(shelf: string, scope: string | null, quer
   return searchCatalogues(s.data, isScopeOf(s.data, scope) ? scope : null, words);
 }
 
-/** Once a film or series is picked: who made it (TMDB tells it on a second call). */
+/** Once a film, a series or a game is picked: who made it (TMDB and RAWG tell it on a second call). */
 export async function creatorOfAction(ref: string): Promise<string | null> {
   const session = await getSession();
-  if (!session || !/^tmdb:(movie|tv):\d+$/.test(ref)) return null;
+  if (!session || !/^(tmdb:(movie|tv)|rawg):\d+$/.test(ref)) return null;
   return catalogueCreator(ref);
 }
 

@@ -10,6 +10,9 @@ import {
   parseGoogleBooks,
   parseItunes,
   parseOpenLibrary,
+  parseRawg,
+  parseRawgCreator,
+  mergeGames,
   parseSteam,
   parseTmdbCreator,
   parseTmdbSearch,
@@ -25,6 +28,7 @@ import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
  * club (never who typed them). Keys, when there are any, live in the NAS's .env:
  * - TMDB_TOKEN: films and series (themoviedb.org → Settings → API → « API Read Access Token »);
  * - GOOGLE_BOOKS_KEY: optional, Google Books' anonymous quota is often spent;
+ * - RAWG_KEY: optional, video games beyond Steam (consoles), rawg.io/apidocs;
  * - BGG_TOKEN: optional, BoardGameGeek's API wants a registered application.
  */
 
@@ -105,7 +109,12 @@ async function music(query: string, scope: RecoScope): Promise<Candidate[]> {
 }
 
 async function videoGames(query: string): Promise<Candidate[]> {
-  return parseSteam(await getJson(`https://store.steampowered.com/api/storesearch/?term=${q(query)}&l=french&cc=FR`)).slice(0, 8);
+  const key = process.env.RAWG_KEY?.trim();
+  const [steam, rawg] = await Promise.all([
+    getJson(`https://store.steampowered.com/api/storesearch/?term=${q(query)}&l=french&cc=FR`),
+    key ? getJson(`https://api.rawg.io/api/games?key=${q(key)}&search=${q(query)}&page_size=8`) : Promise.resolve(null),
+  ]);
+  return mergeGames(parseSteam(steam), parseRawg(rawg));
 }
 
 async function boardGames(query: string): Promise<Candidate[]> {
@@ -172,6 +181,9 @@ export async function describeLink(url: string): Promise<Candidate | null> {
 
 /** The director of a film or the creators of a series, once the member has picked it. */
 export async function catalogueCreator(ref: string): Promise<string | null> {
+  const rawg = /^rawg:(\d+)$/.exec(ref);
+  const rawgKey = process.env.RAWG_KEY?.trim();
+  if (rawg && rawgKey) return parseRawgCreator(await getJson(`https://api.rawg.io/api/games/${rawg[1]}?key=${q(rawgKey)}`));
   const m = /^tmdb:(movie|tv):(\d+)$/.exec(ref);
   const auth = tmdbAuth();
   if (!m || !auth) return null;

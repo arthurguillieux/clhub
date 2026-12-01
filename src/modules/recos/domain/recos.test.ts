@@ -173,3 +173,22 @@ describe("catalogues", () => {
     expect(interleave([[], []])).toEqual([]);
   });
 });
+
+describe("RAWG", () => {
+  it("reads RAWG's games and their studios, and keeps Steam's box art first", async () => {
+    const { parseRawg, parseRawgCreator, mergeGames } = await import("./lookup");
+    const rawg = parseRawg({
+      results: [
+        { id: 22511, slug: "the-legend-of-zelda-breath-of-the-wild", name: "The Legend of Zelda: Breath of the Wild", released: "2017-03-03", background_image: "https://media.rawg.io/media/games/cc1/cc196a5ad763955d6532cdba236f730c.jpg" },
+        { id: 1, slug: "hades", name: "Hades", released: null, background_image: null },
+        { id: "x", name: "bad" },
+      ],
+    });
+    expect(rawg).toHaveLength(2);
+    expect(rawg[0]).toMatchObject({ ref: "rawg:22511", year: 2017, link: "https://rawg.io/games/the-legend-of-zelda-breath-of-the-wild", source: "RAWG" });
+    expect(rawg[0]!.thumb).toBe("https://media.rawg.io/media/crop/600/400/games/cc1/cc196a5ad763955d6532cdba236f730c.jpg");
+    expect(parseRawgCreator({ developers: [{ name: "Nintendo EPD" }] })).toBe("Nintendo EPD");
+    const steam = parseSteam({ items: [{ type: "app", id: 1145360, name: "Hades" }] });
+    expect(mergeGames(steam, rawg).map((c) => c.ref)).toEqual(["steam:1145360", "rawg:22511"]);
+  });
+});
