@@ -60,4 +60,11 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   // The admin hears of it on the home page too.
   await page.goto("/");
   await expect(page.getByText(/🐞 .* signale un bug sur \/jeux\/loups/).first()).toBeVisible();
+
+  // « Envoyer une annonce »: the Recos' text ready, its preview, a test to oneself (logged, not mailed, here).
+  await page.goto("/admin/annonce");
+  await expect(page.getByLabel("Objet du mail")).toHaveValue(/Les recos/);
+  await expect(page.getByText("Les recos sont arrivées").last()).toBeVisible();
+  await page.getByRole("button", { name: "M'envoyer un essai" }).click();
+  await expect(page.getByText(/^Essai envoyé à /)).toBeVisible();
 });

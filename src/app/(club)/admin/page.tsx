@@ -36,6 +36,12 @@ export default async function AdminPage() {
             <p className="mt-1 text-sm text-muted">Les bugs signalés par les membres, les erreurs du serveur, et le résumé à copier pour Claude.</p>
           </Card>
         </Link>
+        <Link href="/admin/annonce">
+          <Card className="h-full p-5 transition-colors hover:border-primary">
+            <h2 className="font-display text-base font-extrabold text-ink">Envoyer une annonce</h2>
+            <p className="mt-1 text-sm text-muted">Un mail à tous les membres pour présenter une nouveauté ou une soirée, avec un essai pour toi d&apos;abord.</p>
+          </Card>
+        </Link>
         <Link href="/admin/dons">
           <Card className="h-full p-5 transition-colors hover:border-primary">
             <h2 className="font-display text-base font-extrabold text-ink">Dons</h2>

@@ -13,6 +13,11 @@ export interface NotificationCategory {
 
 export const NOTIFICATION_CATEGORIES: NotificationCategory[] = [
   {
+    key: "annonces",
+    label: "Les annonces du club",
+    description: "De temps en temps, un mail pour présenter une nouveauté du CLHUB ou annoncer une soirée.",
+  },
+  {
     key: "bookingRequest",
     label: "Demande de prêt",
     description:
