@@ -10,6 +10,7 @@ import { offerSentence } from "@/modules/lettre/domain/letter";
 export function notificationHref(n: Notification): string | null {
   const code = (n.payload as { code?: unknown }).code;
   if (n.kind === "bug.report") return "/admin/bugs";
+  if (n.kind === "announcement.sent") return "/admin/annonce";
   const birthdayId = (n.payload as { birthdayId?: unknown }).birthdayId;
   if (n.kind.startsWith("birthday.") && typeof birthdayId === "string" && /^[0-9a-f-]{36}$/i.test(birthdayId)) return `/celebrer/anniversaires/${birthdayId}`;
   const nyeCode = (n.payload as { code?: unknown }).code;
@@ -23,6 +24,8 @@ export function notificationHref(n: Notification): string | null {
 
 export function describeNotification(n: Notification): string {
   switch (n.kind) {
+    case "announcement.sent":
+      return String((n.payload as { text?: unknown }).text ?? "📣 Annonce envoyée.");
     case "invitation.accepted": {
       const p = n.payload as { newMemberName?: string; newMemberNumber?: number };
       return `${p.newMemberName ?? "Quelqu'un"} a rejoint le club grâce à toi (membre #${p.newMemberNumber ?? "?"})`;

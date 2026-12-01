@@ -56,9 +56,9 @@ export function AnnounceForm({ recipients }: { recipients: number }) {
           </p>
         )}
         {state.status === "tested" && <p className="text-sm text-primary">Essai envoyé à {state.email}. Regarde ta boîte mail.</p>}
-        {state.status === "sent" && (
+        {state.status === "started" && (
           <p className="text-sm text-primary">
-            Annonce envoyée à {state.sent} membre{state.sent > 1 ? "s" : ""}.{state.failed > 0 ? ` ${state.failed} envoi${state.failed > 1 ? "s ont" : " a"} échoué.` : ""}
+            Envoi lancé à {state.recipients} membre{state.recipients > 1 ? "s" : ""}. Il part un mail toutes les secondes ; une notification sur l&apos;accueil te dira quand c&apos;est fini, et s&apos;il y a eu des échecs.
           </p>
         )}
 
@@ -67,7 +67,7 @@ export function AnnounceForm({ recipients }: { recipients: number }) {
             {pending && !confirming ? "Envoi…" : "M'envoyer un essai"}
           </Button>
           {!confirming ? (
-            <Button type="button" variant="accent" disabled={pending || recipients === 0 || state.status === "sent"} onClick={() => setConfirming(true)}>
+            <Button type="button" variant="accent" disabled={pending || recipients === 0 || state.status === "started"} onClick={() => setConfirming(true)}>
               Envoyer aux {recipients} membres
             </Button>
           ) : (

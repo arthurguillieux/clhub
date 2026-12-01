@@ -67,4 +67,12 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await expect(page.getByText("Les recos sont arrivées").last()).toBeVisible();
   await page.getByRole("button", { name: "M'envoyer un essai" }).click();
   await expect(page.getByText(/^Essai envoyé à /)).toBeVisible();
+  // To everyone: started in the background, the admin told on the home page once it's done.
+  await page.getByRole("button", { name: /^Envoyer aux \d+ membres$/ }).click();
+  await page.getByRole("button", { name: "Envoyer l'annonce" }).click();
+  await expect(page.getByText(/^Envoi lancé à \d+ membre/)).toBeVisible();
+  await expect(async () => {
+    await page.goto("/");
+    await expect(page.getByText(/📣 Annonce « Nouveau au CLHUB : Les recos 📚 » envoyée à \d+ membre/).first()).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
 });
