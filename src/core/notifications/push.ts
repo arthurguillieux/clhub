@@ -104,5 +104,5 @@ export async function pushNotification(n: Notification): Promise<void> {
 
 /** « M'envoyer une notification d'essai » : how many devices got it. */
 export async function sendTestPush(memberId: string): Promise<number> {
-  return sendToMember(memberId, { title: "LE CLHUB", body: "Ça marche ! Le club pourra te prévenir ici. 🎉", url: "/settings/notifications" });
+  return sendToMember(memberId, { title: "LE CLHUB", body: "Super, tes notifs sont activées !", url: "/settings/notifications" });
 }
