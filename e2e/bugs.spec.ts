@@ -15,7 +15,7 @@ test("a member reports a bug from the page they're on", async ({ page }) => {
 
 test("the admin sorts the reports out and copies them for Claude", async ({ page, context }) => {
   // The e2e member becomes an admin, then unlocks with the test server's own code.
-  const db = new Client({ connectionString: "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
   await db.connect();
   await db.query("update member set role = 'admin' where id = (select m.id from member m join \"user\" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1)");
   await db.end();

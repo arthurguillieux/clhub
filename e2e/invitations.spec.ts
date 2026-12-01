@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { Client } from "pg";
 import { createTestMember } from "./helpers/db";
 
-const E2E_DB_URL = "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
+const E2E_DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
 
 /**
  * The invitations: a member sees the addresses they invited, who joined (and under which name), sends
