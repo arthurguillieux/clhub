@@ -13,6 +13,7 @@ import { CalendarFeedUrl } from "./CalendarFeedUrl";
 import { PersonalCalendarForm } from "./PersonalCalendarForm";
 import { NotificationPrefsForm } from "./NotificationPrefsForm";
 import { DietaryPrefsForm } from "./DietaryPrefsForm";
+import { SignOutButton } from "./SignOutButton";
 import { PhotoInput } from "@/core/ui/components/PhotoInput";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -35,8 +36,10 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ onglet?: string }> }) {
-  const { onglet } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ onglet?: string; depuis?: string }> }) {
+  const { onglet, depuis } = await searchParams;
+  // The page the member came from (the profile menu passes it), for « Signaler un bug ».
+  const from = typeof depuis === "string" && /^\/[^\s]{0,299}$/.test(depuis) && !depuis.startsWith("/settings") ? depuis : null;
   const tab: TabId = TABS.find((t) => t.id === onglet)?.id ?? "profil";
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
@@ -68,7 +71,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {TABS.map((t) => (
           <Link
             key={t.id}
-            href={t.id === "profil" ? "/settings" : `/settings?onglet=${t.id}`}
+            href={`/settings?${new URLSearchParams({ ...(t.id === "profil" ? {} : { onglet: t.id }), ...(from ? { depuis: from } : {}) }).toString()}`.replace(/\?$/, "")}
             aria-current={tab === t.id ? "page" : undefined}
             className={`flex min-h-10 items-center rounded-full px-3.5 whitespace-nowrap ${tab === t.id ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
           >
@@ -112,13 +115,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 phone={session.member.phone}
                 householdSize={session.member.householdSize}
               />
-            </Card>
-          </section>
-
-          <section id="apparence" className="mt-8 scroll-mt-20">
-            <SectionTitle>Apparence</SectionTitle>
-            <Card className="mt-3 p-5">
-              <ThemePicker initial={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
             </Card>
           </section>
 
@@ -186,6 +182,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </Card>
         </section>
       )}
+      {/* Under every tab: the display, a bug to report, signing out. */}
+      <section id="apparence" className="mt-10 scroll-mt-20 border-t border-line-soft pt-8">
+        <SectionTitle>Apparence</SectionTitle>
+        <Card className="mt-3 p-5">
+          <ThemePicker initial={parseTheme((await cookies()).get(THEME_COOKIE)?.value)} />
+        </Card>
+      </section>
+      <section className="mt-8 flex flex-wrap items-center gap-3">
+        <Link
+          href={from ? `/signaler?page=${encodeURIComponent(from)}` : "/signaler"}
+          className="flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:bg-surface"
+        >
+          🐞 Signaler un bug
+        </Link>
+        <SignOutButton />
+      </section>
     </Container>
   );
 }

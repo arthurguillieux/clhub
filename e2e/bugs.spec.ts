@@ -1,10 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { Client } from "pg";
 
-/** « Signaler un bug »: from the profile menu, the page already noted, the report sent. */
+/** « Signaler un bug »: profile menu › Paramètres, the page one came from already noted, the report sent. */
 test("a member reports a bug from the page they're on", async ({ page }) => {
   await page.goto("/jouer");
   await page.getByRole("button", { expanded: false }).filter({ hasText: /e2e/i }).first().click();
+  await page.getByRole("link", { name: "Paramètres" }).click();
+  await expect(page).toHaveURL(/\/settings\?depuis=%2Fjouer$/);
   await page.getByRole("link", { name: "🐞 Signaler un bug" }).click();
   await expect(page).toHaveURL(/\/signaler\?page=%2Fjouer$/);
   await expect(page.getByLabel("La page concernée")).toHaveValue("/jouer");

@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { authClient } from "@/core/auth/client";
-import { applyTheme } from "./ThemePicker";
+import { usePathname } from "next/navigation";
 
 interface HeaderUser {
   name: string;
@@ -13,10 +11,7 @@ interface HeaderUser {
 
 export function ProfileMenu({ user }: { user: HeaderUser }) {
   const [open, setOpen] = useState(false);
-  /** Whether the page is light right now (set when the menu opens: the class lives on <html>). */
-  const [isLight, setIsLight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
@@ -28,21 +23,11 @@ export function ProfileMenu({ user }: { user: HeaderUser }) {
     return () => document.removeEventListener("mousedown", onClickOutside);
   }, [open]);
 
-  async function handleSignOut() {
-    await authClient.signOut();
-    router.push("/sign-in");
-    router.refresh();
-  }
-
   return (
     <div ref={ref} className="relative">
       <button
         type="button"
-        onClick={() => {
-          const html = document.documentElement;
-          setIsLight(html.classList.contains("light") || (html.classList.contains("theme-auto") && window.matchMedia("(prefers-color-scheme: light)").matches));
-          setOpen((v) => !v);
-        }}
+        onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="true"
         className="relative flex items-center gap-2 rounded-full border border-line-soft py-1 pr-3 pl-1 text-sm text-ink transition-colors after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] hover:border-primary/50 hover:bg-surface-raised"
@@ -63,34 +48,14 @@ export function ProfileMenu({ user }: { user: HeaderUser }) {
           <Link href="/membres/moi" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
             Mon profil
           </Link>
-          <Link href="/settings" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
-            Paramètres
-          </Link>
+          {/* The page one comes from rides along, so « Signaler un bug » in Paramètres still knows it. */}
           <Link
-            href={`/signaler?page=${encodeURIComponent(pathname)}`}
+            href={pathname.startsWith("/settings") ? "/settings" : `/settings?depuis=${encodeURIComponent(pathname)}`}
             onClick={() => setOpen(false)}
             className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface"
           >
-            🐞 Signaler un bug
+            Paramètres
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              applyTheme(isLight ? "dark" : "light");
-              setOpen(false);
-            }}
-            className="block w-full rounded-md px-3 py-2.5 text-left text-sm text-ink hover:bg-surface"
-          >
-            {isLight ? "🌙 Mode sombre" : "☀️ Mode clair"}
-          </button>
-          <hr className="my-1.5 border-line-soft" />
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="block w-full rounded-md px-3 py-2.5 text-left text-sm text-red-600 hover:bg-surface dark:text-red-400"
-          >
-            Se déconnecter
-          </button>
         </div>
       )}
     </div>
