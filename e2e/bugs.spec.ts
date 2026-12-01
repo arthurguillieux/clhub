@@ -7,7 +7,7 @@ test("a member reports a bug from the page they're on", async ({ page }) => {
   await page.getByRole("button", { expanded: false }).filter({ hasText: /e2e/i }).first().click();
   await page.getByRole("link", { name: "Paramètres" }).click();
   await expect(page).toHaveURL(/\/settings\?depuis=%2Fjouer$/);
-  await page.getByRole("link", { name: "🐞 Signaler un bug" }).click();
+  await page.getByRole("link", { name: /Signaler un bug/ }).click();
   await expect(page).toHaveURL(/\/signaler\?page=%2Fjouer$/);
   await expect(page.getByLabel("La page concernée")).toHaveValue("/jouer");
   await page.getByLabel("Ce qui s'est passé").fill("Le bouton ne répond pas quand je touche « Lancer ».");

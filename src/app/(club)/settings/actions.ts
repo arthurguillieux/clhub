@@ -31,6 +31,7 @@ export async function uploadAvatar(formData: FormData): Promise<void> {
 
   revalidatePath("/");
   revalidatePath("/settings");
+  revalidatePath("/membres", "layout");
 }
 
 export type ProfileFormState =

@@ -5,7 +5,7 @@ import { isAdminModeActive } from "@/core/auth/admin";
 import { getMemberProfile, getMemberProfileForEdit } from "@/modules/members/data/members";
 import { computeGaugeDays } from "@/core/achievements/stats";
 import { gaugePosition } from "@/core/achievements/gauge";
-import { listUnlockedBadges } from "@/core/achievements/engine";
+import { listCatalogForMember, listUnlockedBadges, syncMemberAchievements } from "@/core/achievements/engine";
 import { Container } from "@/core/ui/components/Container";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
@@ -36,6 +36,10 @@ export default async function MemberProfilePage({
   if (!profile) notFound();
 
   const isAdmin = await isAdminModeActive();
+  const self = profile.id === session.member.id;
+  // One's own page syncs the badges (a freshly earned one shows at once) and lists those still to earn.
+  if (self) await syncMemberAchievements(profile.id);
+  const catalog = self ? await listCatalogForMember(profile.id) : null;
   const [gaugeDays, badges, editable, life] = await Promise.all([
     computeGaugeDays(profile.id),
     listUnlockedBadges(profile.id),
@@ -61,14 +65,14 @@ export default async function MemberProfilePage({
           joinedAt={profile.joinedAt}
           badges={badges}
         />
-        {profile.id === session.member.id && (
+        {self && (
           // Discreet on purpose: the loans and borrowings have their own page, one tap away.
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <Link href="/pretotheque/mine" className="font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
-              Mon activité →
+              Mon activité (prêts et emprunts) →
             </Link>
-            <Link href="/settings" className="font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
-              Modifier mon profil →
+            <Link href="/membres/moi/modifier" className="font-medium text-muted underline-offset-2 hover:text-ink hover:underline">
+              ✏️ Modifier mon profil
             </Link>
           </p>
         )}
@@ -121,18 +125,27 @@ export default async function MemberProfilePage({
         )}
       </section>
 
-      <MemberTops memberId={profile.id} name={profile.name || "ce membre"} self={profile.id === session.member.id} />
+      <MemberTops memberId={profile.id} name={profile.name || "ce membre"} self={self} />
 
-      <section className="mt-8">
-        <SectionTitle>Succès</SectionTitle>
+      <section id="ecussons" className="mt-8 scroll-mt-20">
+        <SectionTitle>{self ? "Mes écussons" : "Écussons"}</SectionTitle>
         <Card className="mt-3 p-5">
-          {badges.length > 0 ? (
+          {catalog ? (
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {catalog.map((a) => (
+                <li key={a.key} className={`flex items-start gap-3 rounded-md border p-3 ${a.unlocked ? "border-line bg-surface" : "border-line-soft opacity-50"}`}>
+                  <span className="text-2xl">{a.unlocked ? a.icon : a.secret ? "❓" : a.icon}</span>
+                  <div>
+                    <p className="text-sm font-semibold text-ink">{a.name}</p>
+                    <p className="mt-0.5 text-xs text-muted">{a.description ?? a.hint ?? "Écusson secret."}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : badges.length > 0 ? (
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {badges.map((b) => (
-                <li
-                  key={b.key}
-                  className="flex items-start gap-3 rounded-md border border-line bg-surface p-3"
-                >
+                <li key={b.key} className="flex items-start gap-3 rounded-md border border-line bg-surface p-3">
                   <span className="text-2xl">{b.icon}</span>
                   <div>
                     <p className="text-sm font-semibold text-ink">{b.name}</p>

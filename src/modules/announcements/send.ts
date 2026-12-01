@@ -17,7 +17,7 @@ export interface Announcement {
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 function render(a: Announcement) {
-  return AnnouncementEmail({ heading: a.heading, body: a.body, link: a.path ? `${appUrl()}${a.path}` : null, cta: a.cta, settingsLink: `${appUrl()}/settings?onglet=notifications` });
+  return AnnouncementEmail({ heading: a.heading, body: a.body, link: a.path ? `${appUrl()}${a.path}` : null, cta: a.cta, settingsLink: `${appUrl()}/settings/notifications` });
 }
 
 /** The members who'll get it: everyone with an address, but those who turned the announcements off. */
