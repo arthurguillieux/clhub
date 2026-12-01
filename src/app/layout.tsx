@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ServiceWorkerRegister } from "./ServiceWorkerRegister";
+import { UpdateBanner } from "@/core/ui/components/UpdateBanner";
 import { KonamiListener } from "@/core/ui/components/KonamiListener";
 import { ConsoleEasterEgg } from "@/core/ui/components/ConsoleEasterEgg";
 import { cookies } from "next/headers";
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-full flex flex-col bg-ground text-ink">
         {children}
         <ServiceWorkerRegister />
+        <UpdateBanner />
         <KonamiListener />
         <ConsoleEasterEgg />
       </body>

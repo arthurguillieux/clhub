@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Container } from "./Container";
 import { Button, LinkButton } from "./Button";
+import { isStaleDeployError } from "./UpdateBanner";
 
 /**
  * What a member sees when a page breaks, instead of Next's bare English screen: what happened in
@@ -15,6 +16,21 @@ export function ErrorScreen({ error, reset }: { error: Error & { digest?: string
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  if (isStaleDeployError(error)) {
+    return (
+      <Container size="sm">
+        <div role="alert" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
+          <p className="font-display text-5xl font-extrabold text-primary glow-text-primary">Du neuf !</p>
+          <h1 className="font-display text-xl font-extrabold text-balance text-ink">Le CLHUB a été mis à jour pendant que cette page était ouverte.</h1>
+          <p className="max-w-sm text-sm text-muted">Recharge la page, puis refais ce que tu faisais : rien n&apos;est parti.</p>
+          <Button type="button" onClick={() => window.location.reload()}>
+            Recharger la page
+          </Button>
+        </div>
+      </Container>
+    );
+  }
 
   return (
     <Container size="sm">

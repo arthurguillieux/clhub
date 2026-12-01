@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   // which is what actually gets the full package (native binary included)
   // copied into .next/standalone.
   serverExternalPackages: ["sharp"],
+  // One stamp per build, inlined in the server and in the pages alike: a page left open across a
+  // new version notices it (core/ui/components/UpdateBanner.tsx, /api/version).
+  env: { CLHUB_BUILD: process.env.CLHUB_BUILD ?? String(Date.now()) },
   // e2e/global-setup.ts spawns its own `next dev` alongside whatever dev
   // server a developer might already have running — a separate build cache
   // avoids any contention or cross-talk between the two.
