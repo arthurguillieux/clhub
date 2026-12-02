@@ -12,11 +12,18 @@ const CLICKS_NEEDED = 3;
 // (the logo's own href="/") unmounts and remounts this component, which
 // would wipe a useState counter before click #2 ever lands.
 let recentClicks: number[] = [];
+// Same reason for the window itself: click #1 may still be loading the home page when click #3
+// opens it, and the page arriving would close it again. Remembered here, it survives that.
+let openRequested = false;
 
 const initialState: UnlockAdminState = { status: "idle" };
 
 export function AdminGateLogo() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(() => openRequested);
+  const setOpen = (value: boolean) => {
+    openRequested = value;
+    setOpenState(value);
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, formAction, pending] = useActionState(unlockAdminAction, initialState);
 
@@ -56,7 +63,14 @@ export function AdminGateLogo() {
             onClick={(e) => e.stopPropagation()}
           >
             <p className="font-display text-sm font-extrabold text-ink">Accès admin</p>
-            <form action={formAction} className="mt-3 flex flex-col gap-3">
+            <form
+              action={formAction}
+              // The code is on its way: the window mustn't come back on the page it leads to.
+              onSubmit={() => {
+                openRequested = false;
+              }}
+              className="mt-3 flex flex-col gap-3"
+            >
               <input
                 ref={inputRef}
                 type="password"
