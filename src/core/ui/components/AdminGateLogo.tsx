@@ -4,7 +4,8 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { unlockAdminAction, type UnlockAdminState } from "@/app/(club)/admin/actions";
 
-const CLICK_WINDOW_MS = 1200;
+// Two seconds: on a phone, the first tap may first load the home page before the next two land.
+const CLICK_WINDOW_MS = 2000;
 const CLICKS_NEEDED = 3;
 
 // Module scope, not component state: a client-side navigation on click #1

@@ -39,13 +39,19 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </SettingsGroup>
 
       <SettingsGroup label="Me prévenir">
-        <SettingsRow href="/settings/notifications" icon="🔔" label="Notifications" hint="Les mails que tu reçois" />
+        <SettingsRow href="/settings/notifications" icon="🔔" label="Notifications" hint="Sur ton téléphone et par mail" />
         <SettingsRow href="/settings/calendriers" icon="📅" label="Calendriers" hint="Le CLHUB dans ton agenda, ton agenda dans le CLHUB" />
       </SettingsGroup>
 
       <SettingsGroup label="Affichage">
         <SettingsRow href="/settings/apparence" icon="🌗" label="Apparence" hint="Sombre, clair ou automatique" />
       </SettingsGroup>
+
+      {session.member.role === "admin" && (
+        <SettingsGroup label="Admin">
+          <SettingsRow href="/settings/admin" icon="🛡️" label="Mode admin" hint="Membres, signalements, annonces…" />
+        </SettingsGroup>
+      )}
 
       <SettingsGroup label="Aide">
         <SettingsRow href={from ? `/signaler?page=${encodeURIComponent(from)}` : "/signaler"} icon="🐞" label="Signaler un bug" hint={from ? `Sur la page ${from}` : undefined} />
