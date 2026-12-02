@@ -11,8 +11,13 @@ import { getMailClient, requireMailFrom } from "./client";
  * other to MAIL_REPLY_TO (the admins' own box) when set. Without either, replies go to MAIL_FROM.
  */
 function replyAddress(replyTo: string | null | undefined): string | undefined {
-  const address = (replyTo ?? process.env.MAIL_REPLY_TO ?? "").trim();
-  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(address) ? address : undefined;
+  // Forgiving about how the .env line was typed: quotes, « Nom <adresse> ».
+  const raw = (replyTo ?? process.env.MAIL_REPLY_TO ?? "").trim().replace(/^["']|["']$/g, "").trim();
+  if (!raw) return undefined;
+  const address = (/<([^<>]+)>/.exec(raw)?.[1] ?? raw).trim();
+  if (/^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(address)) return address;
+  console.warn("[mail] adresse de réponse illisible, ignorée (vérifie MAIL_REPLY_TO dans le .env)");
+  return undefined;
 }
 
 export async function sendMail({
