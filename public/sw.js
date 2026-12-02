@@ -2,7 +2,7 @@
 // goal (per docs/01-produit.md §3.4 Lot 3) is that a page you've already
 // visited stays readable with no network, and that any other page says so
 // plainly (offline.html). Everything else falls through to the network.
-const CACHE_NAME = "clhub-v2";
+const CACHE_NAME = "clhub-v3";
 // Shown when a page that was never opened is asked for without network.
 const OFFLINE_PAGE = "/offline.html";
 
