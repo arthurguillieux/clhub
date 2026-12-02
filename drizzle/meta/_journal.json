@@ -589,6 +589,13 @@
       "when": 1796167087629,
       "tag": "0083_booking_borrower_hidden",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796206094163,
+      "tag": "0084_changelog_code",
+      "breakpoints": true
     }
   ]
 }

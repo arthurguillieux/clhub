@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { waitForLoggedUrl } from "./helpers/log";
+import { logLength, waitForLoggedCode, waitForLoggedUrl } from "./helpers/log";
 
 /**
  * Member 1 is already signed in (see auth.setup.ts, the bootstrap path).
@@ -42,5 +42,27 @@ test("an existing member invites a friend, who signs in through that invitation"
   await expect(friendPage).toHaveURL(/\/bienvenue/);
   await expect(friendPage.getByText("Bienvenue au CLHUB")).toBeVisible();
 
+  // The invitation link kept as an icon: signed in, it leads home…
+  await friendPage.goto(invitationUrl);
+  await expect(friendPage).toHaveURL(/\/$/);
   await friendContext.close();
+
+  // …signed out (an icon's own memory), to the sign-in with the address already there; and the
+  // mail's six-digit code signs in right where it's typed.
+  const iconContext = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const icon = await iconContext.newPage();
+  await icon.goto(invitationUrl);
+  await expect(icon).toHaveURL(/\/sign-in\?email=/);
+  await expect(icon.getByLabel("Ton adresse mail")).toHaveValue(friendEmail);
+  const since = logLength();
+  await icon.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  const code = await waitForLoggedCode(`Magic link for ${friendEmail}:`, since);
+  await icon.getByLabel("Ou tape le code à 6 chiffres du mail").fill("000000");
+  await icon.getByRole("button", { name: "Me connecter avec le code" }).click();
+  await expect(icon.getByText(/Ce code ne marche pas/)).toBeVisible();
+  await icon.getByLabel("Ou tape le code à 6 chiffres du mail").fill(code);
+  await icon.getByRole("button", { name: "Me connecter avec le code" }).click();
+  await expect(icon).toHaveURL(/\/bienvenue/);
+  await expect(icon.getByText("Bienvenue au CLHUB")).toBeVisible();
+  await iconContext.close();
 });

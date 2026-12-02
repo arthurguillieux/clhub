@@ -23,6 +23,8 @@ async function memberNamed(email: string): Promise<string | null> {
 
 /** One invitation: a fresh link (14 days) by mail. Refused when the address is already a member's. */
 export async function sendInvitation(inviterId: string, inviterName: string, rawEmail: string): Promise<Result> {
+  // A reply to the invitation reaches whoever invited.
+  const [inviter] = await db.select({ email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, inviterId));
   const email = normalize(rawEmail);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "Adresse mail invalide." };
   const already = await memberNamed(email);
@@ -33,6 +35,7 @@ export async function sendInvitation(inviterId: string, inviterName: string, raw
     to: created.email,
     subject: "LE CLHUB — tu es invité·e",
     react: InvitationEmail({ inviterName, url }),
+    replyTo: inviter?.email ?? null,
     devFallbackMessage: `Invitation link for ${created.email}:\n${url}`,
   });
   return { ok: true };

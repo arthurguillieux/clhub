@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { magicLink } from "better-auth/plugins";
+import { emailOTP, magicLink } from "better-auth/plugins";
 import { logActivity } from "@/core/activity";
 import { db } from "@/core/db/client";
 import { account, member, session, user, verification } from "@/core/db/schema";
@@ -10,12 +10,12 @@ import { MagicLinkEmail } from "@/core/mail/templates/MagicLinkEmail";
 import { createNotification } from "@/core/notifications";
 import { clubHasNoMembersYet, findValidInvitationByEmail, markInvitationAccepted } from "./invitations";
 
-async function deliverMagicLink(email: string, url: string) {
+async function deliverMagicLink(email: string, url: string, code: string | null) {
   await sendMail({
     to: email,
     subject: "LE CLHUB — ton lien de connexion",
-    react: MagicLinkEmail({ url }),
-    devFallbackMessage: `Magic link for ${email}:\n${url}`,
+    react: MagicLinkEmail({ url, code }),
+    devFallbackMessage: `Magic link for ${email}:\n${url}${code ? `\nCode: ${code}` : ""}`,
   });
 }
 
@@ -62,8 +62,24 @@ export const auth = betterAuth({
           }
         }
 
-        await deliverMagicLink(normalizedEmail, url);
+        // The same mail carries a six-digit code (see MagicLinkEmail): made here, after the
+        // invitation check, so a code never exists for someone the club doesn't know.
+        let code: string | null = null;
+        try {
+          code = await auth.api.createVerificationOTP({ body: { email: normalizedEmail, type: "sign-in" } });
+        } catch (error) {
+          console.error("Sign-in code failed", error);
+        }
+        await deliverMagicLink(normalizedEmail, url, code);
       },
+    }),
+    emailOTP({
+      otpLength: 6,
+      expiresIn: 15 * 60,
+      allowedAttempts: 5,
+      // Codes only ever go out inside the sign-in mail above. Asked for on their own (the plugin's
+      // own route), nothing is sent: no second mail, and no code for an address nobody invited.
+      sendVerificationOTP: async () => {},
     }),
   ],
   databaseHooks: {

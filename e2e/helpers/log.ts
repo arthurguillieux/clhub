@@ -28,3 +28,21 @@ export async function waitForLoggedUrl(marker: string, timeoutMs = 10_000): Prom
     await new Promise((r) => setTimeout(r, 200));
   }
 }
+
+/** How far the server log goes now: read codes logged after this point only. */
+export const logLength = () => readFileSync(LOG_FILE, "utf-8").length;
+
+/** The six-digit sign-in code logged with a magic link (« Code: 123456 »), in a mail logged after `since`. */
+export async function waitForLoggedCode(marker: string, since: number, timeoutMs = 10_000): Promise<string> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const content = readFileSync(LOG_FILE, "utf-8");
+    const markerIndex = content.indexOf(marker, since);
+    if (markerIndex !== -1) {
+      const match = /Code: (\d{6})/.exec(content.slice(markerIndex + marker.length));
+      if (match?.[1]) return match[1];
+    }
+    if (Date.now() > deadline) throw new Error(`No sign-in code after "${marker}" in the server log within ${timeoutMs}ms`);
+    await new Promise((r) => setTimeout(r, 200));
+  }
+}

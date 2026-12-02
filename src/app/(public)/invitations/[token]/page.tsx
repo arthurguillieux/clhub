@@ -1,4 +1,5 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { getSession } from "@/core/auth/session";
 import { db } from "@/core/db/client";
 import { findInvitationByToken } from "@/core/auth/invitations";
 import { Card } from "@/core/ui/components/Card";
@@ -15,9 +16,14 @@ export default async function InvitationPage({
   const { token } = await params;
   const invitation = await findInvitationByToken(token);
 
-  if (!invitation || invitation.acceptedAt || invitation.expiresAt < new Date()) {
-    notFound();
+  if (!invitation) notFound();
+  // An invitation already accepted is still the link many keep (as an icon, a bookmark): it leads
+  // home when signed in, otherwise to the sign-in with the address already filled in.
+  if (invitation.acceptedAt) {
+    if (await getSession()) redirect("/");
+    redirect(`/sign-in?email=${encodeURIComponent(invitation.email)}`);
   }
+  if (invitation.expiresAt < new Date()) notFound();
 
   const inviterMember = await db.query.member.findFirst({
     where: (m, { eq }) => eq(m.id, invitation.invitedById),

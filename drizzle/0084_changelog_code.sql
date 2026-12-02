@@ -1,0 +1,3 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entry for the sign-in code (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-02', 'Se connecter depuis l''icône du CLHUB sur l''écran d''accueil marche enfin sur iPhone : le mail de connexion contient maintenant aussi un code à 6 chiffres, à taper là où tu as demandé ton lien. Ton ancien lien d''invitation, s''il te sert de raccourci, ne mène plus à une page vide : il t''amène à l''accueil, ou à la connexion avec ton adresse déjà remplie. Et répondre à un mail d''invitation ou de potluck écrit directement à la personne qui t''a invité ou qui organise.');

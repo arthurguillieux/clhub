@@ -4,7 +4,10 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Connexion" };
 
-export default function SignInPage() {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
+  const { email } = await searchParams;
+  // Prefilled when coming from an old invitation link (see invitations/[token]).
+  const defaultEmail = typeof email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length < 200 ? email : "";
   return (
     <Card className="p-6">
       <h1 className="font-display text-xl font-extrabold text-ink">Halte. Qui va là ?</h1>
@@ -12,7 +15,7 @@ export default function SignInPage() {
         File ton adresse mail — t&apos;as intérêt à être sur la liste. Le CLHUB n&apos;est pas ouvert à
         n&apos;importe qui.
       </p>
-      <SignInForm />
+      <SignInForm defaultEmail={defaultEmail} />
     </Card>
   );
 }

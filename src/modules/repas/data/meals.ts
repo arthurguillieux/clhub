@@ -439,7 +439,9 @@ async function notify(meal: MenuEvent, person: { id: string; email: string | nul
   try {
     await createNotification({ memberId: person.id, kind, entityRef: `menu:${meal.id}`, payload: { mealId: meal.id, title: meal.title, text: heading } });
     if (person.email && wantsEmail(person.prefs, "repas")) {
-      await sendMail({ to: person.email, subject: `🍽️ ${heading}`, react: MealEmail({ heading, lines, link: `${appUrl()}/repas/${meal.id}`, cta }), devFallbackMessage: `${person.email}: ${heading}` });
+      // A reply to a potluck mail reaches its organizer.
+      const [organizer] = await db.select({ email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, meal.createdById));
+      await sendMail({ to: person.email, subject: `🍽️ ${heading}`, react: MealEmail({ heading, lines, link: `${appUrl()}/repas/${meal.id}`, cta }), devFallbackMessage: `${person.email}: ${heading}`, replyTo: organizer?.email ?? null });
     }
   } catch (error) {
     console.error("Meal notification failed", error);
