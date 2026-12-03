@@ -10,6 +10,7 @@ import { ActionLink } from "@/core/ui/components/ActionLink";
 import { DeleteListingButton } from "./DeleteListingButton";
 import { InterestButton } from "./InterestButton";
 import { OwnerControls } from "./OwnerControls";
+import { BroadcastButton } from "./BroadcastButton";
 import type { Metadata } from "next";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -89,7 +90,8 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
           Cette annonce est terminée{listing.reservedForName ? ` — allé·e à ${listing.reservedForName}` : ""}.
         </p>
       ) : canManage ? (
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-4">
+          {listing.status === "available" && <BroadcastButton listingId={listing.id} sentAt={listing.broadcastAt} />}
           <OwnerControls
             listingId={listing.id}
             status={listing.status}

@@ -31,12 +31,6 @@ export default async function PretothequePage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle section="pretotheque">Prêtothèque</PageTitle>
         <div className="flex items-center gap-3">
-          <Link
-            href="/pretotheque/etiquettes"
-            className="-mx-1 -my-2.5 px-1 py-2.5 text-sm font-semibold text-primary underline underline-offset-2"
-          >
-            Étiquettes
-          </Link>
           <LinkButton href="/pretotheque/new" variant="accent">
             + Ajouter un objet
           </LinkButton>

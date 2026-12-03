@@ -1,0 +1,1 @@
+ALTER TABLE "don_listing" ADD COLUMN "broadcast_at" timestamp with time zone;

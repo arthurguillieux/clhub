@@ -7,7 +7,6 @@ import { listCommentsForItem } from "@/modules/pretotheque/data/comments";
 import { listMaintenanceLogForItem } from "@/modules/pretotheque/data/maintenance";
 import { listItemPhotos } from "@/modules/pretotheque/data/itemPhotos";
 import { listAllUnitsForItem } from "@/modules/pretotheque/data/itemUnits";
-import { itemQrSvg } from "@/core/qrcode";
 import Link from "next/link";
 import { Container } from "@/core/ui/components/Container";
 import { Card } from "@/core/ui/components/Card";
@@ -74,8 +73,6 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   const isAdmin = await isAdminModeActive();
   const canManage = isOwner || isAdmin;
   const isAvailable = item.status === "available";
-  const appUrl = process.env.APP_URL ?? "http://localhost:3000";
-  const qrSvg = await itemQrSvg(`${appUrl}/pretotheque/${item.slug}`);
 
   const activeUnits = units.filter((u) => !u.archivedAt);
   const showUnitLabels = activeUnits.length > 1;
@@ -194,15 +191,6 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                   itemSlug={item.slug}
                   units={units.map((u) => ({ id: u.id, label: u.label, archivedAt: u.archivedAt }))}
                 />
-              </div>
-            </div>
-            <div>
-              <GroupLabel>Étiquette</GroupLabel>
-              <div className="mt-2 flex items-center gap-3">
-                <div className="h-20 w-20 shrink-0 [&_svg]:h-full [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: qrSvg }} />
-                <Link href="/pretotheque/etiquettes" className="py-2 text-sm text-primary underline underline-offset-2">
-                  Imprimer les étiquettes
-                </Link>
               </div>
             </div>
           </div>

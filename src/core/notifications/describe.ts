@@ -11,6 +11,10 @@ export function notificationHref(n: Notification): string | null {
   const code = (n.payload as { code?: unknown }).code;
   if (n.kind === "bug.report") return "/admin/bugs";
   if (n.kind === "announcement.sent") return "/admin/annonce";
+  const listingId = (n.payload as { listingId?: unknown }).listingId;
+  if (n.kind.startsWith("don.") && typeof listingId === "string" && /^[0-9a-f-]{36}$/i.test(listingId)) return `/dons/${listingId}`;
+  const announcementPath = (n.payload as { path?: unknown }).path;
+  if (n.kind === "club.announcement") return typeof announcementPath === "string" && /^\/[^\s]{0,199}$/.test(announcementPath) ? announcementPath : null;
   const birthdayId = (n.payload as { birthdayId?: unknown }).birthdayId;
   if (n.kind.startsWith("birthday.") && typeof birthdayId === "string" && /^[0-9a-f-]{36}$/i.test(birthdayId)) return `/celebrer/anniversaires/${birthdayId}`;
   const nyeCode = (n.payload as { code?: unknown }).code;
@@ -24,6 +28,12 @@ export function notificationHref(n: Notification): string | null {
 
 export function describeNotification(n: Notification): string {
   switch (n.kind) {
+    case "club.announcement":
+      return `📣 ${String((n.payload as { text?: unknown }).text ?? "Un mot des admins.")}`;
+    case "don.broadcast": {
+      const p = n.payload as { by?: string; title?: string };
+      return `🎁 ${p.by ?? "Quelqu'un"} propose « ${p.title ?? "?"} » dans les Cabanes à dons.`;
+    }
     case "announcement.sent":
       return String((n.payload as { text?: unknown }).text ?? "📣 Annonce envoyée.");
     case "invitation.accepted": {

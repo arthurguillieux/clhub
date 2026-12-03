@@ -7,6 +7,7 @@ export interface PushCategory {
 }
 
 export const PUSH_CATEGORIES: PushCategory[] = [
+  { key: "annonces", label: "Les annonces du club", description: "Un mot des admins à tout le club, ou à quelques-uns." },
   { key: "invitations", label: "Les invitations", description: "On t'invite à un potluck, à préparer un anniversaire, à un nouvel an, ou on te confie une lettre au Père Noël." },
   { key: "prets", label: "Prêts et dons", description: "Une demande de prêt sur ton objet, sa réponse, un rappel de retour, quelqu'un intéressé par ton don." },
   { key: "recos", label: "Les recos", description: "Quelqu'un recommande la même chose que toi, ou commente une reco que tu suis." },
@@ -15,6 +16,7 @@ export const PUSH_CATEGORIES: PushCategory[] = [
 
 /** Which category a notification belongs to, or null when it doesn't go to the phone (écussons…). */
 export function pushCategoryOf(kind: string): string | null {
+  if (kind === "club.announcement") return "annonces";
   if (kind.endsWith(".invited") || kind === "lettre.entrusted") return "invitations";
   if (kind.startsWith("booking.") || kind.startsWith("don.")) return "prets";
   if (kind.startsWith("reco.")) return "recos";

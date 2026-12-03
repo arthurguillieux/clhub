@@ -66,7 +66,7 @@ export async function setItemPhoto(itemId: string, photoPath: string): Promise<v
   await db.update(item).set({ photoPath, updatedAt: new Date() }).where(eq(item.id, itemId));
 }
 
-/** Never touches the slug — existing links and printed QR labels (see itemQrSvg) must keep working after a rename. */
+/** Never touches the slug — existing links (and any QR label printed back when the club made them) must keep working after a rename. */
 export async function updateItem(itemId: string, input: ItemInput): Promise<Item> {
   const [updated] = await db
     .update(item)

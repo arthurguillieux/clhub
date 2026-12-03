@@ -73,6 +73,17 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await expect(page.getByText(/^Envoi lancé à \d+ membre/)).toBeVisible();
   await expect(async () => {
     await page.goto("/");
-    await expect(page.getByText(/📣 Annonce « Nouveau au CLHUB : Les recos 📚 » envoyée à \d+ membre/).first()).toBeVisible({ timeout: 2000 });
+    await expect(page.getByText(/📣 Annonce « Nouveau au CLHUB : Les recos 📚 » envoyée : \d+ mail/).first()).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
+
+  // As a notification only, to the members ticked: a few words on the home page (the test, to oneself).
+  await page.goto("/admin/annonce");
+  await page.getByText("En notification", { exact: true }).click();
+  await page.getByText("Certains membres", { exact: true }).click();
+  await expect(page.getByLabel("Objet du mail")).toHaveCount(0);
+  await page.getByLabel("Le message").fill("Soirée jeux vendredi chez Léa, ramenez vos dés !");
+  await page.getByRole("button", { name: "M'envoyer un essai" }).click();
+  await expect(page.getByText(/^Essai envoyé à toi, en notification/)).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByText("📣 Soirée jeux vendredi chez Léa, ramenez vos dés !").first()).toBeVisible();
 });

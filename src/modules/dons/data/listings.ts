@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ne } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { donListing, donInterest, donCategory, member, user, type DonListing } from "@/core/db/schema";
 
@@ -158,4 +158,24 @@ export async function cancelReservation(listingId: string): Promise<void> {
 
 export async function markCompleted(listingId: string): Promise<void> {
   await db.update(donListing).set({ status: "completed", updatedAt: new Date() }).where(eq(donListing.id, listingId));
+}
+
+/**
+ * Marks the listing as announced to everyone — only if it wasn't already (two taps at once send one
+ * round) — and lists who to tell: every member but the giver. Null when it was already announced.
+ */
+export async function markBroadcastAndListRecipients(listingId: string, giverId: string): Promise<string[] | null> {
+  const [marked] = await db
+    .update(donListing)
+    .set({ broadcastAt: new Date() })
+    .where(and(eq(donListing.id, listingId), isNull(donListing.broadcastAt)))
+    .returning({ id: donListing.id });
+  if (!marked) return null;
+  const members = await db.select({ id: member.id }).from(member).where(ne(member.id, giverId));
+  return members.map((m) => m.id);
+}
+
+export async function giverName(memberId: string): Promise<string> {
+  const [row] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId));
+  return row?.name ?? "Quelqu'un";
 }

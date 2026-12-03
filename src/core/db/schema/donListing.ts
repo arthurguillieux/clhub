@@ -27,6 +27,8 @@ export const donListing = pgTable("don_listing", {
   // Set when reserved (who it's held for); left as-is on completion, so it
   // doubles as "who it actually went to" without a second column.
   reservedForMemberId: uuid("reserved_for_member_id").references(() => member.id),
+  // « Prévenir tout le monde » was pressed: every member was notified, once.
+  broadcastAt: timestamp("broadcast_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

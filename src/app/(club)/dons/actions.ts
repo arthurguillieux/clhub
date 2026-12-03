@@ -18,6 +18,8 @@ import {
   expressInterest,
   withdrawInterest,
   chooseInterest,
+  markBroadcastAndListRecipients,
+  giverName,
   cancelReservation,
   markCompleted,
 } from "@/modules/dons/data/listings";
@@ -154,7 +156,7 @@ export async function expressInterestAction(listingId: string): Promise<void> {
       memberId: target.createdById,
       kind: "don.interest",
       entityRef: `don:${listingId}`,
-      payload: { memberName: session.user.name, title: target.title },
+      payload: { memberName: session.user.name, title: target.title, listingId },
     });
   }
 
@@ -222,4 +224,26 @@ export async function markCompletedAction(listingId: string): Promise<void> {
   await markCompleted(listingId);
   revalidatePath(`/dons/${listingId}`);
   revalidatePath("/dons");
+}
+
+/**
+ * « Prévenir tout le monde » : the giver (or an admin) tells the whole club, once per listing — a
+ * notification on the home page and on the phone for every other member.
+ */
+export async function broadcastListingAction(listingId: string): Promise<{ ok: boolean; count: number }> {
+  const session = await getSession();
+  if (!session) return { ok: false, count: 0 };
+  const target = await getListingById(listingId);
+  if (!target || target.status !== "available" || target.broadcastAt) return { ok: false, count: 0 };
+  if (target.createdById !== session.member.id && !(await isAdminModeActive())) return { ok: false, count: 0 };
+  const recipients = await markBroadcastAndListRecipients(listingId, target.createdById);
+  if (recipients === null) return { ok: false, count: 0 };
+  const by = target.createdById === session.member.id ? session.user.name : await giverName(target.createdById);
+  for (const memberId of recipients) {
+    await createNotification({ memberId, kind: "don.broadcast", entityRef: `don:${listingId}`, payload: { listingId, title: target.title, by } }).catch((error) =>
+      console.error("Don broadcast failed", error),
+    );
+  }
+  revalidatePath(`/dons/${listingId}`);
+  return { ok: true, count: recipients.length };
 }

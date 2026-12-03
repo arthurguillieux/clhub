@@ -7,7 +7,6 @@ const ITEMS = [
   { href: "/pretotheque", label: "Catalogue" },
   { href: "/pretotheque/planning", label: "Planning" },
   { href: "/pretotheque/recherches", label: "Recherches" },
-  { href: "/pretotheque/etiquettes", label: "Étiquettes" },
 ];
 
 // Reached from the profile menu ("Mon activité"), not from browsing the
