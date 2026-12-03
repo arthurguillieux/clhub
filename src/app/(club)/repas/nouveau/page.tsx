@@ -12,9 +12,9 @@ export default async function NewMealPage() {
   const start = today();
   const end = addDays(start, 30);
   const summaries = summarizeByDay(await computeSharedAvailability(start, end), eachDay(start, end));
-  // More than one connected calendar, all free: a day worth suggesting.
+  // More than one connected calendar, everyone free in the evening (a potluck's moment): worth suggesting.
   const suggested: string[] = summaries
-    .filter((s) => s.countedTotal > 1 && s.freeCount === s.countedTotal)
+    .filter((s) => s.countedTotal > 1 && s.moments.soir.freeCount === s.countedTotal)
     .slice(0, 8)
     .map((s) => s.day);
   return (

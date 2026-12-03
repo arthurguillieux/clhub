@@ -1,5 +1,5 @@
 import { readLimited, safeFetch } from "@/core/net/urlSafety";
-import { parseBusyDays } from "./parse";
+import { parseBusyDays, parseBusySlots, type DaySlot } from "./parse";
 import type { CalendarDate } from "@/core/date";
 
 /**
@@ -26,6 +26,19 @@ export async function fetchBusyDays(
 
   try {
     return parseBusyDays(text, windowStart, windowEnd);
+  } catch {
+    return null;
+  }
+}
+
+/** The same feed, read moment by moment (morning, afternoon, evening) for « l'agenda en commun ». Null: unreadable. */
+export async function fetchBusySlots(rawUrl: string, windowStart: CalendarDate, windowEnd: CalendarDate): Promise<Map<CalendarDate, Set<DaySlot>> | null> {
+  try {
+    const res = await safeFetch(rawUrl, { timeoutMs: 8000 });
+    if (!res?.ok) return null;
+    const body = await readLimited(res, 20_000_000);
+    if (!body) return null;
+    return parseBusySlots(body.toString("utf8"), windowStart, windowEnd);
   } catch {
     return null;
   }

@@ -610,6 +610,13 @@
       "when": 1796330933575,
       "tag": "0086_changelog_dons_broadcast",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796331222286,
+      "tag": "0087_changelog_agenda_moments",
+      "breakpoints": true
     }
   ]
 }

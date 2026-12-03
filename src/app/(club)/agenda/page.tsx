@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
-import { computeSharedAvailability, summarizeByDay } from "@/modules/agenda/data/sharedAvailability";
+import { computeSharedAvailability, summarizeByDay, DAY_SLOTS, type DaySlot, type Moment } from "@/modules/agenda/data/sharedAvailability";
 import { listClubEventsInRange } from "@/modules/agenda/data/clubEvents";
 import { buildMonthGrid } from "@/core/ui/calendar/layout";
 import { addDays, isWeekend, parse, startOfMonth, today, type CalendarDate } from "@/core/date";
@@ -21,6 +21,15 @@ const MONTH_NAMES = [
 ];
 const WEEKDAY_LABELS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
+const MOMENTS: { id: Moment; label: string }[] = [
+  { id: "journee", label: "La journée" },
+  { id: "matin", label: "Le matin" },
+  { id: "aprem", label: "L'après-midi" },
+  { id: "soir", label: "Le soir" },
+];
+const SLOT_LABELS: Record<DaySlot, string> = { matin: "Matin", aprem: "Après-midi", soir: "Soir" };
+const isMoment = (v: unknown): v is Moment => MOMENTS.some((m) => m.id === v);
+
 function monthLabel(anchor: CalendarDate): string {
   const [year, month] = anchor.split("-");
   return `${MONTH_NAMES[Number(month) - 1]} ${year}`;
@@ -29,12 +38,14 @@ function monthLabel(anchor: CalendarDate): string {
 export default async function AgendaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; moment?: string; jour?: string }>;
 }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
-  const { month } = await searchParams;
+  const { month, moment: momentParam, jour } = await searchParams;
+  // Which moment the « x/y libres » counts: the whole day (as before), or the morning, afternoon or evening.
+  const moment: Moment = isMoment(momentParam) ? momentParam : "journee";
   const monthAnchor = startOfMonth(month ? parse(month) : today());
   const prevMonth = addDays(monthAnchor, -1);
   const nextMonth = addDays(monthAnchor, 32);
@@ -58,7 +69,20 @@ export default async function AgendaPage({
     eventsByDay.set(day, dayEvents);
   }
   const currentMonthNumber = monthAnchor.slice(0, 7);
-  const nobodyConnected = availability.members.every((m) => m.busyDays === null);
+  const nobodyConnected = availability.members.every((m) => m.busy === null);
+  const href = (params: { month?: string; moment?: Moment; jour?: string | null }) => {
+    const q = new URLSearchParams();
+    const m = params.month ?? month;
+    if (m) q.set("month", m);
+    const mo = params.moment ?? moment;
+    if (mo !== "journee") q.set("moment", mo);
+    const j = params.jour === undefined ? jour : params.jour;
+    if (j) q.set("jour", j);
+    const qs = q.toString();
+    return qs ? `/agenda?${qs}` : "/agenda";
+  };
+  const selectedDay = jour && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? (jour as CalendarDate) : null;
+  const selected = selectedDay ? summaryByDay.get(selectedDay) : undefined;
 
   const isAdmin = await isAdminModeActive();
 
@@ -71,9 +95,9 @@ export default async function AgendaPage({
         </LinkButton>
       </div>
       <p className="mt-2 text-sm text-muted">
-        Les jours et week-ends où tout le monde est libre, en un coup d&apos;œil — chacun
-        connecte son agenda perso dans ses réglages, on n&apos;affiche jamais que les
-        créneaux occupés. Les grandes étapes du club (•) sont purement informatives — elles ne
+        Qui est libre, le matin, l&apos;après-midi ou le soir — chacun connecte son agenda perso
+        dans ses paramètres, et on n&apos;affiche jamais que les moments occupés, jamais leur contenu.
+        Touche un jour pour le détail. Les grandes étapes du club (•) sont purement informatives — elles ne
         touchent jamais aux agendas personnels de chacun.
       </p>
 
@@ -92,14 +116,29 @@ export default async function AgendaPage({
         </p>
       )}
 
+      {!nobodyConnected && (
+        <nav aria-label="Libres quand" className="mt-4 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm font-medium sm:mx-0 sm:flex-wrap sm:px-0">
+          {MOMENTS.map((m) => (
+            <Link
+              key={m.id}
+              href={href({ moment: m.id })}
+              aria-current={moment === m.id ? "true" : undefined}
+              className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${moment === m.id ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
+            >
+              {m.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
       <div className="mt-4 flex items-center justify-between">
-        <Link href={`/agenda?month=${prevMonth}`} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface">
+        <Link href={href({ month: prevMonth, jour: null })} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface">
           ← Mois précédent
         </Link>
         <span className="font-display text-base font-extrabold text-ink capitalize">
           {monthLabel(monthAnchor)}
         </span>
-        <Link href={`/agenda?month=${nextMonth}`} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface">
+        <Link href={href({ month: nextMonth, jour: null })} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface">
           Mois suivant →
         </Link>
       </div>
@@ -117,36 +156,69 @@ export default async function AgendaPage({
             const summary = !nobodyConnected ? summaryByDay.get(day) : undefined;
             const dayEvents = eventsByDay.get(day) ?? [];
             const weekend = isWeekend(day);
-            const allFree = !!summary && summary.countedTotal > 0 && summary.freeCount === summary.countedTotal;
-            const tooltipParts = [
-              summary && summary.busyMemberNames.length > 0 ? `Occupé·es : ${summary.busyMemberNames.join(", ")}` : null,
-              dayEvents.length > 0 ? dayEvents.map((e) => e.title).join(", ") : null,
-            ].filter(Boolean);
+            const counted = summary?.countedTotal ?? 0;
+            const shown = summary?.moments[moment];
+            const allFree = !!shown && counted > 0 && shown.freeCount === counted;
+            const isSelected = selectedDay === day;
             return (
-              <div
+              <Link
                 key={day}
-                title={tooltipParts.length > 0 ? tooltipParts.join(" — ") : undefined}
+                href={href({ jour: isSelected ? null : day })}
+                scroll={false}
+                aria-label={`${Number(day.slice(8, 10))}${shown && counted > 0 ? ` : ${shown.freeCount} sur ${counted} libres` : ""}${dayEvents.length ? ` — ${dayEvents.map((e) => e.title).join(", ")}` : ""}`}
                 className={[
-                  "flex h-16 flex-col items-center justify-center rounded-md border p-1 text-center",
-                  !inMonth ? "border-transparent opacity-30" : allFree ? "border-primary bg-primary/10" : weekend ? "border-line-soft bg-surface" : "border-line-soft",
+                  "flex h-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-md border p-1 text-center",
+                  !inMonth ? "pointer-events-none border-transparent opacity-30" : isSelected ? "border-ink bg-surface-raised" : allFree ? "border-primary bg-primary/10" : weekend ? "border-line-soft bg-surface" : "border-line-soft",
                 ].join(" ")}
               >
-                <span className={`text-xs ${inMonth ? "text-ink" : "text-muted"}`}>
-                  {Number(day.slice(8, 10))}
-                </span>
-                {inMonth && summary && summary.countedTotal > 0 && (
-                  <span className={`mt-1 text-[11px] font-semibold ${allFree ? "text-primary" : "text-muted"}`}>
-                    {allFree ? "Tous libres" : `${summary.freeCount}/${summary.countedTotal} libres`}
+                <span className={`text-xs ${inMonth ? "text-ink" : "text-muted"}`}>{Number(day.slice(8, 10))}</span>
+                {inMonth && shown && counted > 0 && (
+                  <span className={`text-[11px] leading-tight font-semibold ${allFree ? "text-primary" : "text-muted"}`}>{allFree ? "Tous" : `${shown.freeCount}/${counted}`}</span>
+                )}
+                {inMonth && summary && counted > 0 && (
+                  // Morning, afternoon, evening: the brighter, the more of the club is free.
+                  <span aria-hidden="true" className="flex gap-0.5">
+                    {DAY_SLOTS.map((slot) => (
+                      <span key={slot} className="h-1 w-2.5 rounded-full bg-primary" style={{ opacity: 0.15 + 0.85 * (summary.moments[slot].freeCount / counted) }} />
+                    ))}
                   </span>
                 )}
-                {inMonth && dayEvents.length > 0 && (
-                  <span aria-hidden="true" className="glow-box-accent mt-1 h-1.5 w-1.5 rounded-full bg-accent" />
-                )}
-              </div>
+                {inMonth && dayEvents.length > 0 && <span aria-hidden="true" className="glow-box-accent h-1.5 w-1.5 rounded-full bg-accent" />}
+              </Link>
             );
           }),
         )}
       </div>
+
+      {selectedDay && selected && selected.countedTotal > 0 && (
+        <section aria-label="Ce jour-là" className="mt-6">
+          <Card className="p-5">
+            <p className="font-display text-base font-extrabold text-ink first-letter:uppercase">
+              {new Date(`${selectedDay}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+            </p>
+            <ul className="mt-3 flex flex-col gap-2 text-sm">
+              {DAY_SLOTS.map((slot) => {
+                const m = selected.moments[slot];
+                const free = m.freeCount === selected.countedTotal;
+                return (
+                  <li key={slot} className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="w-24 shrink-0 font-semibold text-ink">{SLOT_LABELS[slot]}</span>
+                    <span className={free ? "font-semibold text-primary" : "text-muted"}>
+                      {free ? "tout le monde est libre" : `${m.freeCount} sur ${selected.countedTotal} libres · occupé·es : ${m.busyMemberNames.join(", ")}`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {(eventsByDay.get(selectedDay) ?? []).length > 0 && (
+              <p className="mt-3 text-sm text-ink">
+                <span aria-hidden="true">• </span>
+                {(eventsByDay.get(selectedDay) ?? []).map((e) => e.title).join(", ")}
+              </p>
+            )}
+          </Card>
+        </section>
+      )}
 
       {monthEvents.length > 0 && (
         <section className="mt-8">

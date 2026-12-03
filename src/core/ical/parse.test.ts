@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parse, type CalendarDate } from "@/core/date";
-import { parseBusyDays } from "./parse";
+import { parseBusyDays, parseBusySlots } from "./parse";
 
 function ics(events: string[]): string {
   return ["BEGIN:VCALENDAR", "VERSION:2.0", ...events, "END:VCALENDAR"].join("\r\n");
@@ -126,6 +126,48 @@ describe("parseBusyDays", () => {
 
   it("returns an empty set for a feed with no events", () => {
     const text = ics([]);
+    expect(parseBusyDays(text, window.start, window.end)).toEqual(new Set());
+  });
+});
+
+describe("parseBusySlots", () => {
+  const window = { start: d("2026-08-01"), end: d("2026-08-31") };
+  const slotsOf = (text: string, day: string) => [...(parseBusySlots(text, window.start, window.end).get(d(day)) ?? [])].sort();
+
+  it("a morning appointment only takes the morning", () => {
+    const text = ics([vevent(["DTSTART;TZID=Europe/Paris:20260815T090000", "DTEND;TZID=Europe/Paris:20260815T100000"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual(["matin"]);
+  });
+
+  it("an event across noon takes the morning and the afternoon", () => {
+    const text = ics([vevent(["DTSTART;TZID=Europe/Paris:20260815T113000", "DTEND;TZID=Europe/Paris:20260815T121500"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual(["aprem", "matin"]);
+  });
+
+  it("ending exactly at noon doesn't touch the afternoon", () => {
+    const text = ics([vevent(["DTSTART;TZID=Europe/Paris:20260815T100000", "DTEND;TZID=Europe/Paris:20260815T120000"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual(["matin"]);
+  });
+
+  it("an evening in UTC is read in Paris time (19:00 Paris = 17:00 UTC in August)", () => {
+    const text = ics([vevent(["DTSTART:20260815T170000Z", "DTEND:20260815T190000Z"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual(["soir"]);
+  });
+
+  it("a night out runs into the next morning", () => {
+    const text = ics([vevent(["DTSTART;TZID=Europe/Paris:20260815T220000", "DTEND;TZID=Europe/Paris:20260816T020000"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual(["soir"]);
+    expect(slotsOf(text, "2026-08-16")).toEqual(["matin"]);
+  });
+
+  it("an all-day event takes all three moments", () => {
+    const text = ics([vevent(["DTSTART;VALUE=DATE:20260815", "DTEND;VALUE=DATE:20260816"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual(["aprem", "matin", "soir"]);
+  });
+
+  it("ignores an event marked « disponible » (TRANSP:TRANSPARENT)", () => {
+    const text = ics([vevent(["DTSTART;TZID=Europe/Paris:20260815T090000", "DTEND;TZID=Europe/Paris:20260815T100000", "TRANSP:TRANSPARENT"])]);
+    expect(slotsOf(text, "2026-08-15")).toEqual([]);
     expect(parseBusyDays(text, window.start, window.end)).toEqual(new Set());
   });
 });

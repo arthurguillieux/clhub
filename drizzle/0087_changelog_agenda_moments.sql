@@ -1,0 +1,3 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entry for the agenda by moments (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-03', 'L''agenda en commun voit enfin les journées en trois moments : le matin, l''après-midi et le soir. Un rendez-vous à 9 h ne bloque plus que ton matin. Choisis « Le soir » (ou un autre moment) pour voir qui est libre à ce moment-là, et touche un jour pour savoir qui est pris, moment par moment. Les évènements que tu as marqués « disponible » dans ton agenda ne comptent plus.');
