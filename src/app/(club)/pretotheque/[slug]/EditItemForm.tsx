@@ -1,5 +1,7 @@
 "use client";
 
+import { CATEGORIES } from "@/modules/pretotheque/itemFormSchema";
+import { categoryLabel } from "@/core/ui/categories";
 import { useActionState } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { FormField, Input, Select, Textarea } from "@/core/ui/components/Field";
@@ -60,12 +62,11 @@ export function EditItemForm({
         </FormField>
         <FormField label="Catégorie *" htmlFor="category">
           <Select id="category" name="category" required defaultValue={item.category}>
-            <option value="bricolage">Bricolage</option>
-            <option value="jardinage">Jardinage</option>
-            <option value="menage">Ménage</option>
-            <option value="festif">Festif</option>
-            <option value="jeux">Jeux de société</option>
-            <option value="autre">Autre</option>
+              {CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {categoryLabel(c)}
+                </option>
+              ))}
           </Select>
         </FormField>
         <FormField label="Description" htmlFor="description">

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { typedEuros } from "@/core/money";
 
-export const CATEGORIES = ["bricolage", "jardinage", "menage", "festif", "jeux", "autre"] as const;
+// The Prêtothèque's shelves: the tools, then the works (« Je l'ai » on a reco or in the Bibliothèque lands here).
+export const CATEGORIES = ["bricolage", "jardinage", "menage", "festif", "jeux", "livres", "bd", "films", "jeux-video", "musique", "autre"] as const;
 export const CONDITIONS = ["neuf", "bon", "usage", "fragile"] as const;
 
 /** Empty strings from optional form fields should read as "not provided", not "invalid". */

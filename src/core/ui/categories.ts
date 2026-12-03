@@ -4,6 +4,11 @@ export const CATEGORY_LABELS: Record<string, string> = {
   menage: "Ménage",
   festif: "Festif",
   jeux: "Jeux de société",
+  livres: "Livres",
+  bd: "BD",
+  films: "Films",
+  "jeux-video": "Jeux vidéo",
+  musique: "Musique",
   autre: "Autre",
 };
 
@@ -18,6 +23,12 @@ export const CATEGORY_BG: Record<string, string> = {
   menage: "bg-cat-menage",
   festif: "bg-cat-festif",
   jeux: "bg-cat-jeux",
+  // The works borrow the tools' colours (the planning only needs to tell items apart).
+  livres: "bg-cat-menage",
+  bd: "bg-cat-festif",
+  films: "bg-cat-jardinage",
+  "jeux-video": "bg-cat-jeux",
+  musique: "bg-cat-bricolage",
   autre: "bg-cat-autre",
 };
 
@@ -27,6 +38,11 @@ export const CATEGORY_TEXT: Record<string, string> = {
   menage: "text-cat-menage",
   festif: "text-cat-festif",
   jeux: "text-cat-jeux",
+  livres: "text-cat-menage",
+  bd: "text-cat-festif",
+  films: "text-cat-jardinage",
+  "jeux-video": "text-cat-jeux",
+  musique: "text-cat-bricolage",
   autre: "text-cat-autre",
 };
 
