@@ -60,6 +60,13 @@ const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil" | "loups
       <path d="M4 4v16" />
     </>
   ),
+  bibliotheque: (
+    <>
+      <rect x="3" y="4" width="4" height="16" rx="1" />
+      <rect x="9" y="6" width="4" height="14" rx="1" />
+      <path d="m15.4 7.2 3.8-1 2.9 12.8-3.8 1z" />
+    </>
+  ),
   repas: CUTLERY,
   recettes: <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />,
   agenda: CALENDAR,

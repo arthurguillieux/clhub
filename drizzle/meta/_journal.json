@@ -617,6 +617,27 @@
       "when": 1796331222286,
       "tag": "0087_changelog_agenda_moments",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796331553105,
+      "tag": "0088_bibliotheque",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1796331562209,
+      "tag": "0089_bibliotheque_wishes",
+      "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1796332622489,
+      "tag": "0090_nouveautes_bibliotheque",
+      "breakpoints": true
     }
   ]
 }

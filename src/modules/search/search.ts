@@ -74,7 +74,7 @@ export async function searchClub(query: string, memberId: string, admin: boolean
         .map((r) => ({ href: `/recettes/${r.id}`, title: r.title, detail: matches(q, r.title) ? undefined : "dans les ingrédients" })),
     },
     {
-      label: "Les recos",
+      label: "Les recos et les bibliothèques",
       hits: recos
         .filter((r) => matches(q, r.title, r.creator))
         .map((r) => ({ href: `/recos/${r.id}`, title: r.title, detail: [shelfOf(r.shelf).name, r.creator].filter(Boolean).join(" · ") })),

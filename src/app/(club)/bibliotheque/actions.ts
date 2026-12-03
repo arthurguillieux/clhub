@@ -1,0 +1,166 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getSession } from "@/core/auth/session";
+import { logActivity } from "@/core/activity";
+import { createNotification } from "@/core/notifications";
+import { allow } from "@/core/net/rateLimit";
+import { flash } from "@/core/ui/flash";
+import { today } from "@/core/date";
+import { lookupBarcode, type BarcodeLookup } from "@/modules/recos/data/lookup";
+import { forgetFinished, getEntry, lendWork, saveEntry } from "@/modules/recos/data/library";
+import { addVoice, createWork, findSameWork, followers, getReco, setCover, setIsbn, type RecoFiche } from "@/modules/recos/data/recos";
+import { isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
+import type { ShelfId } from "@/modules/recos/domain/shelves";
+import { coverFrom, readFiche } from "../recos/fiche";
+import type { RecoFormState } from "../recos/actions";
+
+/** A scanned barcode: a book's ISBN, or a disc's shop code. */
+export async function scanBarcodeAction(code: string): Promise<BarcodeLookup> {
+  const none: BarcodeLookup = { kind: null, isbn: null, productName: null, candidates: [] };
+  const session = await getSession();
+  if (!session || typeof code !== "string" || code.length > 40) return none;
+  if (!allow(`barcode:${session.member.id}`, 30, 60_000)) return none;
+  return lookupBarcode(code);
+}
+
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/**
+ * Where one stands with a work. Finishing it (« Lu », « Vu »…) tells the club's feed, unless it's
+ * « discret »; made « discret » later, it leaves the feed.
+ */
+async function applyReading(
+  recoId: string,
+  memberId: string,
+  change: { status?: ReadingStatus | null; finishedOn?: string | null; rating?: number | null; discreet?: boolean },
+): Promise<void> {
+  const before = await getEntry(recoId, memberId);
+  const next = { ...change };
+  if (next.status === "lu" && !next.finishedOn && !before?.finishedOn) next.finishedOn = today();
+  const saved = await saveEntry(recoId, memberId, next);
+  if (!saved) return;
+  if (saved.discreet && !before?.discreet) await forgetFinished(recoId, memberId);
+  if (saved.status === "lu" && before?.status !== "lu" && !saved.discreet) {
+    const work = await getReco(recoId);
+    if (work) await logActivity({ section: "bibliotheque", kind: "library.finished", actorId: memberId, subjectRef: `reco:${recoId}`, payload: { title: work.title, shelf: work.shelf } });
+  }
+}
+
+const readingSchema = z.object({
+  status: z.enum(["a-lire", "en-cours", "lu"]).nullable().optional(),
+  finishedOn: isoDay.nullable().optional(),
+  rating: z.number().int().min(1).max(10).nullable().optional(),
+  discreet: z.boolean().optional(),
+});
+
+/** The « Ma bibliothèque » panel of a fiche: one change at a time. */
+export async function readingAction(recoId: string, change: z.input<typeof readingSchema>): Promise<void> {
+  const session = await getSession();
+  if (!session) return;
+  const parsed = readingSchema.safeParse(change);
+  if (!parsed.success || !(await getReco(recoId))) return;
+  await applyReading(recoId, session.member.id, parsed.data);
+  revalidatePath(`/recos/${recoId}`);
+  revalidatePath("/bibliotheque");
+  revalidatePath("/recos");
+}
+
+/**
+ * « Je l'ai » — and with « je veux bien le prêter », the work joins the Prêtothèque. Taking « Je
+ * l'ai » back leaves the Prêtothèque's object alone (it may be lent right now): its page removes it.
+ */
+export async function ownAction(recoId: string, owned: boolean, lend: boolean): Promise<{ itemSlug: string | null }> {
+  const session = await getSession();
+  if (!session || !(await getReco(recoId))) return { itemSlug: null };
+  const me = session.member.id;
+  let itemSlug: string | null = null;
+  if (!owned) await saveEntry(recoId, me, { owned: false, itemId: null });
+  else {
+    await saveEntry(recoId, me, { owned: true });
+    if (lend) itemSlug = await lendAndLog(recoId, me);
+  }
+  revalidatePath(`/recos/${recoId}`);
+  revalidatePath("/bibliotheque");
+  revalidatePath("/pretotheque");
+  return { itemSlug };
+}
+
+async function lendAndLog(recoId: string, memberId: string): Promise<string | null> {
+  const created = await lendWork(recoId, memberId);
+  if (!created) return null;
+  await logActivity({ section: "pretotheque", kind: "item.created", actorId: memberId, subjectRef: `item:${created.id}`, payload: { name: created.name, category: created.category } });
+  return created.slug;
+}
+
+/**
+ * Adding to one's Bibliothèque: the work (the club's fiche if it already has one, else a new one),
+ * where one stands with it, « Je l'ai », and — ticked — « Je le recommande », straight into the Recos.
+ */
+export async function addToLibraryAction(_prev: RecoFormState, formData: FormData): Promise<RecoFormState> {
+  const session = await getSession();
+  if (!session) return { status: "error", message: "Tu dois être connecté." };
+  const me = session.member.id;
+  const read = readFiche(formData);
+  if ("error" in read) return { status: "error", message: read.error ?? "Formulaire invalide." };
+  const { note, ...rest } = read.data;
+  const isbn = normalizeIsbn(formData.get("isbn"));
+  const ref = formData.get("externalRef");
+  const fiche: RecoFiche = { ...rest, externalRef: typeof ref === "string" && /^[\w:./@-]{3,300}$/.test(ref) ? ref : isbn ? `isbn:${isbn}` : null };
+
+  const rawStatus = formData.get("status");
+  const status: ReadingStatus | null = isReadingStatus(rawStatus) ? rawStatus : null;
+  const day = isoDay.safeParse(formData.get("finishedOn"));
+  const stars = Number(formData.get("rating"));
+  const rating = Number.isInteger(stars) && stars >= 1 && stars <= 10 ? stars : null;
+  const owned = formData.get("owned") === "1" && pretothequeCategoryOf(fiche.shelf as ShelfId) !== null;
+  const lend = owned && formData.get("lend") === "1";
+  const recommend = formData.get("recommend") === "1";
+  const discreet = formData.get("discreet") === "1" && !recommend;
+  if (!status && !owned && !recommend) return { status: "error", message: "Dis où tu en es, ou coche « Je l'ai »." };
+
+  const same = await findSameWork({ ...fiche, isbn });
+  const id = same ?? (await createWork(me, { ...fiche, isbn }));
+  const existing = same ? await getReco(same) : null;
+  if (!existing?.imagePath) {
+    const cover = await coverFrom(id, formData);
+    if (cover) await setCover(id, cover);
+  }
+  if (isbn && same) await setIsbn(same, isbn);
+
+  // What wasn't said keeps what was there (a work added twice keeps its date and its stars).
+  await applyReading(id, me, { status: status ?? undefined, finishedOn: status === "lu" && day.success ? day.data : undefined, rating: rating ?? undefined, discreet });
+  let lentSlug: string | null = null;
+  if (owned) {
+    await saveEntry(id, me, { owned: true });
+    if (lend) lentSlug = await lendAndLog(id, me);
+  }
+  if (recommend) {
+    const first = (existing?.voices.length ?? 0) === 0;
+    const result = await addVoice(id, me, note);
+    if (result === "added") {
+      const who = (await followers(id)).filter((m) => m !== me);
+      await Promise.all(who.map((memberId) => createNotification({ memberId, kind: "reco.voice", entityRef: `reco:${id}`, payload: { recoId: id, title: fiche.title, by: session.user.name } })));
+      await logActivity({ section: "recos", kind: first ? "reco.added" : "reco.voice", actorId: me, subjectRef: `reco:${id}`, payload: { title: fiche.title, shelf: fiche.shelf } });
+    }
+  }
+  revalidatePath("/bibliotheque");
+  revalidatePath("/recos");
+  revalidatePath("/pretotheque");
+  await flash(lentSlug ? "Dans ta bibliothèque, et prêtable dans la Prêtothèque" : recommend ? "Dans ta bibliothèque, et recommandé" : "Ajouté à ta bibliothèque");
+  redirect(`/recos/${id}`);
+}
+
+/** « Je le prête » later, for a work one already has. */
+export async function lendAction(recoId: string): Promise<string | null> {
+  const session = await getSession();
+  if (!session) return null;
+  const entry = await getEntry(recoId, session.member.id);
+  if (!entry?.owned) return null;
+  const slug = await lendAndLog(recoId, session.member.id);
+  revalidatePath(`/recos/${recoId}`);
+  revalidatePath("/pretotheque");
+  return slug;
+}

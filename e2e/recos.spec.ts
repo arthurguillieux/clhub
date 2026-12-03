@@ -13,7 +13,7 @@ test("recos: recommend, comment, find it on its shelf, no twin, take it back", a
   await page.getByLabel("Auteurs").fill("Alan R. Moon");
   await page.getByLabel("Année").fill("2004");
   await page.getByLabel("Pourquoi tu le recommandes ?").fill("Simple à expliquer, parfait en famille.");
-  await page.getByRole("button", { name: "Ajouter à la bibliothèque" }).click();
+  await page.getByRole("button", { name: "Ajouter aux recos" }).click();
 
   await expect(page).toHaveURL(/\/recos\/[0-9a-f-]{36}$/);
   const url = page.url();
@@ -44,7 +44,7 @@ test("recos: recommend, comment, find it on its shelf, no twin, take it back", a
   await page.goto("/recos/nouvelle?rayon=jeu-societe");
   await page.getByLabel("Le titre").fill(title);
   await page.getByLabel("Auteurs").fill("Alan R. Moon");
-  await page.getByRole("button", { name: "Ajouter à la bibliothèque" }).click();
+  await page.getByRole("button", { name: "Ajouter aux recos" }).click();
   await expect(page).toHaveURL(url);
   await expect(page.getByText("Tu le recommandais déjà")).toBeVisible();
 

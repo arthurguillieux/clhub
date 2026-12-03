@@ -144,7 +144,7 @@ export function Library({
       <p className="mt-4 text-sm text-muted" aria-live="polite">
         {shown.length === 0
           ? entries.length === 0
-            ? "La bibliothèque est encore vide : à toi la première reco !"
+            ? "Aucune reco pour l’instant : à toi la première !"
             : mine && myList === 0
               ? "Ta liste est vide. Sur une reco qui te tente, touche « Je le note »."
               : `Rien dans ${where}${q.trim() ? ` pour « ${q.trim()} »` : ""}${by ? ` recommandé par ${people.find((p) => p.id === by)?.name ?? "?"}` : ""}.`

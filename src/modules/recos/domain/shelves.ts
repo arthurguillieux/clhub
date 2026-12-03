@@ -102,15 +102,19 @@ export function matchesQuery(query: string, ...fields: (string | null | undefine
   return words.every((w) => hay.includes(w));
 }
 
+type WorkKey = { shelf: string; title: string; creator: string | null; externalRef: string | null; scope?: string | null; isbn?: string | null };
+
 /**
- * The same work twice? The same source and id says so for sure; otherwise the same shelf, the same
- * title and, when both have one, the same creator (two « Dune » films are told apart by their director).
+ * The same work twice? The same ISBN or the same source and id says so for sure. A book (or a
+ * comic) is also the same with the same title and author whatever the edition or catalogue it came
+ * from (a scan, Babelio, Google Books). Otherwise: the same shelf, the same title and, when both
+ * have one, the same creator (two « Dune » films are told apart by their director).
  */
-export function sameWork(
-  a: { shelf: string; title: string; creator: string | null; externalRef: string | null; scope?: string | null },
-  b: { shelf: string; title: string; creator: string | null; externalRef: string | null; scope?: string | null },
-): boolean {
+export function sameWork(a: WorkKey, b: WorkKey): boolean {
   if (a.shelf !== b.shelf) return false;
+  if (a.isbn && b.isbn && a.isbn === b.isbn) return true;
+  const book = a.shelf === "roman" || a.shelf === "bd";
+  if (book && a.creator && b.creator && fold(a.title) === fold(b.title) && fold(a.creator) === fold(b.creator)) return true;
   if (a.externalRef && b.externalRef) return a.externalRef === b.externalRef;
   if ((a.scope ?? null) !== (b.scope ?? null)) return false;
   if (fold(a.title) !== fold(b.title)) return false;

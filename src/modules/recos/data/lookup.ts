@@ -21,6 +21,7 @@ import {
   type Candidate,
 } from "@/modules/recos/domain/lookup";
 import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
+import { cleanProductTitle, isEan, normalizeIsbn } from "@/modules/recos/domain/library";
 
 /**
  * Asking the catalogues. Every service is optional: one that is down, slow, out of quota or without
@@ -113,7 +114,7 @@ async function books(query: string): Promise<Candidate[]> {
   const key = envKey("GOOGLE_BOOKS_KEY");
   const [google, ol] = await Promise.all([
     getJson(`https://www.googleapis.com/books/v1/volumes?q=${q(query)}&maxResults=6&printType=books${key ? `&key=${q(key)}` : ""}`),
-    getJson(`https://openlibrary.org/search.json?q=${q(query)}&limit=6&fields=key,title,author_name,first_publish_year,cover_i`),
+    getJson(`https://openlibrary.org/search.json?q=${q(query)}&limit=6&fields=key,title,author_name,first_publish_year,cover_i,isbn`),
   ]);
   return interleave([parseGoogleBooks(google), parseOpenLibrary(ol)]);
 }
@@ -237,4 +238,45 @@ export async function downloadCover(image: string, fallback?: string | null): Pr
     if (data) return data;
   }
   return null;
+}
+
+/** A book by its ISBN (a scanned barcode): Google Books and Open Library, the fiches that know it. */
+export async function lookupIsbn(isbn: string): Promise<Candidate[]> {
+  const key = envKey("GOOGLE_BOOKS_KEY");
+  const [google, ol] = await Promise.all([
+    getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${q(isbn)}&maxResults=3${key ? `&key=${q(key)}` : ""}`),
+    getJson(`https://openlibrary.org/search.json?isbn=${q(isbn)}&limit=3&fields=key,title,author_name,first_publish_year,cover_i,isbn`),
+  ]);
+  // The ISBN scanned is the one this copy carries, whatever edition the catalogue listed first.
+  const found = interleave([parseGoogleBooks(google), parseOpenLibrary(ol)], 4).map((c) => ({ ...c, isbn }));
+  // No cover from either: Open Library's by-ISBN cover often exists anyway.
+  return found.map((c) => (c.image ? c : { ...c, image: `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false` }));
+}
+
+export interface BarcodeLookup {
+  /** What the code turned out to be: a book (an ISBN), a film or series on disc, or unknown. */
+  kind: "book" | "disc" | null;
+  isbn: string | null;
+  /** The product's name, when a disc's code was found but no film matched it. */
+  productName: string | null;
+  candidates: Candidate[];
+}
+
+/**
+ * A scanned barcode. A book's is its ISBN (Google Books, Open Library). A DVD's or a Blu-ray's is a
+ * shop code: UPCitemdb's free lookup (no key, 100 a day) names the product, TMDB finds the film or
+ * series under that name. Only the code leaves the club, never who scanned it.
+ */
+export async function lookupBarcode(code: string): Promise<BarcodeLookup> {
+  const isbn = normalizeIsbn(code);
+  if (isbn) return { kind: "book", isbn, productName: null, candidates: await lookupIsbn(isbn) };
+  const digits = code.replace(/\D/g, "");
+  if (!isEan(digits)) return { kind: null, isbn: null, productName: null, candidates: [] };
+  const found = (await getJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${q(digits)}`)) as { items?: { title?: unknown }[] } | null;
+  const raw = found?.items?.find((i) => typeof i.title === "string")?.title as string | undefined;
+  if (!raw) return { kind: "disc", isbn: null, productName: null, candidates: [] };
+  const name = cleanProductTitle(raw);
+  const series = /\b(saison|season|série|series|intégrale|integrale)\b/i.test(raw);
+  const candidates = name.length >= 2 ? interleave(series ? [await tmdb("tv", name), await tmdb("movie", name)] : [await tmdb("movie", name), await tmdb("tv", name)], 6) : [];
+  return { kind: "disc", isbn: null, productName: name || raw.slice(0, 120), candidates };
 }

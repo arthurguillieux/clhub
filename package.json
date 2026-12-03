@@ -21,6 +21,8 @@
     "changelog:add": "tsx --env-file=.env.local src/core/db/changelog-add.ts"
   },
   "dependencies": {
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "better-auth": "^1.6.25",
     "drizzle-orm": "^0.45.2",
     "next": "16.2.11",

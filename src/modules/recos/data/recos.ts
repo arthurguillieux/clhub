@@ -1,6 +1,6 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { member, reco, recoComment, recoVoice, recoWish, user, type Reco } from "@/core/db/schema";
+import { member, reco, recoComment, recoVoice, shelfEntry, user, type Reco } from "@/core/db/schema";
 import { sameWork, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 
 export interface RecoFiche {
@@ -52,7 +52,8 @@ export async function listLibrary(): Promise<LibraryEntry[]> {
       .innerJoin(member, eq(member.id, recoVoice.memberId))
       .innerJoin(user, eq(user.id, member.userId))
       .orderBy(asc(recoVoice.createdAt)),
-    db.select({ recoId: recoWish.recoId, memberId: recoWish.memberId }).from(recoWish),
+    // « Je le note » is the Bibliothèque's « à lire ».
+    db.select({ recoId: shelfEntry.recoId, memberId: shelfEntry.memberId }).from(shelfEntry).where(eq(shelfEntry.status, "a-lire")),
     db.select({ recoId: recoComment.recoId, n: sql<number>`count(*)::int` }).from(recoComment).groupBy(recoComment.recoId),
   ]);
   const byReco = new Map<string, typeof voices>();
@@ -108,16 +109,48 @@ export async function getReco(id: string): Promise<RecoDetail | null> {
       .innerJoin(user, eq(user.id, member.userId))
       .where(eq(recoComment.recoId, id))
       .orderBy(asc(recoComment.createdAt)),
-    db.select({ memberId: recoWish.memberId }).from(recoWish).where(eq(recoWish.recoId, id)),
+    db.select({ memberId: shelfEntry.memberId }).from(shelfEntry).where(and(eq(shelfEntry.recoId, id), eq(shelfEntry.status, "a-lire"))),
   ]);
-  if (voices.length === 0) return null;
   return { ...row, voices, comments, wishedBy: wishes.map((w) => w.memberId) };
 }
 
 /** The reco already in the library for this work, if any (see sameWork). */
-export async function findSameWork(fiche: RecoFiche): Promise<string | null> {
+export async function findSameWork(fiche: RecoFiche & { isbn?: string | null }): Promise<string | null> {
   const candidates = await db.select().from(reco).where(eq(reco.shelf, fiche.shelf));
   return candidates.find((r) => sameWork(r, fiche))?.id ?? null;
+}
+
+export interface Work {
+  id: string;
+  shelf: ShelfId;
+  title: string;
+  creator: string | null;
+  year: number | null;
+  imagePath: string | null;
+  voices: number;
+}
+
+/** Every work the club knows, recommended or only on someone's shelves: to spot a twin while adding one. */
+export async function listWorks(): Promise<Work[]> {
+  const rows = await db
+    .select({ id: reco.id, shelf: reco.shelf, title: reco.title, creator: reco.creator, year: reco.year, imagePath: reco.imagePath, voices: sql<number>`(select count(*)::int from reco_voice v where v.reco_id = ${reco.id})` })
+    .from(reco);
+  return rows.map((r) => ({ ...r, shelf: r.shelf as ShelfId }));
+}
+
+/** A work's ISBN, once one is known (a scan, the Babelio import). */
+export async function setIsbn(recoId: string, isbn: string): Promise<void> {
+  await db.update(reco).set({ isbn }).where(and(eq(reco.id, recoId), isNull(reco.isbn)));
+}
+
+/** A work on its own, without a recommendation (added to one's Bibliothèque). */
+export async function createWork(memberId: string, fiche: RecoFiche & { isbn?: string | null }): Promise<string> {
+  const [row] = await db
+    .insert(reco)
+    .values({ ...fiche, createdById: memberId })
+    .returning({ id: reco.id });
+  if (!row) throw new Error("Failed to create work");
+  return row.id;
 }
 
 export async function createReco(memberId: string, fiche: RecoFiche, note: string | null): Promise<string> {
@@ -153,18 +186,24 @@ export async function addVoice(recoId: string, memberId: string, note: string | 
       return "updated" as const;
     }
     await tx.insert(recoVoice).values({ recoId, memberId, note });
-    await tx.delete(recoWish).where(and(eq(recoWish.recoId, recoId), eq(recoWish.memberId, memberId)));
+    // Recommending it takes it off one's « à lire ».
+    await tx.update(shelfEntry).set({ status: null, updatedAt: new Date() }).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId), eq(shelfEntry.status, "a-lire")));
+    await tx.delete(shelfEntry).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId), isNull(shelfEntry.status), eq(shelfEntry.owned, false)));
     return "added" as const;
   });
 }
 
-/** Takes one's voice back. The last voice gone, the reco leaves the library: true then. */
+/**
+ * Takes one's voice back. The last voice gone, the work leaves the Recos: true then. It's deleted
+ * only if nobody keeps it on their shelves either.
+ */
 export async function removeVoice(recoId: string, memberId: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     await tx.delete(recoVoice).where(and(eq(recoVoice.recoId, recoId), eq(recoVoice.memberId, memberId)));
     const [left] = await tx.select({ n: sql<number>`count(*)::int` }).from(recoVoice).where(eq(recoVoice.recoId, recoId));
     if ((left?.n ?? 0) > 0) return false;
-    await tx.delete(reco).where(eq(reco.id, recoId));
+    const [kept] = await tx.select({ n: sql<number>`count(*)::int` }).from(shelfEntry).where(eq(shelfEntry.recoId, recoId));
+    if ((kept?.n ?? 0) === 0) await tx.delete(reco).where(eq(reco.id, recoId));
     return true;
   });
 }
@@ -173,9 +212,17 @@ export async function deleteReco(id: string): Promise<void> {
   await db.delete(reco).where(eq(reco.id, id));
 }
 
+/** « Je le note » / « plus dans ma liste » : the Bibliothèque's « à lire » (kept if one owns it). */
 export async function setWish(recoId: string, memberId: string, wish: boolean): Promise<void> {
-  if (wish) await db.insert(recoWish).values({ recoId, memberId }).onConflictDoNothing();
-  else await db.delete(recoWish).where(and(eq(recoWish.recoId, recoId), eq(recoWish.memberId, memberId)));
+  if (wish) {
+    await db
+      .insert(shelfEntry)
+      .values({ recoId, memberId, status: "a-lire" })
+      .onConflictDoUpdate({ target: [shelfEntry.recoId, shelfEntry.memberId], set: { status: "a-lire", updatedAt: new Date() }, where: isNull(shelfEntry.status) });
+    return;
+  }
+  await db.update(shelfEntry).set({ status: null, updatedAt: new Date() }).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId), eq(shelfEntry.status, "a-lire")));
+  await db.delete(shelfEntry).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId), isNull(shelfEntry.status), eq(shelfEntry.owned, false)));
 }
 
 export async function addComment(recoId: string, authorId: string, body: string): Promise<void> {

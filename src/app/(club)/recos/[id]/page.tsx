@@ -13,7 +13,11 @@ import { creatorLabel, scopeLabel, shelfOf, type RecoScope, type ShelfId } from 
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { Cover } from "../Cover";
 import { ShelfIcon } from "../ShelfIcon";
-import { CommentForm, DeleteCommentButton, DeleteRecoButton, TopButton, VoicePanel, WishButton } from "./RecoControls";
+import { CommentForm, DeleteCommentButton, DeleteRecoButton, TopButton, VoicePanel } from "./RecoControls";
+import { today } from "@/core/date";
+import { getEntry, workPeople } from "@/modules/recos/data/library";
+import { pretothequeCategoryOf, verbsOf } from "@/modules/recos/domain/library";
+import { LibraryPanel } from "../../bibliotheque/LibraryPanel";
 
 const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
@@ -50,12 +54,23 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
   const canEdit = r.createdById === me || admin;
   const myOtherTops = myVoice ? (await memberTops(me)).filter((t) => t.shelf === r.shelf && t.id !== r.id).map((t) => ({ id: t.id, title: t.title })) : [];
   const topOf = r.voices.filter((v) => v.isTop).map((v) => (v.memberId === me ? "toi" : v.name));
+  const [entry, people] = await Promise.all([getEntry(r.id, me), workPeople(r.id, me)]);
+  const verbs = verbsOf(r.shelf as ShelfId);
+  const myItem = people.owners.find((o) => o.memberId === me)?.itemSlug ?? null;
+  const nameOf = (p: { memberId: string; name: string }) => (p.memberId === me ? "toi" : p.name);
+  const recommended = r.voices.length > 0;
 
   return (
     <Container size="lg">
-      <Link href={`/recos?rayon=${r.shelf}`} className="text-sm font-medium text-muted hover:text-ink">
-        ← {shelf.name}
-      </Link>
+      {recommended ? (
+        <Link href={`/recos?rayon=${r.shelf}`} className="text-sm font-medium text-muted hover:text-ink">
+          ← {shelf.name}
+        </Link>
+      ) : (
+        <Link href="/bibliotheque" className="text-sm font-medium text-muted hover:text-ink">
+          ← Ma bibliothèque
+        </Link>
+      )}
 
       <div className="mt-5 grid grid-cols-[7.5rem_1fr] gap-5 sm:grid-cols-[13rem_1fr] sm:gap-8">
         <Cover shelf={r.shelf as ShelfId} title={r.title} src={r.imagePath} className="shadow-xl" />
@@ -83,8 +98,7 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
             </p>
           )}
           <div className="mt-4 hidden flex-wrap items-center gap-2 sm:flex">
-            {!myVoice && <WishButton recoId={r.id} wished={r.wishedBy.includes(me)} word={shelf.wish} />}
-            {r.link && (
+                        {r.link && (
               <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
                 {linkLabel(r.shelf as ShelfId, r.link)} ↗
               </a>
@@ -101,8 +115,7 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
 
       {/* On a phone, the buttons get the full width under the cover. */}
       <div className="mt-4 flex flex-wrap items-center gap-2 sm:hidden">
-        {!myVoice && <WishButton recoId={r.id} wished={r.wishedBy.includes(me)} word={shelf.wish} />}
-        {r.link && (
+                {r.link && (
           <a href={r.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
             {linkLabel(r.shelf as ShelfId, r.link)} ↗
           </a>
@@ -110,7 +123,56 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
       </div>
 
       <section className="mt-8">
+        <SectionTitle>Ma bibliothèque</SectionTitle>
+        <div className="mt-3">
+          <LibraryPanel
+            recoId={r.id}
+            entry={entry ? { status: entry.status as "a-lire" | "en-cours" | "lu" | null, finishedOn: entry.finishedOn, rating: entry.rating, owned: entry.owned, itemSlug: myItem, discreet: entry.discreet } : null}
+            verbs={verbs}
+            lendable={pretothequeCategoryOf(r.shelf as ShelfId) !== null}
+            today={today()}
+          />
+        </div>
+        {(people.owners.some((o) => o.memberId !== me) || people.readers.some((p) => p.memberId !== me) || people.current.some((p) => p.memberId !== me)) && (
+          <ul className="mt-3 flex flex-col gap-1.5 text-sm text-muted">
+            {people.owners.some((o) => o.memberId !== me) && (
+              <li>
+                <span className="font-semibold text-ink">Chez </span>
+                {people.owners
+                  .filter((o) => o.memberId !== me)
+                  .map((o, i, all) => (
+                    <span key={o.memberId}>
+                      {o.itemSlug ? (
+                        <Link href={`/pretotheque/${o.itemSlug}`} className="font-semibold text-cat-bricolage hover:underline">
+                          {o.name} (à emprunter)
+                        </Link>
+                      ) : (
+                        o.name
+                      )}
+                      {i < all.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+              </li>
+            )}
+            {people.readers.some((p) => p.memberId !== me) && (
+              <li>
+                <span className="font-semibold text-ink">{verbs.done} par </span>
+                {voicesLine(people.readers.map(nameOf), 6)}
+              </li>
+            )}
+            {people.current.some((p) => p.memberId !== me) && (
+              <li>
+                <span className="font-semibold text-ink">En cours chez </span>
+                {voicesLine(people.current.map(nameOf), 6)}
+              </li>
+            )}
+          </ul>
+        )}
+      </section>
+
+      <section className="mt-10">
         <SectionTitle>Recommandé par</SectionTitle>
+        {!recommended && <p className="mt-3 text-sm text-muted">Personne ne le recommande encore.</p>}
         <ul className="mt-3 flex flex-col gap-3">
           {r.voices.map((v) => (
             <li key={v.memberId} className="flex gap-3 rounded-xl border border-line bg-surface p-4">
@@ -133,7 +195,7 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
         <div className="mt-4">
-          <VoicePanel recoId={r.id} mine={!!myVoice} note={myVoice?.note ?? null} onlyVoice={!!myVoice && r.voices.length === 1} />
+          <VoicePanel recoId={r.id} mine={!!myVoice} note={myVoice?.note ?? null} onlyVoice={!!myVoice && r.voices.length === 1} first={!recommended} />
         </div>
       </section>
 

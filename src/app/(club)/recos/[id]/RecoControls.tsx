@@ -28,7 +28,7 @@ export function WishButton({ recoId, wished, word }: { recoId: string; wished: b
 }
 
 /** « Moi aussi je recommande », with a word — or one's own word, changed, or taken back. */
-export function VoicePanel({ recoId, mine, note, onlyVoice }: { recoId: string; mine: boolean; note: string | null; onlyVoice: boolean }) {
+export function VoicePanel({ recoId, mine, note, onlyVoice, first = false }: { recoId: string; mine: boolean; note: string | null; onlyVoice: boolean; first?: boolean }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<SmallState, FormData>(voiceAction.bind(null, recoId), { status: "idle" });
   const seen = useRef(state);
@@ -41,12 +41,12 @@ export function VoicePanel({ recoId, mine, note, onlyVoice }: { recoId: string; 
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="button" variant={mine ? "ghost" : "accent"} onClick={() => setOpen(true)} className="min-h-11">
-          {mine ? (note ? "Changer mon mot" : "Ajouter un mot") : "Moi aussi, je recommande"}
+          {mine ? (note ? "Changer mon mot" : "Ajouter un mot") : first ? "Je le recommande" : "Moi aussi, je recommande"}
         </Button>
         {mine && (
           <ConfirmDeleteButton
             triggerLabel="Retirer ma reco"
-            question={onlyVoice ? "Tu es seul·e à la recommander : elle quittera la bibliothèque, avec ses commentaires." : "Retirer ta reco ? Elle reste dans la bibliothèque pour les autres."}
+            question={onlyVoice ? "Tu es seul·e à la recommander : elle quittera les recos (elle reste dans les bibliothèques)." : "Retirer ta reco ? Elle reste dans les recos pour les autres."}
             confirmLabel="Retirer ma reco"
             pendingLabel="Retrait…"
             onConfirm={() => removeVoiceAction(recoId)}
@@ -58,7 +58,7 @@ export function VoicePanel({ recoId, mine, note, onlyVoice }: { recoId: string; 
   return (
     <form action={action} className="flex flex-col gap-2">
       <label htmlFor="voice-note" className="text-sm font-medium text-ink">
-        {mine ? "Ton mot" : "Pourquoi tu le recommandes aussi ? (facultatif)"}
+        {mine ? "Ton mot" : first ? "Pourquoi tu le recommandes ? (facultatif)" : "Pourquoi tu le recommandes aussi ? (facultatif)"}
       </label>
       <Textarea id="voice-note" name="note" maxLength={2000} defaultValue={note ?? ""} autoFocus />
       {state.status === "error" && (
@@ -68,7 +68,7 @@ export function VoicePanel({ recoId, mine, note, onlyVoice }: { recoId: string; 
       )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="accent" disabled={pending}>
-          {pending ? "Enregistrement…" : mine ? "Enregistrer mon mot" : "Je le recommande aussi"}
+          {pending ? "Enregistrement…" : mine ? "Enregistrer mon mot" : first ? "Je le recommande" : "Je le recommande aussi"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
           Laisser comme c’était

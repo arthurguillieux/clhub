@@ -5,6 +5,10 @@
  */
 import { z } from "zod";
 import type { RecoScope } from "./shelves";
+import { normalizeIsbn } from "./library";
+
+/** The first valid ISBN of a list, as ISBN-13 (13 digits first: editions list both). */
+const firstIsbn = (list: string[]) => list.map(normalizeIsbn).find((x): x is string => !!x) ?? null;
 
 export interface Candidate {
   /** `tmdb:movie:603`, `ol:/works/OL1W`, … — the same ref twice is the same work. */
@@ -19,6 +23,8 @@ export interface Candidate {
   thumb?: string | null;
   link: string | null;
   scope?: RecoScope;
+  /** A book's ISBN-13, when the catalogue gives one (to recognise the same book from elsewhere). */
+  isbn?: string | null;
   /** Where it was found, said under the suggestion. */
   source: string;
 }
@@ -107,6 +113,7 @@ const googleItem = z.object({
     publishedDate: z.string().optional().catch(undefined),
     imageLinks: z.object({ thumbnail: optUrl, smallThumbnail: optUrl }).optional().catch(undefined),
     infoLink: optUrl,
+    industryIdentifiers: z.array(z.object({ type: z.string().catch(""), identifier: z.string().catch("") }).catch({ type: "", identifier: "" })).optional().catch(undefined),
   }),
 });
 
@@ -126,6 +133,7 @@ export function parseGoogleBooks(json: unknown): Candidate[] {
     const v = r.data.volumeInfo;
     out.push({
       ref: `gb:${r.data.id}`,
+      isbn: firstIsbn((v.industryIdentifiers ?? []).map((i) => i.identifier)),
       title: v.subtitle && /^(tome|t\.|vol|volume)\b/i.test(v.subtitle) ? `${v.title} — ${v.subtitle}` : v.title,
       creator: listOf(v.authors),
       year: yearOf(v.publishedDate),
@@ -143,6 +151,7 @@ const olDoc = z.object({
   author_name: z.array(z.string()).optional().catch(undefined),
   first_publish_year: z.number().optional().catch(undefined),
   cover_i: z.number().int().positive().optional().catch(undefined),
+  isbn: z.array(z.string()).optional().catch(undefined),
 });
 
 export function parseOpenLibrary(json: unknown): Candidate[] {
@@ -154,6 +163,7 @@ export function parseOpenLibrary(json: unknown): Candidate[] {
     if (!r.success) continue;
     out.push({
       ref: `ol:${r.data.key}`,
+      isbn: firstIsbn(r.data.isbn ?? []),
       title: r.data.title,
       creator: listOf(r.data.author_name),
       year: yearOf(r.data.first_publish_year),

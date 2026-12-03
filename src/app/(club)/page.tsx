@@ -1,4 +1,5 @@
-import { shelfOf } from "@/modules/recos/domain/shelves";
+import { shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
+import { verbsOf } from "@/modules/recos/domain/library";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { listFeed, type FeedEntry } from "@/core/activity";
@@ -102,6 +103,10 @@ function describeActivity(a: ActivityEntry): string {
     case "reco.voice": {
       const p = a.payload as { title?: string };
       return `Recommande aussi « ${p.title ?? "?"} ».`;
+    }
+    case "library.finished": {
+      const p = a.payload as { title?: string; shelf?: string };
+      return `${verbsOf((p.shelf ?? "roman") as ShelfId).finished.replace(/^a /, "A ")} « ${p.title ?? "?"} ».`;
     }
     case "score.saved": {
       const p = a.payload as { game?: string };

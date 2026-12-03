@@ -8,9 +8,9 @@ import { isAdminModeActive } from "@/core/auth/admin";
 import { logActivity } from "@/core/activity";
 import { createNotification } from "@/core/notifications";
 import { allow } from "@/core/net/rateLimit";
-import { saveRecoCover } from "@/core/storage/recoCover";
 import { flash } from "@/core/ui/flash";
-import { catalogueCreator, describeLink, downloadCover, searchCatalogues } from "@/modules/recos/data/lookup";
+import { catalogueCreator, describeLink, searchCatalogues } from "@/modules/recos/data/lookup";
+import { coverFrom, optionalText, readFiche, shelfSchema } from "./fiche";
 import {
   addComment,
   addVoice,
@@ -30,9 +30,7 @@ import {
   type RecoFiche,
 } from "@/modules/recos/data/recos";
 import type { Candidate } from "@/modules/recos/domain/lookup";
-import { SHELF_IDS, isScopeOf, looksLikeUrl, SCOPES, type RecoScope } from "@/modules/recos/domain/shelves";
-
-const shelfSchema = z.enum(SHELF_IDS);
+import { isScopeOf, looksLikeUrl } from "@/modules/recos/domain/shelves";
 
 /** Suggestions while the member types: the catalogues for words, the page itself for a pasted link. */
 export async function lookupRecoAction(shelf: string, scope: string | null, query: string): Promise<Candidate[]> {
@@ -55,79 +53,6 @@ export async function creatorOfAction(ref: string): Promise<string | null> {
   const session = await getSession();
   if (!session || !/^(tmdb:(movie|tv)|rawg):\d+$/.test(ref)) return null;
   return catalogueCreator(ref);
-}
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .optional()
-    .nullable()
-    .transform((v) => (v ? v : null));
-
-const httpLink = z
-  .string()
-  .trim()
-  .max(2000)
-  .optional()
-  .nullable()
-  .transform((v) => (v ? v : null))
-  .refine((v) => v === null || (z.url().safeParse(v).success && /^https?:\/\//i.test(v)), "Ce lien n'a pas l'air d'une adresse internet (elle commence par https://).");
-
-const ficheSchema = z.object({
-  shelf: shelfSchema,
-  scope: optionalText(20),
-  title: z.string().trim().min(1, "Donne le titre.").max(300),
-  creator: optionalText(300),
-  year: z.coerce
-    .number()
-    .int()
-    .min(1000, "Cette année n'a pas l'air juste.")
-    .max(2200, "Cette année n'a pas l'air juste.")
-    .optional()
-    .nullable()
-    .transform((v) => v ?? null),
-  link: httpLink,
-  note: optionalText(2000),
-});
-
-function readFiche(formData: FormData) {
-  const get = (k: string) => {
-    const v = formData.get(k);
-    return typeof v === "string" ? v : null;
-  };
-  const parsed = ficheSchema.safeParse({
-    shelf: get("shelf"),
-    scope: get("scope"),
-    title: get("title"),
-    creator: get("creator"),
-    year: get("year") || null,
-    link: get("link"),
-    note: get("note"),
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Formulaire invalide." } as const;
-  const { shelf, scope, ...rest } = parsed.data;
-  // A shelf that mixes kinds needs one; the others have none.
-  const kinds = SCOPES[shelf];
-  const cleanScope: RecoScope | null = kinds ? (isScopeOf(shelf, scope) ? scope : kinds[0]!.id) : null;
-  return { data: { shelf, scope: cleanScope, ...rest } } as const;
-}
-
-/** The cover: a photo from the member's device first, else the catalogue's picture they chose. */
-async function coverFrom(recoId: string, formData: FormData): Promise<string | null> {
-  const photo = formData.get("photo");
-  if (photo instanceof File && photo.size > 0) {
-    if (photo.size > 15_000_000) return null;
-    return saveRecoCover(recoId, Buffer.from(await photo.arrayBuffer()));
-  }
-  const url = formData.get("imageUrl");
-  const fallback = formData.get("imageFallback");
-  if (typeof url === "string" && /^https:\/\//i.test(url) && z.url().safeParse(url).success) {
-    const data = await downloadCover(url, typeof fallback === "string" && /^https:\/\//i.test(fallback) ? fallback : null);
-    return data ? saveRecoCover(recoId, data) : null;
-  }
-  return null;
 }
 
 async function tell(recoId: string, actorId: string, kind: "reco.voice" | "reco.comment", payload: Record<string, unknown>) {
@@ -155,7 +80,7 @@ export async function createRecoAction(_prev: RecoFormState, formData: FormData)
       await logActivity({ section: "recos", kind: "reco.voice", actorId: session.member.id, subjectRef: `reco:${same}`, payload: { title: fiche.title, shelf: fiche.shelf } });
     }
     revalidatePath("/recos");
-    await flash(result === "added" ? "Déjà dans la bibliothèque : ta reco s'y ajoute" : "Tu le recommandais déjà : ton mot est à jour");
+    await flash(result === "added" ? "Déjà dans les recos : la tienne s'y ajoute" : "Tu le recommandais déjà : ton mot est à jour");
     redirect(`/recos/${same}`);
   }
 
@@ -164,7 +89,7 @@ export async function createRecoAction(_prev: RecoFormState, formData: FormData)
   if (cover) await setCover(id, cover);
   await logActivity({ section: "recos", kind: "reco.added", actorId: session.member.id, subjectRef: `reco:${id}`, payload: { title: fiche.title, shelf: fiche.shelf } });
   revalidatePath("/recos");
-  await flash("Reco ajoutée à la bibliothèque");
+  await flash("Reco ajoutée");
   redirect(`/recos/${id}`);
 }
 
@@ -199,11 +124,13 @@ export async function voiceAction(recoId: string, _prev: SmallState, formData: F
   if (!note.success) return { status: "error", message: "Ton mot est trop long (2 000 caractères au plus)." };
   const title = await recoTitle(recoId);
   if (!title) return { status: "error", message: "Cette reco n'existe plus." };
+  const before = await getReco(recoId);
   const result = await addVoice(recoId, session.member.id, note.data);
   if (result === "added") {
     await tell(recoId, session.member.id, "reco.voice", { title, by: session.user.name });
-    const shelf = (await getReco(recoId))?.shelf;
-    await logActivity({ section: "recos", kind: "reco.voice", actorId: session.member.id, subjectRef: `reco:${recoId}`, payload: { title, shelf } });
+    // A work only on shelves until now: this is its first reco.
+    const first = (before?.voices.length ?? 0) === 0;
+    await logActivity({ section: "recos", kind: first ? "reco.added" : "reco.voice", actorId: session.member.id, subjectRef: `reco:${recoId}`, payload: { title, shelf: before?.shelf } });
   }
   revalidatePath("/recos");
   revalidatePath(`/recos/${recoId}`);
@@ -216,7 +143,7 @@ export async function removeVoiceAction(recoId: string): Promise<void> {
   const gone = await removeVoice(recoId, session.member.id);
   revalidatePath("/recos");
   if (gone) {
-    await flash("Reco retirée de la bibliothèque");
+    await flash("Reco retirée");
     redirect("/recos");
   }
   revalidatePath(`/recos/${recoId}`);

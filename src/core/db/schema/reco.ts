@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, integer, timestamp, primaryKey, index, boolean } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, timestamp, primaryKey, index, boolean, date, smallint } from "drizzle-orm/pg-core";
+import { item } from "./item";
 import { member } from "./member";
 
 /**
@@ -24,10 +25,12 @@ export const reco = pgTable(
     imagePath: text("image_path"),
     /** Where the fiche was found (`tmdb:movie:603`, `itunes:…`), to spot the same work twice. */
     externalRef: text("external_ref"),
+    /** A book's ISBN-13 (from a scan, a catalogue or a Babelio import): the surest way to know two fiches are one book. */
+    isbn: text("isbn"),
     createdById: uuid("created_by_id").references(() => member.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("reco_shelf_idx").on(t.shelf), index("reco_external_ref_idx").on(t.externalRef)],
+  (t) => [index("reco_shelf_idx").on(t.shelf), index("reco_external_ref_idx").on(t.externalRef), index("reco_isbn_idx").on(t.isbn)],
 );
 
 /** A member who recommends this work, with a word on why. The first voice is the one who added it. */
@@ -79,6 +82,38 @@ export const recoComment = pgTable(
   (t) => [index("reco_comment_reco_idx").on(t.recoId)],
 );
 
+/**
+ * La Bibliothèque (03/12/2026): where each member stands with a work — on their list (« à lire »,
+ * which is the Recos' « Je le note »), reading/watching it, done with it (when, and how much they
+ * liked it) — and whether they own it, in which case it's lent through the Prêtothèque (`itemId`).
+ * A work needs no recommendation to be here; « Je le recommande » adds a voice on top.
+ */
+export const shelfEntry = pgTable(
+  "shelf_entry",
+  {
+    recoId: uuid("reco_id")
+      .notNull()
+      .references(() => reco.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    /** 'a-lire' | 'en-cours' | 'lu', or null for a work one only owns. */
+    status: text("status"),
+    finishedOn: date("finished_on", { mode: "string" }),
+    /** Out of 10 (half stars); null: not rated. A member's own taste, never compared between members. */
+    rating: smallint("rating"),
+    owned: boolean("owned").notNull().default(false),
+    /** The Prêtothèque item made from « Je l'ai » (when the member agreed to lend it). */
+    itemId: uuid("item_id").references(() => item.id, { onDelete: "set null" }),
+    /** Kept to oneself: not in the club's feed, not on one's shelves as others see them. */
+    discreet: boolean("discreet").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.recoId, t.memberId] }), index("shelf_entry_member_idx").on(t.memberId)],
+);
+
+export type ShelfEntry = typeof shelfEntry.$inferSelect;
 export type Reco = typeof reco.$inferSelect;
 export type RecoVoice = typeof recoVoice.$inferSelect;
 export type RecoComment = typeof recoComment.$inferSelect;

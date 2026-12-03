@@ -1,0 +1,174 @@
+import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { db } from "@/core/db/client";
+import { activity, item, member, reco, recoVoice, shelfEntry, user, type Item, type ShelfEntry } from "@/core/db/schema";
+import { createItem, setItemPhoto } from "@/modules/pretotheque/data/items";
+import { pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
+import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
+
+export async function getEntry(recoId: string, memberId: string): Promise<ShelfEntry | null> {
+  const [row] = await db.select().from(shelfEntry).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId))).limit(1);
+  return row ?? null;
+}
+
+/** The fields of an entry one changes; an entry left with no status and not owned is removed. */
+export async function saveEntry(
+  recoId: string,
+  memberId: string,
+  change: Partial<Pick<ShelfEntry, "status" | "finishedOn" | "rating" | "owned" | "itemId" | "discreet">>,
+): Promise<ShelfEntry | null> {
+  const [row] = await db
+    .insert(shelfEntry)
+    .values({ recoId, memberId, ...change })
+    .onConflictDoUpdate({ target: [shelfEntry.recoId, shelfEntry.memberId], set: { ...change, updatedAt: new Date() } })
+    .returning();
+  if (row && !row.status && !row.owned) {
+    await db.delete(shelfEntry).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId)));
+    return null;
+  }
+  return row ?? null;
+}
+
+export interface ShelfItem {
+  recoId: string;
+  shelf: ShelfId;
+  scope: RecoScope | null;
+  title: string;
+  creator: string | null;
+  year: number | null;
+  imagePath: string | null;
+  status: ReadingStatus | null;
+  finishedOn: string | null;
+  rating: number | null;
+  owned: boolean;
+  itemSlug: string | null;
+  discreet: boolean;
+  recommended: boolean;
+  updatedAt: string;
+}
+
+/**
+ * A member's shelves, newest first. Seen by someone else, the « discret » entries stay out.
+ * `recommended`: whether that member recommends the work in the Recos.
+ */
+export async function listShelves(memberId: string, viewerId: string): Promise<ShelfItem[]> {
+  const rows = await db
+    .select({ entry: shelfEntry, work: reco, itemSlug: item.slug })
+    .from(shelfEntry)
+    .innerJoin(reco, eq(reco.id, shelfEntry.recoId))
+    .leftJoin(item, eq(item.id, shelfEntry.itemId))
+    .where(and(eq(shelfEntry.memberId, memberId), memberId === viewerId ? undefined : eq(shelfEntry.discreet, false)))
+    .orderBy(desc(shelfEntry.updatedAt));
+  const voices = rows.length
+    ? new Set(
+        (await db.select({ recoId: recoVoice.recoId }).from(recoVoice).where(and(eq(recoVoice.memberId, memberId), inArray(recoVoice.recoId, rows.map((r) => r.work.id))))).map((v) => v.recoId),
+      )
+    : new Set<string>();
+  return rows.map((r) => ({
+    recoId: r.work.id,
+    shelf: r.work.shelf as ShelfId,
+    scope: (r.work.scope as RecoScope | null) ?? null,
+    title: r.work.title,
+    creator: r.work.creator,
+    year: r.work.year,
+    imagePath: r.work.imagePath,
+    status: (r.entry.status as ReadingStatus | null) ?? null,
+    finishedOn: r.entry.finishedOn,
+    rating: r.entry.rating,
+    owned: r.entry.owned,
+    itemSlug: r.itemSlug,
+    discreet: r.entry.discreet,
+    recommended: voices.has(r.work.id),
+    updatedAt: r.entry.updatedAt.toISOString(),
+  }));
+}
+
+export interface WorkPeople {
+  /** Those who have it, and the Prêtothèque item to borrow it through. */
+  owners: { memberId: string; name: string; itemSlug: string | null }[];
+  readers: { memberId: string; name: string }[];
+  current: { memberId: string; name: string }[];
+}
+
+/** Around a work: who has it, who read (watched, played…) it, who is on it right now — the « discret » ones aside. */
+export async function workPeople(recoId: string, viewerId: string): Promise<WorkPeople> {
+  const rows = await db
+    .select({ memberId: shelfEntry.memberId, name: user.name, status: shelfEntry.status, owned: shelfEntry.owned, itemSlug: item.slug })
+    .from(shelfEntry)
+    .innerJoin(member, eq(member.id, shelfEntry.memberId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .leftJoin(item, eq(item.id, shelfEntry.itemId))
+    .where(and(eq(shelfEntry.recoId, recoId), or(eq(shelfEntry.discreet, false), eq(shelfEntry.memberId, viewerId))));
+  return {
+    owners: rows.filter((r) => r.owned).map((r) => ({ memberId: r.memberId, name: r.name, itemSlug: r.itemSlug })),
+    readers: rows.filter((r) => r.status === "lu").map((r) => ({ memberId: r.memberId, name: r.name })),
+    current: rows.filter((r) => r.status === "en-cours").map((r) => ({ memberId: r.memberId, name: r.name })),
+  };
+}
+
+/** The members who keep a Bibliothèque someone else may look at (at least one entry not « discret »). */
+export async function membersWithShelves(viewerId: string): Promise<{ id: string; name: string }[]> {
+  const rows = await db
+    .selectDistinct({ id: member.id, name: user.name })
+    .from(shelfEntry)
+    .innerJoin(member, eq(member.id, shelfEntry.memberId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(or(eq(shelfEntry.discreet, false), eq(shelfEntry.memberId, viewerId)));
+  return rows.sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+/** The member's entries owned with no Prêtothèque item yet, or with one: for the Babelio import's « je l'ai » and for clean-ups. */
+export async function ownedWithoutItem(memberId: string): Promise<string[]> {
+  return (await db.select({ recoId: shelfEntry.recoId }).from(shelfEntry).where(and(eq(shelfEntry.memberId, memberId), eq(shelfEntry.owned, true), isNull(shelfEntry.itemId)))).map((r) => r.recoId);
+}
+
+/** The work a Prêtothèque item stands for, if it was made from « Je l'ai » (to show the fiche on the item's page). */
+export async function workOfItem(itemId: string): Promise<{ recoId: string; title: string } | null> {
+  const [row] = await db
+    .select({ recoId: reco.id, title: reco.title })
+    .from(shelfEntry)
+    .innerJoin(reco, eq(reco.id, shelfEntry.recoId))
+    .where(and(eq(shelfEntry.itemId, itemId), ne(shelfEntry.owned, false)))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * « Je veux bien le prêter » : the work becomes an object of the Prêtothèque, in its shelf, with its
+ * cover, and the entry points to it. Null when it can't be lent (a podcast) or already is.
+ */
+export async function lendWork(recoId: string, memberId: string): Promise<Item | null> {
+  const [work] = await db.select().from(reco).where(eq(reco.id, recoId)).limit(1);
+  if (!work) return null;
+  const category = pretothequeCategoryOf(work.shelf as ShelfId);
+  if (!category) return null;
+  const entry = await getEntry(recoId, memberId);
+  if (entry?.itemId) return null;
+  const created = await createItem(memberId, {
+    name: work.title.slice(0, 200),
+    description: [work.creator, work.year].filter(Boolean).join(" · ") || null,
+    category,
+    brand: null,
+    model: null,
+    productUrl: null,
+    priceCents: null,
+    replacementValueCents: null,
+    condition: "bon",
+    accessories: null,
+    consumables: null,
+    safetyNotes: null,
+    pickupLocation: null,
+    pickupNotes: null,
+    autoApprove: false,
+    maxLoanDays: null,
+    bufferDays: 0,
+  });
+  // The same picture file: uploads are never deleted, so sharing its path is safe.
+  if (work.imagePath) await setItemPhoto(created.id, work.imagePath);
+  await saveEntry(recoId, memberId, { owned: true, itemId: created.id });
+  return created;
+}
+
+/** A finish made « discret » afterwards leaves the club's feed too. */
+export async function forgetFinished(recoId: string, memberId: string): Promise<void> {
+  await db.delete(activity).where(and(eq(activity.kind, "library.finished"), eq(activity.actorId, memberId), eq(activity.subjectRef, `reco:${recoId}`)));
+}

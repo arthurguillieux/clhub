@@ -108,7 +108,7 @@ describe("catalogues", () => {
     expect(googleCover(null)).toBeNull();
 
     const ol = parseOpenLibrary({ docs: [{ key: "/works/OL1230613W", title: "L’étranger", author_name: ["Albert Camus"], first_publish_year: 1942, cover_i: 13151269 }, { key: "/authors/OL1A", title: "no" }] });
-    expect(ol).toEqual([{ ref: "ol:/works/OL1230613W", title: "L’étranger", creator: "Albert Camus", year: 1942, image: "https://covers.openlibrary.org/b/id/13151269-L.jpg", thumb: "https://covers.openlibrary.org/b/id/13151269-M.jpg", link: "https://openlibrary.org/works/OL1230613W", source: "Open Library" }]);
+    expect(ol).toEqual([{ ref: "ol:/works/OL1230613W", title: "L’étranger", creator: "Albert Camus", year: 1942, image: "https://covers.openlibrary.org/b/id/13151269-L.jpg", thumb: "https://covers.openlibrary.org/b/id/13151269-M.jpg", isbn: null, link: "https://openlibrary.org/works/OL1230613W", source: "Open Library" }]);
   });
 
   it("reads manga from AniList", () => {

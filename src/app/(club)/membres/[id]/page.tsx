@@ -15,6 +15,7 @@ import { memberLife, statLabel } from "@/core/achievements/club";
 import { SectionTile } from "@/core/ui/components/SectionIcon";
 import { POLES } from "@/core/ui/sections";
 import { MemberTops } from "../../recos/MemberTops";
+import { membersWithShelves } from "@/modules/recos/data/library";
 import type { Metadata } from "next";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -37,6 +38,8 @@ export default async function MemberProfilePage({
 
   const isAdmin = await isAdminModeActive();
   const self = profile.id === session.member.id;
+  // Their Bibliothèque, when there's something in it one may see.
+  const hasShelves = self || (await membersWithShelves(session.member.id)).some((m) => m.id === profile.id);
   // One's own page syncs the badges (a freshly earned one shows at once) and lists those still to earn.
   if (self) await syncMemberAchievements(profile.id);
   const catalog = self ? await listCatalogForMember(profile.id) : null;
@@ -126,6 +129,13 @@ export default async function MemberProfilePage({
       </section>
 
       <MemberTops memberId={profile.id} name={profile.name || "ce membre"} self={self} />
+      {hasShelves && (
+      <p className="mt-3">
+        <Link href={self ? "/bibliotheque" : `/bibliotheque?de=${profile.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-cat-bricolage hover:underline">
+          {self ? "Ma bibliothèque ›" : `La bibliothèque de ${profile.name || "ce membre"} ›`}
+        </Link>
+      </p>
+      )}
 
       <section id="ecussons" className="mt-8 scroll-mt-20">
         <SectionTitle>{self ? "Mes écussons" : "Écussons"}</SectionTitle>

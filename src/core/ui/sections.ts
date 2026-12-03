@@ -5,7 +5,7 @@
  * each page's title.
  */
 export type PoleId = "partager" | "manger" | "retrouver" | "jouer" | "celebrer";
-export type SectionId = "pretotheque" | "dons" | "recos" | "repas" | "recettes" | "agenda" | "caisse" | "jeux" | "santa" | "lettre" | "anniversaire" | "nouvelan";
+export type SectionId = "pretotheque" | "dons" | "recos" | "bibliotheque" | "repas" | "recettes" | "agenda" | "caisse" | "jeux" | "santa" | "lettre" | "anniversaire" | "nouvelan";
 
 export interface Pole {
   id: PoleId;
@@ -39,7 +39,7 @@ export interface ClubSection {
 }
 
 export const POLES: Pole[] = [
-  { id: "partager", name: "Partager", href: "/partager", tagline: "Prêter son matériel, donner ce qui ne sert plus, se recommander des films, des livres, de la musique et des jeux.", color: "#ff7a29", ink: "#1a0a00", icon: "partager" },
+  { id: "partager", name: "Partager", href: "/partager", tagline: "Prêter son matériel, donner ce qui ne sert plus, se recommander des films, des livres, de la musique et des jeux, tenir sa bibliothèque.", color: "#ff7a29", ink: "#1a0a00", icon: "partager" },
   { id: "manger", name: "Manger", href: "/manger", tagline: "Les potlucks, et les recettes du club.", color: "#39ffb0", ink: "#06140d", icon: "repas" },
   { id: "retrouver", name: "Se retrouver", href: "/se-retrouver", tagline: "Trouver la date, partager les frais.", color: "#c04dff", ink: "#12001a", icon: "agenda" },
   { id: "jouer", name: "Jouer", href: "/jouer", tagline: "Les grands jeux et les outils des soirées.", color: "#ffcc29", ink: "#1a1400", icon: "jeux", links: [
@@ -59,6 +59,7 @@ export const CLUB_SECTIONS: ClubSection[] = [
   { id: "pretotheque", pole: "partager", name: "Prêtothèque", short: "Prêts", description: "Le matériel du club, réservable en deux clics.", href: "/pretotheque", live: true, ...tint("partager"), action: { label: "Ajouter un objet", href: "/pretotheque/new" }, activity: ["pretotheque"] },
   { id: "dons", pole: "partager", name: "Cabanes à dons", short: "Dons", description: "Dons, troc et petites ventes entre membres.", href: "/dons", live: true, ...tint("partager"), action: { label: "Proposer un objet", href: "/dons/new" }, activity: ["dons"] },
   { id: "recos", pole: "partager", name: "Les recos", short: "Recos", description: "Films, séries, BD, romans, musique, podcasts, jeux : ce que les copains recommandent, rangé par rayon.", href: "/recos", live: true, ...tint("partager"), action: { label: "Recommander quelque chose", href: "/recos/nouvelle" }, activity: ["recos"] },
+  { id: "bibliotheque", pole: "partager", name: "La bibliothèque", short: "Biblio", description: "Ce que chacun lit, regarde, écoute et joue : en cours, à lire, fini, et ce qu'on peut lui emprunter. Le code-barres se scanne.", href: "/bibliotheque", live: true, ...tint("partager"), action: { label: "Ajouter à ma bibliothèque", href: "/bibliotheque/ajouter" }, activity: ["bibliotheque"] },
   { id: "repas", pole: "manger", name: "Les potlucks du CLHUB", short: "Potlucks", description: "Une raclette, un barbecue : qui vient, qui ramène quoi, et la liste de courses.", href: "/repas", live: true, ...tint("manger"), action: { label: "Organiser un potluck", href: "/repas/nouveau" }, activity: ["menus", "repas"] },
   { id: "recettes", pole: "manger", name: "Nos recettes", short: "Recettes", description: "Le livre de recettes du club, à plusieurs mains.", href: "/recettes", live: true, ...tint("manger"), action: { label: "Proposer une recette", href: "/recettes/new" }, activity: ["recettes"] },
   { id: "agenda", pole: "retrouver", name: "L'agenda en commun", short: "Agenda", description: "Les jours et week-ends où tout le monde est libre, en un coup d'œil.", href: "/agenda", live: true, ...tint("retrouver"), action: { label: "Ajouter un évènement", href: "/agenda/new" }, activity: ["agenda"] },
