@@ -24,6 +24,10 @@ const PAGE = 60;
 
 export type Display = "etageres" | "couvertures";
 
+// Back from a fiche, the shelves where one left them: the scroll and how many covers were shown.
+const BACK_KEY = "clhub_biblio_retour";
+type Back = { at: number; where: string; y: number; n: number };
+
 // The wood is a matter of taste, kept on this device.
 const WOOD_KEY = "clhub_bois";
 const woodListeners = new Set<() => void>();
@@ -82,6 +86,27 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
     window.history.replaceState(null, "", `/bibliotheque?${params}`);
   }, [view, shelf, q, mine, ownerId, display]);
 
+  // Leaving for a fiche: where one was. Coming back (within the half hour): there again.
+  const remember = (e: React.MouseEvent) => {
+    if (!(e.target as HTMLElement).closest('a[href^="/recos/"]')) return;
+    const back: Back = { at: Date.now(), where: window.location.pathname + window.location.search, y: window.scrollY, n: shown };
+    window.sessionStorage.setItem(BACK_KEY, JSON.stringify(back));
+  };
+  useEffect(() => {
+    const raw = window.sessionStorage.getItem(BACK_KEY);
+    if (!raw) return;
+    window.sessionStorage.removeItem(BACK_KEY);
+    const back = JSON.parse(raw) as Back;
+    if (Date.now() - back.at > 30 * 60_000 || back.where !== window.location.pathname + window.location.search) return;
+    // Only known once in the browser: the covers shown before leaving, then the scroll.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (back.n > PAGE) setPaging({ key: pageKey, n: back.n });
+    const id = window.setTimeout(() => window.scrollTo({ top: back.y, behavior: "instant" }), 60);
+    return () => window.clearTimeout(id);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const searched = useMemo(() => items.filter((e) => matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null)), [items, q]);
   const inThisView = searched.filter((e) => inView(e, view));
   const list = (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(sortFor(view));
@@ -99,7 +124,7 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
   ].filter((b) => b.items.length > 0);
 
   return (
-    <div className="mt-6">
+    <div className="mt-6" onClickCapture={remember}>
       <div className="mb-4 inline-flex rounded-full border border-line p-1" role="group" aria-label="L’affichage">
         {(
           [

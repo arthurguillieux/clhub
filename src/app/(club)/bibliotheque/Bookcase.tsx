@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
 import { shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { StarsView } from "./Stars";
+import { lendAction, ownAction } from "./actions";
 
 /**
  * The Bibliothèque as a real bookcase (Arthur's go on the mockup, 03/12/2026): one shelf per
@@ -346,6 +348,7 @@ function BookCard({ item, ownerName, onClose }: { item: ShelfItem; ownerName: st
             </span>
           </div>
         </div>
+        {ownerName === null && <HaveIt key={item.recoId} item={item} />}
         <div className="flex gap-2">
           <Link href={`/recos/${item.recoId}`} className="inline-flex min-h-11 flex-1 items-center justify-center rounded-[10px] bg-cat-bricolage px-4 text-sm font-bold text-black">
             Ouvrir la fiche
@@ -355,6 +358,72 @@ function BookCard({ item, ownerName, onClose }: { item: ShelfItem; ownerName: st
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * « Je l'ai » right on the card, one's own shelves only: going through one's collection book after
+ * book, without leaving the shelves. Same choices as the fiche (lending checked to start with).
+ */
+function HaveIt({ item }: { item: ShelfItem }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [owned, setOwned] = useState(item.owned);
+  const [lent, setLent] = useState(!!item.itemSlug);
+  const [lend, setLend] = useState(true);
+  const act = (work: () => Promise<void>) =>
+    start(async () => {
+      await work();
+      router.refresh();
+    });
+
+  if (owned) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[10px] border border-cat-bricolage/50 bg-cat-bricolage/10 px-3 py-2 text-sm">
+        <span className="font-semibold text-ink">✓ Chez toi{lent ? ", prêtable" : ""}</span>
+        {!lent && (
+          <button type="button" disabled={pending} onClick={() => act(async () => setLent(!!(await lendAction(item.recoId))))} className="min-h-9 font-semibold text-cat-bricolage hover:underline disabled:opacity-60">
+            Le prêter
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() =>
+            act(async () => {
+              await ownAction(item.recoId, false, false);
+              setOwned(false);
+              setLent(false);
+            })
+          }
+          className="ml-auto min-h-9 text-xs font-semibold text-muted underline underline-offset-2 hover:text-ink disabled:opacity-60"
+        >
+          Je ne l’ai plus
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          act(async () => {
+            const r = await ownAction(item.recoId, true, lend);
+            setOwned(true);
+            setLent(!!r.itemSlug);
+          })
+        }
+        className="inline-flex min-h-11 items-center rounded-[10px] border border-cat-bricolage px-4 text-sm font-bold text-ink hover:bg-cat-bricolage/15 disabled:opacity-60"
+      >
+        {pending ? "Un instant…" : lend ? "Je l’ai, et je le prête" : "Je l’ai chez moi"}
+      </button>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted">
+        <input type="checkbox" checked={lend} onChange={(e) => setLend(e.target.checked)} className="h-5 w-5 accent-[var(--cat-bricolage)]" />
+        je veux bien le prêter
+      </label>
     </div>
   );
 }
