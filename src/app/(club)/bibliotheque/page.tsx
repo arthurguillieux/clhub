@@ -5,6 +5,8 @@ import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { LinkButton } from "@/core/ui/components/Button";
 import { listShelves, membersWithShelves } from "@/modules/recos/data/library";
+import { coverProgressOf } from "@/modules/recos/data/import";
+import { CoverProgress } from "./CoverProgress";
 import { isShelfId } from "@/modules/recos/domain/shelves";
 import { Shelves, type ShelfView } from "./Shelves";
 
@@ -65,6 +67,8 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
           ))}
         </nav>
       )}
+
+      {!owner && <CoverProgress initial={coverProgressOf(me)} />}
 
       <Shelves
         key={ownerId}

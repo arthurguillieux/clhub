@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { decodeBabelio, parseBabelioCsv, type BabelioBook } from "@/modules/recos/domain/library";
 import { importBabelioAction, type ImportState } from "../actions";
+import { CoverProgress } from "../CoverProgress";
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
 
@@ -50,9 +51,12 @@ export function BabelioImport() {
             .join(" ")}
         </p>
         {r.covers > 0 && (
-          <p className="text-sm text-ink [text-align:justify] hyphens-auto">
-            Les couvertures arrivent petit à petit ({plural(r.covers, "livre", "livres")}, environ {Math.max(1, Math.round((r.covers * 3.2) / 60))} min) : tu auras une notification à la fin.
-          </p>
+          <>
+            <p className="text-sm text-ink [text-align:justify] hyphens-auto">
+              Les couvertures arrivent petit à petit ({plural(r.covers, "livre", "livres")}, environ {Math.max(1, Math.round((r.covers * 3.2) / 60))} min) : tu peux suivre ici ou sur ta bibliothèque, et tu auras une notification à la fin.
+            </p>
+            <CoverProgress initial={null} watch />
+          </>
         )}
         <Link href="/bibliotheque" className="inline-flex min-h-11 items-center self-start rounded-md bg-cat-bricolage px-5 text-sm font-bold text-black">
           Voir ma bibliothèque

@@ -91,15 +91,46 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
 
 /** Open Library lets one ask a cover by ISBN 100 times every 5 minutes: one book every 3.2 s. */
 const COVER_SPACING_MS = 3200;
-const fetching = new Set<string>();
+// On globalThis so the page, the actions and the API route (separate bundles) share one state.
+const holder = globalThis as typeof globalThis & { __clhubCovers?: { fetching: Set<string>; progress: Map<string, Omit<CoverProgress, "minutesLeft"> & { finishedAt: number | null }> } };
+const coverState = (holder.__clhubCovers ??= { fetching: new Set(), progress: new Map() });
+const fetching = coverState.fetching;
+
+/** Where one's covers are, for the bar on the Bibliothèque (in memory: a restart forgets it). */
+export interface CoverProgress {
+  total: number;
+  done: number;
+  found: number;
+  /** When the last one should be looked for, by the pace so far (ms since epoch). */
+  endsAt: number;
+  /** Minutes still to go, as the server counts them. */
+  minutesLeft: number;
+  finished: boolean;
+}
+const progress = coverState.progress;
+/** A finished run stays shown a while, then goes. */
+const SHOWN_AFTER_MS = 15 * 60_000;
+
+export function coverProgressOf(memberId: string): CoverProgress | null {
+  const p = progress.get(memberId);
+  if (!p) return null;
+  if (p.finishedAt && Date.now() - p.finishedAt > SHOWN_AFTER_MS) {
+    progress.delete(memberId);
+    return null;
+  }
+  return { total: p.total, done: p.done, found: p.found, endsAt: p.endsAt, minutesLeft: Math.max(0, Math.round((p.endsAt - Date.now()) / 60_000)), finished: p.finished };
+}
 
 /**
  * The covers, one after the other in the background, then a notification. A restart of the
  * server stops it: importing again picks up the books still without one.
  */
 function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string }[], books: number) {
-  if (fetching.has(memberId)) return;
+  if (fetching.has(memberId) || list.length === 0) return;
   fetching.add(memberId);
+  const started = Date.now();
+  const p = { total: list.length, done: 0, found: 0, endsAt: started + list.length * COVER_SPACING_MS, finished: false, finishedAt: null as number | null };
+  progress.set(memberId, p);
   void (async () => {
     let found = 0;
     try {
@@ -111,12 +142,17 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
           await db.update(reco).set({ imagePath: path, coverColor: await coverColorOf(path) }).where(sql`${reco.id} = ${recoId} and ${reco.imagePath} is null`);
           found++;
         }
+        p.done++;
+        p.found = found;
+        // The pace so far (lookups take time too) gives the end.
+        p.endsAt = Date.now() + ((Date.now() - started) / p.done) * (p.total - p.done);
         await new Promise((resolve) => setTimeout(resolve, COVER_SPACING_MS));
       }
     } catch (error) {
       console.error("[bibliothèque] couvertures", error);
     } finally {
       fetching.delete(memberId);
+      Object.assign(p, { finished: true, finishedAt: Date.now(), endsAt: Date.now(), found });
       await createNotification({
         memberId,
         kind: "library.imported",
