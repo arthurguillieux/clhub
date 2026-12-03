@@ -6,6 +6,18 @@ import { serverErrorLog } from "@/core/db/schema";
 // every insert so this never grows unbounded on its own.
 const MAX_ROWS = 200;
 
+/**
+ * Once at start-up (Node only): the Babelio covers a restart interrupted start again, a little
+ * after the server is up.
+ */
+export async function register(): Promise<void> {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { resumeCovers } = await import("@/modules/recos/data/import");
+  setTimeout(() => {
+    resumeCovers().catch((error) => console.error("[bibliothèque] reprise des couvertures", error));
+  }, 15_000);
+}
+
 interface RequestErrorContext {
   routeType?: string;
 }

@@ -1,4 +1,4 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { reco, shelfEntry } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
@@ -85,6 +85,7 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
   }
 
   const covers = [...coverless].map(([recoId, isbn]) => ({ recoId, isbn }));
+  if (covers.length) await db.update(reco).set({ coverWantedById: memberId }).where(inArray(reco.id, covers.map((c) => c.recoId)));
   fetchCoversLater(memberId, covers, books.length);
   return { books: books.length, created, matched, covers: covers.length };
 }
@@ -125,7 +126,7 @@ export function coverProgressOf(memberId: string): CoverProgress | null {
  * The covers, one after the other in the background, then a notification. A restart of the
  * server stops it: importing again picks up the books still without one.
  */
-function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string }[], books: number) {
+function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string }[], books: number | null) {
   if (fetching.has(memberId) || list.length === 0) return;
   fetching.add(memberId);
   const started = Date.now();
@@ -142,6 +143,7 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
           await db.update(reco).set({ imagePath: path, coverColor: await coverColorOf(path) }).where(sql`${reco.id} = ${recoId} and ${reco.imagePath} is null`);
           found++;
         }
+        await db.update(reco).set({ coverWantedById: null }).where(eq(reco.id, recoId));
         p.done++;
         p.found = found;
         // The pace so far (lookups take time too) gives the end.
@@ -156,8 +158,29 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
       await createNotification({
         memberId,
         kind: "library.imported",
-        payload: { text: `📚 Ton import Babelio est fini : ${books} livre${books > 1 ? "s" : ""}, ${found} couverture${found > 1 ? "s" : ""} trouvée${found > 1 ? "s" : ""}.` },
+        payload: {
+          text:
+            books === null
+              ? `📚 Les couvertures de ton import Babelio sont arrivées : ${found} trouvée${found > 1 ? "s" : ""} de plus.`
+              : `📚 Ton import Babelio est fini : ${books} livre${books > 1 ? "s" : ""}, ${found} couverture${found > 1 ? "s" : ""} trouvée${found > 1 ? "s" : ""}.`,
+        },
       }).catch((error) => console.error("[bibliothèque] notification", error));
     }
   })();
+}
+
+/**
+ * After a restart (a new version, the NAS rebooting), the covers still to look for start again
+ * where they stopped: each member's in turn, with the bar and the notification at the end.
+ */
+export async function resumeCovers(): Promise<void> {
+  const rows = await db
+    .select({ recoId: reco.id, isbn: reco.isbn, memberId: reco.coverWantedById })
+    .from(reco)
+    .where(and(isNotNull(reco.coverWantedById), isNotNull(reco.isbn), isNull(reco.imagePath)));
+  const byMember = new Map<string, { recoId: string; isbn: string }[]>();
+  for (const r of rows) if (r.memberId && r.isbn) byMember.set(r.memberId, [...(byMember.get(r.memberId) ?? []), { recoId: r.recoId, isbn: r.isbn }]);
+  for (const [memberId, list] of byMember) fetchCoversLater(memberId, list, null);
+  // A cover given meanwhile (by hand, by another import): nothing left to look for.
+  await db.update(reco).set({ coverWantedById: null }).where(and(isNotNull(reco.coverWantedById), isNotNull(reco.imagePath)));
 }

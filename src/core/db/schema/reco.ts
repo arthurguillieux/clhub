@@ -30,6 +30,8 @@ export const reco = pgTable(
     /** A book's ISBN-13 (from a scan, a catalogue or a Babelio import): the surest way to know two fiches are one book. */
     isbn: text("isbn"),
     createdById: uuid("created_by_id").references(() => member.id, { onDelete: "set null" }),
+    /** Its cover still to look for, after this member's Babelio import: picked up again after a restart. */
+    coverWantedById: uuid("cover_wanted_by_id").references(() => member.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("reco_shelf_idx").on(t.shelf), index("reco_external_ref_idx").on(t.externalRef), index("reco_isbn_idx").on(t.isbn)],
