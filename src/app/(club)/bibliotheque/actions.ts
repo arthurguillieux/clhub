@@ -17,6 +17,10 @@ import { isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStat
 import type { ShelfId } from "@/modules/recos/domain/shelves";
 import { coverFrom, readFiche } from "../recos/fiche";
 import type { RecoFormState } from "../recos/actions";
+import { eq } from "drizzle-orm";
+import { db } from "@/core/db/client";
+import { booking, item } from "@/core/db/schema";
+import { deleteItemCascade } from "@/modules/admin/data/items";
 
 /** A scanned barcode: a book's ISBN, or a disc's shop code. */
 export async function scanBarcodeAction(code: string): Promise<BarcodeLookup> {
@@ -87,6 +91,45 @@ export async function ownAction(recoId: string, owned: boolean, lend: boolean): 
   revalidatePath("/bibliotheque");
   revalidatePath("/pretotheque");
   return { itemSlug };
+}
+
+/**
+ * A long press on a cover: « Je l'ai » (and lending it, if asked), quietly — going through a whole
+ * collection would otherwise fill the club's news with « a ajouté … à la Prêtothèque ».
+ */
+export async function quickOwnAction(recoId: string, lend: boolean): Promise<{ owned: boolean; lent: boolean; already: boolean }> {
+  const session = await getSession();
+  const none = { owned: false, lent: false, already: false };
+  if (!session || typeof recoId !== "string" || !(await getReco(recoId))) return none;
+  const me = session.member.id;
+  const before = await getEntry(recoId, me);
+  if (before?.owned) return { owned: true, lent: !!before.itemId, already: true };
+  await saveEntry(recoId, me, { owned: true });
+  const lent = lend === true ? !!(await lendWork(recoId, me)) : false;
+  revalidatePath("/bibliotheque");
+  revalidatePath(`/recos/${recoId}`);
+  if (lent) revalidatePath("/pretotheque");
+  return { owned: true, lent, already: false };
+}
+
+/** « Annuler » right after a long press: not owned any more, and the Prêtothèque object it just made goes too. */
+export async function undoQuickOwnAction(recoId: string): Promise<boolean> {
+  const session = await getSession();
+  if (!session || typeof recoId !== "string") return false;
+  const me = session.member.id;
+  const entry = await getEntry(recoId, me);
+  if (!entry?.owned) return false;
+  if (entry.itemId) {
+    const [made] = await db.select({ id: item.id, ownerId: item.ownerId, createdAt: item.createdAt }).from(item).where(eq(item.id, entry.itemId)).limit(1);
+    const [booked] = await db.select({ id: booking.id }).from(booking).where(eq(booking.itemId, entry.itemId)).limit(1);
+    // Only an object made a moment ago, by oneself, that nobody has asked for yet.
+    if (made && made.ownerId === me && Date.now() - made.createdAt.getTime() < 30 * 60_000 && !booked) await deleteItemCascade(made.id);
+  }
+  await saveEntry(recoId, me, { owned: false, itemId: null });
+  revalidatePath("/bibliotheque");
+  revalidatePath(`/recos/${recoId}`);
+  revalidatePath("/pretotheque");
+  return true;
 }
 
 async function lendAndLog(recoId: string, memberId: string): Promise<string | null> {

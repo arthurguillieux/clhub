@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { SHELVES, matchesQuery, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
@@ -9,6 +8,8 @@ import { Cover } from "../recos/Cover";
 import { ShelfIcon } from "../recos/ShelfIcon";
 import { StarsView } from "./Stars";
 import { Bookcase, WOODS, type BookcaseShelf, type Wood } from "./Bookcase";
+import { LongPressLink } from "./LongPressLink";
+import { quickOwnAction, undoQuickOwnAction } from "./actions";
 
 export type ShelfView = "en-cours" | "a-lire" | "lu" | "chez-moi" | "tout";
 
@@ -23,6 +24,21 @@ const VIEWS: { id: ShelfView; label: string; owner: string }[] = [
 const PAGE = 60;
 
 export type Display = "etageres" | "couvertures";
+
+// A long press on a cover says « Je l'ai »; lending with it or not is kept on this device.
+const PRESS_LEND_KEY = "clhub_appui_preter";
+const pressListeners = new Set<() => void>();
+function subscribePress(cb: () => void) {
+  pressListeners.add(cb);
+  return () => void pressListeners.delete(cb);
+}
+const readPressLend = () => window.localStorage.getItem(PRESS_LEND_KEY) !== "non";
+function savePressLend(on: boolean) {
+  window.localStorage.setItem(PRESS_LEND_KEY, on ? "oui" : "non");
+  pressListeners.forEach((cb) => cb());
+}
+
+type Toast = { recoId: string; title: string; lent: boolean; already: boolean };
 
 // Back from a fiche, the shelves where one left them: the scroll and how many covers were shown.
 const BACK_KEY = "clhub_biblio_retour";
@@ -69,6 +85,32 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
   const [q, setQ] = useState(initial.q);
   const [display, setDisplay] = useState<Display>(initial.display);
   const wood = useSyncExternalStore(subscribeWood, readWood, () => "noyer" as Wood);
+  const pressLend = useSyncExternalStore(subscribePress, readPressLend, () => true);
+  // What a long press changed, shown at once (the server's answer follows).
+  const [pressed, setPressed] = useState<Record<string, { owned: boolean; lent: boolean }>>({});
+  const [toast, setToast] = useState<Toast | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 6000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+  const ownedOf = (e: ShelfItem) => pressed[e.recoId]?.owned ?? e.owned;
+  const lentOf = (e: ShelfItem) => pressed[e.recoId]?.lent ?? !!e.itemSlug;
+  async function quickOwn(e: ShelfItem) {
+    if (ownedOf(e)) {
+      setToast({ recoId: e.recoId, title: e.title, lent: lentOf(e), already: true });
+      return;
+    }
+    setPressed((p) => ({ ...p, [e.recoId]: { owned: true, lent: pressLend } }));
+    const r = await quickOwnAction(e.recoId, pressLend);
+    setPressed((p) => ({ ...p, [e.recoId]: { owned: r.owned, lent: r.lent } }));
+    setToast({ recoId: e.recoId, title: e.title, lent: r.lent, already: r.already });
+  }
+  async function undo(t: Toast) {
+    setToast(null);
+    setPressed((p) => ({ ...p, [t.recoId]: { owned: false, lent: false } }));
+    await undoQuickOwnAction(t.recoId);
+  }
   // « Voir les suivants » counts for one shelf and one search: changing them starts over.
   const pageKey = `${view}|${shelf ?? ""}|${q}`;
   const [paging, setPaging] = useState({ key: pageKey, n: PAGE });
@@ -88,7 +130,8 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
 
   // Leaving for a fiche: where one was. Coming back (within the half hour): there again.
   const remember = (e: React.MouseEvent) => {
-    if (!(e.target as HTMLElement).closest('a[href^="/recos/"]')) return;
+    // A long press keeps one on the page (it cancels its click): nothing to remember then.
+    if (e.defaultPrevented || !(e.target as HTMLElement).closest('a[href^="/recos/"]')) return;
     const back: Back = { at: Date.now(), where: window.location.pathname + window.location.search, y: window.scrollY, n: shown };
     window.sessionStorage.setItem(BACK_KEY, JSON.stringify(back));
   };
@@ -124,7 +167,7 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
   ].filter((b) => b.items.length > 0);
 
   return (
-    <div className="mt-6" onClickCapture={remember}>
+    <div className="mt-6" onClick={remember}>
       <div className="mb-4 inline-flex rounded-full border border-line p-1" role="group" aria-label="L’affichage">
         {(
           [
@@ -225,6 +268,17 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
         </p>
       ) : (
         <>
+          {mine && (
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line-soft bg-surface px-3 py-2 text-xs text-muted">
+              <span>
+                <b className="text-ink">Appui long</b> sur une couverture : « Je l’ai ».
+              </span>
+              <label className="flex min-h-9 cursor-pointer items-center gap-2">
+                <input type="checkbox" checked={pressLend} onChange={(ev) => savePressLend(ev.target.checked)} className="h-4 w-4 accent-[var(--cat-bricolage)]" />
+                et je veux bien le prêter
+              </label>
+            </div>
+          )}
           <p className="mt-4 text-xs text-muted">
             {list.length} {list.length > 1 ? "œuvres" : "œuvre"}
             {shelf ? ` en ${shelfOf(shelf).name}` : ""}
@@ -232,15 +286,20 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
           <ul className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
             {list.slice(0, shown).map((e) => (
               <li key={e.recoId}>
-                <Link href={`/recos/${e.recoId}`} className="group block rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
+                <LongPressLink
+                  href={`/recos/${e.recoId}`}
+                  enabled={mine}
+                  onLongPress={() => void quickOwn(e)}
+                  className="group block rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
+                >
                   <div className="relative transition-transform group-hover:-translate-y-0.5">
                     <Cover shelf={e.shelf} title={e.title} src={e.imagePath} />
                     {view === "tout" && e.status && (
                       <span className="absolute top-1.5 left-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">{statusLabel(e.shelf, e.status as ReadingStatus)}</span>
                     )}
-                    {e.owned && view !== "chez-moi" && (
+                    {ownedOf(e) && view !== "chez-moi" && (
                       <span className="absolute top-1.5 right-1.5 rounded-full bg-cat-bricolage px-1.5 py-0.5 text-[10px] font-bold text-black" title="Chez moi">
-                        {e.itemSlug ? "Prêtable" : "Chez moi"}
+                        {lentOf(e) ? "Prêtable" : "Chez moi"}
                       </span>
                     )}
                     {e.recommended && (
@@ -260,7 +319,7 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
                       {view === "lu" && e.finishedOn && <span>{dayLabel(e.finishedOn)}</span>}
                     </p>
                   )}
-                </Link>
+                </LongPressLink>
               </li>
             ))}
           </ul>
@@ -272,6 +331,19 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
             </div>
           )}
         </>
+      )}
+      {toast && (
+        <div role="status" className="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border border-line bg-surface-raised px-4 py-3 text-sm shadow-[0_12px_30px_rgba(0,0,0,0.5)] md:bottom-6">
+          <span className="min-w-0 flex-1 text-ink">
+            {toast.already ? "Déjà chez toi" : "✓ Chez toi"}
+            {toast.lent ? ", prêtable" : ""} : <b className="font-semibold">{toast.title}</b>
+          </span>
+          {!toast.already && (
+            <button type="button" onClick={() => void undo(toast)} className="min-h-10 shrink-0 rounded-md px-3 font-bold text-cat-bricolage hover:bg-surface">
+              Annuler
+            </button>
+          )}
+        </div>
       )}
     </div>
   );

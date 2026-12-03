@@ -91,3 +91,49 @@ test("bibliothèque: import a Babelio export", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText(`La BD e2e ${stamp}`)).toHaveCount(0);
 });
+
+/** Going through one's collection: a long press on a cover says « Je l'ai » (and lends it), « Annuler » takes it back. */
+test("bibliothèque: long press on a cover", async ({ page }) => {
+  const stamp = Date.now();
+  const title = `Appui long e2e ${stamp}`;
+  const H = '"ISBN";"Titre";"Auteur";"Editeur";"Date de publication";"Date d`entrée dans Babelio";"Statut";"Note"';
+  const csv = [H, `"";"${title}";"Nom Auteur";"Folio";"2000-01-01";"2026-11-02 10:00:00";"Lu";""`].join("\r\n");
+  await page.goto("/bibliotheque/importer");
+  await page.locator('input[type="file"]').setInputFiles({ name: "b.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await page.getByRole("button", { name: /Importer le/ }).click();
+  await page.getByText(/C’est fait/).waitFor();
+
+  const tile = page.getByRole("link", { name: new RegExp(title) });
+  const longPress = async () => {
+    await expect(tile).toBeVisible();
+    const box = (await tile.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + 40);
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+  };
+  const shelves = `/bibliotheque?affichage=couvertures&vue=lu&q=${stamp}`;
+
+  // Pressed, then « Annuler »: nothing left, not even in the Prêtothèque.
+  await page.goto(shelves);
+  await longPress();
+  await expect(page.getByRole("status").filter({ hasText: "✓ Chez toi, prêtable" })).toBeVisible();
+  await expect(page).toHaveURL(/\/bibliotheque/);
+  await expect(tile.getByText("Prêtable")).toBeVisible();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(tile.getByText("Prêtable")).toBeHidden();
+  await expect(async () => {
+    await page.goto("/pretotheque?category=livres");
+    await expect(page.getByText(title)).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+
+  // Pressed for good: lent quietly, in the Prêtothèque; pressed again, already there.
+  await page.goto(shelves);
+  await longPress();
+  await expect(page.getByRole("status").filter({ hasText: "✓ Chez toi, prêtable" })).toBeVisible();
+  await page.goto("/pretotheque?category=livres");
+  await expect(page.getByText(title).first()).toBeVisible();
+  await page.goto(shelves);
+  await longPress();
+  await expect(page.getByRole("status").filter({ hasText: "Déjà chez toi" })).toBeVisible();
+});
