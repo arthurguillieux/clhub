@@ -20,7 +20,7 @@ export interface SharedAvailability {
   uncountedCount: number;
 }
 
-/** Fetches every connected member's calendar in parallel — no caching (see docs/03-roadmap.md), correctness over speed for a handful of members. */
+/** Fetches every connected member's calendar in parallel (each feed kept five minutes, see core/ical/fetch.ts). */
 export async function computeSharedAvailability(windowStart: CalendarDate, windowEnd: CalendarDate): Promise<SharedAvailability> {
   const rows = await db
     .select({ id: member.id, name: user.name, personalCalendarUrl: member.personalCalendarUrl })

@@ -11,6 +11,7 @@ import { Card } from "@/core/ui/components/Card";
 import { LinkButton } from "@/core/ui/components/Button";
 import { ActionLink } from "@/core/ui/components/ActionLink";
 import { DeleteClubEventButton } from "./DeleteClubEventButton";
+import { MonthPager } from "./MonthPager";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -47,8 +48,8 @@ export default async function AgendaPage({
   // Which moment the « x/y libres » counts: the whole day (as before), or the morning, afternoon or evening.
   const moment: Moment = isMoment(momentParam) ? momentParam : "journee";
   const monthAnchor = startOfMonth(month ? parse(month) : today());
-  const prevMonth = addDays(monthAnchor, -1);
-  const nextMonth = addDays(monthAnchor, 32);
+  const prevMonth = startOfMonth(addDays(monthAnchor, -1));
+  const nextMonth = startOfMonth(addDays(monthAnchor, 32));
 
   const weeks = buildMonthGrid(monthAnchor);
   const gridStart = weeks[0]?.days[0] as CalendarDate;
@@ -131,18 +132,7 @@ export default async function AgendaPage({
         </nav>
       )}
 
-      <div className="mt-4 flex items-center justify-between">
-        <Link href={href({ month: prevMonth, jour: null })} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface">
-          ← Mois précédent
-        </Link>
-        <span className="font-display text-base font-extrabold text-ink capitalize">
-          {monthLabel(monthAnchor)}
-        </span>
-        <Link href={href({ month: nextMonth, jour: null })} className="rounded-md px-2 py-1 text-sm text-muted hover:bg-surface">
-          Mois suivant →
-        </Link>
-      </div>
-
+      <MonthPager label={monthLabel(monthAnchor)} prev={href({ month: prevMonth, jour: null })} next={href({ month: nextMonth, jour: null })}>
       <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] tracking-wide text-muted uppercase">
         {WEEKDAY_LABELS.map((label) => (
           <span key={label}>{label}</span>
@@ -189,6 +179,8 @@ export default async function AgendaPage({
           }),
         )}
       </div>
+
+      </MonthPager>
 
       {selectedDay && selected && selected.countedTotal > 0 && (
         <section aria-label="Ce jour-là" className="mt-6">
