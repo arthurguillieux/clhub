@@ -11,6 +11,7 @@ export function notificationHref(n: Notification): string | null {
   const code = (n.payload as { code?: unknown }).code;
   if (n.kind === "bug.report") return "/admin/bugs";
   if (n.kind === "announcement.sent") return "/admin/annonce";
+  if (n.kind === "library.imported") return "/bibliotheque?vue=tout";
   const listingId = (n.payload as { listingId?: unknown }).listingId;
   if (n.kind.startsWith("don.") && typeof listingId === "string" && /^[0-9a-f-]{36}$/i.test(listingId)) return `/dons/${listingId}`;
   const announcementPath = (n.payload as { path?: unknown }).path;
@@ -36,6 +37,8 @@ export function describeNotification(n: Notification): string {
     }
     case "announcement.sent":
       return String((n.payload as { text?: unknown }).text ?? "📣 Annonce envoyée.");
+    case "library.imported":
+      return String((n.payload as { text?: unknown }).text ?? "📚 Ton import Babelio est fini.");
     case "invitation.accepted": {
       const p = n.payload as { newMemberName?: string; newMemberNumber?: number };
       return `${p.newMemberName ?? "Quelqu'un"} a rejoint le club grâce à toi (membre #${p.newMemberNumber ?? "?"})`;

@@ -1,0 +1,127 @@
+import { inArray, sql } from "drizzle-orm";
+import { db } from "@/core/db/client";
+import { reco, shelfEntry } from "@/core/db/schema";
+import { createNotification } from "@/core/notifications";
+import { saveRecoCover } from "@/core/storage/recoCover";
+import type { BabelioBook } from "@/modules/recos/domain/library";
+import { sameWork } from "@/modules/recos/domain/shelves";
+import { bookCover } from "./lookup";
+
+export interface ImportOptions {
+  /** « Ces livres sont chez moi » : « Je l'ai » on every one (lending stays one by one). */
+  owned: boolean;
+  discreet: boolean;
+}
+
+export interface ImportResult {
+  books: number;
+  created: number;
+  /** Already in the club (someone's reco or shelves): one's entry joins the same fiche. */
+  matched: number;
+  /** Covers to look for, in the background. */
+  covers: number;
+}
+
+const BOOK_SHELVES = ["roman", "bd"];
+
+/**
+ * A Babelio library into one's Bibliothèque: each book finds the club's fiche (same ISBN, or same
+ * title and author, on either book shelf) or gets one; one's entry takes Babelio's status, stars
+ * and day. Quiet: nothing in the club's feed — six hundred « a fini de lire » would bury it.
+ * Covers come afterwards, slowly (see fetchCoversLater).
+ */
+export async function importBooks(memberId: string, books: BabelioBook[], options: ImportOptions): Promise<ImportResult> {
+  const works = await db
+    .select({ id: reco.id, shelf: reco.shelf, scope: reco.scope, title: reco.title, creator: reco.creator, externalRef: reco.externalRef, isbn: reco.isbn, imagePath: reco.imagePath })
+    .from(reco)
+    .where(inArray(reco.shelf, BOOK_SHELVES));
+  let created = 0;
+  let matched = 0;
+  const coverless = new Map<string, string>();
+
+  for (const b of books) {
+    if (!b.status && !options.owned) continue;
+    const key = { shelf: b.shelf, scope: null, title: b.title, creator: b.author, externalRef: b.isbn ? `isbn:${b.isbn}` : null, isbn: b.isbn };
+    // Babelio doesn't say comic or novel: the guess may differ from the club's fiche.
+    const found = works.find((w) => sameWork(w, key)) ?? works.find((w) => sameWork(w, { ...key, shelf: w.shelf }));
+    let id: string;
+    if (found) {
+      id = found.id;
+      matched++;
+      if (b.isbn && !found.isbn) {
+        await db.update(reco).set({ isbn: b.isbn }).where(sql`${reco.id} = ${found.id} and ${reco.isbn} is null`);
+        found.isbn = b.isbn;
+      }
+      if (!found.imagePath && (found.isbn ?? b.isbn)) coverless.set(id, (found.isbn ?? b.isbn)!);
+    } else {
+      const [row] = await db
+        .insert(reco)
+        .values({ shelf: b.shelf, scope: null, title: b.title, creator: b.author, year: b.year, link: null, externalRef: key.externalRef, isbn: b.isbn, createdById: memberId })
+        .returning({ id: reco.id });
+      if (!row) continue;
+      id = row.id;
+      created++;
+      works.push({ id, shelf: b.shelf, scope: null, title: b.title, creator: b.author, externalRef: key.externalRef, isbn: b.isbn, imagePath: null });
+      if (b.isbn) coverless.set(id, b.isbn);
+    }
+
+    const at = b.addedOn ? new Date(`${b.addedOn}T12:00:00Z`) : new Date();
+    const finishedOn = b.status === "lu" ? b.addedOn : null;
+    await db
+      .insert(shelfEntry)
+      .values({ recoId: id, memberId, status: b.status, finishedOn, rating: b.rating, owned: options.owned, discreet: options.discreet, createdAt: at, updatedAt: at })
+      .onConflictDoUpdate({
+        target: [shelfEntry.recoId, shelfEntry.memberId],
+        // Babelio says where one stands; what it doesn't know (stars, « Je l'ai ») stays.
+        set: {
+          status: sql`coalesce(excluded.status, ${shelfEntry.status})`,
+          finishedOn: sql`coalesce(${shelfEntry.finishedOn}, excluded.finished_on)`,
+          rating: sql`coalesce(excluded.rating, ${shelfEntry.rating})`,
+          owned: options.owned ? true : sql`${shelfEntry.owned}`,
+          discreet: options.discreet ? true : sql`${shelfEntry.discreet}`,
+          updatedAt: new Date(),
+        },
+      });
+  }
+
+  const covers = [...coverless].map(([recoId, isbn]) => ({ recoId, isbn }));
+  fetchCoversLater(memberId, covers, books.length);
+  return { books: books.length, created, matched, covers: covers.length };
+}
+
+/** Open Library lets one ask a cover by ISBN 100 times every 5 minutes: one book every 3.2 s. */
+const COVER_SPACING_MS = 3200;
+const fetching = new Set<string>();
+
+/**
+ * The covers, one after the other in the background, then a notification. A restart of the
+ * server stops it: importing again picks up the books still without one.
+ */
+function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string }[], books: number) {
+  if (fetching.has(memberId)) return;
+  fetching.add(memberId);
+  void (async () => {
+    let found = 0;
+    try {
+      for (const { recoId, isbn } of list) {
+        const data = await bookCover(isbn).catch(() => null);
+        const path = data ? await saveRecoCover(recoId, data) : null;
+        if (path) {
+          // Someone may have given it a picture meanwhile.
+          await db.update(reco).set({ imagePath: path }).where(sql`${reco.id} = ${recoId} and ${reco.imagePath} is null`);
+          found++;
+        }
+        await new Promise((resolve) => setTimeout(resolve, COVER_SPACING_MS));
+      }
+    } catch (error) {
+      console.error("[bibliothèque] couvertures", error);
+    } finally {
+      fetching.delete(memberId);
+      await createNotification({
+        memberId,
+        kind: "library.imported",
+        payload: { text: `📚 Ton import Babelio est fini : ${books} livre${books > 1 ? "s" : ""}, ${found} couverture${found > 1 ? "s" : ""} trouvée${found > 1 ? "s" : ""}.` },
+      }).catch((error) => console.error("[bibliothèque] notification", error));
+    }
+  })();
+}

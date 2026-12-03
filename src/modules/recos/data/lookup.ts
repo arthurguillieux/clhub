@@ -280,3 +280,16 @@ export async function lookupBarcode(code: string): Promise<BarcodeLookup> {
   const candidates = name.length >= 2 ? interleave(series ? [await tmdb("tv", name), await tmdb("movie", name)] : [await tmdb("movie", name), await tmdb("tv", name)], 6) : [];
   return { kind: "disc", isbn: null, productName: name || raw.slice(0, 120), candidates };
 }
+
+/**
+ * A book's cover by its ISBN, for the Babelio import: Open Library's first (free, but it knows few
+ * recent French comics), else Google Books' (its free quota is shared by everyone without a key:
+ * GOOGLE_BOOKS_KEY in the .env gives the club its own 1 000 a day).
+ */
+export async function bookCover(isbn: string): Promise<Buffer | null> {
+  const ol = await downloadCover(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`);
+  if (ol) return ol;
+  const key = envKey("GOOGLE_BOOKS_KEY");
+  const found = parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${q(isbn)}&maxResults=1${key ? `&key=${q(key)}` : ""}`))[0];
+  return found?.image ? downloadCover(found.image, found.imageFallback) : null;
+}

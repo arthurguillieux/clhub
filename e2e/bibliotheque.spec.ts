@@ -49,3 +49,35 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   await page.goto("/bibliotheque?vue=en-cours");
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 });
+
+/** Babelio's export: read in the browser, counted, imported quietly (nothing in the feed). */
+test("bibliothèque: import a Babelio export", async ({ page }) => {
+  const stamp = Date.now();
+  const csv = [
+    '"ISBN";"Titre";"Auteur";"Editeur";"Date de publication";"Date d`entrée dans Babelio";"Statut";"Note"',
+    `"";"La BD e2e ${stamp}";"Testeur Camille";"Dupuis";"2018-04-06";"2026-11-30 20:27:31";"Lu";"4.5"`,
+    `"";"Le roman e2e ${stamp}";"Essai Dominique";"Gallimard";"2020-01-01";"2026-11-21 12:01:10";"A lire";""`,
+  ].join("\r\n");
+
+  await page.goto("/bibliotheque/importer");
+  await page.locator('input[type="file"]').setInputFiles({ name: "babelio.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await expect(page.getByText("2 livres", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 lu, 1 à lire")).toBeVisible();
+  await page.getByRole("button", { name: "Importer les 2 livres" }).click();
+  await expect(page.getByText("C’est fait : 2 livres dans ta bibliothèque.")).toBeVisible();
+
+  await page.goto("/bibliotheque?vue=lu");
+  await page.getByLabel("Chercher dans la bibliothèque").fill(`La BD e2e ${stamp}`);
+  await expect(page.getByRole("link", { name: new RegExp(`La BD e2e ${stamp}`) })).toBeVisible();
+  await expect(page.getByRole("img", { name: "4,5 sur 5" }).first()).toBeVisible();
+
+  // Imported again: no twin.
+  await page.goto("/bibliotheque/importer");
+  await page.locator('input[type="file"]').setInputFiles({ name: "babelio.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await page.getByRole("button", { name: "Importer les 2 livres" }).click();
+  await expect(page.getByText(/2 livres étaient déjà dans le club/)).toBeVisible();
+
+  // Quiet: the feed doesn't list them.
+  await page.goto("/");
+  await expect(page.getByText(`La BD e2e ${stamp}`)).toHaveCount(0);
+});

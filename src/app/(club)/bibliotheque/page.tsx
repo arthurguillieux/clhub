@@ -37,6 +37,9 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
             <LinkButton href="/bibliotheque/ajouter" variant="accent">
               + Ajouter
             </LinkButton>
+            <LinkButton href="/bibliotheque/importer" variant="ghost">
+              Importer de Babelio
+            </LinkButton>
           </div>
         )}
       </div>

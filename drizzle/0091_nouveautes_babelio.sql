@@ -1,0 +1,3 @@
+-- Custom SQL migration file, put your code below! -- -- "Nouveautés" entry for the Babelio import (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-03', 'Tu as une bibliothèque sur Babelio ? Exporte-la (un fichier .csv) et importe-la dans ta Bibliothèque du CLHUB : bouton « Importer de Babelio ». Tes livres arrivent avec leur statut (lu, en cours, à lire), tes étoiles et leur date. Rien ne passe dans les actus, et les couvertures arrivent petit à petit, avec une notification à la fin. Tu peux réimporter plus tard : rien n''est compté deux fois.');

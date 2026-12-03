@@ -11,6 +11,7 @@ import { flash } from "@/core/ui/flash";
 import { today } from "@/core/date";
 import { lookupBarcode, type BarcodeLookup } from "@/modules/recos/data/lookup";
 import { forgetFinished, getEntry, lendWork, saveEntry } from "@/modules/recos/data/library";
+import { importBooks, type ImportResult } from "@/modules/recos/data/import";
 import { addVoice, createWork, findSameWork, followers, getReco, setCover, setIsbn, type RecoFiche } from "@/modules/recos/data/recos";
 import { isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfId } from "@/modules/recos/domain/shelves";
@@ -163,4 +164,31 @@ export async function lendAction(recoId: string): Promise<string | null> {
   revalidatePath(`/recos/${recoId}`);
   revalidatePath("/pretotheque");
   return slug;
+}
+
+const babelioBook = z.object({
+  isbn: z.string().regex(/^97[89]\d{10}$/).nullable(),
+  title: z.string().trim().min(1).max(300),
+  author: z.string().trim().max(300).nullable(),
+  publisher: z.string().max(300).nullable(),
+  year: z.number().int().min(1000).max(2200).nullable(),
+  addedOn: isoDay.nullable(),
+  status: z.enum(["a-lire", "en-cours", "lu"]).nullable(),
+  rating: z.number().int().min(1).max(10).nullable(),
+  shelf: z.enum(["bd", "roman"]),
+});
+
+export type ImportState = { status: "idle" } | { status: "done"; result: ImportResult } | { status: "error"; message: string };
+
+/** Babelio's export, read in the browser, sent here as books. */
+export async function importBabelioAction(books: unknown, options: { owned: boolean; discreet: boolean }): Promise<ImportState> {
+  const session = await getSession();
+  if (!session) return { status: "error", message: "Tu dois être connecté." };
+  const parsed = z.array(babelioBook).min(1).max(5000).safeParse(books);
+  if (!parsed.success) return { status: "error", message: "Ce fichier n'a pas l'air d'un export Babelio." };
+  if (!allow(`babelio:${session.member.id}`, 3, 60 * 60_000)) return { status: "error", message: "Tu as déjà importé plusieurs fois cette heure-ci : réessaie un peu plus tard." };
+  const result = await importBooks(session.member.id, parsed.data, { owned: options.owned === true, discreet: options.discreet === true });
+  revalidatePath("/bibliotheque");
+  revalidatePath("/recos");
+  return { status: "done", result };
 }
