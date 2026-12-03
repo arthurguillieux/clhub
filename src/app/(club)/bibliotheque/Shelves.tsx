@@ -9,6 +9,7 @@ import { ShelfIcon } from "../recos/ShelfIcon";
 import { StarsView } from "./Stars";
 import { Bookcase, WOODS, type BookcaseShelf, type Wood } from "./Bookcase";
 import { LongPressLink } from "./LongPressLink";
+import { Overview } from "./Overview";
 import { quickOwnAction, undoQuickOwnAction } from "./actions";
 
 export type ShelfView = "en-cours" | "a-lire" | "lu" | "chez-moi" | "tout";
@@ -41,8 +42,9 @@ function savePressLend(on: boolean) {
 type Toast = { recoId: string; title: string; lent: boolean; already: boolean };
 
 // Back from a fiche, the shelves where one left them: the scroll and how many covers were shown.
-const BACK_KEY = "clhub_biblio_retour";
-type Back = { at: number; where: string; y: number; n: number };
+// The fiche reads it too, for its « ← Ma bibliothèque » (recos/[id]/BackToLibrary.tsx).
+export const BACK_KEY = "clhub_biblio_retour";
+export type Back = { at: number; where: string; y: number; n: number; to: string; label: string };
 
 // The wood is a matter of taste, kept on this device.
 const WOOD_KEY = "clhub_bois";
@@ -130,9 +132,11 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
 
   // Leaving for a fiche: where one was. Coming back (within the half hour): there again.
   const remember = (e: React.MouseEvent) => {
-    // A long press keeps one on the page (it cancels its click): nothing to remember then.
-    if (e.defaultPrevented || !(e.target as HTMLElement).closest('a[href^="/recos/"]')) return;
-    const back: Back = { at: Date.now(), where: window.location.pathname + window.location.search, y: window.scrollY, n: shown };
+    // Not `defaultPrevented`: next/link always prevents it, to route by itself. A long press keeps
+    // one on the page and stops its click before it gets here.
+    const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="/recos/"]');
+    if (!link) return;
+    const back: Back = { at: Date.now(), where: window.location.pathname + window.location.search, y: window.scrollY, n: shown, to: link.pathname, label: mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}` };
     window.sessionStorage.setItem(BACK_KEY, JSON.stringify(back));
   };
   useEffect(() => {
@@ -167,8 +171,20 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
   ].filter((b) => b.items.length > 0);
 
   return (
-    <div className="mt-6" onClick={remember}>
-      <div className="mb-4 inline-flex rounded-full border border-line p-1" role="group" aria-label="L’affichage">
+    <div onClick={remember}>
+      <Overview
+        items={items}
+        mine={mine}
+        ownerName={ownerName}
+        shelf={shelf}
+        onShelf={setShelf}
+        onView={(v) => {
+          setDisplay("couvertures");
+          setView(v);
+          setQ("");
+        }}
+      />
+      <div className="mt-6 mb-4 inline-flex rounded-full border border-line p-1" role="group" aria-label="L’affichage">
         {(
           [
             ["etageres", "Étagères"],

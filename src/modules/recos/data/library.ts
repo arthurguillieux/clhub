@@ -11,7 +11,12 @@ export async function getEntry(recoId: string, memberId: string): Promise<ShelfE
   return row ?? null;
 }
 
-/** The fields of an entry one changes; an entry left with no status and not owned is removed. */
+/**
+ * The fields of an entry one changes; an entry left with no status and not owned is removed.
+ * `updatedAt` orders the shelves (« the latest change first »): only reading moves a work, not
+ * saying one has it or making it discreet — or a long press would send the cover to the front of
+ * the shelf, and the page (anchored on it) along with it.
+ */
 export async function saveEntry(
   recoId: string,
   memberId: string,
@@ -20,7 +25,10 @@ export async function saveEntry(
   const [row] = await db
     .insert(shelfEntry)
     .values({ recoId, memberId, ...change })
-    .onConflictDoUpdate({ target: [shelfEntry.recoId, shelfEntry.memberId], set: { ...change, updatedAt: new Date() } })
+    .onConflictDoUpdate({
+      target: [shelfEntry.recoId, shelfEntry.memberId],
+      set: "status" in change || "finishedOn" in change || "rating" in change ? { ...change, updatedAt: new Date() } : change,
+    })
     .returning();
   if (row && !row.status && !row.owned) {
     await db.delete(shelfEntry).where(and(eq(shelfEntry.recoId, recoId), eq(shelfEntry.memberId, memberId)));

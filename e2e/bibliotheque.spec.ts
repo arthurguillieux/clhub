@@ -36,12 +36,28 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   await expect(card.getByRole("link", { name: "Ouvrir la fiche" })).toBeVisible();
   await card.getByRole("button", { name: "Remettre en place" }).click();
   await expect(card).toBeHidden();
+  // Put back by a tap anywhere else, too.
+  await page.getByRole("button", { name: new RegExp(title) }).click();
+  await expect(card).toBeVisible();
+  await page.getByRole("heading", { name: "Ma bibliothèque" }).click();
+  await expect(card).toBeHidden();
+
+  // At a glance, first: the figures, the rayons.
+  const glance = page.getByRole("region", { name: "Vue d’ensemble" });
+  await expect(glance.getByRole("button", { name: /^\d+ lus?$/ })).toBeVisible();
+  await expect(glance.getByRole("button", { name: /Romans/ })).toBeVisible();
 
   // The covers: « Finis », with its stars.
   await page.goto("/bibliotheque?vue=lu");
   await page.getByLabel("Chercher dans la bibliothèque").fill(title);
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await expect(page.getByRole("img", { name: "4 sur 5" }).first()).toBeVisible();
+  // Its fiche (recommended) leads back to the Bibliothèque, not to the recos.
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(page).toHaveURL(/\/recos\/[0-9a-f-]{36}$/);
+  await page.getByRole("link", { name: "← Ma bibliothèque" }).click();
+  await expect(page).toHaveURL(/\/bibliotheque\?.*vue=lu/);
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 
   // The Prêtothèque has it, in « Livres ».
   await page.goto("/pretotheque?category=livres");
@@ -106,6 +122,7 @@ test("bibliothèque: long press on a cover", async ({ page }) => {
   const tile = page.getByRole("link", { name: new RegExp(title) });
   const longPress = async () => {
     await expect(tile).toBeVisible();
+    await tile.scrollIntoViewIfNeeded();
     const box = (await tile.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + 40);
     await page.mouse.down();

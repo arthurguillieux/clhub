@@ -18,6 +18,7 @@ import { today } from "@/core/date";
 import { getEntry, workPeople } from "@/modules/recos/data/library";
 import { pretothequeCategoryOf, verbsOf } from "@/modules/recos/domain/library";
 import { LibraryPanel } from "../../bibliotheque/LibraryPanel";
+import { BackToLibrary } from "./BackToLibrary";
 
 const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
 
@@ -62,15 +63,17 @@ export default async function RecoPage({ params }: { params: Promise<{ id: strin
 
   return (
     <Container size="lg">
-      {recommended ? (
-        <Link href={`/recos?rayon=${r.shelf}`} className="text-sm font-medium text-muted hover:text-ink">
-          ← {shelf.name}
-        </Link>
-      ) : (
-        <Link href="/bibliotheque" className="text-sm font-medium text-muted hover:text-ink">
-          ← Ma bibliothèque
-        </Link>
-      )}
+      <BackToLibrary recoId={r.id}>
+        {recommended ? (
+          <Link href={`/recos?rayon=${r.shelf}`} className="text-sm font-medium text-muted hover:text-ink">
+            ← {shelf.name}
+          </Link>
+        ) : (
+          <Link href="/bibliotheque" className="text-sm font-medium text-muted hover:text-ink">
+            ← Ma bibliothèque
+          </Link>
+        )}
+      </BackToLibrary>
 
       <div className="mt-5 grid grid-cols-[7.5rem_1fr] gap-5 sm:grid-cols-[13rem_1fr] sm:gap-8">
         <Cover shelf={r.shelf as ShelfId} title={r.title} src={r.imagePath} className="shadow-xl" />

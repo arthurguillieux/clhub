@@ -150,8 +150,18 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
   useEffect(() => {
     if (!picked) return;
     const close = (e: KeyboardEvent) => e.key === "Escape" && setPicked(null);
+    // A tap anywhere else puts the book back (a spine's own tap picks it, or another one).
+    const away = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (!t || t.closest('[role="dialog"]') || (box.current?.contains(t) && t.closest("button"))) return;
+      setPicked(null);
+    };
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
+    document.addEventListener("click", away);
+    return () => {
+      window.removeEventListener("keydown", close);
+      document.removeEventListener("click", away);
+    };
   }, [picked]);
 
   const lit = (h: number): CSSProperties => ({

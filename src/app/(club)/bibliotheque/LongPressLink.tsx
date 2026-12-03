@@ -55,7 +55,9 @@ export function LongPressLink({ href, onLongPress, enabled, className, label, ch
       onContextMenu={(e) => e.preventDefault()}
       onClick={(e) => {
         if (fired.current) {
+          // Not a visit: the page stays, and nothing around it hears of a click.
           e.preventDefault();
+          e.stopPropagation();
           fired.current = false;
         }
       }}
