@@ -249,8 +249,8 @@ export async function lookupIsbn(isbn: string): Promise<Candidate[]> {
   ]);
   // The ISBN scanned is the one this copy carries, whatever edition the catalogue listed first.
   const found = interleave([parseGoogleBooks(google), parseOpenLibrary(ol)], 4).map((c) => ({ ...c, isbn }));
-  // No cover from either: Open Library's by-ISBN cover often exists anyway.
-  return found.map((c) => (c.image ? c : { ...c, image: `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false` }));
+  // No cover from either: the French catalogue's by ISBN, else Open Library's.
+  return found.map((c) => (c.image ? c : { ...c, image: frenchCatalogueCover(isbn), imageFallback: `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false` }));
 }
 
 export interface BarcodeLookup {
@@ -282,14 +282,23 @@ export async function lookupBarcode(code: string): Promise<BarcodeLookup> {
 }
 
 /**
- * A book's cover by its ISBN, for the Babelio import: Open Library's first (free, but it knows few
- * recent French comics), else Google Books' (its free quota is shared by everyone without a key:
- * GOOGLE_BOOKS_KEY in the .env gives the club its own 1 000 a day).
+ * The French booksellers' picture catalogue (the one Decitre shows), by ISBN: nearly every book
+ * printed in France, comics and 979 ISBNs included; it answers 403 for an ISBN it doesn't know.
  */
-export async function bookCover(isbn: string): Promise<Buffer | null> {
+export const frenchCatalogueCover = (isbn: string) => `https://products-images.di-static.com/image/x/${isbn}-475x500-1.jpg`;
+
+/**
+ * A book's cover by its ISBN, for the Babelio import: the French catalogue first (it knows ~97 %
+ * of a French library, against half for Open Library, tried on Arthur's export of 03/12), then Open
+ * Library, then Google Books (GOOGLE_BOOKS_KEY in the .env gives the club its own 1 000 a day).
+ * `openLibrary`: whether Open Library was asked (it allows 100 a 5 minutes: the caller waits then).
+ */
+export async function bookCover(isbn: string): Promise<{ data: Buffer | null; openLibrary: boolean }> {
+  const fr = await downloadCover(frenchCatalogueCover(isbn));
+  if (fr) return { data: fr, openLibrary: false };
   const ol = await downloadCover(`https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`);
-  if (ol) return ol;
+  if (ol) return { data: ol, openLibrary: true };
   const key = envKey("GOOGLE_BOOKS_KEY");
   const found = parseGoogleBooks(await getJson(`https://www.googleapis.com/books/v1/volumes?q=isbn:${q(isbn)}&maxResults=1${key ? `&key=${q(key)}` : ""}`))[0];
-  return found?.image ? downloadCover(found.image, found.imageFallback) : null;
+  return { data: found?.image ? await downloadCover(found.image, found.imageFallback) : null, openLibrary: true };
 }

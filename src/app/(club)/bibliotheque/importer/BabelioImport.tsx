@@ -53,7 +53,7 @@ export function BabelioImport() {
         {r.covers > 0 && (
           <>
             <p className="text-sm text-ink [text-align:justify] hyphens-auto">
-              Les couvertures arrivent petit à petit ({plural(r.covers, "livre", "livres")}, environ {Math.max(1, Math.round((r.covers * 3.2) / 60))} min) : tu peux suivre ici ou sur ta bibliothèque, et tu auras une notification à la fin.
+              Les couvertures arrivent petit à petit ({plural(r.covers, "livre", "livres")}, environ {Math.max(1, Math.round((r.covers * 1.2) / 60))} min) : tu peux suivre ici ou sur ta bibliothèque, et tu auras une notification à la fin.
             </p>
             <CoverProgress initial={null} watch />
           </>

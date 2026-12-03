@@ -92,6 +92,8 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
 
 /** Open Library lets one ask a cover by ISBN 100 times every 5 minutes: one book every 3.2 s. */
 const COVER_SPACING_MS = 3200;
+/** The French catalogue alone: still one at a time, a little apart. */
+const GENTLE_SPACING_MS = 600;
 // On globalThis so the page, the actions and the API route (separate bundles) share one state.
 const holder = globalThis as typeof globalThis & { __clhubCovers?: { fetching: Set<string>; progress: Map<string, Omit<CoverProgress, "minutesLeft"> & { finishedAt: number | null }> } };
 const coverState = (holder.__clhubCovers ??= { fetching: new Set(), progress: new Map() });
@@ -130,13 +132,13 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
   if (fetching.has(memberId) || list.length === 0) return;
   fetching.add(memberId);
   const started = Date.now();
-  const p = { total: list.length, done: 0, found: 0, endsAt: started + list.length * COVER_SPACING_MS, finished: false, finishedAt: null as number | null };
+  const p = { total: list.length, done: 0, found: 0, endsAt: started + list.length * 1200, finished: false, finishedAt: null as number | null };
   progress.set(memberId, p);
   void (async () => {
     let found = 0;
     try {
       for (const { recoId, isbn } of list) {
-        const data = await bookCover(isbn).catch(() => null);
+        const { data, openLibrary } = await bookCover(isbn).catch(() => ({ data: null, openLibrary: true }));
         const path = data ? await saveRecoCover(recoId, data) : null;
         if (path) {
           // Someone may have given it a picture meanwhile.
@@ -148,7 +150,7 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
         p.found = found;
         // The pace so far (lookups take time too) gives the end.
         p.endsAt = Date.now() + ((Date.now() - started) / p.done) * (p.total - p.done);
-        await new Promise((resolve) => setTimeout(resolve, COVER_SPACING_MS));
+        await new Promise((resolve) => setTimeout(resolve, openLibrary ? COVER_SPACING_MS : GENTLE_SPACING_MS));
       }
     } catch (error) {
       console.error("[bibliothèque] couvertures", error);
@@ -161,7 +163,7 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
         payload: {
           text:
             books === null
-              ? `📚 Les couvertures de ton import Babelio sont arrivées : ${found} trouvée${found > 1 ? "s" : ""} de plus.`
+              ? `📚 Couvertures cherchées : ${found} trouvée${found > 1 ? "s" : ""} sur ${list.length} livre${list.length > 1 ? "s" : ""}.`
               : `📚 Ton import Babelio est fini : ${books} livre${books > 1 ? "s" : ""}, ${found} couverture${found > 1 ? "s" : ""} trouvée${found > 1 ? "s" : ""}.`,
         },
       }).catch((error) => console.error("[bibliothèque] notification", error));
@@ -183,4 +185,32 @@ export async function resumeCovers(): Promise<void> {
   for (const [memberId, list] of byMember) fetchCoversLater(memberId, list, null);
   // A cover given meanwhile (by hand, by another import): nothing left to look for.
   await db.update(reco).set({ coverWantedById: null }).where(and(isNotNull(reco.coverWantedById), isNotNull(reco.imagePath)));
+}
+
+/**
+ * « Chercher les couvertures manquantes »: one's books with an ISBN and no cover, looked for again
+ * (the sources get better: the French catalogue came on 04/12). Nothing if a search already runs.
+ */
+export async function fetchMissingCovers(memberId: string): Promise<number> {
+  if (fetching.has(memberId)) return 0;
+  const rows = await db
+    .select({ recoId: reco.id, isbn: reco.isbn })
+    .from(shelfEntry)
+    .innerJoin(reco, eq(reco.id, shelfEntry.recoId))
+    .where(and(eq(shelfEntry.memberId, memberId), isNotNull(reco.isbn), isNull(reco.imagePath)));
+  const list = rows.filter((r): r is { recoId: string; isbn: string } => !!r.isbn);
+  if (!list.length) return 0;
+  await db.update(reco).set({ coverWantedById: memberId }).where(inArray(reco.id, list.map((r) => r.recoId)));
+  fetchCoversLater(memberId, list, null);
+  return list.length;
+}
+
+/** How many of one's books have an ISBN and still no cover. */
+export async function missingCoversOf(memberId: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(shelfEntry)
+    .innerJoin(reco, eq(reco.id, shelfEntry.recoId))
+    .where(and(eq(shelfEntry.memberId, memberId), isNotNull(reco.isbn), isNull(reco.imagePath)));
+  return row?.n ?? 0;
 }

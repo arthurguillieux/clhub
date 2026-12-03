@@ -11,7 +11,7 @@ import { flash } from "@/core/ui/flash";
 import { today } from "@/core/date";
 import { lookupBarcode, type BarcodeLookup } from "@/modules/recos/data/lookup";
 import { forgetFinished, getEntry, lendWork, saveEntry } from "@/modules/recos/data/library";
-import { importBooks, type ImportResult } from "@/modules/recos/data/import";
+import { fetchMissingCovers, importBooks, type ImportResult } from "@/modules/recos/data/import";
 import { addVoice, createWork, findSameWork, followers, getReco, setCover, setIsbn, type RecoFiche } from "@/modules/recos/data/recos";
 import { isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfId } from "@/modules/recos/domain/shelves";
@@ -235,4 +235,12 @@ export async function importBabelioAction(books: unknown, options: { owned: bool
   revalidatePath("/bibliotheque");
   revalidatePath("/recos");
   return { status: "done", result };
+}
+
+/** « Chercher leurs couvertures »: one's books without one, looked for again in the background. */
+export async function missingCoversAction(): Promise<number> {
+  const session = await getSession();
+  if (!session) return 0;
+  if (!allow(`covers:${session.member.id}`, 3, 60 * 60_000)) return 0;
+  return fetchMissingCovers(session.member.id);
 }
