@@ -166,16 +166,17 @@ export async function lendAction(recoId: string): Promise<string | null> {
   return slug;
 }
 
+// One odd field (a date Babelio doesn't know, a too long name) drops that field, never the book or the file.
 const babelioBook = z.object({
-  isbn: z.string().regex(/^97[89]\d{10}$/).nullable(),
+  isbn: z.string().regex(/^97[89]\d{10}$/).nullable().catch(null),
   title: z.string().trim().min(1).max(300),
-  author: z.string().trim().max(300).nullable(),
-  publisher: z.string().max(300).nullable(),
-  year: z.number().int().min(1000).max(2200).nullable(),
-  addedOn: isoDay.nullable(),
-  status: z.enum(["a-lire", "en-cours", "lu"]).nullable(),
-  rating: z.number().int().min(1).max(10).nullable(),
-  shelf: z.enum(["bd", "roman"]),
+  author: z.string().trim().max(300).nullable().catch(null),
+  publisher: z.string().max(300).nullable().catch(null),
+  year: z.number().int().min(1000).max(2200).nullable().catch(null),
+  addedOn: isoDay.nullable().catch(null),
+  status: z.enum(["a-lire", "en-cours", "lu"]).nullable().catch(null),
+  rating: z.number().int().min(1).max(10).nullable().catch(null),
+  shelf: z.enum(["bd", "roman"]).catch("roman"),
 });
 
 export type ImportState = { status: "idle" } | { status: "done"; result: ImportResult } | { status: "error"; message: string };

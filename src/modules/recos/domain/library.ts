@@ -171,14 +171,16 @@ export function parseBabelioCsv(text: string): BabelioBook[] {
     const publisher = get(at.publisher) || null;
     const statusKey = get(at.status).toLowerCase().normalize("NFC");
     const added = /^(\d{4}-\d{2}-\d{2})/.exec(get(at.added))?.[1] ?? null;
+    const addedOn = added && !added.startsWith("0000") ? added : null;
     const year = /^(\d{4})/.exec(get(at.published))?.[1];
     books.push({
       isbn: normalizeIsbn(get(at.isbn)),
       title: title.slice(0, 300),
       author: authorName(get(at.author) || null),
       publisher,
-      year: year ? Number(year) : null,
-      addedOn: added,
+      // « 0000-00-00 » when Babelio doesn't know it.
+      year: year && Number(year) >= 1000 && Number(year) <= 2200 ? Number(year) : null,
+      addedOn,
       status: STATUS_FROM_BABELIO[statusKey] ?? null,
       rating: ratingFromStars(get(at.rating)),
       shelf: guessShelf(title, publisher),

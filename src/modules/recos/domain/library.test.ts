@@ -93,3 +93,16 @@ describe("barcodes", () => {
     expect(cleanProductTitle("Amélie - DVD")).toBe("Amélie");
   });
 });
+
+describe("Babelio's unknown dates", () => {
+  it("reads « 0000-00-00 » as no date", () => {
+    const csv = [
+      '"ISBN";"Titre";"Auteur";"Editeur";"Date de publication";"Date d`entrée dans Babelio";"Statut";"Note"',
+      '"";"Sans date";"Nom Prénom";"Dupuis";"0000-00-00";"0000-00-00 00:00:00";"Lu";"3.0"',
+    ].join("\n");
+    const [b] = parseBabelioCsv(csv);
+    expect(b?.year).toBeNull();
+    expect(b?.addedOn).toBeNull();
+    expect(b?.status).toBe("lu");
+  });
+});
