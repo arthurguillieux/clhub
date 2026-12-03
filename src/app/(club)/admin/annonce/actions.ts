@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAdmin } from "@/core/auth/admin";
 import { createNotification } from "@/core/notifications";
 import { sendAnnouncementTo, startAnnouncement, type Announcement, type Channel } from "@/modules/announcements/send";
+import { saveAnnouncementImage } from "@/core/storage/announcementImage";
 
 const optional = (max: number) =>
   z
@@ -43,6 +44,16 @@ export async function announceAction(_prev: AnnounceState, formData: FormData): 
   const r = read(formData);
   if (typeof r === "string") return { status: "error", message: r };
   try {
+    // The picture, if any (the page already made it small): only for the mail.
+    const file = formData.get("image");
+    if (r.channel !== "notif" && file instanceof File && file.size > 0) {
+      if (file.size > 4_000_000) return { status: "error", message: "L'image est trop lourde : choisis-en une plus petite." };
+      try {
+        r.a.image = await saveAnnouncementImage(Buffer.from(await file.arrayBuffer()));
+      } catch {
+        return { status: "error", message: "Je n'arrive pas à lire cette image : essaie une capture en PNG ou JPEG." };
+      }
+    }
     if (formData.get("mode") === "all") {
       if (r.memberIds && r.memberIds.length === 0) return { status: "error", message: "Coche au moins un membre." };
       const recipients = await startAnnouncement(r.a, session.member.id, r.channel, r.memberIds);

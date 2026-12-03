@@ -6,16 +6,32 @@ import { Input, Label, Textarea } from "@/core/ui/components/Field";
 import { AnnouncementEmail } from "@/core/mail/templates/AnnouncementEmail";
 import { announceAction, type AnnounceState } from "./actions";
 
-/** The Recos' presentation, ready to send or to rewrite. */
-const RECOS = {
-  subject: "Nouveau au CLHUB : Les recos 📚",
-  heading: "Les recos sont arrivées",
+/** The Bibliothèque's presentation, ready to send or to rewrite (with a screenshot of one's shelves). */
+const BIBLIOTHEQUE = {
+  subject: "Nouveau au CLHUB : ta bibliothèque 📚",
+  heading: "La Bibliothèque du CLHUB est ouverte",
   body:
-    "Un film qui t'a marqué, une BD, un album, un podcast, un jeu ? Le CLHUB a maintenant sa bibliothèque de recos : 8 rayons, une recherche, et l'affiche ou la pochette qui se trouve toute seule.\n\n" +
-    "Si un ami recommande la même chose que toi, vos recos se rejoignent. Mets aussi tes 3 préférés de chaque rayon dans ton top, et note ce qui te tente dans « Ma liste ».",
-  path: "/recos",
-  cta: "Ouvrir Les recos",
+    "Tout ce que tu lis, regardes, écoutes et joues, rangé sur de vraies étagères : chaque livre de dos, à la couleur de sa couverture, et ce que tu lis en ce moment posé de face.\n\n" +
+    "Ajoute un livre en scannant son code-barres, ou importe d'un coup ta bibliothèque Babelio : tes statuts, tes étoiles, et les couvertures qui arrivent toutes seules. Ce que tu as chez toi file dans la Prêtothèque en un geste, et tu peux aller fouiner sur les étagères des autres pour savoir qui a quoi.\n\n" +
+    "Ce que tu finis passe dans les actus du club, sauf si tu coches « Discret ».",
+  path: "/bibliotheque",
+  cta: "Ouvrir ma bibliothèque",
 };
+
+/** A phone's screenshot is several megabytes: made small here (1040 px wide, JPEG) before it goes. */
+async function shrink(file: File): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1040 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return file;
+  ctx.fillStyle = "#08080d";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ?? file), "image/jpeg", 0.85));
+}
 
 type Channel = "mail" | "notif" | "both";
 
@@ -33,19 +49,27 @@ const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center rounded
  */
 export function AnnounceForm({ members, mailable }: { members: { id: string; name: string }[]; mailable: number }) {
   const [state, action, pending] = useActionState<AnnounceState, FormData>(announceAction, { status: "idle" });
-  const [a, setA] = useState(RECOS);
+  const [a, setA] = useState(BIBLIOTHEQUE);
+  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
+  const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel>("mail");
   const [to, setTo] = useState<"all" | "some">("all");
   const [chosen, setChosen] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
-  const set = (k: keyof typeof RECOS) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setA({ ...a, [k]: e.target.value });
+  const set = (k: keyof typeof BIBLIOTHEQUE) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setA({ ...a, [k]: e.target.value });
   const mail = channel !== "notif";
   const count = to === "some" ? chosen.length : channel === "mail" ? mailable : members.length;
   const notifText = (channel === "notif" ? a.body : a.heading).replace(/\s+/g, " ").trim().slice(0, 240);
 
   return (
     <div className="mt-6 grid gap-8 lg:grid-cols-2">
-      <form action={action} className="flex flex-col gap-5">
+      <form
+        action={(fd: FormData) => {
+          if (image) fd.set("image", image.blob, "annonce.jpg");
+          action(fd);
+        }}
+        className="flex flex-col gap-5"
+      >
         <fieldset>
           <legend className="text-sm font-medium text-ink">Comment</legend>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -102,6 +126,49 @@ export function AnnounceForm({ members, mailable }: { members: { id: string; nam
             </div>
           </>
         )}
+        {mail && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="image-pick">Une image sous le titre (facultatif)</Label>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line px-4 text-sm font-semibold text-ink focus-within:ring-2 focus-within:ring-primary hover:bg-surface">
+                <input
+                  id="image-pick"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setImageProblem(null);
+                    try {
+                      const blob = await shrink(file);
+                      if (image) URL.revokeObjectURL(image.url);
+                      setImage({ blob, url: URL.createObjectURL(blob) });
+                    } catch {
+                      setImageProblem("Je n'arrive pas à lire cette image : essaie une capture en PNG ou JPEG.");
+                    }
+                  }}
+                />
+                {image ? "Changer l'image" : "Choisir une image"}
+              </label>
+              {image && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(image.url);
+                    setImage(null);
+                  }}
+                  className="min-h-11 text-sm font-semibold text-muted hover:text-ink"
+                >
+                  Retirer l&apos;image
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-muted">Une capture d&apos;écran du CLHUB, par exemple. Elle n&apos;apparaît que dans le mail.</p>
+            {imageProblem && <p className="text-sm text-red-600 dark:text-red-400">{imageProblem}</p>}
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="body">{mail ? "Le texte" : "Le message"}</Label>
           <Textarea id="body" name="body" required maxLength={mail ? 4000 : 240} rows={mail ? 8 : 3} value={a.body} onChange={set("body")} />
@@ -142,11 +209,11 @@ export function AnnounceForm({ members, mailable }: { members: { id: string; nam
           </Button>
           {!confirming ? (
             <Button type="button" variant="accent" disabled={pending || count === 0 || state.status === "started"} onClick={() => setConfirming(true)}>
-              Envoyer aux {count} membres
+              {count === 1 ? "Envoyer à 1 membre" : `Envoyer aux ${count} membres`}
             </Button>
           ) : (
             <span role="group" aria-label="Confirmer l'envoi" className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-muted">Envoyer à {count} membres ? On ne pourra pas le rattraper.</span>
+              <span className="text-muted">Envoyer à {count} membre{count > 1 ? "s" : ""} ? On ne pourra pas le rattraper.</span>
               <Button type="submit" name="mode" value="all" variant="accent" disabled={pending}>
                 {pending ? "Envoi en cours…" : "Envoyer l'annonce"}
               </Button>
@@ -177,7 +244,7 @@ export function AnnounceForm({ members, mailable }: { members: { id: string; nam
               <span className="text-muted">Objet :</span> {a.subject}
             </p>
             <div className="mt-2 overflow-hidden rounded-xl ring-1 ring-line">
-              <AnnouncementEmail heading={a.heading} body={a.body} link={a.path ? a.path : null} cta={a.cta || null} settingsLink="#" />
+              <AnnouncementEmail heading={a.heading} body={a.body} link={a.path ? a.path : null} cta={a.cta || null} settingsLink="#" image={image?.url ?? null} />
             </div>
           </div>
         )}

@@ -13,6 +13,8 @@ export interface Announcement {
   /** A path on the site (« /recos »), or nothing. */
   path: string | null;
   cta: string | null;
+  /** A picture under /uploads/annonces, shown under the title (mail only). */
+  image?: string | null;
 }
 
 /** How it goes out: by mail, as a notification (home page + phone), or both. */
@@ -21,7 +23,7 @@ export type Channel = "mail" | "notif" | "both";
 const appUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 function render(a: Announcement) {
-  return AnnouncementEmail({ heading: a.heading, body: a.body, link: a.path ? `${appUrl()}${a.path}` : null, cta: a.cta, settingsLink: `${appUrl()}/settings/notifications` });
+  return AnnouncementEmail({ heading: a.heading, body: a.body, link: a.path ? `${appUrl()}${a.path}` : null, cta: a.cta, settingsLink: `${appUrl()}/settings/notifications`, image: a.image ? `${appUrl()}${a.image}` : null });
 }
 
 /** The club's members, for choosing whom to write to. */

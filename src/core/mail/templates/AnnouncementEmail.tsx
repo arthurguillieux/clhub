@@ -2,7 +2,7 @@
  * A word from the club to all its members (a new module, a club evening): the club's colours, the
  * text in short paragraphs, one button, and how to stop receiving them. Inline styles, like the others.
  */
-export function AnnouncementEmail({ heading, body, link, cta, settingsLink }: { heading: string; body: string; link: string | null; cta: string | null; settingsLink: string }) {
+export function AnnouncementEmail({ heading, body, link, cta, settingsLink, image = null }: { heading: string; body: string; link: string | null; cta: string | null; settingsLink: string; image?: string | null }) {
   const paragraphs = body
     .split(/\n\s*\n/)
     .map((p) => p.trim())
@@ -17,6 +17,10 @@ export function AnnouncementEmail({ heading, body, link, cta, settingsLink }: { 
         </div>
         <div style={{ padding: "24px" }}>
           <p style={{ fontSize: "20px", color: "#16151d", fontWeight: 700, margin: "0 0 14px" }}>{heading}</p>
+          {image && (
+            // eslint-disable-next-line @next/next/no-img-element -- a mail: a plain <img>, its address absolute
+            <img src={image} alt="" width="472" style={{ display: "block", width: "100%", maxWidth: "472px", height: "auto", borderRadius: "8px", border: "1px solid #e6e5ee", margin: "0 0 16px" }} />
+          )}
           {paragraphs.map((p, i) => (
             <p key={i} style={{ fontSize: "15px", color: "#4a4958", lineHeight: 1.55, margin: "0 0 12px", whiteSpace: "pre-line" }}>
               {p}
