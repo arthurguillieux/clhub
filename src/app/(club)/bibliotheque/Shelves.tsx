@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { SHELVES, matchesQuery, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { Cover } from "../recos/Cover";
 import { ShelfIcon } from "../recos/ShelfIcon";
 import { StarsView } from "./Stars";
+import { Bookcase, WOODS, type BookcaseShelf, type Wood } from "./Bookcase";
 
 export type ShelfView = "en-cours" | "a-lire" | "lu" | "chez-moi" | "tout";
 
@@ -20,6 +21,28 @@ const VIEWS: { id: ShelfView; label: string; owner: string }[] = [
 ];
 
 const PAGE = 60;
+
+export type Display = "etageres" | "couvertures";
+
+// The wood is a matter of taste, kept on this device.
+const WOOD_KEY = "clhub_bois";
+const woodListeners = new Set<() => void>();
+function subscribeWood(cb: () => void) {
+  woodListeners.add(cb);
+  window.addEventListener("storage", cb);
+  return () => {
+    woodListeners.delete(cb);
+    window.removeEventListener("storage", cb);
+  };
+}
+function readWood(): Wood {
+  const v = window.localStorage.getItem(WOOD_KEY);
+  return WOODS.some((w) => w.id === v) ? (v as Wood) : "noyer";
+}
+function saveWood(w: Wood) {
+  window.localStorage.setItem(WOOD_KEY, w);
+  woodListeners.forEach((cb) => cb());
+}
 
 const inView = (e: ShelfItem, view: ShelfView) => (view === "tout" ? true : view === "chez-moi" ? e.owned : e.status === view);
 
@@ -34,12 +57,14 @@ const dayLabel = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "
  * One member's Bibliothèque: what they're on, their list, what they finished, what they have at
  * home. Filtered here as one types; the address follows.
  */
-export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: ShelfItem[]; mine: boolean; ownerId: string; ownerName: string; initial: { view: ShelfView | null; shelf: ShelfId | null; q: string } }) {
+export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: ShelfItem[]; mine: boolean; ownerId: string; ownerName: string; initial: { view: ShelfView | null; shelf: ShelfId | null; q: string; display: Display } }) {
   // With nothing on, open on what's being read; else on the list; else everything.
   const fallback: ShelfView = items.some((e) => e.status === "en-cours") ? "en-cours" : items.some((e) => e.status === "lu") ? "lu" : "tout";
   const [view, setView] = useState<ShelfView>(initial.view ?? fallback);
   const [shelf, setShelf] = useState<ShelfId | null>(initial.shelf);
   const [q, setQ] = useState(initial.q);
+  const [display, setDisplay] = useState<Display>(initial.display);
+  const wood = useSyncExternalStore(subscribeWood, readWood, () => "noyer" as Wood);
   // « Voir les suivants » counts for one shelf and one search: changing them starts over.
   const pageKey = `${view}|${shelf ?? ""}|${q}`;
   const [paging, setPaging] = useState({ key: pageKey, n: PAGE });
@@ -48,19 +73,47 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
   useEffect(() => {
     const params = new URLSearchParams();
     if (!mine) params.set("de", ownerId);
-    params.set("vue", view);
+    if (display === "couvertures") {
+      params.set("affichage", "couvertures");
+      params.set("vue", view);
+    }
     if (shelf) params.set("rayon", shelf);
     if (q.trim()) params.set("q", q.trim());
     window.history.replaceState(null, "", `/bibliotheque?${params}`);
-  }, [view, shelf, q, mine, ownerId]);
+  }, [view, shelf, q, mine, ownerId, display]);
 
   const searched = useMemo(() => items.filter((e) => matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null)), [items, q]);
   const inThisView = searched.filter((e) => inView(e, view));
   const list = (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(sortFor(view));
-  const shelvesHere = SHELVES.filter((s) => inThisView.some((e) => e.shelf === s.id));
+  const shelvesHere = SHELVES.filter((s) => (display === "etageres" ? searched : inThisView).some((e) => e.shelf === s.id));
+
+  // The bookcase: one shelf per status, the one being read face out. A work owned and not read
+  // only sits on « Chez moi »; one owned and read sits with its status.
+  const onRayon = (e: ShelfItem) => !shelf || e.shelf === shelf;
+  const cased = searched.filter(onRayon);
+  const bookcase: BookcaseShelf[] = [
+    { id: "en-cours", name: "En cours", faceOut: true, items: cased.filter((e) => e.status === "en-cours").sort(sortFor("en-cours")) },
+    { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
+    { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },
+    { id: "chez-moi", name: mine ? "Chez moi" : `Chez ${ownerName}`, items: cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi")) },
+  ].filter((b) => b.items.length > 0);
 
   return (
     <div className="mt-6">
+      <div className="mb-4 inline-flex rounded-full border border-line p-1" role="group" aria-label="L’affichage">
+        {(
+          [
+            ["etageres", "Étagères"],
+            ["couvertures", "Couvertures"],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={display === id} onClick={() => setDisplay(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${display === id ? "bg-ink text-ground" : "text-muted hover:text-ink"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {display === "couvertures" && (
       <div role="tablist" aria-label="Les étagères" className="flex flex-wrap gap-2">
         {VIEWS.map((v) => {
           const n = searched.filter((e) => inView(e, v.id)).length;
@@ -79,6 +132,7 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
           );
         })}
       </div>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <input
@@ -110,7 +164,31 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
         )}
       </div>
 
-      {list.length === 0 ? (
+      {display === "etageres" ? (
+        bookcase.length === 0 ? (
+          <p className="mt-6 text-sm text-muted">
+            {items.length === 0
+              ? mine
+                ? "Ta bibliothèque est vide : scanne un livre, ou ajoute ce que tu lis, regardes, écoutes."
+                : "Rien à voir ici pour l’instant."
+              : q.trim()
+                ? `Rien pour « ${q.trim()} ».`
+                : "Rien dans ce rayon."}
+          </p>
+        ) : (
+          <div className="mt-5">
+            <Bookcase shelves={bookcase} wood={wood} ownerName={mine ? null : ownerName} />
+            <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Le bois des étagères">
+              <span className="mr-1 text-xs text-muted">Le bois :</span>
+              {WOODS.map((w) => (
+                <button key={w.id} type="button" aria-pressed={wood === w.id} onClick={() => saveWood(w.id)} className={`min-h-10 rounded-full px-3 text-xs font-semibold ${wood === w.id ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}>
+                  {w.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      ) : list.length === 0 ? (
         <p className="mt-6 text-sm text-muted">
           {items.length === 0
             ? mine

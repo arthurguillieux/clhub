@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "La bibliothèque" };
 
 const VIEWS: ShelfView[] = ["en-cours", "a-lire", "lu", "chez-moi", "tout"];
 
-export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ de?: string; vue?: string; rayon?: string; q?: string }> }) {
+export default async function LibraryPage({ searchParams }: { searchParams: Promise<{ de?: string; vue?: string; rayon?: string; q?: string; affichage?: string }> }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
   const me = session.member.id;
@@ -72,7 +72,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
         mine={!owner}
         ownerId={ownerId}
         ownerName={owner?.name ?? ""}
-        initial={{ view, shelf: isShelfId(sp.rayon) ? sp.rayon : null, q: (sp.q ?? "").slice(0, 100) }}
+        initial={{ view, shelf: isShelfId(sp.rayon) ? sp.rayon : null, q: (sp.q ?? "").slice(0, 100), display: sp.affichage === "couvertures" || (view && sp.affichage !== "etageres") ? "couvertures" : "etageres" }}
       />
     </Container>
   );

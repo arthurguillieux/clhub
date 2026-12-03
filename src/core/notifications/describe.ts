@@ -11,7 +11,7 @@ export function notificationHref(n: Notification): string | null {
   const code = (n.payload as { code?: unknown }).code;
   if (n.kind === "bug.report") return "/admin/bugs";
   if (n.kind === "announcement.sent") return "/admin/annonce";
-  if (n.kind === "library.imported") return "/bibliotheque?vue=tout";
+  if (n.kind === "library.imported") return "/bibliotheque";
   const listingId = (n.payload as { listingId?: unknown }).listingId;
   if (n.kind.startsWith("don.") && typeof listingId === "string" && /^[0-9a-f-]{36}$/i.test(listingId)) return `/dons/${listingId}`;
   const announcementPath = (n.payload as { path?: unknown }).path;

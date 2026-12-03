@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { activity, item, member, reco, recoVoice, shelfEntry, user, type Item, type ShelfEntry } from "@/core/db/schema";
 import { createItem, setItemPhoto } from "@/modules/pretotheque/data/items";
+import { coverColorOf } from "@/core/storage/recoCover";
 import { pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
 
@@ -36,6 +37,8 @@ export interface ShelfItem {
   creator: string | null;
   year: number | null;
   imagePath: string | null;
+  /** The spine's colour, from the cover (null: no cover, the shelves pick one). */
+  coverColor: string | null;
   status: ReadingStatus | null;
   finishedOn: string | null;
   rating: number | null;
@@ -58,6 +61,14 @@ export async function listShelves(memberId: string, viewerId: string): Promise<S
     .leftJoin(item, eq(item.id, shelfEntry.itemId))
     .where(and(eq(shelfEntry.memberId, memberId), memberId === viewerId ? undefined : eq(shelfEntry.discreet, false)))
     .orderBy(desc(shelfEntry.updatedAt));
+  // Covers saved before the shelves knew colours: a few each time, the page stays quick.
+  const colourless = rows.filter((r) => r.work.imagePath && !r.work.coverColor).slice(0, 40);
+  for (const r of colourless) {
+    const colour = await coverColorOf(r.work.imagePath);
+    if (!colour) continue;
+    r.work.coverColor = colour;
+    await db.update(reco).set({ coverColor: colour }).where(eq(reco.id, r.work.id));
+  }
   const voices = rows.length
     ? new Set(
         (await db.select({ recoId: recoVoice.recoId }).from(recoVoice).where(and(eq(recoVoice.memberId, memberId), inArray(recoVoice.recoId, rows.map((r) => r.work.id))))).map((v) => v.recoId),
@@ -71,6 +82,7 @@ export async function listShelves(memberId: string, viewerId: string): Promise<S
     creator: r.work.creator,
     year: r.work.year,
     imagePath: r.work.imagePath,
+    coverColor: r.work.coverColor,
     status: (r.entry.status as ReadingStatus | null) ?? null,
     finishedOn: r.entry.finishedOn,
     rating: r.entry.rating,

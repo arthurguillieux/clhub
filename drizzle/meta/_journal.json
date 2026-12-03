@@ -645,6 +645,20 @@
       "when": 1796333257402,
       "tag": "0091_nouveautes_babelio",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796334072330,
+      "tag": "0092_reco_cover_color",
+      "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1796334998812,
+      "tag": "0093_nouveautes_etageres",
+      "breakpoints": true
     }
   ]
 }

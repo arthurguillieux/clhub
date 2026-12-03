@@ -27,7 +27,17 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   await expect(page.getByText("Court et marquant.")).toBeVisible();
   const url = page.url();
 
-  // On the shelves: « Finis », with its stars.
+  // The bookcase, by default: its spine on « Finis »; touched, it comes out with its card.
+  await page.goto("/bibliotheque");
+  await page.getByLabel("Chercher dans la bibliothèque").fill(title);
+  await expect(page.getByRole("region", { name: /^Finis, 1/ })).toBeVisible();
+  await page.getByRole("button", { name: new RegExp(title) }).click();
+  const card = page.getByRole("dialog", { name: title });
+  await expect(card.getByRole("link", { name: "Ouvrir la fiche" })).toBeVisible();
+  await card.getByRole("button", { name: "Remettre en place" }).click();
+  await expect(card).toBeHidden();
+
+  // The covers: « Finis », with its stars.
   await page.goto("/bibliotheque?vue=lu");
   await page.getByLabel("Chercher dans la bibliothèque").fill(title);
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();

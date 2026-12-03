@@ -1,5 +1,6 @@
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
+import { coverColorOf } from "@/core/storage/recoCover";
 import { member, reco, recoComment, recoVoice, shelfEntry, user, type Reco } from "@/core/db/schema";
 import { sameWork, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 
@@ -170,7 +171,7 @@ export async function updateFiche(id: string, fiche: Omit<RecoFiche, "externalRe
 }
 
 export async function setCover(id: string, imagePath: string | null): Promise<void> {
-  await db.update(reco).set({ imagePath }).where(eq(reco.id, id));
+  await db.update(reco).set({ imagePath, coverColor: await coverColorOf(imagePath) }).where(eq(reco.id, id));
 }
 
 /** « Moi aussi » — or a new word on one's own voice. Recommending it takes it off one's list. */

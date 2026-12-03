@@ -23,6 +23,8 @@ export const reco = pgTable(
     link: text("link"),
     /** Under /uploads/recos, downloaded once: never shown from the site it came from. */
     imagePath: text("image_path"),
+    /** The cover's main colour (#rrggbb), for the spine on the Bibliothèque's shelves. */
+    coverColor: text("cover_color"),
     /** Where the fiche was found (`tmdb:movie:603`, `itunes:…`), to spot the same work twice. */
     externalRef: text("external_ref"),
     /** A book's ISBN-13 (from a scan, a catalogue or a Babelio import): the surest way to know two fiches are one book. */

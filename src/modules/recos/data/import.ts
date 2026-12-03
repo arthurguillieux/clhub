@@ -2,7 +2,7 @@ import { inArray, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { reco, shelfEntry } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
-import { saveRecoCover } from "@/core/storage/recoCover";
+import { coverColorOf, saveRecoCover } from "@/core/storage/recoCover";
 import type { BabelioBook } from "@/modules/recos/domain/library";
 import { sameWork } from "@/modules/recos/domain/shelves";
 import { bookCover } from "./lookup";
@@ -108,7 +108,7 @@ function fetchCoversLater(memberId: string, list: { recoId: string; isbn: string
         const path = data ? await saveRecoCover(recoId, data) : null;
         if (path) {
           // Someone may have given it a picture meanwhile.
-          await db.update(reco).set({ imagePath: path }).where(sql`${reco.id} = ${recoId} and ${reco.imagePath} is null`);
+          await db.update(reco).set({ imagePath: path, coverColor: await coverColorOf(path) }).where(sql`${reco.id} = ${recoId} and ${reco.imagePath} is null`);
           found++;
         }
         await new Promise((resolve) => setTimeout(resolve, COVER_SPACING_MS));

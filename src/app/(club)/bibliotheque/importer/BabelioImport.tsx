@@ -54,7 +54,7 @@ export function BabelioImport() {
             Les couvertures arrivent petit à petit ({plural(r.covers, "livre", "livres")}, environ {Math.max(1, Math.round((r.covers * 3.2) / 60))} min) : tu auras une notification à la fin.
           </p>
         )}
-        <Link href="/bibliotheque?vue=tout" className="inline-flex min-h-11 items-center self-start rounded-md bg-cat-bricolage px-5 text-sm font-bold text-black">
+        <Link href="/bibliotheque" className="inline-flex min-h-11 items-center self-start rounded-md bg-cat-bricolage px-5 text-sm font-bold text-black">
           Voir ma bibliothèque
         </Link>
       </div>

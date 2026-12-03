@@ -1,0 +1,1 @@
+ALTER TABLE "reco" ADD COLUMN "cover_color" text;

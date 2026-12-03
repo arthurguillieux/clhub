@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import sharp from "sharp";
 import { saveUpload } from "./index";
 
@@ -20,6 +22,21 @@ export async function saveRecoCover(recoId: string, input: Buffer): Promise<stri
       .webp({ quality: 84 })
       .toBuffer();
     return await saveUpload("recos", `${recoId}-${randomUUID()}.webp`, data);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The main colour of a cover kept under /uploads (#rrggbb): a book's spine on the shelves takes
+ * it. Null for anything else or a file gone.
+ */
+export async function coverColorOf(publicPath: string | null): Promise<string | null> {
+  if (!publicPath || !/^\/uploads\/recos\/[\w.-]+$/.test(publicPath)) return null;
+  try {
+    const data = await readFile(path.join(process.cwd(), "public", publicPath));
+    const { dominant } = await sharp(data).stats();
+    return `#${[dominant.r, dominant.g, dominant.b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
   } catch {
     return null;
   }
