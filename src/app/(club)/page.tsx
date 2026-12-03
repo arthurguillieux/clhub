@@ -22,6 +22,8 @@ import { listForMember as newYearsFor } from "@/modules/nouvel-an/data";
 import { getLatestChangelogDay } from "@/modules/changelog/data/entries";
 import { RelativeTime } from "@/core/ui/components/RelativeTime";
 import { markAllNotificationsReadAction } from "./actions";
+import { vapidPublicKey } from "@/core/notifications/push";
+import { NotifInvite } from "./NotifInvite";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: { absolute: "LE CLHUB" } };
@@ -233,6 +235,8 @@ export default async function HomePage() {
         <p className="text-sm text-muted first-letter:uppercase">{today.format(new Date())}</p>
         <PageTitle>Salut {session.user.name} !</PageTitle>
       </header>
+
+      <NotifInvite publicKey={await vapidPublicKey()} />
 
       {/* On a computer, the five verbs as tiles (on a phone, they're the bar at the bottom). */}
       <nav aria-label="Le club" className="mt-6 hidden grid-cols-5 gap-2 md:grid">

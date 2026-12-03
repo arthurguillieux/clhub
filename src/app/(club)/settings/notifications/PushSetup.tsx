@@ -5,9 +5,9 @@ import { Button } from "@/core/ui/components/Button";
 import { PUSH_CATEGORIES, wantsPush } from "@/core/notifications/push-categories";
 import { subscribePushAction, testPushAction, unsubscribePushAction, updatePushPrefsAction, type PushPrefsState } from "./actions";
 
-type Status = "checking" | "unsupported" | "ios-install" | "dev" | "denied" | "off" | "on";
+export type Status = "checking" | "unsupported" | "ios-install" | "dev" | "denied" | "off" | "on";
 
-function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
+export function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
   const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
   const raw = atob(padded);
   const out = new Uint8Array(new ArrayBuffer(raw.length));
@@ -15,7 +15,7 @@ function keyBytes(base64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-function deviceName(): string {
+export function deviceName(): string {
   const ua = navigator.userAgent;
   if (/iPhone/.test(ua)) return "iPhone";
   if (/iPad/.test(ua)) return "iPad";
@@ -24,7 +24,7 @@ function deviceName(): string {
 }
 
 /** Where this device stands: can it, does it already, and if not, why. */
-async function detect(): Promise<Status> {
+export async function detect(): Promise<Status> {
   const ios = /iPhone|iPad/.test(navigator.userAgent);
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (ios && !standalone) return "ios-install";
