@@ -1,7 +1,9 @@
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { booking, item } from "@/core/db/schema";
 import { diffDays, fromTimestamp, type CalendarDate } from "@/core/date";
+import { verbsOf } from "@/modules/recos/domain/library";
+import type { ShelfId } from "@/modules/recos/domain/shelves";
 
 const MONTH_NAMES = [
   "janvier", "février", "mars", "avril", "mai", "juin",
@@ -15,6 +17,8 @@ export interface WrappedData {
   topDuo: { ownerName: string; borrowerName: string; count: number } | null;
   totalItemDaysShared: number;
   totalSavingsCents: number;
+  /** The work most members finished this year (two at least; « Discret » left out). */
+  sharedRead: { title: string; recoId: string; doneBy: string; members: number } | null;
 }
 
 async function memberDisplayName(memberId: string): Promise<string> {
@@ -100,8 +104,18 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
     topDuo = { ownerName, borrowerName, count: topDuoEntry.count };
   }
 
+  const read = await db.execute(sql`
+    select r.id, r.title, r.shelf, count(*)::int as n
+    from shelf_entry e join reco r on r.id = e.reco_id
+    where e.status = 'lu' and e.discreet = false and e.finished_on >= ${yearStartDate} and e.finished_on < ${nextYearStartDate}
+    group by r.id, r.title, r.shelf having count(*) >= 2
+    order by n desc, r.title limit 1
+  `);
+  const top = read.rows[0] as { id: string; title: string; shelf: string; n: number } | undefined;
+
   return {
     year,
+    sharedRead: top ? { title: top.title, recoId: top.id, doneBy: verbsOf(top.shelf as ShelfId).doneBy, members: Number(top.n) } : null,
     mostCovetedItem: mostCoveted
       ? { name: mostCoveted.name, slug: mostCoveted.slug, requestCount: mostCoveted.count }
       : null,

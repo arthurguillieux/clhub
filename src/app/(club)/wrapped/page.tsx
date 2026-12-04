@@ -27,6 +27,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
     partager: [
       loans.mostCovetedItem ? `L'objet le plus demandé : ${loans.mostCovetedItem.name} (${loans.mostCovetedItem.requestCount} demande${loans.mostCovetedItem.requestCount > 1 ? "s" : ""}).` : null,
       loans.totalItemDaysShared ? `${loans.totalItemDaysShared} jours-objets partagés${loans.totalSavingsCents > 0 ? `, environ ${euros(loans.totalSavingsCents)} d'achats évités` : ""}.` : null,
+      loans.sharedRead ? `Dans les bibliothèques, « ${loans.sharedRead.title} » a été ${loans.sharedRead.doneBy} par ${loans.sharedRead.members} membres.` : null,
       loans.topDuo ? `Le duo de l'année : ${loans.topDuo.ownerName} prête, ${loans.topDuo.borrowerName} emprunte (${loans.topDuo.count} fois).` : null,
     ].filter((x): x is string => !!x),
     retrouver: club.spentCents > 0 ? [`${euros(club.spentCents)} de dépenses partagées dans les caisses communes.`] : [],

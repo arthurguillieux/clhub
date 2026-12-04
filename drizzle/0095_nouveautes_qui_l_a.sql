@@ -1,0 +1,5 @@
+-- Custom SQL migration file, put your code below! --
+-- "Nouveautés" entries of 04/12 (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-04', 'Nouveau en haut de Partager : « Qui l''a ? ». Tape un livre, un outil, un jeu ou un pull, et le club te répond : à emprunter chez Léa, donné par Sam, Léa et Vak l''ont à la maison, recommandé par trois membres. Ça cherche dans la Prêtothèque, les Cabanes à dons, les bibliothèques et les recos. Ce que quelqu''un a rangé en « Discret » reste caché.'),
+('2026-12-04', 'La Bibliothèque s''ouvre sur une vue d''ensemble : combien de livres, lus, en cours, dans la liste, à la maison, et une barre par rayon. Touche un chiffre pour voir ces livres. Un appui long sur une couverture dit « Je l''ai » (et le prête, si tu veux), sans quitter la page. Depuis une fiche, « ← Ma bibliothèque » te ramène là où tu en étais. Les couvertures manquantes se cherchent maintenant chez les libraires français : bouton « Chercher leurs couvertures ». Et le CLHUB Wrapped compte désormais ce que le club a fini de lire.');

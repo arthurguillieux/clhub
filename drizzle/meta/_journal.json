@@ -666,6 +666,13 @@
       "when": 1796338143064,
       "tag": "0094_reco_cover_wanted",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796342546869,
+      "tag": "0095_nouveautes_qui_l_a",
+      "breakpoints": true
     }
   ]
 }
