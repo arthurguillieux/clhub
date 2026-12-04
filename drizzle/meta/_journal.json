@@ -771,6 +771,13 @@
       "when": 1796389975269,
       "tag": "0109_nouveautes_genres",
       "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1796391437299,
+      "tag": "0110_tri_livres_du_club",
+      "breakpoints": true
     }
   ]
 }
