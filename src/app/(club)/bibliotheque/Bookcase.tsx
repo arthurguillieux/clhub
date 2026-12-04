@@ -127,8 +127,10 @@ export interface BookcaseShelf {
   id: string;
   name: string;
   items: ShelfItem[];
-  /** The ones being read: face out, cover showing. */
+  /** The ones being read, the top 3: face out, cover showing. */
   faceOut?: boolean;
+  /** The top 3: a little gold star on each cover. */
+  starred?: boolean;
 }
 
 export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[]; wood: Wood; ownerName: string | null }) {
@@ -204,6 +206,15 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
                           </span>
                         )}
                         <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-2 bg-gradient-to-r from-black/35 to-transparent" />
+                        {shelf.starred && (
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full text-[11px] text-[#3b2a12]"
+                            style={{ background: "linear-gradient(180deg, #f3dc9a, #c9a24e)", boxShadow: "0 1px 2px rgba(0,0,0,0.6)" }}
+                          >
+                            ★
+                          </span>
+                        )}
                       </button>
                     );
                   })}

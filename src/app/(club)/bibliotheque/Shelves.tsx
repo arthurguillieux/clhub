@@ -79,7 +79,7 @@ const dayLabel = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "
  * One member's Bibliothèque: what they're on, their list, what they finished, what they have at
  * home. Filtered here as one types; the address follows.
  */
-export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: ShelfItem[]; mine: boolean; ownerId: string; ownerName: string; initial: { view: ShelfView | null; shelf: ShelfId | null; q: string; display: Display } }) {
+export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }: { items: ShelfItem[]; tops?: ShelfItem[]; mine: boolean; ownerId: string; ownerName: string; initial: { view: ShelfView | null; shelf: ShelfId | null; q: string; display: Display } }) {
   // With nothing on, open on what's being read; else on the list; else everything.
   const fallback: ShelfView = items.some((e) => e.status === "en-cours") ? "en-cours" : items.some((e) => e.status === "lu") ? "lu" : "tout";
   const [view, setView] = useState<ShelfView>(initial.view ?? fallback);
@@ -163,7 +163,10 @@ export function Shelves({ items, mine, ownerId, ownerName, initial }: { items: S
   // only sits on « Chez moi »; one owned and read sits with its status.
   const onRayon = (e: ShelfItem) => !shelf || e.shelf === shelf;
   const cased = searched.filter(onRayon);
+  // On top of it all, face out: the top 3 of each rayon, as in the Recos.
+  const topsHere = tops.filter((e) => onRayon(e) && matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null));
   const bookcase: BookcaseShelf[] = [
+    { id: "top", name: mine ? "Mon top 3" : `Le top 3 de ${ownerName}`, faceOut: true, starred: true, items: topsHere },
     { id: "en-cours", name: "En cours", faceOut: true, items: cased.filter((e) => e.status === "en-cours").sort(sortFor("en-cours")) },
     { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
     { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },

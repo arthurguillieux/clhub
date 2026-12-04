@@ -4,7 +4,9 @@ import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { LinkButton } from "@/core/ui/components/Button";
-import { listShelves, membersWithShelves } from "@/modules/recos/data/library";
+import { listShelves, membersWithShelves, type ShelfItem } from "@/modules/recos/data/library";
+import { memberTops } from "@/modules/recos/data/recos";
+import { SHELF_IDS } from "@/modules/recos/domain/shelves";
 import { coverProgressOf, missingCoversOf } from "@/modules/recos/data/import";
 import { CoversBar } from "./CoversBar";
 import { isShelfId } from "@/modules/recos/domain/shelves";
@@ -22,7 +24,32 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
   const others = (await membersWithShelves(me)).filter((m) => m.id !== me);
   const owner = sp.de && sp.de !== me ? others.find((m) => m.id === sp.de) : undefined;
   const ownerId = owner?.id ?? me;
-  const items = await listShelves(ownerId, me);
+  const [items, topWorks] = await Promise.all([listShelves(ownerId, me), memberTops(ownerId)]);
+  // The top 3 of each rayon, rayon by rayon; a work not on the shelves gets a spine all the same.
+  const onShelves = new Map(items.map((e) => [e.recoId, e]));
+  const tops: ShelfItem[] = topWorks
+    .sort((a, b) => SHELF_IDS.indexOf(a.shelf) - SHELF_IDS.indexOf(b.shelf))
+    .map(
+      (t) =>
+        onShelves.get(t.id) ?? {
+          recoId: t.id,
+          shelf: t.shelf,
+          scope: null,
+          title: t.title,
+          creator: t.creator,
+          year: t.year,
+          imagePath: t.imagePath,
+          coverColor: null,
+          status: null,
+          finishedOn: null,
+          rating: null,
+          owned: false,
+          itemSlug: null,
+          discreet: false,
+          recommended: true,
+          updatedAt: "",
+        },
+    );
   const view = VIEWS.find((v) => v === sp.vue) ?? null;
 
   return (
@@ -73,6 +100,7 @@ export default async function LibraryPage({ searchParams }: { searchParams: Prom
       <Shelves
         key={ownerId}
         items={items}
+        tops={tops}
         mine={!owner}
         ownerId={ownerId}
         ownerName={owner?.name ?? ""}

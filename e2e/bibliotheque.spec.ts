@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { Client } from "pg";
 
 /**
  * La Bibliothèque: a novel added by hand, finished, at home and lent, recommended in the same go;
@@ -26,18 +27,25 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   await expect(page.getByRole("link", { name: "Dans la Prêtothèque ›" })).toBeVisible();
   await expect(page.getByText("Court et marquant.")).toBeVisible();
   const url = page.url();
+  // In one's top 3 (straight in the database: the top may already be full of other tests' works).
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
+  await db.connect();
+  await db.query("update reco_voice set is_top = true where reco_id = $1", [url.split("/").at(-1)]);
+  await db.end();
 
   // The bookcase, by default: its spine on « Finis »; touched, it comes out with its card.
   await page.goto("/bibliotheque");
   await page.getByLabel("Chercher dans la bibliothèque").fill(title);
   await expect(page.getByRole("region", { name: /^Finis, 1/ })).toBeVisible();
-  await page.getByRole("button", { name: new RegExp(title) }).click();
+  // The top 3 on top, face out.
+  await expect(page.getByRole("region", { name: /^Mon top 3, 1/ }).getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await page.getByRole("region", { name: /^Finis, 1/ }).getByRole("button", { name: new RegExp(title) }).click();
   const card = page.getByRole("dialog", { name: title });
   await expect(card.getByRole("link", { name: "Ouvrir la fiche" })).toBeVisible();
   await card.getByRole("button", { name: "Remettre en place" }).click();
   await expect(card).toBeHidden();
   // Put back by a tap anywhere else, too.
-  await page.getByRole("button", { name: new RegExp(title) }).click();
+  await page.getByRole("region", { name: /^Finis, 1/ }).getByRole("button", { name: new RegExp(title) }).click();
   await expect(card).toBeVisible();
   await page.getByRole("heading", { name: "Ma bibliothèque" }).click();
   await expect(card).toBeHidden();
