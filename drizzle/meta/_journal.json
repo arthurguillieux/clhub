@@ -792,6 +792,13 @@
       "when": 1796393061652,
       "tag": "0112_nouveautes_circuler",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796393876280,
+      "tag": "0113_nouveautes_soiree_jeux",
+      "breakpoints": true
     }
   ]
 }

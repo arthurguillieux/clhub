@@ -19,6 +19,10 @@ export interface WrappedData {
   totalSavingsCents: number;
   /** The work most members finished this year (two at least; « Discret » left out). */
   sharedRead: { title: string; recoId: string; doneBy: string; members: number } | null;
+  /** The book lent the most times through the Prêtothèque this year. */
+  travelled: { title: string; loans: number } | null;
+  /** The author most members finished a book of this year (two at least; « Discret » left out). */
+  author: { name: string; members: number } | null;
 }
 
 async function memberDisplayName(memberId: string): Promise<string> {
@@ -113,8 +117,29 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   `);
   const top = read.rows[0] as { id: string; title: string; shelf: string; n: number } | undefined;
 
+  const lent = await db.execute(sql`
+    select r.title, count(distinct b.id)::int as n
+    from booking b
+    join shelf_entry e on e.item_id = b.item_id
+    join reco r on r.id = e.reco_id
+    where b.status in ('active', 'returned') and b.start_date >= ${yearStartDate} and b.start_date < ${nextYearStartDate}
+    group by r.id, r.title order by n desc, r.title limit 1
+  `);
+  const travelled = lent.rows[0] as { title: string; n: number } | undefined;
+  const authors = await db.execute(sql`
+    select r.creator as name, count(distinct e.member_id)::int as n, count(*)::int as books
+    from shelf_entry e join reco r on r.id = e.reco_id
+    where e.status = 'lu' and e.discreet = false and r.creator is not null and r.creator <> ''
+      and e.finished_on >= ${yearStartDate} and e.finished_on < ${nextYearStartDate}
+    group by r.creator having count(distinct e.member_id) >= 2
+    order by n desc, books desc, r.creator limit 1
+  `);
+  const author = authors.rows[0] as { name: string; n: number } | undefined;
+
   return {
     year,
+    travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,
+    author: author ? { name: author.name, members: Number(author.n) } : null,
     sharedRead: top ? { title: top.title, recoId: top.id, doneBy: verbsOf(top.shelf as ShelfId).doneBy, members: Number(top.n) } : null,
     mostCovetedItem: mostCoveted
       ? { name: mostCoveted.name, slug: mostCoveted.slug, requestCount: mostCoveted.count }

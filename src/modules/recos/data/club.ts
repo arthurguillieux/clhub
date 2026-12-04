@@ -165,3 +165,31 @@ export async function shopCheck(viewerId: string, isbn: string, found: { title: 
     holders: work ? (holders.get(work.id) ?? []) : [],
   };
 }
+
+export interface ClubGame {
+  recoId: string;
+  title: string;
+  creator: string | null;
+  imagePath: string | null;
+  /** Who has it at home (the viewer included, as `me`). */
+  owners: { memberId: string; name: string; me: boolean }[];
+}
+
+/** The club's board games: every one a member has at home (« Discret » aside, one's own always). */
+export async function clubGames(viewerId: string): Promise<ClubGame[]> {
+  const rows = await db
+    .select({ recoId: reco.id, title: reco.title, creator: reco.creator, imagePath: reco.imagePath, memberId: shelfEntry.memberId, name: user.name, discreet: shelfEntry.discreet })
+    .from(shelfEntry)
+    .innerJoin(reco, eq(reco.id, shelfEntry.recoId))
+    .innerJoin(member, eq(member.id, shelfEntry.memberId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(reco.shelf, "jeu-societe"), eq(shelfEntry.owned, true)));
+  const by = new Map<string, ClubGame>();
+  for (const r of rows) {
+    if (r.discreet && r.memberId !== viewerId) continue;
+    const g = by.get(r.recoId) ?? { recoId: r.recoId, title: r.title, creator: r.creator, imagePath: r.imagePath, owners: [] };
+    g.owners.push({ memberId: r.memberId, name: r.name, me: r.memberId === viewerId });
+    by.set(r.recoId, g);
+  }
+  return [...by.values()].sort((a, b) => a.title.localeCompare(b.title, "fr"));
+}

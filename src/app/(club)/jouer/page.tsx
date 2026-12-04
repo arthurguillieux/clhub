@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { clubGames } from "@/modules/recos/data/club";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { PoleHeader } from "@/core/ui/components/PolePage";
@@ -11,7 +13,7 @@ export const metadata: Metadata = { title: "Jouer" };
 /** Jouer: your games going, then the big games and the game night's tools. */
 export default async function JouerPage() {
   const me = (await getSession())!.member.id;
-  const [killer, wolves] = await Promise.all([killerGames(me), wolfGames(me)]);
+  const [killer, wolves, boardGames] = await Promise.all([killerGames(me), wolfGames(me), clubGames(me)]);
   const [loups, killerGame] = BIG;
   const running: Running[] = [
     ...killer.filter((g) => !g.archivedAt && g.status !== "ended").map((g) => ({ key: `k-${g.id}`, game: killerGame!, text: g.title, href: `/killer/${g.code}/panneau` })),
@@ -24,6 +26,20 @@ export default async function JouerPage() {
       <PoleHeader pole="jouer" />
       <RunningList running={running} />
       <GameRows label="Les grands jeux" games={BIG} />
+      <Link href="/jeux/du-club" className="mt-6 flex items-center gap-3 rounded-card border border-line bg-surface p-4 hover:brightness-110">
+        <span aria-hidden="true" className="text-2xl">
+          🎲
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block font-display text-base text-ink">Les jeux du club</b>
+          <span className="block text-sm text-muted">
+            {boardGames.length ? `${boardGames.length} jeu${boardGames.length > 1 ? "x" : ""} de société chez les membres : prépare une soirée jeux.` : "Les jeux de société des bibliothèques, pour préparer une soirée."}
+          </span>
+        </span>
+        <span aria-hidden="true" className="text-muted">
+          ›
+        </span>
+      </Link>
       <EveningTiles />
     </Container>
   );

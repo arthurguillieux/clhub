@@ -12,6 +12,8 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind === "bug.report") return "/admin/bugs";
   if (n.kind === "announcement.sent") return "/admin/annonce";
   if (n.kind === "library.imported" || n.kind === "library.crossing") return "/bibliotheque";
+  const nightDay = (n.payload as { eventDate?: unknown }).eventDate;
+  if (n.kind === "jeux.bring" && typeof nightDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(nightDay)) return `/agenda?month=${nightDay}`;
   const askedId = (n.payload as { recoId?: unknown }).recoId;
   if (n.kind === "library.ask" && typeof askedId === "string" && /^[0-9a-f-]{36}$/i.test(askedId)) return `/recos/${askedId}`;
   if (n.kind === "household.invited") return "/settings/foyer";
@@ -45,6 +47,12 @@ export function describeNotification(n: Notification): string {
       return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} te propose de vivre ensemble au CLHUB : une seule bibliothèque pour ce que vous avez à la maison.`;
     case "household.joined":
       return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} a dit oui : votre bibliothèque est commune pour ce que vous avez à la maison.`;
+    case "jeux.bring": {
+      const p = n.payload as { by?: string; titles?: string[]; eventDate?: string };
+      const games = (p.titles ?? []).map((t) => `« ${t} »`).join(" et ");
+      const day = typeof p.eventDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.eventDate) ? ` le ${formatFrench(p.eventDate as CalendarDate)}` : "";
+      return `🎲 ${p.by ?? "Quelqu'un"} prépare une soirée jeux${day} et compte sur toi pour apporter ${games || "un jeu"}.`;
+    }
     case "library.crossing":
       return String((n.payload as { text?: unknown }).text ?? "📚 Un livre de ta liste est chez quelqu'un du club.");
     case "library.ask": {

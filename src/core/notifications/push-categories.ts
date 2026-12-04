@@ -20,7 +20,7 @@ export function pushCategoryOf(kind: string): string | null {
   if (kind.endsWith(".invited") || kind === "lettre.entrusted") return "invitations";
   if (kind.startsWith("booking.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";
-  if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.")) return "evenements";
+  if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.") || kind === "jeux.bring") return "evenements";
   return null;
 }
 
