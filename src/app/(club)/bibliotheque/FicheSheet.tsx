@@ -15,7 +15,11 @@ export function FicheSheet({ title, children }: { title: string; children: React
   const drag = useRef<{ y: number; dy: number } | null>(null);
   const close = () => router.back();
 
+  // Where the shelves were when the fiche came up: once something changed in it (a rayon, a
+  // status), Next.js scrolls the page back to the top on the way back — so it's put back there.
+  const shelvesAt = useRef<number | null>(null);
   useEffect(() => {
+    shelvesAt.current ??= window.scrollY;
     panel.current?.focus({ preventScroll: true });
     // The shelves below don't scroll while the fiche is up.
     const html = document.documentElement;
@@ -26,10 +30,16 @@ export function FicheSheet({ title, children }: { title: string; children: React
     return () => {
       html.style.overflow = before;
       window.removeEventListener("keydown", onKey);
-      // Back on the shelves (not gone elsewhere): they never left, nothing to put back later.
-      window.setTimeout(() => {
-        if (window.location.pathname === "/bibliotheque") window.sessionStorage.removeItem(BACK_KEY);
-      }, 0);
+      const y = shelvesAt.current ?? 0;
+      const putBack = () => {
+        // Back on the shelves (not gone elsewhere): they never left, nothing to put back later.
+        if (!window.location.pathname.startsWith("/bibliotheque")) return;
+        window.sessionStorage.removeItem(BACK_KEY);
+        if (Math.abs(window.scrollY - y) > 2) window.scrollTo({ top: y, behavior: "instant" });
+      };
+      window.setTimeout(putBack, 0);
+      window.setTimeout(putBack, 150);
+      window.setTimeout(putBack, 400);
     };
   }, [router]);
 
