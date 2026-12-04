@@ -104,14 +104,21 @@ test("a member gives a book its genres and finds it by them", async ({ page }) =
 
 /** The covers' small copies: made on first request, kept, cached for good; a name from elsewhere is refused. */
 test("a cover's small copy", async ({ page }) => {
-  const { readdirSync, existsSync } = await import("node:fs");
-  const name = readdirSync("public/uploads/recos").find((f) => f.endsWith(".webp"));
-  test.skip(!name, "no cover on this machine");
-  const res = await page.request.get(`/api/couverture/${name}`);
-  expect(res.status()).toBe(200);
-  expect(res.headers()["content-type"]).toBe("image/webp");
-  expect(res.headers()["cache-control"]).toContain("immutable");
-  expect((await res.body()).length).toBeGreaterThan(100);
-  expect(existsSync(`public/uploads/recos/mini/${name}`)).toBe(true);
-  expect((await page.request.get("/api/couverture/..%2F..%2Fpackage.json")).status()).toBe(404);
+  const { mkdirSync, existsSync, rmSync } = await import("node:fs");
+  const sharp = (await import("sharp")).default;
+  const name = `e2e-${Date.now()}.webp`;
+  mkdirSync("public/uploads/recos", { recursive: true });
+  await sharp({ create: { width: 600, height: 900, channels: 3, background: "#c0392b" } }).webp().toFile(`public/uploads/recos/${name}`);
+  try {
+    const res = await page.request.get(`/api/couverture/${name}`);
+    expect(res.status()).toBe(200);
+    expect(res.headers()["content-type"]).toBe("image/webp");
+    expect(res.headers()["cache-control"]).toContain("immutable");
+    expect((await sharp(await res.body()).metadata()).width).toBe(320);
+    expect(existsSync(`public/uploads/recos/mini/${name}`)).toBe(true);
+    expect((await page.request.get("/api/couverture/..%2F..%2Fpackage.json")).status()).toBe(404);
+  } finally {
+    rmSync(`public/uploads/recos/${name}`, { force: true });
+    rmSync(`public/uploads/recos/mini/${name}`, { force: true });
+  }
 });
