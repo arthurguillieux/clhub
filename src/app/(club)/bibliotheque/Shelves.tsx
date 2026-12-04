@@ -79,7 +79,7 @@ const dayLabel = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "
  * One member's Bibliothèque: what they're on, their list, what they finished, what they have at
  * home. Filtered here as one types; the address follows.
  */
-export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }: { items: ShelfItem[]; tops?: ShelfItem[]; mine: boolean; ownerId: string; ownerName: string; initial: { view: ShelfView | null; shelf: ShelfId | null; q: string; display: Display } }) {
+export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = null, initial }: { items: ShelfItem[]; tops?: ShelfItem[]; mine: boolean; ownerId: string; ownerName: string; home?: string | null; initial: { view: ShelfView | null; shelf: ShelfId | null; q: string; display: Display } }) {
   // With nothing on, open on what's being read; else on the list; else everything.
   const fallback: ShelfView = items.some((e) => e.status === "en-cours") ? "en-cours" : items.some((e) => e.status === "lu") ? "lu" : "tout";
   const [view, setView] = useState<ShelfView>(initial.view ?? fallback);
@@ -87,6 +87,8 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
   const [q, setQ] = useState(initial.q);
   const [display, setDisplay] = useState<Display>(initial.display);
   const [topRayon, setTopRayon] = useState<ShelfId | null>(null);
+  // What's at home: one's own, or — living with someone in the club — the household's (« Chez nous »).
+  const atHome = mine ? (home ? "Chez nous" : "Chez moi") : `Chez ${home ?? ownerName}`;
   const wood = useSyncExternalStore(subscribeWood, readWood, () => "noyer" as Wood);
   const pressLend = useSyncExternalStore(subscribePress, readPressLend, () => true);
   // What a long press changed, shown at once (the server's answer follows).
@@ -221,7 +223,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
     { id: "en-cours", name: "En cours", faceOut: true, items: cased.filter((e) => e.status === "en-cours").sort(sortFor("en-cours")) },
     { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
     { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },
-    { id: "chez-moi", name: mine ? "Chez moi" : `Chez ${ownerName}`, items: cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi")) },
+    { id: "chez-moi", name: atHome, items: cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi")) },
   ].filter((b) => b.items.length > 0);
 
   return (
@@ -229,7 +231,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
       <Overview
         items={items}
         mine={mine}
-        ownerName={ownerName}
+        atHome={atHome}
         shelf={shelf}
         onShelf={setShelf}
         onView={(v) => {
@@ -264,7 +266,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
               onClick={() => setView(v.id)}
               className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${view === v.id ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
             >
-              {mine ? v.label : v.id === "chez-moi" ? `Chez ${ownerName}` : v.owner}
+              {v.id === "chez-moi" ? atHome : mine ? v.label : v.owner}
               <span className={`text-xs tabular-nums ${view === v.id ? "opacity-70" : ""}`}>{n}</span>
             </button>
           );
@@ -368,8 +370,8 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
                       <span className="absolute top-1.5 left-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">{statusLabel(e.shelf, e.status as ReadingStatus)}</span>
                     )}
                     {ownedOf(e) && view !== "chez-moi" && (
-                      <span className="absolute top-1.5 right-1.5 rounded-full bg-cat-bricolage px-1.5 py-0.5 text-[10px] font-bold text-black" title="Chez moi">
-                        {lentOf(e) ? "Prêtable" : "Chez moi"}
+                      <span className="absolute top-1.5 right-1.5 rounded-full bg-cat-bricolage px-1.5 py-0.5 text-[10px] font-bold text-black" title={atHome}>
+                        {lentOf(e) ? "Prêtable" : home ? "Chez nous" : "Chez moi"}
                       </span>
                     )}
                     {e.recommended && (

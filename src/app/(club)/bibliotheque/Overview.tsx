@@ -13,7 +13,7 @@ const fr = (n: number) => n.toLocaleString("fr-FR");
  * at home, to borrow — then each rayon, its bar filled as far as what's finished. Touching a figure
  * opens those covers; touching a rayon keeps only it.
  */
-export function Overview({ items, mine, ownerName, shelf, onView, onShelf }: { items: ShelfItem[]; mine: boolean; ownerName: string; shelf: ShelfId | null; onView: (v: ShelfView) => void; onShelf: (s: ShelfId | null) => void }) {
+export function Overview({ items, mine, atHome, shelf, onView, onShelf }: { items: ShelfItem[]; mine: boolean; atHome: string; shelf: ShelfId | null; onView: (v: ShelfView) => void; onShelf: (s: ShelfId | null) => void }) {
   if (items.length === 0) return null;
   // Only books: their own words (« 625 livres, 410 lus »); anything else: works, finished.
   const books = items.every((e) => BOOKS.includes(e.shelf));
@@ -23,7 +23,7 @@ export function Overview({ items, mine, ownerName, shelf, onView, onShelf }: { i
     { view: "lu", n: done, label: books ? (done > 1 ? "lus" : "lu") : done > 1 ? "finis" : "fini" },
     { view: "en-cours", n: count((e) => e.status === "en-cours"), label: "en cours" },
     { view: "a-lire", n: count((e) => e.status === "a-lire"), label: mine ? "dans ma liste" : "dans sa liste" },
-    { view: "chez-moi", n: count((e) => e.owned), label: mine ? "chez moi" : `chez ${ownerName}` },
+    { view: "chez-moi", n: count((e) => e.owned), label: atHome.charAt(0).toLowerCase() + atHome.slice(1) },
   ];
   const lendable = count((e) => !!e.itemSlug);
   const rayons = SHELVES.map((s) => ({ ...s, n: count((e) => e.shelf === s.id), done: count((e) => e.shelf === s.id && e.status === "lu") }))

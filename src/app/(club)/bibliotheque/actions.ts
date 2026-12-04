@@ -105,7 +105,8 @@ export async function quickOwnAction(recoId: string, lend: boolean): Promise<{ o
   const before = await getEntry(recoId, me);
   if (before?.owned) return { owned: true, lent: !!before.itemId, already: true };
   await saveEntry(recoId, me, { owned: true });
-  const lent = lend === true ? !!(await lendWork(recoId, me)) : false;
+  // Lent: a new object, or the household's copy already in the Prêtothèque.
+  const lent = lend === true ? !!(await lendWork(recoId, me)) || !!(await getEntry(recoId, me))?.itemId : false;
   revalidatePath("/bibliotheque");
   revalidatePath(`/recos/${recoId}`);
   if (lent) revalidatePath("/pretotheque");

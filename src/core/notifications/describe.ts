@@ -12,6 +12,8 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind === "bug.report") return "/admin/bugs";
   if (n.kind === "announcement.sent") return "/admin/annonce";
   if (n.kind === "library.imported") return "/bibliotheque";
+  if (n.kind === "household.invited") return "/settings/foyer";
+  if (n.kind === "household.joined") return "/bibliotheque";
   const listingId = (n.payload as { listingId?: unknown }).listingId;
   if (n.kind.startsWith("don.") && typeof listingId === "string" && /^[0-9a-f-]{36}$/i.test(listingId)) return `/dons/${listingId}`;
   const announcementPath = (n.payload as { path?: unknown }).path;
@@ -37,6 +39,10 @@ export function describeNotification(n: Notification): string {
     }
     case "announcement.sent":
       return String((n.payload as { text?: unknown }).text ?? "📣 Annonce envoyée.");
+    case "household.invited":
+      return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} te propose de vivre ensemble au CLHUB : une seule bibliothèque pour ce que vous avez à la maison.`;
+    case "household.joined":
+      return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} a dit oui : votre bibliothèque est commune pour ce que vous avez à la maison.`;
     case "library.imported":
       return String((n.payload as { text?: unknown }).text ?? "📚 Ton import Babelio est fini.");
     case "invitation.accepted": {

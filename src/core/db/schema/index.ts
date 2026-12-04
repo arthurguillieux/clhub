@@ -33,3 +33,4 @@ export * from "./nouvelAn";
 export * from "./scoreBook";
 export * from "./reco";
 export * from "./push";
+export * from "./household";

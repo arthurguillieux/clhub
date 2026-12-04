@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { activity, item, member, reco, recoVoice, shelfEntry, user, type Item, type ShelfEntry } from "@/core/db/schema";
 import { createItem, setItemPhoto } from "@/modules/pretotheque/data/items";
 import { coverColorOf } from "@/core/storage/recoCover";
 import { pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
+import { householdOf } from "@/modules/household/data";
 import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
 
 export async function getEntry(recoId: string, memberId: string): Promise<ShelfEntry | null> {
@@ -163,6 +164,19 @@ export async function lendWork(recoId: string, memberId: string): Promise<Item |
   if (!category) return null;
   const entry = await getEntry(recoId, memberId);
   if (entry?.itemId) return null;
+  // One copy per household: the one already lent by someone one lives with is « ours ».
+  const others = (await householdOf(memberId))?.members.filter((m) => m.id !== memberId).map((m) => m.id) ?? [];
+  if (others.length) {
+    const [shared] = await db
+      .select({ itemId: shelfEntry.itemId })
+      .from(shelfEntry)
+      .where(and(eq(shelfEntry.recoId, recoId), inArray(shelfEntry.memberId, others), isNotNull(shelfEntry.itemId)))
+      .limit(1);
+    if (shared?.itemId) {
+      await saveEntry(recoId, memberId, { owned: true, itemId: shared.itemId });
+      return null;
+    }
+  }
   const created = await createItem(memberId, {
     name: work.title.slice(0, 200),
     description: [work.creator, work.year].filter(Boolean).join(" · ") || null,

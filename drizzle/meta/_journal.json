@@ -708,6 +708,20 @@
       "when": 1796378845731,
       "tag": "0100_nouveautes_ranger_en_bd",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796378940499,
+      "tag": "0101_household",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796379803566,
+      "tag": "0102_nouveautes_foyer",
+      "breakpoints": true
     }
   ]
 }
