@@ -13,11 +13,14 @@ import { lookupBarcode, type BarcodeLookup } from "@/modules/recos/data/lookup";
 import { forgetFinished, getEntry, lendWork, saveEntry } from "@/modules/recos/data/library";
 import { fetchMissingCovers, importBooks, type ImportResult } from "@/modules/recos/data/import";
 import { addVoice, createWork, findSameWork, followers, getReco, setCover, setIsbn, type RecoFiche } from "@/modules/recos/data/recos";
-import { isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
+import { guessShelf, isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
 import { BOOK_SHELF_IDS, type ShelfId } from "@/modules/recos/domain/shelves";
 import { coverFrom, readFiche } from "../recos/fiche";
 import type { RecoFormState } from "../recos/actions";
 import { eq } from "drizzle-orm";
+import { shopCheck, tellListHolders, type ShopAnswer } from "@/modules/recos/data/club";
+import { bookCover } from "@/modules/recos/data/lookup";
+import { saveRecoCover } from "@/core/storage/recoCover";
 import { db } from "@/core/db/client";
 import { booking, item } from "@/core/db/schema";
 import { deleteItemCascade } from "@/modules/admin/data/items";
@@ -84,7 +87,10 @@ export async function ownAction(recoId: string, owned: boolean, lend: boolean): 
   let itemSlug: string | null = null;
   if (!owned) await saveEntry(recoId, me, { owned: false, itemId: null });
   else {
+    const before = await getEntry(recoId, me);
     await saveEntry(recoId, me, { owned: true });
+    // Those who have it on their list hear it's now at someone's they can ask.
+    if (!before?.owned) await tellListHolders(me, [recoId]);
     if (lend) itemSlug = await lendAndLog(recoId, me);
   }
   revalidatePath(`/recos/${recoId}`);
@@ -179,8 +185,10 @@ export async function addToLibraryAction(_prev: RecoFormState, formData: FormDat
   await applyReading(id, me, { status: status ?? undefined, finishedOn: status === "lu" && day.success ? day.data : undefined, rating: rating ?? undefined, discreet });
   let lentSlug: string | null = null;
   if (owned) {
+    const before = await getEntry(id, me);
     await saveEntry(id, me, { owned: true });
     if (lend) lentSlug = await lendAndLog(id, me);
+    if (!before?.owned) await tellListHolders(me, [id]);
   }
   if (recommend) {
     const first = (existing?.voices.length ?? 0) === 0;
@@ -244,4 +252,40 @@ export async function missingCoversAction(): Promise<number> {
   if (!session) return 0;
   if (!allow(`covers:${session.member.id}`, 3, 60 * 60_000)) return 0;
   return fetchMissingCovers(session.member.id);
+}
+
+/** « En librairie »: a scanned (or typed) ISBN, and what the club says about that book. */
+export async function shopScanAction(code: string): Promise<{ ok: true; answer: ShopAnswer } | { ok: false; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  if (typeof code !== "string" || code.length > 40) return { ok: false, message: "Ce code ne se lit pas." };
+  if (!allow(`barcode:${session.member.id}`, 30, 60_000)) return { ok: false, message: "Doucement : réessaie dans un moment." };
+  const isbn = normalizeIsbn(code);
+  if (!isbn) return { ok: false, message: "Ce n'est pas le code-barres d'un livre : essaie celui au dos, qui commence par 978 ou 979." };
+  const found = (await lookupBarcode(isbn).catch(() => null))?.candidates[0] ?? null;
+  const answer = await shopCheck(session.member.id, isbn, found ? { title: found.title, creator: found.creator, image: found.image } : null);
+  if (!answer) return { ok: false, message: "Ni le club ni les catalogues ne connaissent ce livre." };
+  return { ok: true, answer };
+}
+
+/** « Je le note » from the bookshop: on one's list (« Ma liste »), the fiche made if the club doesn't have it. */
+export async function shopNoteAction(answer: { recoId: string | null; isbn: string; title: string; creator: string | null }): Promise<{ ok: true; recoId: string } | { ok: false; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  const isbn = normalizeIsbn(answer?.isbn);
+  const title = typeof answer?.title === "string" ? answer.title.trim().slice(0, 300) : "";
+  if (!isbn || !title) return { ok: false, message: "Ce livre ne se note pas : ajoute-le à la main." };
+  const me = session.member.id;
+  let id = typeof answer.recoId === "string" && (await getReco(answer.recoId)) ? answer.recoId : null;
+  if (!id) {
+    const creator = typeof answer.creator === "string" ? answer.creator.slice(0, 300) : null;
+    id = await createWork(me, { shelf: guessShelf(title, null, isbn), scope: null, title, creator, year: null, link: null, externalRef: `isbn:${isbn}`, isbn });
+    const { data } = await bookCover(isbn).catch(() => ({ data: null }));
+    const path = data ? await saveRecoCover(id, data) : null;
+    if (path) await setCover(id, path);
+  }
+  const entry = await getEntry(id, me);
+  if (!entry?.status && !entry?.owned) await applyReading(id, me, { status: "a-lire" });
+  revalidatePath("/bibliotheque");
+  return { ok: true, recoId: id };
 }

@@ -15,7 +15,8 @@ import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { Cover } from "../Cover";
 import { ShelfIcon } from "../ShelfIcon";
 import { hasGenres } from "@/modules/recos/domain/genres";
-import { CommentForm, DeleteCommentButton, DeleteRecoButton, GenresEditor, MoveShelfButton, TopButton, VoicePanel } from "./RecoControls";
+import { seriesView, type SeriesTome } from "@/modules/recos/data/club";
+import { AskButton, CommentForm, DeleteCommentButton, DeleteRecoButton, GenresEditor, MoveShelfButton, TopButton, VoicePanel } from "./RecoControls";
 import { today } from "@/core/date";
 import { getEntry, workPeople } from "@/modules/recos/data/library";
 import { pretothequeCategoryOf, verbsOf } from "@/modules/recos/domain/library";
@@ -46,7 +47,7 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
   const canEdit = r.createdById === me || admin;
   const myOtherTops = myVoice ? (await memberTops(me)).filter((t) => t.shelf === r.shelf && t.id !== r.id).map((t) => ({ id: t.id, title: t.title })) : [];
   const topOf = r.voices.filter((v) => v.isTop).map((v) => (v.memberId === me ? "toi" : v.name));
-  const [entry, people] = await Promise.all([getEntry(r.id, me), workPeople(r.id, me)]);
+  const [entry, people, series] = await Promise.all([getEntry(r.id, me), workPeople(r.id, me), seriesView(r.id, me)]);
   const verbs = verbsOf(r.shelf as ShelfId);
   const myItem = people.owners.find((o) => o.memberId === me)?.itemSlug ?? null;
   const nameOf = (p: { memberId: string; name: string }) => (p.memberId === me ? "toi" : p.name);
@@ -135,7 +136,15 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
                           {o.name} (à emprunter)
                         </Link>
                       ) : (
-                        o.name
+                        <>
+                          {o.name}
+                          {!entry?.owned && (
+                            <>
+                              {" "}
+                              (<AskButton recoId={r.id} ownerId={o.memberId} name={o.name} />)
+                            </>
+                          )}
+                        </>
                       )}
                       {i < all.length - 1 ? ", " : ""}
                     </span>
@@ -157,6 +166,8 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
           </ul>
         )}
       </section>
+
+      {series && <SeriesSection series={series} current={r.id} />}
 
       <section className="mt-10">
         <SectionTitle>Recommandé par</SectionTitle>
@@ -212,5 +223,54 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
         </div>
       </section>
     </>
+  );
+}
+
+/**
+ * « La série »: every tome the club knows, numbered, the one shown ringed — orange when it's at
+ * home, outlined when read; then what one doesn't have and where it is, and the numbers nobody has.
+ */
+function SeriesSection({ series, current }: { series: { name: string; tomes: SeriesTome[]; nobody: number[] }; current: string }) {
+  const missing = series.tomes.filter((t) => !t.mine?.owned);
+  const label = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString("fr-FR"));
+  return (
+    <section className="mt-8" aria-label="La série">
+      <SectionTitle>La série · {series.name}</SectionTitle>
+      <ul className="mt-3 flex flex-wrap gap-1.5">
+        {series.tomes.map((t) => {
+          const state = t.mine?.owned ? "chez toi" : t.mine?.status === "lu" ? "lu" : t.holders.length ? `chez ${t.holders.map((h) => h.name).join(", ")}` : "au club";
+          return (
+            <li key={t.recoId}>
+              <Link
+                href={`/recos/${t.recoId}`}
+                title={`${t.title} — ${state}`}
+                aria-label={`Tome ${label(t.number)}, ${state}`}
+                aria-current={t.recoId === current ? "page" : undefined}
+                className={`inline-flex h-9 min-w-9 items-center justify-center rounded-md px-2 text-xs font-bold tabular-nums ${
+                  t.mine?.owned ? "bg-cat-bricolage text-black" : t.mine?.status === "lu" ? "border-2 border-cat-bricolage text-ink" : "border border-line text-muted hover:text-ink"
+                } ${t.recoId === current ? "ring-2 ring-ink ring-offset-2 ring-offset-ground" : ""}`}
+              >
+                {label(t.number)}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {missing.length > 0 && (
+        <p className="mt-3 text-sm text-muted">
+          <span className="font-semibold text-ink">Pas chez toi : </span>
+          {missing.map((t, i) => (
+            <span key={t.recoId}>
+              {i > 0 && ", "}
+              tome {label(t.number)}
+              {t.holders.length > 0 &&
+                ` (chez ${t.holders.map((h) => h.name + (h.itemSlug ? ", à emprunter" : "")).join(" ; ")})`}
+            </span>
+          ))}
+          .
+        </p>
+      )}
+      {series.nobody.length > 0 && <p className="mt-1 text-sm text-muted">Personne au club n&apos;a le{series.nobody.length > 1 ? "s tomes" : " tome"} {series.nobody.join(", ")}.</p>}
+    </section>
   );
 }

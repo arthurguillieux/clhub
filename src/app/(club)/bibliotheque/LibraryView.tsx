@@ -10,6 +10,8 @@ import { coverProgressOf, missingCoversOf } from "@/modules/recos/data/import";
 import { listMembersForAnnouncement } from "@/modules/announcements/send";
 import { householdNames, householdOf, householdsById } from "@/modules/household/data";
 import { CoversBar } from "./CoversBar";
+import { Crossings } from "./Crossings";
+import { listCrossings } from "@/modules/recos/data/club";
 import { Shelves } from "./Shelves";
 
 
@@ -100,6 +102,9 @@ export async function LibraryView({ de }: { de: string | null }) {
             <LinkButton href="/bibliotheque/ajouter" variant="accent">
               + Ajouter
             </LinkButton>
+            <LinkButton href="/bibliotheque/en-librairie" variant="ghost">
+              En librairie
+            </LinkButton>
             <LinkButton href="/bibliotheque/importer" variant="ghost">
               Importer de Babelio
             </LinkButton>
@@ -141,6 +146,7 @@ export async function LibraryView({ de }: { de: string | null }) {
         </div>
       )}
 
+      {mine && <Crossings list={await listCrossings(me)} />}
       {mine && <CoversBar initial={coverProgressOf(me)} missing={await missingCoversOf(me)} />}
 
       <Shelves

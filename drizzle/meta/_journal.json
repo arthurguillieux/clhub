@@ -785,6 +785,13 @@
       "when": 1796392078290,
       "tag": "0111_nouveautes_series_miniatures",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796393061652,
+      "tag": "0112_nouveautes_circuler",
+      "breakpoints": true
     }
   ]
 }

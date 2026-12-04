@@ -11,7 +11,9 @@ export function notificationHref(n: Notification): string | null {
   const code = (n.payload as { code?: unknown }).code;
   if (n.kind === "bug.report") return "/admin/bugs";
   if (n.kind === "announcement.sent") return "/admin/annonce";
-  if (n.kind === "library.imported") return "/bibliotheque";
+  if (n.kind === "library.imported" || n.kind === "library.crossing") return "/bibliotheque";
+  const askedId = (n.payload as { recoId?: unknown }).recoId;
+  if (n.kind === "library.ask" && typeof askedId === "string" && /^[0-9a-f-]{36}$/i.test(askedId)) return `/recos/${askedId}`;
   if (n.kind === "household.invited") return "/settings/foyer";
   if (n.kind === "household.joined") return "/bibliotheque";
   const listingId = (n.payload as { listingId?: unknown }).listingId;
@@ -43,6 +45,12 @@ export function describeNotification(n: Notification): string {
       return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} te propose de vivre ensemble au CLHUB : une seule bibliothèque pour ce que vous avez à la maison.`;
     case "household.joined":
       return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} a dit oui : votre bibliothèque est commune pour ce que vous avez à la maison.`;
+    case "library.crossing":
+      return String((n.payload as { text?: unknown }).text ?? "📚 Un livre de ta liste est chez quelqu'un du club.");
+    case "library.ask": {
+      const p = n.payload as { by?: string; title?: string };
+      return `📚 ${p.by ?? "Quelqu'un"} aimerait t'emprunter « ${p.title ?? "un livre"} ».`;
+    }
     case "library.imported":
       return String((n.payload as { text?: unknown }).text ?? "📚 Ton import Babelio est fini.");
     case "invitation.accepted": {

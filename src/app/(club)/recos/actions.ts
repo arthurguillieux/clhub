@@ -173,6 +173,18 @@ export async function moveShelfAction(recoId: string, to: BookShelfId): Promise<
   return { ok: true };
 }
 
+/** « Demander à Léa »: a work she has at home and doesn't lend through the Prêtothèque — she hears of it. */
+export async function askToBorrowAction(recoId: string, ownerId: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  if (ownerId === session.member.id) return { ok: false, message: "C'est déjà chez toi !" };
+  if (!allow(`ask:${session.member.id}`, 20, 60 * 60_000)) return { ok: false, message: "Doucement : réessaie dans un moment." };
+  const [title, entry] = await Promise.all([recoTitle(recoId), getEntry(recoId, ownerId)]);
+  if (!title || !entry?.owned || entry.discreet) return { ok: false, message: "Ce livre n'est plus chez ce membre." };
+  await createNotification({ memberId: ownerId, kind: "library.ask", entityRef: `reco:${recoId}`, payload: { recoId, title, by: session.user.name } });
+  return { ok: true };
+}
+
 /** A work's genres, chosen on its fiche: the same people as for its rayon. */
 export async function genresAction(recoId: string, genres: string[]): Promise<{ ok: true } | { ok: false; message: string }> {
   const session = await getSession();

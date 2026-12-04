@@ -6,7 +6,7 @@ import { Button } from "@/core/ui/components/Button";
 import { Textarea } from "@/core/ui/components/Field";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import { GENRES, genreName } from "@/modules/recos/domain/genres";
-import { commentAction, deleteCommentAction, deleteRecoAction, genresAction, moveShelfAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
+import { askToBorrowAction, commentAction, deleteCommentAction, deleteRecoAction, genresAction, moveShelfAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
 
 /** « Rayon : [BD ▾] »: a book in the wrong rayon, put right for everyone (and kept there by the next imports). */
 export function MoveShelfButton({ recoId, from }: { recoId: string; from: BookShelfId }) {
@@ -98,6 +98,33 @@ export function GenresEditor({ recoId, genres, editable }: { recoId: string; gen
         </span>
       )}
     </div>
+  );
+}
+
+/** « Demander à Léa »: she hears that one would like to borrow it (she has it, without lending it in the Prêtothèque). */
+export function AskButton({ recoId, ownerId, name }: { recoId: string; ownerId: string; name: string }) {
+  const [state, setState] = useState<"idle" | "pending" | "done" | string>("idle");
+  if (state === "done") return <span className="text-xs font-semibold text-muted">demandé à {name} ✓</span>;
+  return (
+    <>
+      <button
+        type="button"
+        disabled={state === "pending"}
+        onClick={async () => {
+          setState("pending");
+          const r = await askToBorrowAction(recoId, ownerId).catch(() => ({ ok: false as const, message: "Pas envoyé : réessaie." }));
+          setState(r.ok ? "done" : r.message);
+        }}
+        className="inline-flex min-h-9 items-center text-xs font-semibold text-cat-bricolage hover:underline disabled:opacity-60"
+      >
+        Demander à {name}
+      </button>
+      {state !== "idle" && state !== "pending" && (
+        <span role="alert" className="ml-1 text-xs text-red-600 dark:text-red-400">
+          {state}
+        </span>
+      )}
+    </>
   );
 }
 

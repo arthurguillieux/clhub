@@ -9,8 +9,8 @@ export interface PushCategory {
 export const PUSH_CATEGORIES: PushCategory[] = [
   { key: "annonces", label: "Les annonces du club", description: "Un mot des admins à tout le club, ou à quelques-uns." },
   { key: "invitations", label: "Les invitations", description: "On t'invite à un potluck, à préparer un anniversaire, à un nouvel an, ou on te confie une lettre au Père Noël." },
-  { key: "prets", label: "Prêts et dons", description: "Une demande de prêt sur ton objet, sa réponse, un rappel de retour, quelqu'un intéressé par ton don." },
-  { key: "recos", label: "Les recos", description: "Quelqu'un recommande la même chose que toi, commente une reco que tu suis, ou ton import Babelio est fini." },
+  { key: "prets", label: "Prêts et dons", description: "Une demande de prêt sur ton objet ou ton livre, sa réponse, un rappel de retour, quelqu'un intéressé par ton don." },
+  { key: "recos", label: "Les recos", description: "Quelqu'un recommande la même chose que toi, commente une reco que tu suis, un livre de ta liste arrive chez quelqu'un du club, ou ton import Babelio est fini." },
   { key: "evenements", label: "Tes évènements", description: "La veille d'un potluck, les relances, le cadeau choisi ou acheté, les nouvelles d'un nouvel an." },
 ];
 
@@ -18,7 +18,7 @@ export const PUSH_CATEGORIES: PushCategory[] = [
 export function pushCategoryOf(kind: string): string | null {
   if (kind === "club.announcement") return "annonces";
   if (kind.endsWith(".invited") || kind === "lettre.entrusted") return "invitations";
-  if (kind.startsWith("booking.") || kind.startsWith("don.")) return "prets";
+  if (kind.startsWith("booking.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";
   if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.")) return "evenements";
   return null;

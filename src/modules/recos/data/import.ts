@@ -7,6 +7,7 @@ import type { BabelioBook } from "@/modules/recos/domain/library";
 import { BOOK_SHELF_IDS, isBookShelf, sameWork, seriesOf } from "@/modules/recos/domain/shelves";
 import { bookCover } from "./lookup";
 import { moveBookShelf } from "./recos";
+import { tellListHolders } from "./club";
 
 export interface ImportOptions {
   /** « Ces livres sont chez moi » : « Je l'ai » on every one (lending stays one by one). */
@@ -41,6 +42,11 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
   let created = 0;
   let matched = 0;
   let moved = 0;
+  // What was already at home before: the works newly « chez moi » are told to the club's lists.
+  const ownedBefore = options.owned
+    ? new Set((await db.select({ recoId: shelfEntry.recoId }).from(shelfEntry).where(and(eq(shelfEntry.memberId, memberId), eq(shelfEntry.owned, true)))).map((r) => r.recoId))
+    : new Set<string>();
+  const nowOwned: string[] = [];
   // A new tome takes its series' rayon and genres (the nearest tome already in the club).
   const sibling = (title: string) => {
     const s = seriesOf(title);
@@ -89,6 +95,7 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
       if (b.isbn) coverless.set(id, b.isbn);
     }
 
+    if (options.owned && !ownedBefore.has(id)) nowOwned.push(id);
     const at = b.addedOn ? new Date(`${b.addedOn}T12:00:00Z`) : new Date();
     const finishedOn = b.status === "lu" ? b.addedOn : null;
     await db
@@ -108,6 +115,7 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
       });
   }
 
+  await tellListHolders(memberId, nowOwned);
   const covers = [...coverless].map(([recoId, isbn]) => ({ recoId, isbn }));
   if (covers.length) await db.update(reco).set({ coverWantedById: memberId }).where(inArray(reco.id, covers.map((c) => c.recoId)));
   fetchCoversLater(memberId, covers, books.length);
