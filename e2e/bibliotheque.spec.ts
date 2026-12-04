@@ -31,14 +31,28 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
   await db.connect();
   await db.query("update reco_voice set is_top = true where reco_id = $1", [url.split("/").at(-1)]);
+  // And a série in another top 3: shown on its own, turned to with the arrows.
+  const serie = `La série e2e ${Date.now()}`;
+  const s = await db.query("insert into reco (shelf, title) values ('serie', $1) returning id", [serie]);
+  await db.query(`insert into reco_voice (reco_id, member_id, is_top) select $1, m.id, true from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`, [s.rows[0].id]);
   await db.end();
 
   // The bookcase, by default: its spine on « Finis »; touched, it comes out with its card.
   await page.goto("/bibliotheque");
+  // The top 3 on top, face out, one rayon at a time: the arrows go from the romans to the séries.
+  const top = page.getByRole("region", { name: /^Mon top 3, / });
+  const turnTo = async (name: string) => {
+    for (let i = 0; i < 8 && !(await top.getByRole("button", { name: new RegExp(name) }).count()); i++) await top.getByRole("button", { name: /^Top 3 suivant/ }).click();
+  };
+  await turnTo(title);
+  await expect(top.getByRole("button", { name: new RegExp(title) })).toBeVisible();
+  await expect(top.getByRole("button", { name: new RegExp(serie) })).toHaveCount(0);
+  await turnTo(serie);
+  await expect(top.getByRole("button", { name: new RegExp(serie) })).toBeVisible();
+  await expect(top.getByRole("button", { name: new RegExp(title) })).toHaveCount(0);
+
   await page.getByLabel("Chercher dans la bibliothèque").fill(title);
   await expect(page.getByRole("region", { name: /^Finis, 1/ })).toBeVisible();
-  // The top 3 on top, face out.
-  await expect(page.getByRole("region", { name: /^Mon top 3, 1/ }).getByRole("button", { name: new RegExp(title) })).toBeVisible();
   await page.getByRole("region", { name: /^Finis, 1/ }).getByRole("button", { name: new RegExp(title) }).click();
   const card = page.getByRole("dialog", { name: title });
   await expect(card.getByRole("link", { name: "Ouvrir la fiche" })).toBeVisible();

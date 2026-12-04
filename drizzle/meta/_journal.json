@@ -680,6 +680,13 @@
       "when": 1796342851696,
       "tag": "0096_nouveautes_top3",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796344574305,
+      "tag": "0097_nouveautes_top3_fleches",
+      "breakpoints": true
     }
   ]
 }

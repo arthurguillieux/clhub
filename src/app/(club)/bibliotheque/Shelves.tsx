@@ -86,6 +86,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
   const [shelf, setShelf] = useState<ShelfId | null>(initial.shelf);
   const [q, setQ] = useState(initial.q);
   const [display, setDisplay] = useState<Display>(initial.display);
+  const [topRayon, setTopRayon] = useState<ShelfId | null>(null);
   const wood = useSyncExternalStore(subscribeWood, readWood, () => "noyer" as Wood);
   const pressLend = useSyncExternalStore(subscribePress, readPressLend, () => true);
   // What a long press changed, shown at once (the server's answer follows).
@@ -164,9 +165,29 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
   const onRayon = (e: ShelfItem) => !shelf || e.shelf === shelf;
   const cased = searched.filter(onRayon);
   // On top of it all, face out: the top 3 of each rayon, as in the Recos.
-  const topsHere = tops.filter((e) => onRayon(e) && matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null));
+  // One rayon at a time (a top 3 of séries has nothing to do among the BD): the rayon chosen above,
+  // else the one turned to with the arrows, else the rayon one has the most works in.
+  const topsFound = tops.filter((e) => onRayon(e) && matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null));
+  const topRayons = SHELVES.filter((s) => topsFound.some((e) => e.shelf === s.id))
+    .map((s) => ({ ...s, works: items.filter((e) => e.shelf === s.id).length }))
+    .sort((a, b) => b.works - a.works);
+  const topAt = Math.max(0, topRayons.findIndex((s) => s.id === topRayon));
+  const topNow = topRayons[topAt] ?? null;
+  const topsHere = topNow ? topsFound.filter((e) => e.shelf === topNow.id) : [];
+  const turn = (by: number) => setTopRayon(topRayons[(topAt + by + topRayons.length) % topRayons.length]!.id);
   const bookcase: BookcaseShelf[] = [
-    { id: "top", name: mine ? "Mon top 3" : `Le top 3 de ${ownerName}`, faceOut: true, starred: true, items: topsHere },
+    {
+      id: "top",
+      name: mine ? "Mon top 3" : `Le top 3 de ${ownerName}`,
+      faceOut: true,
+      starred: true,
+      items: topsHere,
+      board: topNow?.name,
+      nav:
+        topRayons.length > 1
+          ? { prev: topRayons[(topAt - 1 + topRayons.length) % topRayons.length]!.name, next: topRayons[(topAt + 1) % topRayons.length]!.name, onPrev: () => turn(-1), onNext: () => turn(1) }
+          : undefined,
+    },
     { id: "en-cours", name: "En cours", faceOut: true, items: cased.filter((e) => e.status === "en-cours").sort(sortFor("en-cours")) },
     { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
     { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },

@@ -131,6 +131,10 @@ export interface BookcaseShelf {
   faceOut?: boolean;
   /** The top 3: a little gold star on each cover. */
   starred?: boolean;
+  /** What the board says after the shelf's name (else how many works it holds). */
+  board?: string;
+  /** The top 3, one rayon at a time: arrows to the previous and the next rayon. */
+  nav?: { prev: string; next: string; onPrev: () => void; onNext: () => void };
 }
 
 export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[]; wood: Wood; ownerName: string | null }) {
@@ -183,7 +187,13 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
           if (shelf.faceOut) {
             return (
               <section key={shelf.id} aria-label={`${shelf.name}, ${shelf.items.length}`}>
-                <div className="flex flex-wrap items-end gap-x-5 gap-y-4 px-3 pt-6 pb-0" style={{ ...lit(0), height: "auto", minHeight: 150 }}>
+                <div className={`relative flex flex-wrap items-end gap-y-4 pt-6 pb-0 ${shelf.nav ? "" : "gap-x-5"} ${shelf.nav ? "justify-center gap-x-3 px-10 sm:gap-x-5" : "px-3"}`} style={{ ...lit(0), height: "auto", minHeight: 150 }}>
+                  {shelf.nav && (
+                    <>
+                      <ShelfArrow side="left" label={`Top 3 précédent : ${shelf.nav.prev}`} onClick={shelf.nav.onPrev} />
+                      <ShelfArrow side="right" label={`Top 3 suivant : ${shelf.nav.next}`} onClick={shelf.nav.onNext} />
+                    </>
+                  )}
                   {shelf.items.map((it, i) => {
                     const sp = spineOf(it);
                     return (
@@ -193,7 +203,7 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
                         onClick={() => pick(it.recoId)}
                         aria-label={`${it.title}${it.creator ? `, ${it.creator}` : ""}`}
                         aria-pressed={picked === it.recoId}
-                        className="relative block h-32 w-[5.5rem] shrink-0 overflow-hidden rounded-[2px_5px_5px_2px] transition-transform duration-200 motion-reduce:transition-none"
+                        className={`relative block shrink-0 overflow-hidden ${shelf.nav ? "h-[6.6rem] w-[4.5rem] sm:h-32 sm:w-[5.5rem]" : "h-32 w-[5.5rem]"} rounded-[2px_5px_5px_2px] transition-transform duration-200 motion-reduce:transition-none`}
                         style={{ transform: `rotate(${i % 2 ? 1.5 : -2}deg) translateY(${picked === it.recoId ? -10 : 0}px)`, boxShadow: "6px 10px 16px rgba(0,0,0,0.55)", background: sp.color, color: sp.ink }}
                       >
                         {it.imagePath ? (
@@ -219,7 +229,7 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
                     );
                   })}
                 </div>
-                <Board style={board} label={`${shelf.name} · ${shelf.items.length}`} />
+                <Board style={board} label={`${shelf.name} · ${shelf.board ?? shelf.items.length}`} />
               </section>
             );
           }
@@ -253,6 +263,22 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
 
       {chosen && <BookCard item={chosen} ownerName={ownerName} onClose={() => setPicked(null)} />}
     </>
+  );
+}
+
+/** A brass knob on the shelf's side: the top 3 of the previous or the next rayon. */
+function ShelfArrow({ side, label, onClick }: { side: "left" | "right"; label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className={`absolute top-1/2 z-[2] flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-xl font-bold text-[#3b2a12] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${side === "left" ? "left-1" : "right-1"}`}
+      style={{ background: "linear-gradient(180deg, #f3dc9a, #c9a24e)", boxShadow: "inset 0 1px 0 rgba(255,255,255,0.6), 0 3px 8px rgba(0,0,0,0.6)" }}
+    >
+      <span aria-hidden="true">{side === "left" ? "‹" : "›"}</span>
+    </button>
   );
 }
 
