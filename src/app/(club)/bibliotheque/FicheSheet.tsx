@@ -31,13 +31,16 @@ export function FicheSheet({ title, children }: { title: string; children: React
       html.style.overflow = before;
       window.removeEventListener("keydown", onKey);
       const y = shelvesAt.current ?? 0;
+      const onShelves = () => window.location.pathname.startsWith("/bibliotheque");
       const putBack = () => {
-        // Back on the shelves (not gone elsewhere): they never left, nothing to put back later.
-        if (!window.location.pathname.startsWith("/bibliotheque")) return;
-        window.sessionStorage.removeItem(BACK_KEY);
-        if (Math.abs(window.scrollY - y) > 2) window.scrollTo({ top: y, behavior: "instant" });
+        if (onShelves() && Math.abs(window.scrollY - y) > 2) window.scrollTo({ top: y, behavior: "instant" });
       };
-      window.setTimeout(putBack, 0);
+      window.setTimeout(() => {
+        // Back on the shelves (not gone elsewhere): they never left, nothing to put back later.
+        // Only now: a moment later, the next fiche may already be on its way, its way back noted.
+        if (onShelves()) window.sessionStorage.removeItem(BACK_KEY);
+        putBack();
+      }, 0);
       window.setTimeout(putBack, 150);
       window.setTimeout(putBack, 400);
     };
