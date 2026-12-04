@@ -122,3 +122,29 @@ test("a cover's small copy", async ({ page }) => {
     rmSync(`public/uploads/recos/mini/${name}`, { force: true });
   }
 });
+
+/** The bookcase by rayon: one shelf per rayon, a series' tomes side by side and in their order. */
+test("the bookcase arranged by rayon", async ({ page }) => {
+  const stamp = Date.now();
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  const me = (await db.query(`select m.id from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`)).rows[0].id;
+  for (const [shelf, title] of [["manga", `Rangé ${stamp}, tome 2`], ["manga", `Rangé ${stamp}, tome 1`], ["roman", `Roman rangé ${stamp}`]]) {
+    const r = await db.query("insert into reco (shelf, title) values ($1, $2) returning id", [shelf, title]);
+    await db.query("insert into shelf_entry (reco_id, member_id, status) values ($1, $2, 'lu')", [r.rows[0].id, me]);
+  }
+  await db.end();
+
+  await page.goto("/bibliotheque");
+  await page.getByLabel("Chercher dans la bibliothèque").fill(String(stamp));
+  await expect(page.getByRole("region", { name: /^Finis, 3/ })).toBeVisible();
+  await page.getByRole("group", { name: "Ranger les étagères" }).getByRole("button", { name: "Par rayon" }).click();
+  const manga = page.getByRole("region", { name: /^Manga, 2/ });
+  await expect(manga).toBeVisible();
+  await expect(page.getByRole("region", { name: /^Romans, 1/ })).toBeVisible();
+  await expect(manga.getByRole("button").nth(0)).toHaveAccessibleName(/tome 1/);
+  await expect(manga.getByRole("button").nth(1)).toHaveAccessibleName(/tome 2/);
+  // Kept on this device.
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Ranger les étagères" }).getByRole("button", { name: "Par rayon", pressed: true })).toBeVisible();
+});

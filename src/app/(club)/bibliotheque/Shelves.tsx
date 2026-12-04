@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { SHELVES, isShelfId, matchesQuery, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
+import { SHELVES, fold, isShelfId, matchesQuery, seriesOf, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { GENRES, genreName, isGenreId, type GenreId } from "@/modules/recos/domain/genres";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfItem } from "@/modules/recos/data/library";
@@ -46,6 +46,29 @@ type Toast = { recoId: string; title: string; lent: boolean; already: boolean };
 // The fiche reads it too, for its « ← Ma bibliothèque » (recos/[id]/BackToLibrary.tsx).
 export const BACK_KEY = "clhub_biblio_retour";
 export type Back = { at: number; where: string; y: number; n: number; to: string; label: string };
+
+// How the bookcase is arranged — where one stands with each work, or by rayon like a bookshop — kept on this device.
+type Arrange = "statut" | "rayon";
+const ARRANGE_KEY = "clhub_rangement";
+const arrangeListeners = new Set<() => void>();
+function subscribeArrange(cb: () => void) {
+  arrangeListeners.add(cb);
+  return () => void arrangeListeners.delete(cb);
+}
+const readArrange = (): Arrange => (window.localStorage.getItem(ARRANGE_KEY) === "rayon" ? "rayon" : "statut");
+function saveArrange(a: Arrange) {
+  window.localStorage.setItem(ARRANGE_KEY, a);
+  arrangeListeners.forEach((cb) => cb());
+}
+
+/** A bookshop's order: a series' tomes together and in their order, then by title. */
+function bookshopOrder(a: ShelfItem, b: ShelfItem) {
+  const sa = seriesOf(a.title);
+  const sb = seriesOf(b.title);
+  const ka = sa?.key ?? fold(a.title);
+  const kb = sb?.key ?? fold(b.title);
+  return ka.localeCompare(kb, "fr") || (sa?.number ?? 0) - (sb?.number ?? 0) || fold(a.title).localeCompare(fold(b.title), "fr");
+}
 
 // The wood is a matter of taste, kept on this device.
 const WOOD_KEY = "clhub_bois";
@@ -92,6 +115,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   // What's at home: one's own, or — living with someone in the club — the household's (« Chez nous »).
   const atHome = mine ? (home ? "Chez nous" : "Chez moi") : `Chez ${home ?? ownerName}`;
   const wood = useSyncExternalStore(subscribeWood, readWood, () => "noyer" as Wood);
+  const arrange = useSyncExternalStore(subscribeArrange, readArrange, () => "statut" as Arrange);
   const pressLend = useSyncExternalStore(subscribePress, readPressLend, () => true);
   // What a long press changed, shown at once (the server's answer follows).
   const [pressed, setPressed] = useState<Record<string, { owned: boolean; lent: boolean }>>({});
@@ -229,9 +253,14 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
           : undefined,
     },
     { id: "en-cours", name: "En cours", faceOut: true, items: cased.filter((e) => e.status === "en-cours").sort(sortFor("en-cours")) },
-    { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
-    { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },
-    { id: "chez-moi", name: atHome, items: cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi")) },
+    // By rayon: one shelf each (BD, Manga, Romans…), a series' tomes side by side; what's being read stays face out above.
+    ...(arrange === "rayon"
+      ? SHELVES.map((s) => ({ id: `rayon-${s.id}`, name: s.name, items: cased.filter((e) => e.shelf === s.id && e.status !== "en-cours").sort(bookshopOrder) }))
+      : [
+          { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
+          { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },
+          { id: "chez-moi", name: atHome, items: cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi")) },
+        ]),
   ].filter((b) => b.items.length > 0);
 
   return (
@@ -260,6 +289,21 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
           </button>
         ))}
       </div>
+
+      {display === "etageres" && (
+        <div className="mb-4 ml-2 inline-flex rounded-full border border-line p-1" role="group" aria-label="Ranger les étagères">
+          {(
+            [
+              ["statut", "Par où j'en suis"],
+              ["rayon", "Par rayon"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={arrange === id} onClick={() => saveArrange(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${arrange === id ? "bg-ink text-ground" : "text-muted hover:text-ink"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {display === "couvertures" && (
       <div role="tablist" aria-label="Les étagères" className="flex flex-wrap gap-2">
