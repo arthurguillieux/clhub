@@ -11,6 +11,7 @@ import { allow } from "@/core/net/rateLimit";
 import { flash } from "@/core/ui/flash";
 import { catalogueCreator, describeLink, searchCatalogues } from "@/modules/recos/data/lookup";
 import { coverFrom, optionalText, readFiche, shelfSchema } from "./fiche";
+import { getEntry } from "@/modules/recos/data/library";
 import {
   addComment,
   addVoice,
@@ -21,6 +22,7 @@ import {
   followers,
   getComment,
   getReco,
+  moveBookShelf,
   recoTitle,
   removeVoice,
   setCover,
@@ -147,6 +149,25 @@ export async function removeVoiceAction(recoId: string): Promise<void> {
     redirect("/recos");
   }
   revalidatePath(`/recos/${recoId}`);
+}
+
+/** « Ranger en BD » / « Ranger en romans »: the creator, an admin, or anyone who has it on their shelves or recommends it. */
+export async function moveShelfAction(recoId: string, to: "bd" | "roman"): Promise<{ ok: true } | { ok: false; message: string }> {
+  const session = await getSession();
+  if (!session || (to !== "bd" && to !== "roman")) return { ok: false, message: "Tu dois être connecté." };
+  const r = await getReco(recoId);
+  if (!r) return { ok: false, message: "Cette fiche n'existe plus." };
+  const me = session.member.id;
+  const mine = r.createdById === me || r.voices.some((v) => v.memberId === me) || !!(await getEntry(recoId, me)) || (await isAdminModeActive());
+  if (!mine) return { ok: false, message: "Seuls ceux qui l'ont dans leur bibliothèque peuvent la changer de rayon." };
+  const result = await moveBookShelf(recoId, to);
+  if (result === "twin") return { ok: false, message: `Ce livre est déjà dans le club en ${to === "bd" ? "BD" : "roman"} : demande à un admin de réunir les deux fiches.` };
+  if (result === "not-a-book") return { ok: false, message: "Seuls les livres changent de rayon." };
+  revalidatePath(`/recos/${recoId}`);
+  revalidatePath("/recos");
+  revalidatePath("/bibliotheque", "layout");
+  revalidatePath("/pretotheque");
+  return { ok: true };
 }
 
 export async function wishAction(recoId: string, wish: boolean): Promise<void> {

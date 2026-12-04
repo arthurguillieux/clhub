@@ -51,6 +51,17 @@ describe("la Bibliothèque", () => {
     expect(guessShelf("L'Étranger", "Gallimard")).toBe("roman");
   });
 
+  it("knows a comic by its ISBN, or a publisher's name that says it", () => {
+    // Hi Comics (978-2-37887), whatever Babelio calls the publisher.
+    expect(guessShelf("Something is killing the children", "HiComics", "9782378870513")).toBe("bd");
+    expect(guessShelf("Batman", "Editions XYZ", "9782365770000")).toBe("bd"); // Urban Comics
+    expect(guessShelf("Lastman", null, "9782203000000")).toBe("bd"); // Casterman
+    expect(guessShelf("Le Seigneur des anneaux", "Bliss comics Editions", null)).toBe("bd");
+    // A house that makes both keeps the novels novels.
+    expect(guessShelf("Le Rouge et le Noir", "Gallimard", "9782070000000")).toBe("roman");
+    expect(guessShelf("Autre-Monde", "Albin Michel", "9782226000000")).toBe("roman");
+  });
+
   it("reads Babelio's export: its columns, statuses, ratings and dates", () => {
     const csv = [
       '"ISBN";"Titre";"Auteur";"Editeur";"Date de publication";"Date d`entrée dans Babelio";"Statut";"Note"',

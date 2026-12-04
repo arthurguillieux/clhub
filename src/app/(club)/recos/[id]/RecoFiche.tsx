@@ -14,7 +14,7 @@ import { creatorLabel, scopeLabel, shelfOf, type RecoScope, type ShelfId } from 
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { Cover } from "../Cover";
 import { ShelfIcon } from "../ShelfIcon";
-import { CommentForm, DeleteCommentButton, DeleteRecoButton, TopButton, VoicePanel } from "./RecoControls";
+import { CommentForm, DeleteCommentButton, DeleteRecoButton, MoveShelfButton, TopButton, VoicePanel } from "./RecoControls";
 import { today } from "@/core/date";
 import { getEntry, workPeople } from "@/modules/recos/data/library";
 import { pretothequeCategoryOf, verbsOf } from "@/modules/recos/domain/library";
@@ -50,6 +50,9 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
   const myItem = people.owners.find((o) => o.memberId === me)?.itemSlug ?? null;
   const nameOf = (p: { memberId: string; name: string }) => (p.memberId === me ? "toi" : p.name);
   const recommended = r.voices.length > 0;
+  // A book in the wrong rayon (BD ↔ roman): anyone who has it on their shelves, or recommends it,
+  // puts it right — not only the one who made the fiche.
+  const canMove = (r.shelf === "bd" || r.shelf === "roman") && (canEdit || !!entry || !!myVoice);
 
   return (
     <>
@@ -86,9 +89,10 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
               </a>
             )}
           </div>
-          {canEdit && (
+          {(canEdit || canMove) && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4">
-              <ActionLink href={`/recos/${r.id}/modifier`}>Modifier la fiche</ActionLink>
+              {canEdit && <ActionLink href={`/recos/${r.id}/modifier`}>Modifier la fiche</ActionLink>}
+              {canMove && <MoveShelfButton recoId={r.id} to={r.shelf === "bd" ? "roman" : "bd"} />}
               {admin && <DeleteRecoButton recoId={r.id} title={r.title} />}
             </div>
           )}

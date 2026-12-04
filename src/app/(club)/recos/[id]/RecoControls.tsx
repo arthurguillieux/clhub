@@ -4,7 +4,35 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { Button } from "@/core/ui/components/Button";
 import { Textarea } from "@/core/ui/components/Field";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
-import { commentAction, deleteCommentAction, deleteRecoAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
+import { commentAction, deleteCommentAction, deleteRecoAction, moveShelfAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
+
+/** « Ranger en BD » / « Ranger en romans »: a book in the wrong rayon, put right for everyone. */
+export function MoveShelfButton({ recoId, to }: { recoId: string; to: "bd" | "roman" }) {
+  const [pending, start] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await moveShelfAction(recoId, to);
+            setProblem(r.ok ? null : r.message);
+          })
+        }
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-cat-bricolage hover:underline disabled:opacity-60"
+      >
+        {pending ? "Rangement…" : to === "bd" ? "Ranger en BD" : "Ranger en romans"}
+      </button>
+      {problem && (
+        <span role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {problem}
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** « Je le note » : on one's list, or off it. */
 export function WishButton({ recoId, wished, word }: { recoId: string; wished: boolean; word: string }) {

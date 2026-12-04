@@ -304,3 +304,34 @@ export async function setTop(recoId: string, memberId: string, top: boolean, rep
     return "done" as const;
   });
 }
+
+/**
+ * A book moved between the two book shelves (BD ↔ roman), for everyone who has it: its fiche, the
+ * Prêtothèque objects made from it (« Livres » ↔ « BD »), and the top 3s — a work that comes in
+ * leaves a top that's already full on its new shelf. Refused when that shelf already has the same
+ * book (same ISBN): a twin.
+ */
+export async function moveBookShelf(recoId: string, to: "bd" | "roman"): Promise<"done" | "twin" | "not-a-book"> {
+  return db.transaction(async (tx) => {
+    const [work] = await tx.select({ shelf: reco.shelf, isbn: reco.isbn }).from(reco).where(eq(reco.id, recoId)).limit(1);
+    if (!work || (work.shelf !== "bd" && work.shelf !== "roman")) return "not-a-book" as const;
+    if (work.shelf === to) return "done" as const;
+    if (work.isbn) {
+      const [twin] = await tx.select({ id: reco.id }).from(reco).where(and(eq(reco.shelf, to), eq(reco.isbn, work.isbn))).limit(1);
+      if (twin) return "twin" as const;
+    }
+    await tx.update(reco).set({ shelf: to }).where(eq(reco.id, recoId));
+    await tx.execute(sql`
+      update item set category = ${to === "bd" ? "bd" : "livres"}
+      where category = ${to === "bd" ? "livres" : "bd"}
+        and id in (select item_id from shelf_entry where reco_id = ${recoId} and item_id is not null)
+    `);
+    await tx.execute(sql`
+      update reco_voice v set is_top = false
+      where v.reco_id = ${recoId} and v.is_top
+        and (select count(*) from reco_voice o join reco r on r.id = o.reco_id
+             where o.member_id = v.member_id and o.is_top and r.shelf = ${to} and o.reco_id <> ${recoId}) >= 3
+    `);
+    return "done" as const;
+  });
+}

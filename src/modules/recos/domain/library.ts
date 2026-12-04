@@ -129,9 +129,48 @@ function splitCsvLine(line: string): string[] {
 const COMIC_PUBLISHERS =
   /dupuis|dargaud|lombard|glénat|glenat|casterman|delcourt|soleil|futuropolis|ankama|kana|pika|ki-oon|kurokawa|kazé|kaze|bamboo|rue de sèvres|rue de sevres|vents d'ouest|humanoïdes|humanoides|fluide glacial|urban comics|panini|akileos|dupuis|the hoochie coochie|çà et là|ca et la|delirium|six pieds sous terre|l'association|cornélius|cornelius|shampooing|editions du long bec|grand angle|bao|mangetsu|noeve|vega|doki-doki|taifu|nobi nobi|meian|komikku|isan manga|sakka|crunchyroll|hachette comics|steinkis|la boîte à bulles|boite a bulles|jungle|vide cocagne|le lézard noir|lezard noir|louverture|sarbacane/i;
 const COMIC_TITLE = /\b(bd|roman graphique|manga|intégrale|integrale|tome \d+|t\.?\s?\d+)\b/i;
+/** A publisher's name that says it: « Hi Comics », « Glénat BD », « Komics Initiative »… */
+const COMIC_WORDS = /comics|\bkomics\b|\bbd\b|manga|bubble|petit à petit|petit a petit|drugstore|imho|steinkis|six pieds|6 pieds/i;
 
-export function guessShelf(title: string, publisher: string | null): "bd" | "roman" {
-  return (publisher && COMIC_PUBLISHERS.test(publisher)) || COMIC_TITLE.test(title) ? "bd" : "roman";
+/**
+ * The French publishers that only make comics, by the code an ISBN carries for them (978-2-xxxx).
+ * Checked on a real library (Arthur's Babelio export, 663 books): never a novel among them. The
+ * houses that make both (Gallimard, Albin Michel, Livre de Poche, Sarbacane, Hugo…) aren't here:
+ * their name and the title decide.
+ */
+export const COMIC_ISBN_CODES = [
+  "7316", // Les Humanoïdes associés
+  "7234", "344", "331", // Glénat
+  "203", // Casterman
+  "205", "505", "87129", // Dargaud, Kana
+  "413", "7560", "84789", "84055", // Delcourt
+  "86967", "7493", // Vents d'Ouest
+  "8001", // Dupuis
+  "8082", "8036", // Le Lombard
+  "8102", "36981", // Rue de Sèvres
+  "302", // Soleil
+  "7548", // Futuropolis
+  "35910", // Ankama
+  "8189", "35078", // Bamboo
+  "35207", "85815", // Fluide Glacial
+  "36577", // Urban Comics
+  "8094", // Panini
+  "8222", // Jungle
+  "38046", // Petit à Petit
+  "37887", // Hi Comics
+  "37578", // Bliss Comics
+  "487", // Bubble
+  "35212", // Six Pieds sous Terre
+  "36846", // Steinkis
+  "36481", // IMHO
+  "8116", "35592", "35142", // Pika, Ki-oon, Kurokawa
+];
+const COMIC_ISBN = new RegExp(`^9782(${COMIC_ISBN_CODES.join("|")})`);
+
+/** A comic or a novel? Babelio doesn't say: its ISBN, its publisher and its title do, most of the time. */
+export function guessShelf(title: string, publisher: string | null, isbn: string | null = null): "bd" | "roman" {
+  if (isbn && COMIC_ISBN.test(isbn)) return "bd";
+  return (publisher && (COMIC_PUBLISHERS.test(publisher) || COMIC_WORDS.test(publisher))) || COMIC_TITLE.test(title) ? "bd" : "roman";
 }
 
 const STATUS_FROM_BABELIO: Record<string, ReadingStatus> = {
@@ -173,8 +212,9 @@ export function parseBabelioCsv(text: string): BabelioBook[] {
     const added = /^(\d{4}-\d{2}-\d{2})/.exec(get(at.added))?.[1] ?? null;
     const addedOn = added && !added.startsWith("0000") ? added : null;
     const year = /^(\d{4})/.exec(get(at.published))?.[1];
+    const isbn = normalizeIsbn(get(at.isbn));
     books.push({
-      isbn: normalizeIsbn(get(at.isbn)),
+      isbn,
       title: title.slice(0, 300),
       author: authorName(get(at.author) || null),
       publisher,
@@ -183,7 +223,7 @@ export function parseBabelioCsv(text: string): BabelioBook[] {
       addedOn,
       status: STATUS_FROM_BABELIO[statusKey] ?? null,
       rating: ratingFromStars(get(at.rating)),
-      shelf: guessShelf(title, publisher),
+      shelf: guessShelf(title, publisher, isbn),
     });
   }
   return books;

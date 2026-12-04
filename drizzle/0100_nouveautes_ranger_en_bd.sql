@@ -1,0 +1,4 @@
+-- Custom SQL migration file, put your code below! --
+-- "Nouveautés" entry for the BD / roman sorting (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-05', 'Les BD importées de Babelio rangées en romans, c''est corrigé : le CLHUB reconnaît maintenant une BD à son code-barres (Dupuis, Dargaud, Glénat, Delcourt, Hi Comics, Urban, les mangas…), et celles déjà importées ont changé de rayon toutes seules. S''il en reste une mal rangée, n''importe qui l''ayant dans sa bibliothèque peut la remettre à sa place depuis sa fiche : « Ranger en BD » ou « Ranger en romans ».');
