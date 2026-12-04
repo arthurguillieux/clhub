@@ -6,7 +6,7 @@ import { Button } from "@/core/ui/components/Button";
 import { Input, Label, Textarea } from "@/core/ui/components/Field";
 import { PhotoInput } from "@/core/ui/components/PhotoInput";
 import type { Candidate } from "@/modules/recos/domain/lookup";
-import { SCOPES, SHELVES, creatorLabel, looksLikeUrl, matchesQuery, shelfOf, spotifySearch, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
+import { SCOPES, SHELVES, creatorLabel, isBookShelf, looksLikeUrl, matchesQuery, shelfOf, spotifySearch, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 import { pretothequeCategoryOf, verbsOf, type ReadingStatus } from "@/modules/recos/domain/library";
 import { createRecoAction, creatorOfAction, lookupRecoAction, type RecoFormState } from "../actions";
 import { addToLibraryAction, scanBarcodeAction } from "../../bibliotheque/actions";
@@ -66,7 +66,7 @@ export function NewRecoForm({ initialShelf, known, mode = "reco", today }: { ini
     setPicked(null);
     setIsbn(r.isbn);
     if (r.kind === "book") {
-      const next = shelf === "bd" || shelf === "roman" ? shelf : "roman";
+      const next = isBookShelf(shelf) ? shelf : "roman";
       setShelf(next);
       setScope(null);
     } else {

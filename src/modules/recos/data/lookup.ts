@@ -175,6 +175,8 @@ export async function searchCatalogues(shelf: ShelfId, scope: RecoScope | null, 
     case "serie":
       return tmdb("tv", query);
     case "roman":
+    case "jeunesse":
+    case "shs":
       return books(query);
     case "bd":
       return interleave([await books(query), await manga(query)]);

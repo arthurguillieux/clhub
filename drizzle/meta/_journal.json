@@ -722,6 +722,20 @@
       "when": 1796379803566,
       "tag": "0102_nouveautes_foyer",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796381758002,
+      "tag": "0103_rayons_jeunesse_shs",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796381768055,
+      "tag": "0104_nouveautes_rayons_livres",
+      "breakpoints": true
     }
   ]
 }

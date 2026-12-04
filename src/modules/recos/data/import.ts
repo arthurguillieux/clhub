@@ -4,7 +4,7 @@ import { reco, shelfEntry } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
 import { coverColorOf, saveRecoCover } from "@/core/storage/recoCover";
 import type { BabelioBook } from "@/modules/recos/domain/library";
-import { sameWork } from "@/modules/recos/domain/shelves";
+import { BOOK_SHELF_IDS, sameWork } from "@/modules/recos/domain/shelves";
 import { bookCover } from "./lookup";
 
 export interface ImportOptions {
@@ -22,7 +22,7 @@ export interface ImportResult {
   covers: number;
 }
 
-const BOOK_SHELVES = ["roman", "bd"];
+const BOOK_SHELVES = [...BOOK_SHELF_IDS];
 
 /**
  * A Babelio library into one's Bibliothèque: each book finds the club's fiche (same ISBN, or same

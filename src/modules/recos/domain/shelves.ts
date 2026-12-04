@@ -3,8 +3,13 @@
  * pages, the actions and the tests share the same words.
  */
 
-export const SHELF_IDS = ["film", "serie", "bd", "roman", "musique", "audio", "jeu-video", "jeu-societe"] as const;
+export const SHELF_IDS = ["film", "serie", "bd", "roman", "jeunesse", "shs", "musique", "audio", "jeu-video", "jeu-societe"] as const;
 export type ShelfId = (typeof SHELF_IDS)[number];
+
+/** The book shelves: read, scanned by ISBN, lent as books, and moved from one to another in a tap. */
+export const BOOK_SHELF_IDS = ["roman", "bd", "jeunesse", "shs"] as const;
+export type BookShelfId = (typeof BOOK_SHELF_IDS)[number];
+export const isBookShelf = (v: unknown): v is BookShelfId => typeof v === "string" && (BOOK_SHELF_IDS as readonly string[]).includes(v);
 
 /**
  * What exactly is recommended, on the shelves where it varies. Podcasts and YouTube: the whole show
@@ -47,6 +52,8 @@ export const SHELVES: Shelf[] = [
   { id: "serie", name: "Séries", one: "une série", wish: "à voir", creatorLabel: "Créée par", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "bd", name: "BD / Manga", one: "une BD ou un manga", wish: "à lire", creatorLabel: "Scénario, dessin", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "roman", name: "Romans", one: "un roman", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "jeunesse", name: "Livres pour enfants", one: "un livre pour enfants", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "shs", name: "Sciences humaines", one: "un livre de sciences humaines et sociales", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "musique", name: "Musique", one: "de la musique", wish: "à écouter", creatorLabel: "De", cover: "square", linkLabel: "Écouter" },
   { id: "audio", name: "Podcasts / YouTube", one: "un podcast ou une vidéo", wish: "à écouter", creatorLabel: "Par", cover: "square", linkLabel: "Écouter ou regarder" },
   { id: "jeu-video", name: "Jeux vidéo", one: "un jeu vidéo", wish: "à essayer", creatorLabel: "Studio", cover: "portrait", linkLabel: "Voir le lien" },
@@ -113,7 +120,7 @@ type WorkKey = { shelf: string; title: string; creator: string | null; externalR
 export function sameWork(a: WorkKey, b: WorkKey): boolean {
   if (a.shelf !== b.shelf) return false;
   if (a.isbn && b.isbn && a.isbn === b.isbn) return true;
-  const book = a.shelf === "roman" || a.shelf === "bd";
+  const book = isBookShelf(a.shelf);
   if (book && a.creator && b.creator && fold(a.title) === fold(b.title) && fold(a.creator) === fold(b.creator)) return true;
   if (a.externalRef && b.externalRef) return a.externalRef === b.externalRef;
   if ((a.scope ?? null) !== (b.scope ?? null)) return false;

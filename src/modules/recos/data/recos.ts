@@ -2,7 +2,7 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { coverColorOf } from "@/core/storage/recoCover";
 import { member, reco, recoComment, recoVoice, shelfEntry, user, type Reco } from "@/core/db/schema";
-import { sameWork, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
+import { isBookShelf, sameWork, type BookShelfId, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 
 export interface RecoFiche {
   shelf: ShelfId;
@@ -311,10 +311,10 @@ export async function setTop(recoId: string, memberId: string, top: boolean, rep
  * leaves a top that's already full on its new shelf. Refused when that shelf already has the same
  * book (same ISBN): a twin.
  */
-export async function moveBookShelf(recoId: string, to: "bd" | "roman"): Promise<"done" | "twin" | "not-a-book"> {
+export async function moveBookShelf(recoId: string, to: BookShelfId): Promise<"done" | "twin" | "not-a-book"> {
   return db.transaction(async (tx) => {
     const [work] = await tx.select({ shelf: reco.shelf, isbn: reco.isbn }).from(reco).where(eq(reco.id, recoId)).limit(1);
-    if (!work || (work.shelf !== "bd" && work.shelf !== "roman")) return "not-a-book" as const;
+    if (!work || !isBookShelf(work.shelf) || !isBookShelf(to)) return "not-a-book" as const;
     if (work.shelf === to) return "done" as const;
     if (work.isbn) {
       const [twin] = await tx.select({ id: reco.id }).from(reco).where(and(eq(reco.shelf, to), eq(reco.isbn, work.isbn))).limit(1);
@@ -323,7 +323,7 @@ export async function moveBookShelf(recoId: string, to: "bd" | "roman"): Promise
     await tx.update(reco).set({ shelf: to }).where(eq(reco.id, recoId));
     await tx.execute(sql`
       update item set category = ${to === "bd" ? "bd" : "livres"}
-      where category = ${to === "bd" ? "livres" : "bd"}
+      where category in ('livres', 'bd')
         and id in (select item_id from shelf_entry where reco_id = ${recoId} and item_id is not null)
     `);
     await tx.execute(sql`

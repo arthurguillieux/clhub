@@ -14,7 +14,7 @@ import { forgetFinished, getEntry, lendWork, saveEntry } from "@/modules/recos/d
 import { fetchMissingCovers, importBooks, type ImportResult } from "@/modules/recos/data/import";
 import { addVoice, createWork, findSameWork, followers, getReco, setCover, setIsbn, type RecoFiche } from "@/modules/recos/data/recos";
 import { isReadingStatus, normalizeIsbn, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
-import type { ShelfId } from "@/modules/recos/domain/shelves";
+import { BOOK_SHELF_IDS, type ShelfId } from "@/modules/recos/domain/shelves";
 import { coverFrom, readFiche } from "../recos/fiche";
 import type { RecoFormState } from "../recos/actions";
 import { eq } from "drizzle-orm";
@@ -220,7 +220,7 @@ const babelioBook = z.object({
   addedOn: isoDay.nullable().catch(null),
   status: z.enum(["a-lire", "en-cours", "lu"]).nullable().catch(null),
   rating: z.number().int().min(1).max(10).nullable().catch(null),
-  shelf: z.enum(["bd", "roman"]).catch("roman"),
+  shelf: z.enum(BOOK_SHELF_IDS).catch("roman"),
 });
 
 export type ImportState = { status: "idle" } | { status: "done"; result: ImportResult } | { status: "error"; message: string };

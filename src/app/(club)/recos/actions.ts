@@ -32,7 +32,7 @@ import {
   type RecoFiche,
 } from "@/modules/recos/data/recos";
 import type { Candidate } from "@/modules/recos/domain/lookup";
-import { isScopeOf, looksLikeUrl } from "@/modules/recos/domain/shelves";
+import { isBookShelf, isScopeOf, looksLikeUrl, shelfOf, type BookShelfId } from "@/modules/recos/domain/shelves";
 
 /** Suggestions while the member types: the catalogues for words, the page itself for a pasted link. */
 export async function lookupRecoAction(shelf: string, scope: string | null, query: string): Promise<Candidate[]> {
@@ -152,16 +152,17 @@ export async function removeVoiceAction(recoId: string): Promise<void> {
 }
 
 /** « Ranger en BD » / « Ranger en romans »: the creator, an admin, or anyone who has it on their shelves or recommends it. */
-export async function moveShelfAction(recoId: string, to: "bd" | "roman"): Promise<{ ok: true } | { ok: false; message: string }> {
+export async function moveShelfAction(recoId: string, to: BookShelfId): Promise<{ ok: true } | { ok: false; message: string }> {
   const session = await getSession();
-  if (!session || (to !== "bd" && to !== "roman")) return { ok: false, message: "Tu dois être connecté." };
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  if (!isBookShelf(to)) return { ok: false, message: "Seuls les livres changent de rayon." };
   const r = await getReco(recoId);
   if (!r) return { ok: false, message: "Cette fiche n'existe plus." };
   const me = session.member.id;
   const mine = r.createdById === me || r.voices.some((v) => v.memberId === me) || !!(await getEntry(recoId, me)) || (await isAdminModeActive());
   if (!mine) return { ok: false, message: "Seuls ceux qui l'ont dans leur bibliothèque peuvent la changer de rayon." };
   const result = await moveBookShelf(recoId, to);
-  if (result === "twin") return { ok: false, message: `Ce livre est déjà dans le club en ${to === "bd" ? "BD" : "roman"} : demande à un admin de réunir les deux fiches.` };
+  if (result === "twin") return { ok: false, message: `Ce livre est déjà dans le club, rangé en ${shelfOf(to).name} : demande à un admin de réunir les deux fiches.` };
   if (result === "not-a-book") return { ok: false, message: "Seuls les livres changent de rayon." };
   revalidatePath(`/recos/${recoId}`);
   revalidatePath("/recos");

@@ -43,7 +43,8 @@ function luminance(hex: string): number {
 }
 
 type Look = "book" | "comic" | "case" | "sleeve" | "flat";
-const LOOK: Record<ShelfId, Look> = { roman: "book", bd: "comic", film: "case", serie: "case", "jeu-video": "case", musique: "sleeve", audio: "sleeve", "jeu-societe": "flat" };
+// Children's books are mostly albums: tall and thin, like comics.
+const LOOK: Record<ShelfId, Look> = { roman: "book", bd: "comic", jeunesse: "comic", shs: "book", film: "case", serie: "case", "jeu-video": "case", musique: "sleeve", audio: "sleeve", "jeu-societe": "flat" };
 
 interface Spine {
   item: ShelfItem;

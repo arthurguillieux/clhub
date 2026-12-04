@@ -1,30 +1,44 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { BOOK_SHELF_IDS, type BookShelfId } from "@/modules/recos/domain/shelves";
 import { Button } from "@/core/ui/components/Button";
 import { Textarea } from "@/core/ui/components/Field";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import { commentAction, deleteCommentAction, deleteRecoAction, moveShelfAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
 
-/** « Ranger en BD » / « Ranger en romans »: a book in the wrong rayon, put right for everyone. */
-export function MoveShelfButton({ recoId, to }: { recoId: string; to: "bd" | "roman" }) {
+const BOOK_SHELF_WORD: Record<BookShelfId, string> = { roman: "romans", bd: "BD", jeunesse: "livres pour enfants", shs: "sciences humaines" };
+
+/** « Ranger en : BD · livres pour enfants · … »: a book in the wrong rayon, put right for everyone. */
+export function MoveShelfButton({ recoId, from }: { recoId: string; from: BookShelfId }) {
   const [pending, start] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2">
-      <button
-        type="button"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const r = await moveShelfAction(recoId, to);
-            setProblem(r.ok ? null : r.message);
-          })
-        }
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-cat-bricolage hover:underline disabled:opacity-60"
-      >
-        {pending ? "Rangement…" : to === "bd" ? "Ranger en BD" : "Ranger en romans"}
-      </button>
+      <span className="text-sm text-muted">{pending ? "Rangement…" : "Ranger en :"}</span>
+      {BOOK_SHELF_IDS.filter((id) => id !== from).map((to, i) => (
+        <span key={to} className="inline-flex items-center gap-x-2">
+          {i > 0 && (
+            <span aria-hidden="true" className="text-muted">
+              ·
+            </span>
+          )}
+          <button
+            type="button"
+            disabled={pending}
+            aria-label={`Ranger en ${BOOK_SHELF_WORD[to]}`}
+            onClick={() =>
+              start(async () => {
+                const r = await moveShelfAction(recoId, to);
+                setProblem(r.ok ? null : r.message);
+              })
+            }
+            className="inline-flex min-h-11 items-center text-sm font-semibold text-cat-bricolage hover:underline disabled:opacity-60"
+          >
+            {BOOK_SHELF_WORD[to]}
+          </button>
+        </span>
+      ))}
       {problem && (
         <span role="alert" className="text-sm text-red-600 dark:text-red-400">
           {problem}

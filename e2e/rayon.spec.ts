@@ -25,6 +25,12 @@ test("a member moves someone else's fiche from novels to comics", async ({ page 
   await page.getByRole("button", { name: "Ranger en BD" }).click();
   await expect(page.getByRole("button", { name: "Ranger en romans" })).toBeVisible();
   await expect(page.getByText("BD / Manga", { exact: true }).first()).toBeVisible();
+  // And to the new book shelves.
+  await page.getByRole("button", { name: "Ranger en sciences humaines" }).click();
+  await expect(page.getByRole("button", { name: "Ranger en BD" })).toBeVisible();
+  await expect(page.getByText("Sciences humaines", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Ranger en BD" }).click();
+  await expect(page.getByRole("button", { name: "Ranger en sciences humaines" })).toBeVisible();
 
   // On one's shelves too: in the « BD / Manga » rayon now.
   await page.goto("/bibliotheque");

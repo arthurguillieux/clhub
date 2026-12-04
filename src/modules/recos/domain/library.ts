@@ -3,7 +3,7 @@
  * watches a film, listens to an album, plays a game). Pure: shared by the pages, the actions, the
  * Babelio import and the tests.
  */
-import type { ShelfId } from "./shelves";
+import type { BookShelfId, ShelfId } from "./shelves";
 
 export const READING_STATUSES = ["a-lire", "en-cours", "lu"] as const;
 export type ReadingStatus = (typeof READING_STATUSES)[number];
@@ -19,6 +19,8 @@ const PLAY: Verbs = { todo: "À essayer", doing: "En cours", done: "Joué", done
 const VERBS: Record<ShelfId, Verbs> = {
   roman: READ,
   bd: READ,
+  jeunesse: READ,
+  shs: READ,
   film: WATCH,
   serie: WATCH,
   musique: LISTEN,
@@ -42,6 +44,8 @@ export function statusLabel(shelf: ShelfId, status: ReadingStatus): string {
 export function pretothequeCategoryOf(shelf: ShelfId): string | null {
   switch (shelf) {
     case "roman":
+    case "jeunesse":
+    case "shs":
       return "livres";
     case "bd":
       return "bd";
@@ -98,8 +102,8 @@ export interface BabelioBook {
   addedOn: string | null;
   status: ReadingStatus | null;
   rating: number | null;
-  /** A guess from the publisher and the title: a comic, or a novel. */
-  shelf: "bd" | "roman";
+  /** A guess from the ISBN, the publisher and the title: a comic, a children's book, social sciences, or a novel. */
+  shelf: BookShelfId;
 }
 
 /** One line of a « ; »-separated, double-quoted CSV (a quote inside doubled). */
@@ -167,10 +171,31 @@ export const COMIC_ISBN_CODES = [
 ];
 const COMIC_ISBN = new RegExp(`^9782(${COMIC_ISBN_CODES.join("|")})`);
 
-/** A comic or a novel? Babelio doesn't say: its ISBN, its publisher and its title do, most of the time. */
-export function guessShelf(title: string, publisher: string | null, isbn: string | null = null): "bd" | "roman" {
+/** Children's books: the houses that make them (L'école des loisirs, Bayard, Rageot, Thierry Magnier) and a few names. */
+export const CHILDREN_ISBN_CODES = ["211", "7470", "7002", "84420"];
+const CHILDREN_PUBLISHERS =
+  /jeunesse|école des loisirs|ecole des loisirs|bayard|\bmilan\b|nathan|rageot|thierry magnier|p[èe]re castor|gautier-languereau|kal[ée]idoscope|mijade|\bpastel\b|auzou|usborne|hachette enfants|fleurus|actes sud junior|rue du monde|rouergue/i;
+
+/** Social sciences: university presses, La Découverte, Odile Jacob, CNRS, Érès, L'Harmattan, Dunod, Armand Colin… */
+export const SOCIAL_SCIENCE_ISBN_CODES = ["13", "7071", "7381", "271", "7492", "343", "37924", "7535", "35522", "900818", "200", "10"];
+const SOCIAL_SCIENCE_PUBLISHERS =
+  /presses universitaires|\bpu\b|\bpuf\b|la d[ée]couverte|odile jacob|cnrs|(?<![a-zà-ÿ])[ée]r[èe]s(?![a-zà-ÿ])|harmattan|champ social|\bzones\b|dunod|armand colin|de boeck|sciences humaines|philosophie magazine|ehess|raisons d'agir|\bagone\b|lux [ée]diteur|syllepse|sciences po|la fabrique/i;
+
+const isbnOf = (codes: string[]) => new RegExp(`^9782(${codes.join("|")})`);
+const CHILDREN_ISBN = isbnOf(CHILDREN_ISBN_CODES);
+const SOCIAL_SCIENCE_ISBN = isbnOf(SOCIAL_SCIENCE_ISBN_CODES);
+
+/**
+ * Which book shelf? Babelio doesn't say: the ISBN, the publisher and the title do, most of the time.
+ * A comics house first (its children's comics are comics), then children's and social sciences
+ * houses, then the title (« tome 3 »): a novel otherwise.
+ */
+export function guessShelf(title: string, publisher: string | null, isbn: string | null = null): BookShelfId {
   if (isbn && COMIC_ISBN.test(isbn)) return "bd";
-  return (publisher && (COMIC_PUBLISHERS.test(publisher) || COMIC_WORDS.test(publisher))) || COMIC_TITLE.test(title) ? "bd" : "roman";
+  if (publisher && (COMIC_PUBLISHERS.test(publisher) || COMIC_WORDS.test(publisher))) return "bd";
+  if ((isbn && CHILDREN_ISBN.test(isbn)) || (publisher && CHILDREN_PUBLISHERS.test(publisher))) return "jeunesse";
+  if ((isbn && SOCIAL_SCIENCE_ISBN.test(isbn)) || (publisher && SOCIAL_SCIENCE_PUBLISHERS.test(publisher))) return "shs";
+  return COMIC_TITLE.test(title) ? "bd" : "roman";
 }
 
 const STATUS_FROM_BABELIO: Record<string, ReadingStatus> = {

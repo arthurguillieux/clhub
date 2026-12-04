@@ -62,6 +62,18 @@ describe("la Bibliothèque", () => {
     expect(guessShelf("Autre-Monde", "Albin Michel", "9782226000000")).toBe("roman");
   });
 
+  it("knows a children's book and a social sciences book", () => {
+    expect(guessShelf("Petit Ours Brun", "Bayard Jeunesse", null)).toBe("jeunesse");
+    expect(guessShelf("Les Cabanes magiques, tome 3", "Bayard Jeunesse", null)).toBe("jeunesse");
+    expect(guessShelf("Max et Lili", "Calligram", "9782211000000")).toBe("jeunesse"); // L'école des loisirs
+    expect(guessShelf("Asterix", "Glénat Jeunesse", null)).toBe("bd");
+    expect(guessShelf("Surveiller et punir", "Presses Universitaires de France", null)).toBe("shs");
+    expect(guessShelf("La Domination masculine", "PU Vincennes", null)).toBe("shs");
+    expect(guessShelf("L'enfant et la séparation", "Erès", null)).toBe("shs");
+    expect(guessShelf("Les Lumières", "Éditions des Lumières", null)).toBe("roman");
+    expect(guessShelf("Sapiens", "Albin Michel", "9782130000000")).toBe("shs"); // PUF's code
+  });
+
   it("reads Babelio's export: its columns, statuses, ratings and dates", () => {
     const csv = [
       '"ISBN";"Titre";"Auteur";"Editeur";"Date de publication";"Date d`entrée dans Babelio";"Statut";"Note"',

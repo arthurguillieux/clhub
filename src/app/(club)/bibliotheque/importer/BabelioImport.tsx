@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { decodeBabelio, parseBabelioCsv, type BabelioBook } from "@/modules/recos/domain/library";
+import { BOOK_SHELF_IDS, shelfOf } from "@/modules/recos/domain/shelves";
 import { importBabelioAction, type ImportState } from "../actions";
 import { CoverProgress } from "../CoverProgress";
 
@@ -101,7 +102,12 @@ export function BabelioImport() {
                 {plural(count((b) => b.rating !== null), "noté", "notés")} en étoiles, {plural(count((b) => !!b.isbn), "avec son ISBN", "avec leur ISBN")}
               </li>
               <li>
-                Rangés en {plural(count((b) => b.shelf === "bd"), "BD", "BD")} et {plural(count((b) => b.shelf === "roman"), "roman", "romans")}, d’après l’éditeur et le titre : une fiche mal rangée se corrige ensuite.
+                Rangés en{" "}
+                {BOOK_SHELF_IDS.map((id) => [shelfOf(id).name.toLowerCase(), count((b) => b.shelf === id)] as const)
+                  .filter(([, n]) => n > 0)
+                  .map(([name, n]) => `${name} : ${n}`)
+                  .join(", ")}
+                , d’après le code-barres, l’éditeur et le titre : une fiche mal rangée se corrige ensuite.
               </li>
             </ul>
             <p className="mt-3 text-xs text-muted">Par exemple : {books.slice(0, 3).map((b) => `« ${b.title} »`).join(", ")}…</p>

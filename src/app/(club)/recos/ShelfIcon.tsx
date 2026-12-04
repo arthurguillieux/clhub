@@ -36,6 +36,25 @@ const PATHS: Record<ShelfId | "tout", React.ReactNode> = {
       <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
     </>
   ),
+  // A teddy bear's head.
+  jeunesse: (
+    <>
+      <circle cx="12" cy="13" r="7" />
+      <circle cx="6" cy="6" r="2.5" />
+      <circle cx="18" cy="6" r="2.5" />
+      <path d="M10 12h.01M14 12h.01" />
+      <path d="M10.5 16a2 2 0 0 0 3 0" />
+    </>
+  ),
+  // Two heads, side by side.
+  shs: (
+    <>
+      <circle cx="9" cy="7" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 3.6a3.5 3.5 0 0 1 0 6.8" />
+      <path d="M18.5 13.6A6.5 6.5 0 0 1 21.5 20" />
+    </>
+  ),
   musique: (
     <>
       <path d="M9 18V5l12-2v13" />

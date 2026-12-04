@@ -1,11 +1,11 @@
 "use client";
 
-import { SHELVES, type ShelfId } from "@/modules/recos/domain/shelves";
+import { BOOK_SHELF_IDS, SHELVES, type ShelfId } from "@/modules/recos/domain/shelves";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { ShelfIcon } from "../recos/ShelfIcon";
 import type { ShelfView } from "./Shelves";
 
-const BOOKS: ShelfId[] = ["roman", "bd"];
+const BOOKS: readonly ShelfId[] = BOOK_SHELF_IDS;
 const fr = (n: number) => n.toLocaleString("fr-FR");
 
 /**
