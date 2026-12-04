@@ -23,6 +23,11 @@ import { UnitsManager } from "./UnitsManager";
 import { DeleteItemButton } from "@/app/(club)/admin/objets/DeleteItemButton";
 import { euros } from "@/core/money";
 import type { Metadata } from "next";
+import { eq } from "drizzle-orm";
+import { db } from "@/core/db/client";
+import { item as itemTable } from "@/core/db/schema";
+import { fold } from "@/modules/recos/domain/shelves";
+import { sameAsAction } from "./actions";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -70,6 +75,8 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   ]);
 
   const isOwner = session.member.id === item.ownerId;
+  // « J'ai le même », unless one already has a thing by that name.
+  const haveSame = !isOwner && (await db.select({ name: itemTable.name }).from(itemTable).where(eq(itemTable.ownerId, session.member.id))).some((m) => fold(m.name) === fold(item.name));
   const isAdmin = await isAdminModeActive();
   const canManage = isOwner || isAdmin;
   const isAvailable = item.status === "available";
@@ -106,7 +113,16 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
             )}
           </div>
           <h1 className="mt-3 font-display text-2xl font-extrabold text-balance text-ink">{item.name}</h1>
-          <p className="mt-1 text-sm text-muted">Proposé par {item.ownerName}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
+            <span>Proposé par {item.ownerName}</span>
+            {!isOwner && !haveSame && (
+              <form action={sameAsAction.bind(null, item.id)}>
+                <button type="submit" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
+                  J&apos;ai le même
+                </button>
+              </form>
+            )}
+          </p>
           {item.description && <p className="mt-4 text-sm whitespace-pre-wrap text-ink">{item.description}</p>}
 
           <ul className="mt-4 flex flex-wrap gap-2 text-xs">

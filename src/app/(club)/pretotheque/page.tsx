@@ -25,9 +25,14 @@ export default async function PretothequePage({ searchParams }: { searchParams: 
           <PageTitle section="pretotheque">Prêtothèque</PageTitle>
           <p className="mt-1 text-sm text-muted">Le matériel, les livres, les films et les jeux que les copains se prêtent.</p>
         </div>
-        <LinkButton href="/pretotheque/new" variant="accent">
-          + Ajouter un objet
-        </LinkButton>
+        <div className="flex flex-wrap gap-2">
+          <LinkButton href="/pretotheque/new" variant="accent">
+            + Ajouter un objet
+          </LinkButton>
+          <LinkButton href="/pretotheque/tour-du-garage" variant="ghost">
+            Le tour du garage
+          </LinkButton>
+        </div>
       </div>
       <Catalog
         items={items.map((it) => ({

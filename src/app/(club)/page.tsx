@@ -40,6 +40,11 @@ function describeActivity(a: ActivityEntry): string {
       const p = a.payload as { name?: string; category?: string };
       return `${p.name ?? "Un objet"} a rejoint la prêtothèque${p.category ? ` (${categoryLabel(p.category)})` : ""}`;
     }
+    case "items.garage": {
+      const p = a.payload as { count?: number; names?: string[] };
+      const n = p.count ?? 0;
+      return `${n} objet${n > 1 ? "s ont" : " a"} rejoint la prêtothèque après un tour du garage${p.names?.length ? ` : ${p.names.join(", ").toLowerCase()}${n > p.names.length ? "…" : ""}` : ""}`;
+    }
     case "booking.requested": {
       const p = a.payload as { itemName?: string };
       return `Une demande de prêt a été faite pour ${p.itemName ?? "un objet"}.`;

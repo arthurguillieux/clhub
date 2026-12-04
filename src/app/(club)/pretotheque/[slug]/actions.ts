@@ -26,7 +26,11 @@ import {
   unarchiveItemUnit,
   type UnitResult,
 } from "@/modules/pretotheque/data/itemUnits";
-import { getItemBySlug, updateItem } from "@/modules/pretotheque/data/items";
+import { createItem, getItemBySlug, setItemPhoto, updateItem } from "@/modules/pretotheque/data/items";
+import { eq } from "drizzle-orm";
+import { db } from "@/core/db/client";
+import { item } from "@/core/db/schema";
+import { logActivity } from "@/core/activity";
 import { itemFormSchema, itemFormDataToInput } from "@/modules/pretotheque/itemFormSchema";
 import { flash } from "@/core/ui/flash";
 
@@ -435,4 +439,41 @@ export async function updateItemAction(
   revalidatePath(`/pretotheque/${itemSlug}`);
   await flash("Fiche enregistrée");
   redirect(`/pretotheque/${itemSlug}`);
+}
+
+/**
+ * « J'ai le même »: one's own fiche from another member's — name, photo, shelf, what a borrower
+ * should know —, in good condition, ready to lend. The Prêtothèque fills itself up.
+ */
+export async function sameAsAction(itemId: string): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/sign-in");
+  const me = session.member.id;
+  const [source] = await db.select().from(item).where(eq(item.id, itemId)).limit(1);
+  if (!source || source.ownerId === me) redirect("/pretotheque");
+  const created = await createItem(me, {
+    name: source.name,
+    description: source.description,
+    category: source.category,
+    brand: source.brand,
+    model: source.model,
+    productUrl: source.productUrl,
+    priceCents: source.priceCents,
+    replacementValueCents: source.replacementValueCents,
+    condition: "bon",
+    accessories: source.accessories,
+    consumables: source.consumables,
+    safetyNotes: source.safetyNotes,
+    pickupLocation: null,
+    pickupNotes: null,
+    autoApprove: false,
+    maxLoanDays: source.maxLoanDays,
+    bufferDays: 0,
+  });
+  // The same picture to start with (uploads are never deleted): one's own can replace it.
+  if (source.photoPath) await setItemPhoto(created.id, source.photoPath);
+  await logActivity({ section: "pretotheque", kind: "item.created", actorId: me, subjectRef: `item:${created.id}`, payload: { name: created.name, category: created.category } });
+  revalidatePath("/pretotheque");
+  await flash("C'est aussi le tien maintenant : change la photo ou les détails si besoin");
+  redirect(`/pretotheque/${created.slug}`);
 }

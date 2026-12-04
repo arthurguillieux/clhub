@@ -799,6 +799,13 @@
       "when": 1796393876280,
       "tag": "0113_nouveautes_soiree_jeux",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796395063307,
+      "tag": "0114_nouveautes_tour_du_garage",
+      "breakpoints": true
     }
   ]
 }
