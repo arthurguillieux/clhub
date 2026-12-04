@@ -59,7 +59,7 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
     <>
 
       <div className="grid grid-cols-[7.5rem_1fr] gap-5 sm:grid-cols-[13rem_1fr] sm:gap-8">
-        <Cover shelf={r.shelf as ShelfId} title={r.title} src={r.imagePath} className="shadow-xl" />
+        <Cover shelf={r.shelf as ShelfId} title={r.title} src={r.imagePath} className="shadow-xl" full />
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-1.5 text-xs font-semibold tracking-[0.12em] text-cat-bricolage uppercase">
             <ShelfIcon shelf={r.shelf as ShelfId} size={14} />

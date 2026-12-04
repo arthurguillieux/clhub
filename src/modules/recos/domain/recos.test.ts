@@ -17,7 +17,7 @@ import {
   youtubeKind,
   type Candidate,
 } from "./lookup";
-import { SCOPES, SHELVES, creatorLabel, fold, isScopeOf, isShelfId, looksLikeUrl, matchesQuery, sameWork, scopeLabel, voicesLine } from "./shelves";
+import { SCOPES, SHELVES, creatorLabel, fold, isScopeOf, isShelfId, looksLikeUrl, matchesQuery, sameWork, scopeLabel, seriesOf, voicesLine } from "./shelves";
 
 describe("shelves", () => {
   it("has the eight shelves, music included, each with its words", () => {
@@ -202,5 +202,15 @@ describe("Spotify", () => {
     expect(linkLabel("audio", "https://youtu.be/dQw4w9WgXcQ")).toBe("Voir sur YouTube");
     expect(linkLabel("film", "https://example.org")).toBe("Voir le lien");
     expect(linkLabel("film", "pas un lien")).toBe("Voir le lien");
+  });
+
+  it("knows a series and its number from a title", () => {
+    expect(seriesOf("Berserk, tome 41")).toEqual({ key: "berserk", name: "Berserk", number: 41 });
+    expect(seriesOf("L'Incal, Tome 5 : La cinquième essence")?.name).toBe("L'Incal");
+    expect(seriesOf("A Game of Thrones, tome 3.1 : Steel and Snow")?.number).toBe(3.1);
+    expect(seriesOf("Les mondes d'Aldébaran - Cycle 3 Antarès, tome 1")?.name).toBe("Les mondes d'Aldébaran");
+    expect(seriesOf("Le Seigneur des Anneaux, tome 2 : Les deux tours")?.key).toBe("le seigneur des anneaux");
+    expect(seriesOf("Dune")).toBeNull();
+    expect(seriesOf("Une vie")).toBeNull();
   });
 });

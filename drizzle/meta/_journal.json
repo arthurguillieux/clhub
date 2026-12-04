@@ -778,6 +778,13 @@
       "when": 1796391437299,
       "tag": "0110_tri_livres_du_club",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1796392078290,
+      "tag": "0111_nouveautes_series_miniatures",
+      "breakpoints": true
     }
   ]
 }

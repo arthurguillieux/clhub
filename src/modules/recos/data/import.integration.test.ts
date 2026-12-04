@@ -10,6 +10,7 @@ import { db } from "@/core/db/client";
 import { member, reco, user } from "@/core/db/schema";
 import type { BabelioBook } from "@/modules/recos/domain/library";
 import { importBooks } from "./import";
+import { createWork } from "./recos";
 
 const userId = randomUUID();
 const stamp = randomUUID().slice(0, 8);
@@ -36,5 +37,21 @@ describe("importBooks, a second time", () => {
     const shelves = await db.select({ id: reco.id, shelf: reco.shelf }).from(reco).where(inArray(reco.id, works));
     expect(shelves.find((w) => w.id === guessed!.id)?.shelf).toBe("manga");
     expect(shelves.find((w) => w.id === chosen!.id)?.shelf).toBe("bd");
+  });
+
+  it("gives a new tome its series' rayon and genres, imported or added by hand", async () => {
+    const [m] = await db.select({ id: member.id }).from(member).where(eq(member.userId, userId));
+    const [tome12] = await db.insert(reco).values({ shelf: "bd", title: `Lastman ${stamp}, tome 12`, creator: "Bastien Vivès", genres: ["aventure", "fantasy"] }).returning({ id: reco.id });
+    works.push(tome12!.id);
+
+    await importBooks(m!.id, [{ ...book(`Lastman ${stamp}, tome 13`), publisher: "Folio", shelf: "roman" }], { owned: false, discreet: false });
+    const [t13] = await db.select({ id: reco.id, shelf: reco.shelf, genres: reco.genres }).from(reco).where(eq(reco.title, `Lastman ${stamp}, tome 13`));
+    works.push(t13!.id);
+    expect(t13).toMatchObject({ shelf: "bd", genres: ["aventure", "fantasy"] });
+
+    const t14 = await createWork(m!.id, { shelf: "roman", scope: null, title: `Lastman ${stamp}, tome 14 : La fin`, creator: "Bastien Vivès", year: null, link: null, externalRef: null });
+    works.push(t14);
+    const [w14] = await db.select({ shelf: reco.shelf, genres: reco.genres }).from(reco).where(eq(reco.id, t14));
+    expect(w14).toEqual({ shelf: "bd", genres: ["aventure", "fantasy"] });
   });
 });

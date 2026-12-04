@@ -7,7 +7,7 @@ import path from "node:path";
  * volume at exactly this path (see docker/compose.yaml) so uploads survive
  * redeploys even though public/ itself is baked into the image at build time.
  */
-const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads");
+export const UPLOADS_ROOT = path.join(process.cwd(), "public", "uploads");
 
 /** Saves a file under public/uploads/<subdir>/<filename> and returns its public URL. */
 export async function saveUpload(subdir: string, filename: string, data: Buffer): Promise<string> {

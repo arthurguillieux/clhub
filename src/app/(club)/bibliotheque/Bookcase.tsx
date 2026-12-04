@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { miniOf } from "@/core/storage/coverMini";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
@@ -209,7 +210,7 @@ export function Bookcase({ shelves, wood, ownerName }: { shelves: BookcaseShelf[
                       >
                         {it.imagePath ? (
                           // eslint-disable-next-line @next/next/no-img-element -- a cover stored under /uploads
-                          <img src={it.imagePath} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          <img src={miniOf(it.imagePath) ?? undefined} alt="" loading="lazy" className="h-full w-full object-cover" />
                         ) : (
                           <span className="flex h-full flex-col justify-between p-2 text-left">
                             <span className="font-display text-xs leading-tight font-extrabold">{it.title}</span>
@@ -381,7 +382,7 @@ function BookCard({ item, ownerName, onClose }: { item: ShelfItem; ownerName: st
           <span className="relative h-28 w-[4.9rem] shrink-0 overflow-hidden rounded-[2px_5px_5px_2px] shadow-[4px_8px_14px_rgba(0,0,0,0.5)]" style={{ background: sp.color, color: sp.ink }}>
             {item.imagePath ? (
               // eslint-disable-next-line @next/next/no-img-element -- a cover stored under /uploads
-              <img src={item.imagePath} alt="" className="h-full w-full object-cover" />
+              <img src={miniOf(item.imagePath) ?? undefined} alt="" className="h-full w-full object-cover" />
             ) : (
               <span className="flex h-full flex-col justify-between p-2 text-left font-display text-[11px] leading-tight font-extrabold">{item.title}</span>
             )}

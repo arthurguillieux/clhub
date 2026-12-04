@@ -168,3 +168,16 @@ export function linkLabel(shelf: ShelfId, link: string): string {
   }
   return shelfOf(shelf).linkLabel;
 }
+
+/**
+ * The series a title belongs to, and its number: « Berserk, tome 41 » → Berserk, 41; « L'Incal,
+ * Tome 5 : La cinquième essence » → L'Incal, 5; « Cycle 3 », « vol. 2 », « livre 4 » too. Null
+ * for a work on its own. `key`: the name folded, to find the others.
+ */
+export function seriesOf(title: string): { key: string; name: string; number: number } | null {
+  const m = /^(.+?)[\s,:.–-]+(?:tome|t\.|vol\.?|volume|livre|cycle)\s*(\d+(?:[.,]\d+)?)\b/i.exec(title);
+  if (!m) return null;
+  const name = m[1]!.replace(/[\s,:.–-]+$/, "").trim();
+  if (name.length < 2) return null;
+  return { key: fold(name), name, number: Number(m[2]!.replace(",", ".")) };
+}

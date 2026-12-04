@@ -1,9 +1,9 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, ilike, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { coverColorOf } from "@/core/storage/recoCover";
 import { member, reco, recoComment, recoVoice, shelfEntry, user, type Reco } from "@/core/db/schema";
 import { pretothequeCategoryOf } from "@/modules/recos/domain/library";
-import { isBookShelf, sameWork, type BookShelfId, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
+import { isBookShelf, sameWork, seriesOf, type BookShelfId, type RecoScope, type ShelfId } from "@/modules/recos/domain/shelves";
 
 export interface RecoFiche {
   shelf: ShelfId;
@@ -145,11 +145,35 @@ export async function setIsbn(recoId: string, isbn: string): Promise<void> {
   await db.update(reco).set({ isbn }).where(and(eq(reco.id, recoId), isNull(reco.isbn)));
 }
 
+/**
+ * The club's work of the same series, the nearest tome: a new tome takes its rayon (a book's) and
+ * its genres — Lastman 13 is shelved and tagged like Lastman 12, nobody has to.
+ */
+export async function seriesSibling(title: string): Promise<{ shelf: string; genres: string[] } | null> {
+  const s = seriesOf(title);
+  if (!s) return null;
+  // LIKE's own characters in a title (« 100% », « _ ») taken literally.
+  const prefix = s.name.slice(0, 24).replace(/[\\%_]/g, (c) => `\\${c}`);
+  const rows = await db.select({ title: reco.title, shelf: reco.shelf, genres: reco.genres }).from(reco).where(ilike(reco.title, `${prefix}%`)).limit(200);
+  const same = rows
+    .map((r) => ({ ...r, series: seriesOf(r.title) }))
+    .filter((r) => r.series?.key === s.key && isBookShelf(r.shelf))
+    .sort((a, b) => Math.abs(a.series!.number - s.number) - Math.abs(b.series!.number - s.number) || b.genres.length - a.genres.length);
+  return same[0] ? { shelf: same[0].shelf, genres: same[0].genres } : null;
+}
+
+/** What a new book takes from its series: the rayon (between book shelves) and the genres. */
+async function fromSeries<F extends { shelf: string; title: string }>(fiche: F): Promise<F & { genres?: string[] }> {
+  if (!isBookShelf(fiche.shelf)) return fiche;
+  const sib = await seriesSibling(fiche.title);
+  return sib ? { ...fiche, shelf: sib.shelf, genres: sib.genres } : fiche;
+}
+
 /** A work on its own, without a recommendation (added to one's Bibliothèque). */
 export async function createWork(memberId: string, fiche: RecoFiche & { isbn?: string | null }): Promise<string> {
   const [row] = await db
     .insert(reco)
-    .values({ ...fiche, createdById: memberId })
+    .values({ ...(await fromSeries(fiche)), createdById: memberId })
     .returning({ id: reco.id });
   if (!row) throw new Error("Failed to create work");
   return row.id;
@@ -159,7 +183,7 @@ export async function createReco(memberId: string, fiche: RecoFiche, note: strin
   return db.transaction(async (tx) => {
     const [row] = await tx
       .insert(reco)
-      .values({ ...fiche, createdById: memberId })
+      .values({ ...(await fromSeries(fiche)), createdById: memberId })
       .returning({ id: reco.id });
     if (!row) throw new Error("Failed to create reco");
     await tx.insert(recoVoice).values({ recoId: row.id, memberId, note });

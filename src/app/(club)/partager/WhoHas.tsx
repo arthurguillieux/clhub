@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { WhoLine, WhoThing } from "@/modules/partager/whoHas";
+import { miniOf } from "@/core/storage/coverMini";
 
 const VERB: Record<WhoLine["kind"], (who: string) => string> = {
   emprunter: (who) => `À emprunter chez ${who}`,
@@ -80,7 +81,7 @@ export function WhoHas({ color }: { color: string }) {
                 <Link href={t.href} className="h-16 w-12 shrink-0 overflow-hidden rounded-md bg-line-soft" tabIndex={-1} aria-hidden="true">
                   {t.image ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a photo or cover stored under /uploads
-                    <img src={t.image} alt="" className="h-full w-full object-cover" />
+                    <img src={miniOf(t.image) ?? undefined} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center text-xl">{ICON[t.lines[0]?.kind ?? "reco"]}</span>
                   )}

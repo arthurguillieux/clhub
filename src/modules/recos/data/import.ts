@@ -4,7 +4,7 @@ import { reco, shelfEntry } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
 import { coverColorOf, saveRecoCover } from "@/core/storage/recoCover";
 import type { BabelioBook } from "@/modules/recos/domain/library";
-import { BOOK_SHELF_IDS, sameWork } from "@/modules/recos/domain/shelves";
+import { BOOK_SHELF_IDS, isBookShelf, sameWork, seriesOf } from "@/modules/recos/domain/shelves";
 import { bookCover } from "./lookup";
 import { moveBookShelf } from "./recos";
 
@@ -35,12 +35,21 @@ const BOOK_SHELVES = [...BOOK_SHELF_IDS];
  */
 export async function importBooks(memberId: string, books: BabelioBook[], options: ImportOptions): Promise<ImportResult> {
   const works = await db
-    .select({ id: reco.id, shelf: reco.shelf, scope: reco.scope, title: reco.title, creator: reco.creator, externalRef: reco.externalRef, isbn: reco.isbn, imagePath: reco.imagePath, shelfByHand: reco.shelfByHand })
+    .select({ id: reco.id, shelf: reco.shelf, scope: reco.scope, title: reco.title, creator: reco.creator, externalRef: reco.externalRef, isbn: reco.isbn, imagePath: reco.imagePath, shelfByHand: reco.shelfByHand, genres: reco.genres })
     .from(reco)
     .where(inArray(reco.shelf, BOOK_SHELVES));
   let created = 0;
   let matched = 0;
   let moved = 0;
+  // A new tome takes its series' rayon and genres (the nearest tome already in the club).
+  const sibling = (title: string) => {
+    const s = seriesOf(title);
+    if (!s) return null;
+    return works
+      .map((w) => ({ w, n: seriesOf(w.title) }))
+      .filter((x) => x.n?.key === s.key)
+      .sort((a, b) => Math.abs(a.n!.number - s.number) - Math.abs(b.n!.number - s.number) || b.w.genres.length - a.w.genres.length)[0]?.w;
+  };
   const coverless = new Map<string, string>();
 
   for (const b of books) {
@@ -66,14 +75,17 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
         }
       }
     } else {
+      const sib = sibling(b.title);
+      const shelf = sib && isBookShelf(sib.shelf) ? sib.shelf : b.shelf;
+      const genres = sib?.genres ?? [];
       const [row] = await db
         .insert(reco)
-        .values({ shelf: b.shelf, scope: null, title: b.title, creator: b.author, year: b.year, link: null, externalRef: key.externalRef, isbn: b.isbn, createdById: memberId })
+        .values({ shelf, scope: null, title: b.title, creator: b.author, year: b.year, link: null, externalRef: key.externalRef, isbn: b.isbn, createdById: memberId, genres })
         .returning({ id: reco.id });
       if (!row) continue;
       id = row.id;
       created++;
-      works.push({ id, shelf: b.shelf, scope: null, title: b.title, creator: b.author, externalRef: key.externalRef, isbn: b.isbn, imagePath: null, shelfByHand: false });
+      works.push({ id, shelf, scope: null, title: b.title, creator: b.author, externalRef: key.externalRef, isbn: b.isbn, imagePath: null, shelfByHand: false, genres });
       if (b.isbn) coverless.set(id, b.isbn);
     }
 
