@@ -2157,3 +2157,18 @@ body {
     transform: none;
   }
 }
+
+/* The Bibliothèque's fiche, coming up over the shelves (FicheSheet.tsx). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes sheet-veil {
+  from {
+    opacity: 0;
+  }
+}

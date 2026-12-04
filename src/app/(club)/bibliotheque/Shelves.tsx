@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { SHELVES, matchesQuery, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { SHELVES, isShelfId, matchesQuery, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { Cover } from "../recos/Cover";
@@ -119,17 +119,19 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
   const [paging, setPaging] = useState({ key: pageKey, n: PAGE });
   const shown = paging.key === pageKey ? paging.n : PAGE;
 
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (!mine) params.set("de", ownerId);
-    if (display === "couvertures") {
-      params.set("affichage", "couvertures");
-      params.set("vue", view);
-    }
-    if (shelf) params.set("rayon", shelf);
-    if (q.trim()) params.set("q", q.trim());
-    window.history.replaceState(null, "", `/bibliotheque?${params}`);
-  }, [view, shelf, q, mine, ownerId, display]);
+  // The address follows what's shown (to come back to it, to share it) — after a « # », not in a
+  // query: a fiche comes up in a sheet over the shelves (@fiche intercepts /recos/[id]), and
+  // Next.js drops that sheet for the full page as soon as an action inside it refreshes, if the
+  // shelves were loaded with a query. The server never sees what follows the « # ».
+  const path = mine ? "/bibliotheque" : `/bibliotheque/de/${ownerId}`;
+  const params = new URLSearchParams();
+  if (display === "couvertures") {
+    params.set("affichage", "couvertures");
+    params.set("vue", view);
+  }
+  if (shelf) params.set("rayon", shelf);
+  if (q.trim()) params.set("q", q.trim());
+  const address = params.size ? `${path}#${params}` : path;
 
   // Leaving for a fiche: where one was. Coming back (within the half hour): there again.
   const remember = (e: React.MouseEvent) => {
@@ -137,23 +139,51 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, initial }:
     // one on the page and stops its click before it gets here.
     const link = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="/recos/"]');
     if (!link) return;
-    const back: Back = { at: Date.now(), where: window.location.pathname + window.location.search, y: window.scrollY, n: shown, to: link.pathname, label: mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}` };
+    const back: Back = { at: Date.now(), where: window.location.pathname + window.location.hash, y: window.scrollY, n: shown, to: link.pathname, label: mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}` };
     window.sessionStorage.setItem(BACK_KEY, JSON.stringify(back));
   };
+  // On arrival: what the address says after its « # », then — back from a fiche's page within the
+  // half hour — the covers that were shown and the scroll. Only known in the browser, and only once
+  // Next.js has written the address it came to (after this first render): hence the timeout, and
+  // the address left alone until then.
+  const arrived = useRef(false);
   useEffect(() => {
-    const raw = window.sessionStorage.getItem(BACK_KEY);
-    if (!raw) return;
-    window.sessionStorage.removeItem(BACK_KEY);
-    const back = JSON.parse(raw) as Back;
-    if (Date.now() - back.at > 30 * 60_000 || back.where !== window.location.pathname + window.location.search) return;
-    // Only known once in the browser: the covers shown before leaving, then the scroll.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (back.n > PAGE) setPaging({ key: pageKey, n: back.n });
-    const id = window.setTimeout(() => window.scrollTo({ top: back.y, behavior: "instant" }), 60);
-    return () => window.clearTimeout(id);
+    let scroll = 0;
+    const read = window.setTimeout(() => {
+      const h = new URLSearchParams(window.location.hash.slice(1));
+      let [v, r, words, d] = [view, shelf, q, display];
+      const hv = h.get("vue");
+      if (VIEWS.some((x) => x.id === hv)) v = hv as ShelfView;
+      if (h.get("affichage") === "couvertures" || (hv && h.get("affichage") !== "etageres")) d = "couvertures";
+      const hr = h.get("rayon");
+      if (isShelfId(hr)) r = hr;
+      if (h.get("q")) words = h.get("q")!.slice(0, 100);
+      // Nothing after the « # »: what was chosen in the meantime stays.
+      if (h.size) {
+        setView(v);
+        setShelf(r);
+        setQ(words);
+        setDisplay(d);
+      }
+      arrived.current = true;
+      const raw = window.sessionStorage.getItem(BACK_KEY);
+      if (!raw) return;
+      window.sessionStorage.removeItem(BACK_KEY);
+      const back = JSON.parse(raw) as Back;
+      if (Date.now() - back.at > 30 * 60_000 || back.where.split("#")[0] !== window.location.pathname) return;
+      if (back.n > PAGE) setPaging({ key: `${v}|${r ?? ""}|${words}`, n: back.n });
+      scroll = window.setTimeout(() => window.scrollTo({ top: back.y, behavior: "instant" }), 60);
+    }, 0);
+    return () => {
+      window.clearTimeout(read);
+      window.clearTimeout(scroll);
+    };
     // Once, on arrival.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (arrived.current) window.history.replaceState(null, "", address);
+  }, [address]);
 
   const searched = useMemo(() => items.filter((e) => matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null)), [items, q]);
   const inThisView = searched.filter((e) => inView(e, view));

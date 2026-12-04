@@ -131,7 +131,7 @@ export default async function MemberProfilePage({
       <MemberTops memberId={profile.id} name={profile.name || "ce membre"} self={self} />
       {hasShelves && (
       <p className="mt-3">
-        <Link href={self ? "/bibliotheque" : `/bibliotheque?de=${profile.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-cat-bricolage hover:underline">
+        <Link href={self ? "/bibliotheque" : `/bibliotheque/de/${profile.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-cat-bricolage hover:underline">
           {self ? "Ma bibliothèque ›" : `La bibliothèque de ${profile.name || "ce membre"} ›`}
         </Link>
       </p>

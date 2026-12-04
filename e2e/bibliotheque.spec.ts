@@ -23,6 +23,8 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
 
   await expect(page).toHaveURL(/\/recos\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  // Added: the fiche as a page, not a sheet over the form.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Lu", pressed: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Dans la Prêtothèque ›" })).toBeVisible();
   await expect(page.getByText("Court et marquant.")).toBeVisible();
@@ -74,11 +76,32 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   await page.getByLabel("Chercher dans la bibliothèque").fill(title);
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await expect(page.getByRole("img", { name: "4 sur 5" }).first()).toBeVisible();
-  // Its fiche (recommended) leads back to the Bibliothèque, not to the recos.
+  // Its fiche comes up in a sheet over the shelves: « Fermer », or a tap on the shelves, and there they are.
+  const sheet = page.getByRole("dialog", { name: title });
   await page.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
   await expect(page).toHaveURL(/\/recos\/[0-9a-f-]{36}$/);
+  // Its buttons work there as on the page.
+  await sheet.getByRole("button", { name: "En cours" }).click();
+  await expect(sheet.getByRole("button", { name: "En cours", pressed: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Lu", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Lu", exact: true, pressed: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "Fermer" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/bibliotheque#.*vue=lu/);
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
+  await page.mouse.click(20, 20);
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/\/bibliotheque#.*vue=lu/);
+  // Reloaded, the fiche is a page of its own, and leads back to the Bibliothèque (not the recos).
+  await page.getByRole("link", { name: new RegExp(title) }).click();
+  await expect(sheet).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: "← Ma bibliothèque" }).click();
-  await expect(page).toHaveURL(/\/bibliotheque\?.*vue=lu/);
+  await expect(page).toHaveURL(/\/bibliotheque#.*vue=lu/);
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
 
   // The Prêtothèque has it, in « Livres ».

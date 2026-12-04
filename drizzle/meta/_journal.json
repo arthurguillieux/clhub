@@ -687,6 +687,13 @@
       "when": 1796344574305,
       "tag": "0097_nouveautes_top3_fleches",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796347478650,
+      "tag": "0098_nouveautes_fiche_feuille",
+      "breakpoints": true
     }
   ]
 }
