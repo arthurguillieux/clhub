@@ -21,7 +21,7 @@ import { SCOPES, SHELVES, creatorLabel, fold, isScopeOf, isShelfId, looksLikeUrl
 
 describe("shelves", () => {
   it("has the eight shelves, music included, each with its words", () => {
-    expect(SHELVES.map((s) => s.id)).toEqual(["film", "serie", "bd", "roman", "jeunesse", "shs", "musique", "audio", "jeu-video", "jeu-societe"]);
+    expect(SHELVES.map((s) => s.id)).toEqual(["film", "serie", "bd", "manga", "comics", "roman", "jeunesse", "shs", "pratique", "beaux-livres", "poesie-theatre", "musique", "audio", "jeu-video", "jeu-societe"]);
     for (const s of SHELVES) expect(s.name && s.one && s.wish && s.linkLabel).toBeTruthy();
     expect(isShelfId("bd")).toBe(true);
     expect(isShelfId("cuisine")).toBe(false);

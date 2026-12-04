@@ -736,6 +736,27 @@
       "when": 1796381768055,
       "tag": "0104_nouveautes_rayons_livres",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796388366988,
+      "tag": "0105_reco_shelf_by_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796388372736,
+      "tag": "0106_rayons_manga_comics_pratique",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796388427508,
+      "tag": "0107_nouveautes_rayons_manga",
+      "breakpoints": true
     }
   ]
 }

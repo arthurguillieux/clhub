@@ -3,11 +3,11 @@
  * pages, the actions and the tests share the same words.
  */
 
-export const SHELF_IDS = ["film", "serie", "bd", "roman", "jeunesse", "shs", "musique", "audio", "jeu-video", "jeu-societe"] as const;
+export const SHELF_IDS = ["film", "serie", "bd", "manga", "comics", "roman", "jeunesse", "shs", "pratique", "beaux-livres", "poesie-theatre", "musique", "audio", "jeu-video", "jeu-societe"] as const;
 export type ShelfId = (typeof SHELF_IDS)[number];
 
 /** The book shelves: read, scanned by ISBN, lent as books, and moved from one to another in a tap. */
-export const BOOK_SHELF_IDS = ["roman", "bd", "jeunesse", "shs"] as const;
+export const BOOK_SHELF_IDS = ["roman", "bd", "manga", "comics", "jeunesse", "shs", "pratique", "beaux-livres", "poesie-theatre"] as const;
 export type BookShelfId = (typeof BOOK_SHELF_IDS)[number];
 export const isBookShelf = (v: unknown): v is BookShelfId => typeof v === "string" && (BOOK_SHELF_IDS as readonly string[]).includes(v);
 
@@ -50,10 +50,15 @@ export interface Shelf {
 export const SHELVES: Shelf[] = [
   { id: "film", name: "Films", one: "un film", wish: "à voir", creatorLabel: "Réalisé par", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "serie", name: "Séries", one: "une série", wish: "à voir", creatorLabel: "Créée par", cover: "portrait", linkLabel: "Voir le lien" },
-  { id: "bd", name: "BD / Manga", one: "une BD ou un manga", wish: "à lire", creatorLabel: "Scénario, dessin", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "bd", name: "BD", one: "une BD", wish: "à lire", creatorLabel: "Scénario, dessin", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "manga", name: "Manga", one: "un manga", wish: "à lire", creatorLabel: "Scénario, dessin", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "comics", name: "Comics", one: "un comics", wish: "à lire", creatorLabel: "Scénario, dessin", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "roman", name: "Romans", one: "un roman", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "jeunesse", name: "Livres pour enfants", one: "un livre pour enfants", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "shs", name: "Sciences humaines", one: "un livre de sciences humaines et sociales", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "pratique", name: "Pratique", one: "un livre pratique", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "beaux-livres", name: "Beaux livres", one: "un beau livre", wish: "à feuilleter", creatorLabel: "Par", cover: "portrait", linkLabel: "Voir le lien" },
+  { id: "poesie-theatre", name: "Poésie & théâtre", one: "un livre de poésie ou de théâtre", wish: "à lire", creatorLabel: "Écrit par", cover: "portrait", linkLabel: "Voir le lien" },
   { id: "musique", name: "Musique", one: "de la musique", wish: "à écouter", creatorLabel: "De", cover: "square", linkLabel: "Écouter" },
   { id: "audio", name: "Podcasts / YouTube", one: "un podcast ou une vidéo", wish: "à écouter", creatorLabel: "Par", cover: "square", linkLabel: "Écouter ou regarder" },
   { id: "jeu-video", name: "Jeux vidéo", one: "un jeu vidéo", wish: "à essayer", creatorLabel: "Studio", cover: "portrait", linkLabel: "Voir le lien" },

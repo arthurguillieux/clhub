@@ -161,7 +161,7 @@ export async function moveShelfAction(recoId: string, to: BookShelfId): Promise<
   const me = session.member.id;
   const mine = r.createdById === me || r.voices.some((v) => v.memberId === me) || !!(await getEntry(recoId, me)) || (await isAdminModeActive());
   if (!mine) return { ok: false, message: "Seuls ceux qui l'ont dans leur bibliothèque peuvent la changer de rayon." };
-  const result = await moveBookShelf(recoId, to);
+  const result = await moveBookShelf(recoId, to, true);
   if (result === "twin") return { ok: false, message: `Ce livre est déjà dans le club, rangé en ${shelfOf(to).name} : demande à un admin de réunir les deux fiches.` };
   if (result === "not-a-book") return { ok: false, message: "Seuls les livres changent de rayon." };
   revalidatePath(`/recos/${recoId}`);

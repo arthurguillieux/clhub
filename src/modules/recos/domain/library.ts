@@ -21,6 +21,11 @@ const VERBS: Record<ShelfId, Verbs> = {
   bd: READ,
   jeunesse: READ,
   shs: READ,
+  manga: READ,
+  comics: READ,
+  pratique: READ,
+  "beaux-livres": READ,
+  "poesie-theatre": READ,
   film: WATCH,
   serie: WATCH,
   musique: LISTEN,
@@ -46,8 +51,13 @@ export function pretothequeCategoryOf(shelf: ShelfId): string | null {
     case "roman":
     case "jeunesse":
     case "shs":
+    case "pratique":
+    case "beaux-livres":
+    case "poesie-theatre":
       return "livres";
     case "bd":
+    case "manga":
+    case "comics":
       return "bd";
     case "film":
     case "serie":
@@ -185,16 +195,47 @@ const isbnOf = (codes: string[]) => new RegExp(`^9782(${codes.join("|")})`);
 const CHILDREN_ISBN = isbnOf(CHILDREN_ISBN_CODES);
 const SOCIAL_SCIENCE_ISBN = isbnOf(SOCIAL_SCIENCE_ISBN_CODES);
 
+/** Manga: the houses that make nothing else (Pika, Ki-oon, Kurokawa) and the names that say it. */
+export const MANGA_ISBN_CODES = ["8116", "35592", "35142"];
+const MANGA_PUBLISHERS =
+  /manga|\bkana\b|\bpika\b|ki-oon|kurokawa|kaz[ée]|akata|doki-doki|taifu|tonkam|meian|mangetsu|noeve|nobi nobi|komikku|crunchyroll|lézard noir|lezard noir|\bsakka\b|\bimho\b|\bvega\b/i;
+
+/** Comics: Urban, Hi Comics, Bliss, Komics Initiative — and « comics » in a publisher's name. */
+export const AMERICAN_COMICS_ISBN_CODES = ["36577", "37887", "37578", "9560165"];
+const AMERICAN_COMICS_PUBLISHERS = /comics|\bkomics\b|\burban\b/i;
+
+/** Practical books: Marabout, Eyrolles, Solar, Larousse, Rustica, Ulmer… */
+export const PRACTICAL_ISBN_CODES = ["501", "212", "263", "03"];
+const PRACTICAL_PUBLISHERS = /marabout|eyrolles|\bsolar\b|larousse|rustica|\bmango\b|hachette pratique|\bulmer\b|terre vivante|\bvigot\b|\bartémis\b|\bartemis\b|leduc/i;
+
+/** Art and photography books: Taschen, Phaidon, Citadelles & Mazenod, Hazan, Assouline… */
+const ART_BOOK_PUBLISHERS = /taschen|phaidon|citadelles|mazenod|\bhazan\b|assouline|skira|éditions du chêne|editions du chene|\bchêne\b|\bchene\b|réunion des musées|reunion des musees|rmn|xavier barral|delpire/i;
+
+/** Poetry and plays: Poésie/Gallimard, L'Arche, Actes Sud-Papiers, Bruno Doucey, L'Avant-scène… */
+const POETRY_PUBLISHERS = /po[ée]sie|l'arche|actes sud.?papiers|bruno doucey|cheyne|avant-sc[èe]ne|solitaires intempestifs|th[ée]âtrales|le castor astral|castor astral/i;
+const POETRY_TITLE = /\b(po[èe]mes?|po[ée]sies?|th[ée]âtre|pi[èe]ce en \w+ actes?|com[ée]die en|trag[ée]die)\b/i;
+
+const MANGA_ISBN = isbnOf(MANGA_ISBN_CODES);
+const AMERICAN_COMICS_ISBN = isbnOf(AMERICAN_COMICS_ISBN_CODES);
+const PRACTICAL_ISBN = isbnOf(PRACTICAL_ISBN_CODES);
+
 /**
  * Which book shelf? Babelio doesn't say: the ISBN, the publisher and the title do, most of the time.
- * A comics house first (its children's comics are comics), then children's and social sciences
- * houses, then the title (« tome 3 »): a novel otherwise.
+ * Manga and comics first, then the other comics houses (their children's comics are comics), then
+ * children's, social sciences, practical, art and poetry houses, then the title (« tome 3 »,
+ * « poèmes »): a novel otherwise.
  */
 export function guessShelf(title: string, publisher: string | null, isbn: string | null = null): BookShelfId {
-  if (isbn && COMIC_ISBN.test(isbn)) return "bd";
-  if (publisher && (COMIC_PUBLISHERS.test(publisher) || COMIC_WORDS.test(publisher))) return "bd";
-  if ((isbn && CHILDREN_ISBN.test(isbn)) || (publisher && CHILDREN_PUBLISHERS.test(publisher))) return "jeunesse";
-  if ((isbn && SOCIAL_SCIENCE_ISBN.test(isbn)) || (publisher && SOCIAL_SCIENCE_PUBLISHERS.test(publisher))) return "shs";
+  const by = (codes: RegExp | null, names: RegExp) => (!!isbn && !!codes && codes.test(isbn)) || (!!publisher && names.test(publisher));
+  if (by(MANGA_ISBN, MANGA_PUBLISHERS)) return "manga";
+  if (by(AMERICAN_COMICS_ISBN, AMERICAN_COMICS_PUBLISHERS)) return "comics";
+  if (by(COMIC_ISBN, COMIC_PUBLISHERS) || (!!publisher && COMIC_WORDS.test(publisher))) return "bd";
+  if (by(CHILDREN_ISBN, CHILDREN_PUBLISHERS)) return "jeunesse";
+  if (by(SOCIAL_SCIENCE_ISBN, SOCIAL_SCIENCE_PUBLISHERS)) return "shs";
+  if (by(PRACTICAL_ISBN, PRACTICAL_PUBLISHERS)) return "pratique";
+  if (by(null, ART_BOOK_PUBLISHERS)) return "beaux-livres";
+  if (by(null, POETRY_PUBLISHERS) || POETRY_TITLE.test(title)) return "poesie-theatre";
+  if (/\bmanga\b/i.test(title)) return "manga";
   return COMIC_TITLE.test(title) ? "bd" : "roman";
 }
 

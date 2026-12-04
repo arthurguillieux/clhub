@@ -47,19 +47,33 @@ describe("la Bibliothèque", () => {
   it("guesses a comic from its publisher or its title", () => {
     expect(guessShelf("Le Lotus bleu", "Casterman")).toBe("bd");
     expect(guessShelf("Watership Down (BD)", "Louverture")).toBe("bd");
-    expect(guessShelf("Saga, tome 3", "Urban Comics")).toBe("bd");
+    expect(guessShelf("Saga, tome 3", "Urban Comics")).toBe("comics");
     expect(guessShelf("L'Étranger", "Gallimard")).toBe("roman");
   });
 
   it("knows a comic by its ISBN, or a publisher's name that says it", () => {
     // Hi Comics (978-2-37887), whatever Babelio calls the publisher.
-    expect(guessShelf("Something is killing the children", "HiComics", "9782378870513")).toBe("bd");
-    expect(guessShelf("Batman", "Editions XYZ", "9782365770000")).toBe("bd"); // Urban Comics
+    expect(guessShelf("Something is killing the children", "HiComics", "9782378870513")).toBe("comics");
+    expect(guessShelf("Batman", "Editions XYZ", "9782365770000")).toBe("comics"); // Urban Comics
     expect(guessShelf("Lastman", null, "9782203000000")).toBe("bd"); // Casterman
-    expect(guessShelf("Le Seigneur des anneaux", "Bliss comics Editions", null)).toBe("bd");
+    expect(guessShelf("Le Seigneur des anneaux", "Bliss comics Editions", null)).toBe("comics");
     // A house that makes both keeps the novels novels.
     expect(guessShelf("Le Rouge et le Noir", "Gallimard", "9782070000000")).toBe("roman");
     expect(guessShelf("Autre-Monde", "Albin Michel", "9782226000000")).toBe("roman");
+  });
+
+  it("knows a manga, a comics, a practical book, an art book, poetry", () => {
+    expect(guessShelf("Berserk, tome 41", "Glénat Manga", "9782344000000")).toBe("manga");
+    expect(guessShelf("Death Note, tome 1", "Kana", "9782505000000")).toBe("manga");
+    expect(guessShelf("One Piece", "Editions XYZ", "9782355920000")).toBe("manga"); // Ki-oon
+    expect(guessShelf("Joker : Killer Smile", "Urban Comics Editions", null)).toBe("comics");
+    expect(guessShelf("Kali", "HiComics", "9782378870000")).toBe("comics");
+    expect(guessShelf("Dune", "Dargaud", "9782205000000")).toBe("bd");
+    expect(guessShelf("Le grand livre du pain", "Marabout", null)).toBe("pratique");
+    expect(guessShelf("Monet", "Taschen", null)).toBe("beaux-livres");
+    expect(guessShelf("Les Fleurs du mal", "Poésie/Gallimard", null)).toBe("poesie-theatre");
+    expect(guessShelf("Le Cid : tragédie en cinq actes", "Folio", null)).toBe("poesie-theatre");
+    expect(guessShelf("Votre cerveau est extraordinaire", "First", null)).toBe("roman");
   });
 
   it("knows a children's book and a social sciences book", () => {

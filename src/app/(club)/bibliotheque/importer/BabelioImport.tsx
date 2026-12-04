@@ -46,6 +46,7 @@ export function BabelioImport() {
           {[
             r.created > 0 ? `${plural(r.created, "nouvelle fiche", "nouvelles fiches")}.` : null,
             r.matched > 0 ? `${plural(r.matched, "livre était", "livres étaient")} déjà dans le club : ta lecture s’ajoute à leur fiche.` : null,
+            r.moved > 0 ? `${plural(r.moved, "fiche a changé", "fiches ont changé")} de rayon (mangas, comics, livres pour enfants…).` : null,
             "Rien n’est passé dans les actus.",
           ]
             .filter(Boolean)

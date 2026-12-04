@@ -1,0 +1,1 @@
+ALTER TABLE "reco" ADD COLUMN "shelf_by_hand" boolean DEFAULT false NOT NULL;

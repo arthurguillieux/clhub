@@ -32,6 +32,8 @@ export const reco = pgTable(
     createdById: uuid("created_by_id").references(() => member.id, { onDelete: "set null" }),
     /** Its cover still to look for, after this member's Babelio import: picked up again after a restart. */
     coverWantedById: uuid("cover_wanted_by_id").references(() => member.id, { onDelete: "set null" }),
+    /** A member put it on this shelf by hand (« Ranger en… »): a later import's guess leaves it there. */
+    shelfByHand: boolean("shelf_by_hand").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("reco_shelf_idx").on(t.shelf), index("reco_external_ref_idx").on(t.externalRef), index("reco_isbn_idx").on(t.isbn)],

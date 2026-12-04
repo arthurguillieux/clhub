@@ -6,6 +6,7 @@ import { coverColorOf, saveRecoCover } from "@/core/storage/recoCover";
 import type { BabelioBook } from "@/modules/recos/domain/library";
 import { BOOK_SHELF_IDS, sameWork } from "@/modules/recos/domain/shelves";
 import { bookCover } from "./lookup";
+import { moveBookShelf } from "./recos";
 
 export interface ImportOptions {
   /** « Ces livres sont chez moi » : « Je l'ai » on every one (lending stays one by one). */
@@ -20,6 +21,8 @@ export interface ImportResult {
   matched: number;
   /** Covers to look for, in the background. */
   covers: number;
+  /** Fiches already in the club put on a finer shelf (a manga that was in « BD »…). */
+  moved: number;
 }
 
 const BOOK_SHELVES = [...BOOK_SHELF_IDS];
@@ -32,11 +35,12 @@ const BOOK_SHELVES = [...BOOK_SHELF_IDS];
  */
 export async function importBooks(memberId: string, books: BabelioBook[], options: ImportOptions): Promise<ImportResult> {
   const works = await db
-    .select({ id: reco.id, shelf: reco.shelf, scope: reco.scope, title: reco.title, creator: reco.creator, externalRef: reco.externalRef, isbn: reco.isbn, imagePath: reco.imagePath })
+    .select({ id: reco.id, shelf: reco.shelf, scope: reco.scope, title: reco.title, creator: reco.creator, externalRef: reco.externalRef, isbn: reco.isbn, imagePath: reco.imagePath, shelfByHand: reco.shelfByHand })
     .from(reco)
     .where(inArray(reco.shelf, BOOK_SHELVES));
   let created = 0;
   let matched = 0;
+  let moved = 0;
   const coverless = new Map<string, string>();
 
   for (const b of books) {
@@ -53,6 +57,14 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
         found.isbn = b.isbn;
       }
       if (!found.imagePath && (found.isbn ?? b.isbn)) coverless.set(id, (found.isbn ?? b.isbn)!);
+      // A finer shelf than the old guess (a manga in « BD », a children's book in « Romans »): moved,
+      // unless someone put it there by hand. « Roman » is the guess with nothing to go on: never a reason.
+      if (found.shelf !== b.shelf && b.shelf !== "roman" && (found.shelf === "bd" || found.shelf === "roman") && !found.shelfByHand) {
+        if ((await moveBookShelf(found.id, b.shelf)) === "done") {
+          found.shelf = b.shelf;
+          moved++;
+        }
+      }
     } else {
       const [row] = await db
         .insert(reco)
@@ -61,7 +73,7 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
       if (!row) continue;
       id = row.id;
       created++;
-      works.push({ id, shelf: b.shelf, scope: null, title: b.title, creator: b.author, externalRef: key.externalRef, isbn: b.isbn, imagePath: null });
+      works.push({ id, shelf: b.shelf, scope: null, title: b.title, creator: b.author, externalRef: key.externalRef, isbn: b.isbn, imagePath: null, shelfByHand: false });
       if (b.isbn) coverless.set(id, b.isbn);
     }
 
@@ -87,7 +99,7 @@ export async function importBooks(memberId: string, books: BabelioBook[], option
   const covers = [...coverless].map(([recoId, isbn]) => ({ recoId, isbn }));
   if (covers.length) await db.update(reco).set({ coverWantedById: memberId }).where(inArray(reco.id, covers.map((c) => c.recoId)));
   fetchCoversLater(memberId, covers, books.length);
-  return { books: books.length, created, matched, covers: covers.length };
+  return { books: books.length, created, matched, covers: covers.length, moved };
 }
 
 /** Open Library lets one ask a cover by ISBN 100 times every 5 minutes: one book every 3.2 s. */

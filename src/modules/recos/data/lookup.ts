@@ -177,8 +177,13 @@ export async function searchCatalogues(shelf: ShelfId, scope: RecoScope | null, 
     case "roman":
     case "jeunesse":
     case "shs":
+    case "comics":
+    case "pratique":
+    case "beaux-livres":
+    case "poesie-theatre":
       return books(query);
     case "bd":
+    case "manga":
       return interleave([await books(query), await manga(query)]);
     case "musique":
       return music(query, scope ?? "album");

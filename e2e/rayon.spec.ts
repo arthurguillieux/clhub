@@ -6,7 +6,7 @@ const E2E_DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@loc
 
 /**
  * A book in the wrong rayon, on a fiche someone else made: whoever has it on their shelves puts it
- * right (« Ranger en BD »), without being able to change the rest of the fiche.
+ * right (« Rayon : BD »), without being able to change the rest of the fiche.
  */
 test("a member moves someone else's fiche from novels to comics", async ({ page }) => {
   const stamp = Date.now();
@@ -22,19 +22,22 @@ test("a member moves someone else's fiche from novels to comics", async ({ page 
   await page.goto(`/recos/${id}`);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
   await expect(page.getByRole("link", { name: "Modifier la fiche" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Ranger en BD" }).click();
-  await expect(page.getByRole("button", { name: "Ranger en romans" })).toBeVisible();
-  await expect(page.getByText("BD / Manga", { exact: true }).first()).toBeVisible();
-  // And to the new book shelves.
-  await page.getByRole("button", { name: "Ranger en sciences humaines" }).click();
-  await expect(page.getByRole("button", { name: "Ranger en BD" })).toBeVisible();
-  await expect(page.getByText("Sciences humaines", { exact: true }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Ranger en BD" }).click();
-  await expect(page.getByRole("button", { name: "Ranger en sciences humaines" })).toBeVisible();
+  const rayon = page.locator("#move-shelf");
+  await expect(rayon).toHaveValue("roman");
+  await rayon.selectOption("bd");
+  await expect(rayon).toHaveValue("bd");
+  await expect(rayon).toBeEnabled();
+  // And to the other book shelves.
+  await rayon.selectOption("manga");
+  await expect(rayon).toHaveValue("manga");
+  await expect(page.getByText("Manga", { exact: true }).first()).toBeVisible();
+  await expect(rayon).toBeEnabled();
+  await rayon.selectOption("bd");
+  await expect(rayon).toHaveValue("bd");
 
-  // On one's shelves too: in the « BD / Manga » rayon now.
+  // On one's shelves too: in the « BD » rayon now.
   await page.goto("/bibliotheque");
-  await expect(page.getByRole("region", { name: "Vue d’ensemble" }).getByRole("button", { name: /BD \/ Manga/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Vue d’ensemble" }).getByRole("button", { name: /\bBD \d/ })).toBeVisible();
 });
 
 /** Going through one's shelves, a book moved to another rayon from its sheet: closed, the shelves are where they were. */
@@ -56,8 +59,9 @@ test("moving a book from its sheet keeps one's place on the shelves", async ({ p
   expect(before).toBeGreaterThan(200);
   await cover.click();
   const sheet = page.getByRole("dialog").filter({ has: page.getByRole("heading", { level: 1 }) });
-  await sheet.getByRole("button", { name: "Ranger en BD" }).click();
-  await expect(sheet.getByRole("button", { name: "Ranger en romans" })).toBeVisible();
+  await sheet.locator("#move-shelf").selectOption("bd");
+  await expect(sheet.locator("#move-shelf")).toHaveValue("bd");
+  await expect(sheet.locator("#move-shelf")).toBeEnabled();
   await sheet.getByRole("button", { name: "Fermer" }).click();
   await expect(sheet).toBeHidden();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 50);
