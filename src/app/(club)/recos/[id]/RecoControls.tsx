@@ -5,7 +5,8 @@ import { BOOK_SHELF_IDS, shelfOf, type BookShelfId } from "@/modules/recos/domai
 import { Button } from "@/core/ui/components/Button";
 import { Textarea } from "@/core/ui/components/Field";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
-import { commentAction, deleteCommentAction, deleteRecoAction, moveShelfAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
+import { GENRES, genreName } from "@/modules/recos/domain/genres";
+import { commentAction, deleteCommentAction, deleteRecoAction, genresAction, moveShelfAction, removeVoiceAction, topAction, voiceAction, wishAction, type SmallState } from "../actions";
 
 /** « Rayon : [BD ▾] »: a book in the wrong rayon, put right for everyone (and kept there by the next imports). */
 export function MoveShelfButton({ recoId, from }: { recoId: string; from: BookShelfId }) {
@@ -41,6 +42,62 @@ export function MoveShelfButton({ recoId, from }: { recoId: string; from: BookSh
         </span>
       )}
     </span>
+  );
+}
+
+/**
+ * A work's genres, as tags. Those who have it (or made the fiche) touch « Genres » to choose them,
+ * several at once: each tap is saved at once.
+ */
+export function GenresEditor({ recoId, genres, editable }: { recoId: string; genres: string[]; editable: boolean }) {
+  const [chosen, setChosen] = useState(genres);
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  // Saved one after the other: two quick taps sent side by side could land in the wrong order.
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const [waiting, setWaiting] = useState(0);
+  const [saved, setSaved] = useState(false);
+  if (!editable && chosen.length === 0) return null;
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter((g) => g !== id) : [...chosen, id];
+    setChosen(next);
+    setWaiting((n) => n + 1);
+    setSaved(false);
+    saving.current = saving.current.then(async () => {
+      const r = await genresAction(recoId, next).catch(() => ({ ok: false as const, message: "Pas enregistré : réessaie." }));
+      setProblem(r.ok ? null : r.message);
+      setWaiting((n) => n - 1);
+      setSaved(r.ok);
+    });
+  };
+  const tag = "inline-flex min-h-9 items-center rounded-full px-3 text-xs font-semibold";
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Genres">
+      {!open && chosen.map((id) => (
+        <span key={id} className={`${tag} bg-cat-bricolage/15 text-ink`}>
+          {genreName(id)}
+        </span>
+      ))}
+      {open &&
+        GENRES.map((g) => (
+          <button key={g.id} type="button" aria-pressed={chosen.includes(g.id)} onClick={() => toggle(g.id)} className={`${tag} ${chosen.includes(g.id) ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}>
+            {g.name}
+          </button>
+        ))}
+      {editable && (
+        <button type="button" onClick={() => setOpen(!open)} className="inline-flex min-h-9 items-center px-1 text-xs font-semibold text-cat-bricolage hover:underline">
+          {open ? "C'est bon" : chosen.length ? "Changer les genres" : "+ Ajouter des genres"}
+        </button>
+      )}
+      <span role="status" className="text-xs text-muted">
+        {waiting > 0 ? "Enregistrement…" : saved ? "Enregistré ✓" : ""}
+      </span>
+      {problem && (
+        <span role="alert" className="text-xs text-red-600 dark:text-red-400">
+          {problem}
+        </span>
+      )}
+    </div>
   );
 }
 

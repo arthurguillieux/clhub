@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { pgTable, uuid, text, integer, timestamp, primaryKey, index, boolean, date, smallint } from "drizzle-orm/pg-core";
 import { item } from "./item";
 import { member } from "./member";
@@ -34,6 +35,10 @@ export const reco = pgTable(
     coverWantedById: uuid("cover_wanted_by_id").references(() => member.id, { onDelete: "set null" }),
     /** A member put it on this shelf by hand (« Ranger en… »): a later import's guess leaves it there. */
     shelfByHand: boolean("shelf_by_hand").notNull().default(false),
+    /** Its genres (modules/recos/domain/genres.ts): polar, fantasy… several at once, unlike its shelf. */
+    genres: text("genres").array().notNull().default(sql`'{}'::text[]`),
+    /** Chosen on the fiche by a member: a later sorting of the club's books leaves them alone. */
+    genresByHand: boolean("genres_by_hand").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("reco_shelf_idx").on(t.shelf), index("reco_external_ref_idx").on(t.externalRef), index("reco_isbn_idx").on(t.isbn)],

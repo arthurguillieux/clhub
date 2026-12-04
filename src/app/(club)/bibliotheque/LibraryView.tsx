@@ -78,6 +78,7 @@ export async function LibraryView({ de }: { de: string | null }) {
           discreet: false,
           recommended: true,
           updatedAt: "",
+          genres: t.genres,
         },
     );
 

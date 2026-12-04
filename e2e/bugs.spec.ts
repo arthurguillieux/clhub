@@ -61,6 +61,11 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await page.goto("/");
   await expect(page.getByText(/🐞 .* signale un bug sur \/jeux\/loups/).first()).toBeVisible();
 
+  // The club's books, as a CSV, from the admin page.
+  const csv = await page.request.get("/api/admin/livres");
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).toContain("id;rayon;titre;auteur;annee;isbn;genres");
+
   // « Envoyer une annonce »: the Bibliothèque's text ready, its preview, a test to oneself (logged, not mailed, here).
   await page.goto("/admin/annonce");
   await expect(page.getByLabel("Objet du mail")).toHaveValue(/ta bibliothèque/);

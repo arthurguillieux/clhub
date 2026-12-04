@@ -56,6 +56,7 @@ export interface ShelfItem {
   discreet: boolean;
   recommended: boolean;
   updatedAt: string;
+  genres: string[];
 }
 
 /**
@@ -100,6 +101,7 @@ export async function listShelves(memberId: string, viewerId: string): Promise<S
     discreet: r.entry.discreet,
     recommended: voices.has(r.work.id),
     updatedAt: r.entry.updatedAt.toISOString(),
+    genres: r.work.genres,
   }));
 }
 

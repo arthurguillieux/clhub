@@ -42,6 +42,12 @@ export default async function AdminPage() {
             <p className="mt-1 text-sm text-muted">Un mot à tout le club ou à quelques-uns, par mail ou en notification, avec un essai pour toi d&apos;abord.</p>
           </Card>
         </Link>
+        <a href="/api/admin/livres" download>
+          <Card className="h-full p-5 transition-colors hover:border-primary">
+            <h2 className="font-display text-base font-extrabold text-ink">Exporter les livres du club</h2>
+            <p className="mt-1 text-sm text-muted">Un fichier (CSV) avec tous les livres, films et séries des bibliothèques : leur rayon, leurs genres. Pour les trier d&apos;un coup avec Claude.</p>
+          </Card>
+        </a>
         <Link href="/admin/dons">
           <Card className="h-full p-5 transition-colors hover:border-primary">
             <h2 className="font-display text-base font-extrabold text-ink">Dons</h2>

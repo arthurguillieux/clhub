@@ -4,6 +4,7 @@ import { donListing, item, member, reco, recoVoice, shelfEntry, user } from "@/c
 import { fold, matches } from "@/modules/search/search";
 import { shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { categoryLabel } from "@/core/ui/categories";
+import { genreName } from "@/modules/recos/domain/genres";
 
 /** One way to get hold of a thing: borrow it, take it, ask the one who has it, or hear who loved it. */
 export interface WhoLine {
@@ -59,7 +60,7 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
       .innerJoin(member, eq(member.id, donListing.createdById))
       .innerJoin(user, eq(user.id, member.userId))
       .where(ne(donListing.status, "completed")),
-    db.select({ id: reco.id, title: reco.title, creator: reco.creator, shelf: reco.shelf, image: reco.imagePath }).from(reco),
+    db.select({ id: reco.id, title: reco.title, creator: reco.creator, shelf: reco.shelf, image: reco.imagePath, genres: reco.genres }).from(reco),
     db
       .select({ recoId: shelfEntry.recoId, memberId: shelfEntry.memberId, itemId: shelfEntry.itemId, name: user.name })
       .from(shelfEntry)
@@ -77,7 +78,7 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
 
   // The works: a book, a film, a game… with who has it and who recommends it.
   for (const w of works) {
-    if (!matches(q, w.title, w.creator)) continue;
+    if (!matches(q, w.title, w.creator, ...w.genres.map(genreName))) continue;
     const has = owners.filter((o) => o.recoId === w.id);
     const fans = voices.filter((v) => v.recoId === w.id);
     if (!has.length && !fans.length) continue;

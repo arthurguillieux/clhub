@@ -264,12 +264,13 @@ export interface TopEntry {
   creator: string | null;
   year: number | null;
   imagePath: string | null;
+  genres: string[];
 }
 
 /** A member's tops, every shelf: what they put in their top 3. */
 export async function memberTops(memberId: string): Promise<TopEntry[]> {
   return (await db
-    .select({ id: reco.id, shelf: reco.shelf, title: reco.title, creator: reco.creator, year: reco.year, imagePath: reco.imagePath })
+    .select({ id: reco.id, shelf: reco.shelf, title: reco.title, creator: reco.creator, year: reco.year, imagePath: reco.imagePath, genres: reco.genres })
     .from(recoVoice)
     .innerJoin(reco, eq(reco.id, recoVoice.recoId))
     .where(and(eq(recoVoice.memberId, memberId), eq(recoVoice.isTop, true)))
@@ -338,4 +339,9 @@ export async function moveBookShelf(recoId: string, to: BookShelfId, byHand = fa
     `);
     return "done" as const;
   });
+}
+
+/** A work's genres, chosen on its fiche (several at once): later sortings of the club's books leave them. */
+export async function setGenres(recoId: string, genres: string[]): Promise<void> {
+  await db.update(reco).set({ genres, genresByHand: true }).where(eq(reco.id, recoId));
 }

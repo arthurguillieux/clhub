@@ -67,3 +67,37 @@ test("moving a book from its sheet keeps one's place on the shelves", async ({ p
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before - 50);
   await expect(cover).toBeInViewport();
 });
+
+/** Genres: chosen on the fiche by one who has the work; then a filter on the shelves, and words the search knows. */
+test("a member gives a book its genres and finds it by them", async ({ page }) => {
+  const stamp = Date.now();
+  const title = `Genres e2e ${stamp}`;
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  const work = await db.query("insert into reco (shelf, title, creator) values ('roman', $1, 'Autrice') returning id", [title]);
+  await db.query(`insert into shelf_entry (reco_id, member_id, status) select $1, m.id, 'lu' from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`, [work.rows[0].id]);
+  await db.end();
+
+  await page.goto(`/recos/${work.rows[0].id}`);
+  const genres = page.getByRole("group", { name: "Genres" });
+  await genres.getByRole("button", { name: "+ Ajouter des genres" }).click();
+  await genres.getByRole("button", { name: "Fantasy" }).click();
+  await genres.getByRole("button", { name: "Humour" }).click();
+  await expect(genres.getByRole("button", { name: "Humour", pressed: true })).toBeVisible();
+  await expect(genres.getByRole("status")).toHaveText("Enregistré ✓");
+  await genres.getByRole("button", { name: "C'est bon" }).click();
+  await expect(genres.getByText("Fantasy", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("group", { name: "Genres" }).getByText("Humour", { exact: true })).toBeVisible();
+
+  // On the shelves: a « Fantasy » filter, and « fantasy » typed finds it.
+  await page.goto(`/bibliotheque#affichage=couvertures&vue=lu`);
+  await page.getByRole("group", { name: "Les genres" }).getByRole("button", { name: /^Fantasy/ }).click();
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+  await page.getByRole("group", { name: "Les genres" }).getByRole("button", { name: /^Fantasy/ }).click();
+  await page.getByLabel("Chercher dans la bibliothèque").fill(`fantasy ${stamp}`);
+  await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+
+  // The club's export is for the admin mode only.
+  expect((await page.request.get("/api/admin/livres")).status()).toBe(404);
+});

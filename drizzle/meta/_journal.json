@@ -757,6 +757,20 @@
       "when": 1796388427508,
       "tag": "0107_nouveautes_rayons_manga",
       "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796389972400,
+      "tag": "0108_reco_genres",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796389975269,
+      "tag": "0109_nouveautes_genres",
+      "breakpoints": true
     }
   ]
 }

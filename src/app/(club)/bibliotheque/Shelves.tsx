@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { SHELVES, isShelfId, matchesQuery, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
+import { GENRES, genreName, isGenreId, type GenreId } from "@/modules/recos/domain/genres";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { Cover } from "../recos/Cover";
@@ -84,6 +85,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   const fallback: ShelfView = items.some((e) => e.status === "en-cours") ? "en-cours" : items.some((e) => e.status === "lu") ? "lu" : "tout";
   const [view, setView] = useState<ShelfView>(initial.view ?? fallback);
   const [shelf, setShelf] = useState<ShelfId | null>(initial.shelf);
+  const [genre, setGenre] = useState<GenreId | null>(null);
   const [q, setQ] = useState(initial.q);
   const [display, setDisplay] = useState<Display>(initial.display);
   const [topRayon, setTopRayon] = useState<ShelfId | null>(null);
@@ -117,7 +119,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
     await undoQuickOwnAction(t.recoId);
   }
   // « Voir les suivants » counts for one shelf and one search: changing them starts over.
-  const pageKey = `${view}|${shelf ?? ""}|${q}`;
+  const pageKey = `${view}|${shelf ?? ""}|${q}|${genre ?? ""}`;
   const [paging, setPaging] = useState({ key: pageKey, n: PAGE });
   const shown = paging.key === pageKey ? paging.n : PAGE;
 
@@ -132,6 +134,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
     params.set("vue", view);
   }
   if (shelf) params.set("rayon", shelf);
+  if (genre) params.set("genre", genre);
   if (q.trim()) params.set("q", q.trim());
   const address = params.size ? `${path}#${params}` : path;
 
@@ -157,6 +160,8 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
       const hv = h.get("vue");
       if (VIEWS.some((x) => x.id === hv)) v = hv as ShelfView;
       if (h.get("affichage") === "couvertures" || (hv && h.get("affichage") !== "etageres")) d = "couvertures";
+      const hg = h.get("genre");
+      if (h.size && isGenreId(hg)) setGenre(hg);
       const hr = h.get("rayon");
       if (isShelfId(hr)) r = hr;
       if (h.get("q")) words = h.get("q")!.slice(0, 100);
@@ -187,7 +192,10 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
     if (arrived.current) window.history.replaceState(null, "", address);
   }, [address]);
 
-  const searched = useMemo(() => items.filter((e) => matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null)), [items, q]);
+  // The words look in the genres too (« fantasy »); a genre chosen keeps only its works.
+  const typed = useMemo(() => items.filter((e) => matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null, ...e.genres.map(genreName))), [items, q]);
+  const searched = useMemo(() => (genre ? typed.filter((e) => e.genres.includes(genre)) : typed), [typed, genre]);
+  const genresHere = GENRES.map((g) => ({ ...g, n: typed.filter((e) => e.genres.includes(g.id)).length })).filter((g) => g.n > 0);
   const inThisView = searched.filter((e) => inView(e, view));
   const list = (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(sortFor(view));
   const shelvesHere = SHELVES.filter((s) => (display === "etageres" ? searched : inThisView).some((e) => e.shelf === s.id));
@@ -199,7 +207,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   // On top of it all, face out: the top 3 of each rayon, as in the Recos.
   // One rayon at a time (a top 3 of séries has nothing to do among the BD): the rayon chosen above,
   // else the one turned to with the arrows, else the rayon one has the most works in.
-  const topsFound = tops.filter((e) => onRayon(e) && matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null));
+  const topsFound = tops.filter((e) => onRayon(e) && (!genre || e.genres.includes(genre)) && matchesQuery(q, e.title, e.creator, e.year ? String(e.year) : null, ...e.genres.map(genreName)));
   const topRayons = SHELVES.filter((s) => topsFound.some((e) => e.shelf === s.id))
     .map((s) => ({ ...s, works: items.filter((e) => e.shelf === s.id).length }))
     .sort((a, b) => b.works - a.works);
@@ -298,6 +306,22 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
               >
                 <ShelfIcon shelf={s.id} size={14} />
                 {s.name}
+              </button>
+            ))}
+          </div>
+        )}
+        {genresHere.length > 0 && (
+          <div className="flex w-full flex-wrap gap-1.5" role="group" aria-label="Les genres">
+            {genresHere.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                aria-pressed={genre === g.id}
+                onClick={() => setGenre(genre === g.id ? null : g.id)}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${genre === g.id ? "bg-ink text-ground" : "border border-line-soft text-muted hover:text-ink"}`}
+              >
+                {g.name}
+                <span className="tabular-nums opacity-70">{g.n}</span>
               </button>
             ))}
           </div>

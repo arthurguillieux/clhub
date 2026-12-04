@@ -14,7 +14,8 @@ import { creatorLabel, isBookShelf, scopeLabel, shelfOf, type RecoScope, type Sh
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { Cover } from "../Cover";
 import { ShelfIcon } from "../ShelfIcon";
-import { CommentForm, DeleteCommentButton, DeleteRecoButton, MoveShelfButton, TopButton, VoicePanel } from "./RecoControls";
+import { hasGenres } from "@/modules/recos/domain/genres";
+import { CommentForm, DeleteCommentButton, DeleteRecoButton, GenresEditor, MoveShelfButton, TopButton, VoicePanel } from "./RecoControls";
 import { today } from "@/core/date";
 import { getEntry, workPeople } from "@/modules/recos/data/library";
 import { pretothequeCategoryOf, verbsOf } from "@/modules/recos/domain/library";
@@ -77,6 +78,7 @@ export async function RecoFiche({ reco: r }: { reco: Reco }) {
               {r.year}
             </p>
           )}
+          {hasGenres(r.shelf) && <GenresEditor recoId={r.id} genres={r.genres} editable={canEdit || !!entry || !!myVoice} />}
           {topOf.length > 0 && (
             <p className="mt-2 text-sm font-semibold text-cat-bricolage">
               <span aria-hidden="true">★ </span>Dans le top 3 de {voicesLine(topOf, 4)}

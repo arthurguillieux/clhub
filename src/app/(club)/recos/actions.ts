@@ -12,6 +12,7 @@ import { flash } from "@/core/ui/flash";
 import { catalogueCreator, describeLink, searchCatalogues } from "@/modules/recos/data/lookup";
 import { coverFrom, optionalText, readFiche, shelfSchema } from "./fiche";
 import { getEntry } from "@/modules/recos/data/library";
+import { cleanGenres, hasGenres } from "@/modules/recos/domain/genres";
 import {
   addComment,
   addVoice,
@@ -23,6 +24,7 @@ import {
   getComment,
   getReco,
   moveBookShelf,
+  setGenres,
   recoTitle,
   removeVoice,
   setCover,
@@ -168,6 +170,21 @@ export async function moveShelfAction(recoId: string, to: BookShelfId): Promise<
   revalidatePath("/recos");
   revalidatePath("/bibliotheque", "layout");
   revalidatePath("/pretotheque");
+  return { ok: true };
+}
+
+/** A work's genres, chosen on its fiche: the same people as for its rayon. */
+export async function genresAction(recoId: string, genres: string[]): Promise<{ ok: true } | { ok: false; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  const r = await getReco(recoId);
+  if (!r || !hasGenres(r.shelf)) return { ok: false, message: "Cette fiche n'a pas de genres." };
+  const me = session.member.id;
+  const mine = r.createdById === me || r.voices.some((v) => v.memberId === me) || !!(await getEntry(recoId, me)) || (await isAdminModeActive());
+  if (!mine) return { ok: false, message: "Seuls ceux qui l'ont dans leur bibliothèque peuvent changer ses genres." };
+  await setGenres(recoId, cleanGenres(Array.isArray(genres) ? genres : []));
+  revalidatePath(`/recos/${recoId}`);
+  revalidatePath("/bibliotheque", "layout");
   return { ok: true };
 }
 
