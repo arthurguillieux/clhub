@@ -148,3 +148,24 @@ test("the bookcase arranged by rayon", async ({ page }) => {
   await page.reload();
   await expect(page.getByRole("group", { name: "Ranger les étagères" }).getByRole("button", { name: "Par rayon", pressed: true })).toBeVisible();
 });
+
+/** The covers sorted: the latest added first, or A → Z — kept on this device. */
+test("the covers sorted by addition or alphabetically", async ({ page }) => {
+  const stamp = Date.now();
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  const me = (await db.query(`select m.id from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`)).rows[0].id;
+  for (const [title, day] of [[`Mouette ${stamp}`, "2026-01-02"], [`Abeille ${stamp}`, "2026-01-01"], [`Zèbre ${stamp}`, "2026-01-03"]]) {
+    const r = await db.query("insert into reco (shelf, title) values ('roman', $1) returning id", [title]);
+    await db.query("insert into shelf_entry (reco_id, member_id, status, created_at, updated_at) values ($1, $2, 'lu', $3, $3)", [r.rows[0].id, me, `${day}T12:00:00Z`]);
+  }
+  await db.end();
+
+  await page.goto(`/bibliotheque#affichage=couvertures&vue=lu&q=${stamp}`);
+  const titles = page.getByRole("listitem").getByRole("heading", { level: 3 });
+  await expect(titles).toHaveText([`Zèbre ${stamp}`, `Mouette ${stamp}`, `Abeille ${stamp}`]);
+  await page.getByLabel("Trier").selectOption("alpha");
+  await expect(titles).toHaveText([`Abeille ${stamp}`, `Mouette ${stamp}`, `Zèbre ${stamp}`]);
+  await page.reload();
+  await expect(titles).toHaveText([`Abeille ${stamp}`, `Mouette ${stamp}`, `Zèbre ${stamp}`]);
+});

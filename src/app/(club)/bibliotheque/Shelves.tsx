@@ -61,6 +61,24 @@ function saveArrange(a: Arrange) {
   arrangeListeners.forEach((cb) => cb());
 }
 
+// How the covers are sorted, kept on this device: the latest added first, A → Z, or by author.
+type CoverSort = "ajout" | "alpha" | "auteur";
+const SORT_KEY = "clhub_tri";
+const sortListeners = new Set<() => void>();
+function subscribeSort(cb: () => void) {
+  sortListeners.add(cb);
+  return () => void sortListeners.delete(cb);
+}
+const readSort = (): CoverSort => {
+  const v = window.localStorage.getItem(SORT_KEY);
+  return v === "alpha" || v === "auteur" ? v : "ajout";
+};
+function saveSort(s: CoverSort) {
+  window.localStorage.setItem(SORT_KEY, s);
+  sortListeners.forEach((cb) => cb());
+}
+const byAuthor = (a: ShelfItem, b: ShelfItem) => (a.creator ? fold(a.creator) : "~").localeCompare(b.creator ? fold(b.creator) : "~", "fr") || bookshopOrder(a, b);
+
 /** A bookshop's order: a series' tomes together and in their order, then by title. */
 function bookshopOrder(a: ShelfItem, b: ShelfItem) {
   const sa = seriesOf(a.title);
@@ -116,6 +134,7 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   const atHome = mine ? (home ? "Chez nous" : "Chez moi") : `Chez ${home ?? ownerName}`;
   const wood = useSyncExternalStore(subscribeWood, readWood, () => "noyer" as Wood);
   const arrange = useSyncExternalStore(subscribeArrange, readArrange, () => "statut" as Arrange);
+  const coverSort = useSyncExternalStore(subscribeSort, readSort, () => "ajout" as CoverSort);
   const pressLend = useSyncExternalStore(subscribePress, readPressLend, () => true);
   // What a long press changed, shown at once (the server's answer follows).
   const [pressed, setPressed] = useState<Record<string, { owned: boolean; lent: boolean }>>({});
@@ -221,7 +240,9 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   const searched = useMemo(() => (genre ? typed.filter((e) => e.genres.includes(genre)) : typed), [typed, genre]);
   const genresHere = GENRES.map((g) => ({ ...g, n: typed.filter((e) => e.genres.includes(g.id)).length })).filter((g) => g.n > 0);
   const inThisView = searched.filter((e) => inView(e, view));
-  const list = (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(sortFor(view));
+  const list = (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(
+    coverSort === "alpha" ? bookshopOrder : coverSort === "auteur" ? byAuthor : (a, b) => b.addedAt.localeCompare(a.addedAt) || sortFor(view)(a, b),
+  );
   const shelvesHere = SHELVES.filter((s) => (display === "etageres" ? searched : inThisView).some((e) => e.shelf === s.id));
 
   // The bookcase: one shelf per status, the one being read face out. A work owned and not read
@@ -419,10 +440,20 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
               </label>
             </div>
           )}
-          <p className="mt-4 text-xs text-muted">
-            {list.length} {list.length > 1 ? "œuvres" : "œuvre"}
-            {shelf ? ` en ${shelfOf(shelf).name}` : ""}
-          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted">
+              {list.length} {list.length > 1 ? "œuvres" : "œuvre"}
+              {shelf ? ` en ${shelfOf(shelf).name}` : ""}
+            </p>
+            <label className="flex items-center gap-2 text-xs text-muted">
+              Trier
+              <select value={coverSort} onChange={(e) => saveSort(e.target.value as CoverSort)} className="min-h-9 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink">
+                <option value="ajout">Les derniers ajoutés</option>
+                <option value="alpha">De A à Z</option>
+                <option value="auteur">Par auteur</option>
+              </select>
+            </label>
+          </div>
           <ul className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
             {list.slice(0, shown).map((e) => (
               <li key={e.recoId}>

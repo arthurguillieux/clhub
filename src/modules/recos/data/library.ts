@@ -56,6 +56,8 @@ export interface ShelfItem {
   discreet: boolean;
   recommended: boolean;
   updatedAt: string;
+  /** When it came onto one's shelves (for a Babelio import, the day it entered Babelio). */
+  addedAt: string;
   genres: string[];
 }
 
@@ -101,6 +103,7 @@ export async function listShelves(memberId: string, viewerId: string): Promise<S
     discreet: r.entry.discreet,
     recommended: voices.has(r.work.id),
     updatedAt: r.entry.updatedAt.toISOString(),
+    addedAt: r.entry.createdAt.toISOString(),
     genres: r.work.genres,
   }));
 }

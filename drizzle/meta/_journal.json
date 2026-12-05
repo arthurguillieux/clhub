@@ -813,6 +813,13 @@
       "when": 1796400090369,
       "tag": "0115_nouveautes_par_rayon",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796479749713,
+      "tag": "0116_nouveautes_tri_couvertures",
+      "breakpoints": true
     }
   ]
 }

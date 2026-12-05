@@ -80,6 +80,7 @@ export async function LibraryView({ de }: { de: string | null }) {
           discreet: false,
           recommended: true,
           updatedAt: "",
+          addedAt: "",
           genres: t.genres,
         },
     );
