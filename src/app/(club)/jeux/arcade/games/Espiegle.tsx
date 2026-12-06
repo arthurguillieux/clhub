@@ -75,7 +75,7 @@ export function Espiegle({ best }: { best: number | null }) {
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       const s = game.current;
       if (startedRef.current && !pausedRef.current) advance(s, dt);
@@ -234,13 +234,16 @@ export function Espiegle({ best }: { best: number | null }) {
                     refresh();
                   }}
                   className={`${btn} flex flex-col items-center gap-1 py-1 md:min-h-20 md:justify-center`}
-                  style={{ borderColor: on ? spec.color : "#2f7350", color: "#fff3dc", background: on ? `${spec.color}33` : "#024520", opacity: s.money >= s.costs[k] ? 1 : 0.55 }}
+                  style={{ borderColor: on ? spec.color : `${spec.color}66`, color: "#fff3dc", background: on ? `${spec.color}40` : "#024520", opacity: s.money >= s.costs[k] ? 1 : 0.55 }}
                 >
                   <span className="flex items-center gap-1">
                     <Picture paint={TOWER_PAINT[k]} className="h-9 w-9 md:h-12 md:w-12" />
                     <span className="whitespace-nowrap text-xl tracking-normal text-[#ffd34d]">● {s.costs[k]}</span>
                   </span>
                   <span className="text-base leading-none tracking-normal">{spec.name}</span>
+                  <span className="text-base leading-none tracking-normal" style={{ color: spec.color }}>
+                    {spec.does}
+                  </span>
                 </button>
               );
             })}
@@ -260,6 +263,9 @@ export function Espiegle({ best }: { best: number | null }) {
                   }}
                   className={`${btn} border-[#7fe05a] bg-[#7fe05a]/15 text-[#b6f59a]`}
                 >
+                  <span className="block text-base leading-none tracking-normal" style={{ color: TOWERS[selected.kind].color }}>
+                    {TOWERS[selected.kind].name}
+                  </span>
                   {selected.level >= MAX_LEVEL ? "Niveau max" : `Améliorer ● ${upgradeCost(selected.kind, selected.level)}`}
                 </button>
                 <button

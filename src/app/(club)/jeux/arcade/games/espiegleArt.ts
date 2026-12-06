@@ -5,7 +5,7 @@
  * their own look in flight AND on the customers: jokes = « Ha ! » bubbles, then they laugh; dishes = a plate and a
  * ring as wide as it pleases, then hearts; drinks = a glass they keep for as long as they are slowed.
  */
-import { CELL, COLS, GUESTS, H, PATH_CELLS, POINTS_FOR_DRAW, TREAT_RANGE, ROWS, START_LIVES, TOWERS, W, canBuild, isRush, costOf, pointAt, rangeOf, resists, towerAt, type Mood, type Defense, type GuestKind, type Power, type Tray, type Tower, type TowerKind } from "@/modules/arcade/domain/defense";
+import { CELL, COLS, GUESTS, MOODS, H, PATH_CELLS, POINTS_FOR_DRAW, TREAT_RANGE, ROWS, START_LIVES, TOWERS, W, canBuild, isRush, costOf, pointAt, rangeOf, resists, towerAt, type Mood, type Defense, type GuestKind, type Power, type Tray, type Tower, type TowerKind } from "@/modules/arcade/domain/defense";
 
 type Ctx = CanvasRenderingContext2D;
 type Cell = { c: number; r: number };
@@ -179,10 +179,26 @@ function drawGlass(g: Ctx, x: number, y: number, r: number, turn = 0) {
   stick(g, 0, 1, 0, 6, 1, "#eafff2");
   stick(g, -2.4, 6.4, 2.4, 6.4, 0.8, "#eafff2");
   shape(g, [[-5, -6], [5, -6], [2.4, 1.6], [-2.4, 1.6]], "#eafff2", 1.2);
-  shape(g, [[-4, -3.6], [4, -3.6], [2, 1], [-2, 1]], "#ffb04a", 0);
+  shape(g, [[-4, -3.6], [4, -3.6], [2, 1], [-2, 1]], TOWERS.drink.color, 0);
   blob(g, 1.4, -1.6, 0.8, 0.8, "#fff3c4", 0);
   leaf(g, -3, -6, 2, -1, "#58c272", 0.6);
   g.restore();
+}
+
+/** A joke: a speech bubble, its tail towards whoever tells it. */
+function drawBubble(g: Ctx, x: number, y: number, r: number, back: 1 | -1) {
+  shape(g, [[x + back * r * 0.3, y + r * 0.4], [x + back * r * 1.5, y + r * 1.1], [x + back * r * 0.9, y]], "#ffffff", 1.2);
+  blob(g, x, y, r * 1.3, r * 0.95, "#ffffff", 1.2);
+  g.font = `900 ${r * 1.15}px "Trebuchet MS", system-ui, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillStyle = INK;
+  g.fillText("Ha!", x, y + 0.4);
+}
+/** « Not this one »: the colour of the tower that leaves a customer cold, crossed out. */
+function drawRefusal(g: Ctx, x: number, y: number, r: number, mood: Mood) {
+  blob(g, x, y, r, r, TOWERS[MOODS[mood]].color, 1.2);
+  dash(g, x - r * 0.6, y + r * 0.6, x + r * 0.6, y - r * 0.6, r * 0.42, INK);
 }
 
 // ---------- the room (drawn once) ----------
@@ -324,16 +340,27 @@ function drawCook(g: Ctx, hair: "curly" | "tied", gaze: number, busy: number) {
 
 /** Whoever serves from a square, around (0, 0). `angle` is towards whom, `kick` (1 → 0) the moment just after. */
 export function drawTower(g: Ctx, kind: TowerKind, level: number, angle: number, kick: number, t: number) {
+  // Its colour first, the same at every level: the square it stands on, then the front of the counter (or the plank).
+  const own = TOWERS[kind].color;
+  const alpha = g.globalAlpha;
+  g.globalAlpha = alpha * 0.5;
+  box(g, -18.5, -18.5, 37, 37, 7, own, 0);
+  g.globalAlpha = alpha;
+  g.beginPath();
+  g.roundRect(-18.5, -18.5, 37, 37, 7);
+  g.strokeStyle = own;
+  g.lineWidth = 1.8;
+  g.stroke();
   shadow(g, 1, 13, 16, 5);
-  // the counter (or the plank): wood, then copper, then gold
+  // The level shows on the top only: wood, then copper, then gold.
   const top = level >= 3 ? ["#e0a52e", "#ffe08a"] : level === 2 ? ["#b5693a", "#f0ac78"] : ["#7d573a", "#b98a5e"];
   const gaze = Math.cos(angle) * 1.3;
   const side = gaze < 0 ? -1 : 1;
   if (kind === "joke") {
     // The boy of the sign, on his plank: he leans into the joke and kicks his legs.
     const swing = Math.sin(t * 3) * 1.2 + kick * 3;
-    stick(g, -13, 2, -13, 13, 2.2, top[0]!);
-    stick(g, 13, 2, 13, 13, 2.2, top[0]!);
+    stick(g, -13, 2, -13, 13, 2.6, own);
+    stick(g, 13, 2, 13, 13, 2.6, own);
     g.save();
     g.scale(side, 1);
     g.save();
@@ -347,11 +374,13 @@ export function drawTower(g: Ctx, kind: TowerKind, level: number, angle: number,
     }
     arc(g, 0.6, -16.8, 2.2, 0.2, 2, 1);
     g.restore();
-    box(g, -16, 0, 32, 3.6, 1.8, top[1]!, 1.3);
+    box(g, -16, 0, 32, 4.2, 1.8, own, 1.3);
     // his legs hang in front of the plank
     stick(g, -2, 1.4, -4 - swing, 12, 3, CREAM);
     stick(g, 6.4, 1.4, 6.4 + swing * 1.2, 10, 3, CREAM);
     g.restore();
+    // always a joke on his lips, except just after he let one go
+    if (kick < 0.35) drawBubble(g, side * 11.5, -12, 6.4, side > 0 ? -1 : 1);
   } else {
     const hand = { x: side * (12 + kick * 2), y: -6.6 - kick * 6 };
     g.save();
@@ -360,14 +389,11 @@ export function drawTower(g: Ctx, kind: TowerKind, level: number, angle: number,
     stick(g, side * 7, -2, hand.x, hand.y, 3, "#ffffff");
     blob(g, hand.x, hand.y, 1.9, 1.9, "#ffdcc2", 1);
     if (kind === "drink") {
-      // the shaker
-      g.translate(hand.x, hand.y - 4.6);
-      g.rotate(side * 0.3 + Math.sin(t * 9) * 0.12);
-      box(g, -2.6, -4, 5.2, 8, 1.4, "#dfe8ea", 1.1);
-      box(g, -1.8, -6.6, 3.6, 3, 1, COPPER_LIGHT, 1);
-    } else if (kick < 0.35) drawDish(g, hand.x, hand.y - 3, 6.4, level);
+      // a big glass held up: what she sends is what she holds
+      if (kick < 0.35) drawGlass(g, hand.x, hand.y - 7, 7.6, side * 0.12 + Math.sin(t * 3) * 0.08);
+    } else if (kick < 0.35) drawDish(g, hand.x, hand.y - 3, 8.4, level);
     g.restore();
-    box(g, -15, 4, 30, 10, 2.5, top[0]!);
+    box(g, -15, 4, 30, 10, 2.5, own);
     box(g, -16.5, 1.6, 33, 4.4, 2, top[1]!, 1.3);
     if (kind === "dish") {
       drawDish(g, -side * 8, 1, 5.2, level);
@@ -381,7 +407,6 @@ export function drawTower(g: Ctx, kind: TowerKind, level: number, angle: number,
     } else {
       box(g, -side * 11 - 1.8, -7, 3.6, 9, 1.2, "#3f8f5c", 1); // a bottle
       box(g, -side * 11 - 0.9, -10, 1.8, 3.4, 0.6, "#3f8f5c", 0.9);
-      drawGlass(g, -side * 5.4, -1.6, 3.4);
     }
   }
   for (let i = 0; i < level; i++) star(g, (i - (level - 1) / 2) * 8, 14, 4, "#ffd34d");
@@ -554,7 +579,8 @@ function drawGuest(g: Ctx, o: Look) {
       dash(g, x - 6 + i * 6, above + u * 9, x - 7 + i * 6, above + 3 + u * 9, 1.2, `rgba(150,190,235,${1 - u})`);
     }
     for (const r of [1.3, 0]) for (const [dx, dy, s] of [[-6, -3, 4.4], [0, -5.6, 5.6], [6, -3, 4.4], [0, -2, 5]] as const) blob(g, x + dx, above + dy, s + r, s * 0.85 + r, r ? INK : "#8d94a8", 0);
-  } else if (o.sipping && (mood || kind === "tank")) drawGlass(g, 0, above - 6, 4.6, Math.sin(o.t * 4) * 0.2);
+  } else if (o.sipping && (mood || kind === "tank")) drawGlass(g, mood ? 6 : 0, above - 6, 4.6, Math.sin(o.t * 4) * 0.2);
+  if (mood) drawRefusal(g, o.sipping ? -6 : 0, above - 3, 4.4, mood);
   if (o.yum > 0) {
     g.globalAlpha = Math.min(1, o.yum * 2.5);
     heart(g, (o.left ? 9 : -9) * size, above + 4 - (1 - o.yum) * 6, 3.6, "#ff6f7d");
@@ -690,7 +716,7 @@ function land(st: Stage, f: Flying) {
   const near = [...st.seen.values()].map((w) => ({ w, d: Math.hypot(w.x - f.x2, w.y - f.y2) })).sort((a, b) => a.d - b.d);
   if (f.kind === "dish") {
     const reach = TOWERS.dish.splash ?? 0;
-    add(st, { kind: "ring", x: f.x2, y: f.y2, life: 0.45, size: reach, color: "#ffb98a" });
+    add(st, { kind: "ring", x: f.x2, y: f.y2, life: 0.45, size: reach, color: TOWERS.dish.color });
     burst(st, "crumb", f.x2, f.y2 - 10, 7, 90, 0.4, 2.4, ["#ff8a66", "#6cc24a", "#f2b34a"]);
     for (const n of near) {
       if (n.d > reach) continue;
@@ -700,7 +726,7 @@ function land(st: Stage, f: Flying) {
     return;
   }
   const first = near[0] && near[0].d < 24 ? near[0].w : null;
-  if (f.kind === "drink") burst(st, "bubble", f.x2, f.y2 - 14, 5, 45, 0.6, 2.4, ["#eafff2", "#ffd98a"]);
+  if (f.kind === "drink") burst(st, "bubble", f.x2, f.y2 - 14, 5, 45, 0.6, 2.4, ["#eafff2", TOWERS.drink.color]);
   if (first && resists(first, f.kind)) shrug(st, first);
   else if (first && f.kind === "joke") first.laugh = 0.5;
 }
@@ -890,13 +916,7 @@ function drawFlying(g: Ctx, f: Flying) {
     // A speech bubble, bigger as the jokes get better.
     const r = 5.6 + f.level * 1.1;
     const back = f.x2 < f.x1 ? 1 : -1;
-    shape(g, [[p.x + back * r * 0.3, p.y + r * 0.4], [p.x + back * r * 1.5, p.y + r * 1.1], [p.x + back * r * 0.9, p.y]], "#ffffff", 1.2);
-    blob(g, p.x, p.y, r * 1.3, r * 0.95, "#ffffff", 1.2);
-    g.font = `900 ${r * 1.15}px "Trebuchet MS", system-ui, sans-serif`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillStyle = INK;
-    g.fillText("Ha!", p.x, p.y + 0.4);
+    drawBubble(g, p.x, p.y, r, back);
     return;
   }
   for (let i = 1; i <= 5; i++) {
@@ -904,7 +924,7 @@ function drawFlying(g: Ctx, f: Flying) {
     if (u < 0) break;
     const q = at(u);
     g.globalAlpha = 0.5 - i * 0.08;
-    blob(g, q.x, q.y, 4.4 - i * 0.5, 4.4 - i * 0.5, f.kind === "dish" ? "#fff0d8" : "#c9ffde", 0);
+    blob(g, q.x, q.y, 4.4 - i * 0.5, 4.4 - i * 0.5, TOWERS[f.kind].color, 0);
   }
   g.globalAlpha = 1;
   if (f.kind === "dish") {

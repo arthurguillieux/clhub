@@ -47,10 +47,11 @@ export function pointAt(dist: number): { x: number; y: number } {
 }
 
 export type TowerKind = "joke" | "dish" | "drink";
-export const TOWERS: Record<TowerKind, { name: string; cost: number; range: number; dmg: number; every: number; color: string; splash?: number; slow?: number; blurb: string }> = {
-  joke: { name: "Le bon mot", cost: 40, range: 95, dmg: 7, every: 0.35, color: "#ffe27a", blurb: "Des blagues en rafale. Les blasés n'y sourient pas." },
-  dish: { name: "La cuisine", cost: 75, range: 105, dmg: 24, every: 1.2, color: "#ff9a7a", splash: 38, blurb: "Un plat régale toute la tablée. Pas les difficiles." },
-  drink: { name: "Le bar", cost: 55, range: 85, dmg: 3, every: 0.7, color: "#9ff0c0", slow: 0.5, blurb: "Un verre, et on prend son temps. Sauf les pressés." },
+/** Each has one colour, worn everywhere (its square, its counter, its button, its range, what it sends): that is how the three are told apart. */
+export const TOWERS: Record<TowerKind, { name: string; cost: number; range: number; dmg: number; every: number; color: string; splash?: number; slow?: number; does: string; blurb: string }> = {
+  joke: { name: "Le bon mot", cost: 40, range: 95, dmg: 7, every: 0.35, color: "#ffd23f", does: "En rafale", blurb: "Vite, un client à la fois. Les blasés n'y sourient pas." },
+  dish: { name: "La cuisine", cost: 75, range: 105, dmg: 24, every: 1.2, color: "#ff6b4a", splash: 38, does: "En groupe", blurb: "Régale tous ceux d'à côté. Les difficiles n'en veulent pas." },
+  drink: { name: "Le bar", cost: 55, range: 85, dmg: 3, every: 0.7, color: "#4cc3ff", slow: 0.5, does: "Ralentit", blurb: "Un verre, et on marche moins vite. Sauf les pressés." },
 };
 export const MAX_LEVEL = 3;
 /** Each tower of a kind already standing makes the next one of that kind dearer by this share of its price. */
