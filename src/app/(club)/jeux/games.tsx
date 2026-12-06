@@ -19,7 +19,7 @@ const CELEBRER = { color: poleById("celebrer").color, ink: poleById("celebrer").
 export const EVENING: Game[] = [
   { href: "/jeux/points", icon: "points", name: "Points", line: "Le compteur de scores", ...JOUER },
   { href: "/jeux/des", icon: "des", name: "Dés", line: "d4 à d100", ...JOUER },
-  { href: "/jeux/buzzer", icon: "buzzer", name: "Buzzer", line: "Pour vos quiz", ...JOUER },
+  { href: "/jeux/quiz", icon: "buzzer", name: "Quiz et buzzer", line: "Écrire et jouer des quiz", ...JOUER },
 ];
 
 export const BIG: Game[] = [

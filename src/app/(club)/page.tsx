@@ -115,6 +115,10 @@ function describeActivity(a: ActivityEntry): string {
       const p = a.payload as { title?: string; shelf?: string };
       return `${verbsOf((p.shelf ?? "roman") as ShelfId).finished.replace(/^a /, "A ")} « ${p.title ?? "?"} ».`;
     }
+    case "quiz.published": {
+      const p = a.payload as { title?: string };
+      return `A écrit le quiz « ${p.title ?? "?"} » : à toi de jouer !`;
+    }
     case "score.saved": {
       const p = a.payload as { game?: string };
       return `Une partie de ${p.game ?? "jeu"} a été notée dans le carnet des scores.`;

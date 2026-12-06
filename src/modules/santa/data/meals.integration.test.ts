@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { member, santaEvent, user, type SantaEvent } from "@/core/db/schema";
+import { member, notification, santaEvent, user, type SantaEvent } from "@/core/db/schema";
 import { addGuestParticipant, createEvent, getEventByCode, loadParticipants } from "./events";
 import { addDish, addDrink, getMealsSettings, getMealsView, removeDish, removeDrink, setPresence, setProfile, takeIdea, toggleMeal, updateDish, updateMealsSettings } from "./meals";
 
@@ -36,6 +36,8 @@ describe("Secret Santa meals", () => {
 
   afterAll(async () => {
     await db.delete(santaEvent).where(eq(santaEvent.hostMemberId, memberId));
+    // Other test files notify every member (a call for help): clear those first.
+    await db.delete(notification).where(inArray(notification.memberId, [memberId]));
     await db.delete(member).where(inArray(member.id, [memberId]));
     await db.delete(user).where(inArray(user.id, [userId]));
   });

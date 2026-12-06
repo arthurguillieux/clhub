@@ -35,3 +35,4 @@ export * from "./reco";
 export * from "./push";
 export * from "./household";
 export * from "./helpRequest";
+export * from "./quiz";

@@ -25,6 +25,8 @@ export interface WrappedData {
   author: { name: string; members: number } | null;
   /** The « coups de main » asked this year, and the answers they got (things offered, people coming). */
   help: { calls: number; answers: number } | null;
+  /** The quizzes written this year, and the goes played (finished) on them. */
+  quizzes: { written: number; played: number } | null;
 }
 
 async function memberDisplayName(memberId: string): Promise<string> {
@@ -144,8 +146,15 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   `);
   const help = helps.rows[0] as { calls: number; answers: number } | undefined;
 
+  const qz = await db.execute(sql`
+    select (select count(*)::int from quiz where status = 'published' and created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}) as written,
+           (select count(*)::int from quiz_play where finished_at >= ${yearStartInstant.toISOString()} and finished_at < ${yearEndInstant.toISOString()}) as played
+  `);
+  const quizRow = qz.rows[0] as { written: number; played: number } | undefined;
+
   return {
     year,
+    quizzes: quizRow && (Number(quizRow.written) > 0 || Number(quizRow.played) > 0) ? { written: Number(quizRow.written), played: Number(quizRow.played) } : null,
     travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,
     author: author ? { name: author.name, members: Number(author.n) } : null,
     help: help && Number(help.calls) > 0 ? { calls: Number(help.calls), answers: Number(help.answers) } : null,

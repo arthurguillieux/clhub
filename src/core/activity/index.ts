@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import {
   activity,
@@ -9,6 +9,7 @@ import {
   item,
   member,
   menuEvent,
+  quiz,
   recipe,
   reco,
   scoreGame,
@@ -76,7 +77,7 @@ export async function listFeed(limit = 20): Promise<FeedEntry[]> {
     const list = ids(prefix);
     return new Map((list.length ? await query(list) : []).map((r) => [r.id, r]));
   };
-  const [items, bookings, recipes, dons, menus, caisses, wanted, events, games, recos, members] = await Promise.all([
+  const [items, bookings, recipes, dons, menus, caisses, wanted, events, games, recos, members, quizzes] = await Promise.all([
     look("item", (l) => db.select({ id: item.id, slug: item.slug }).from(item).where(inArray(item.id, l))),
     look("booking", (l) => db.select({ id: booking.id, slug: item.slug }).from(booking).innerJoin(item, eq(item.id, booking.itemId)).where(inArray(booking.id, l))),
     look("recipe", (l) => db.select({ id: recipe.id }).from(recipe).where(inArray(recipe.id, l))),
@@ -88,6 +89,7 @@ export async function listFeed(limit = 20): Promise<FeedEntry[]> {
     look("score-game", (l) => db.select({ id: scoreGame.id }).from(scoreGame).where(inArray(scoreGame.id, l))),
     look("reco", (l) => db.select({ id: reco.id }).from(reco).where(inArray(reco.id, l))),
     look("member", (l) => db.select({ id: member.id }).from(member).where(inArray(member.id, l))),
+    look("quiz", (l) => db.select({ id: quiz.id }).from(quiz).where(and(inArray(quiz.id, l), eq(quiz.status, "published")))),
   ]);
   const hrefOf = (ref: string | null): string | null | undefined => {
     if (!ref) return null;
@@ -119,6 +121,8 @@ export async function listFeed(limit = 20): Promise<FeedEntry[]> {
         return games.has(id) ? `/jeux/points/carnet/${id}` : undefined;
       case "reco":
         return recos.has(id) ? `/recos/${id}` : undefined;
+      case "quiz":
+        return quizzes.has(id) ? `/jeux/quiz/${id}` : undefined;
       case "member":
         return members.has(id) ? `/membres/${id}` : undefined;
       default:
