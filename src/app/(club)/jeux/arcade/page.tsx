@@ -41,7 +41,7 @@ export default async function ArcadeHubPage() {
               ) : (
                 <ol className="mt-3 flex flex-col gap-0.5 text-xl">
                   {b.allTime.map((r, i) => (
-                    <li key={r.memberId} className={`flex items-baseline justify-between gap-3 ${r.memberId === session.member.id ? "text-[#ffcc29]" : "text-[#e8e8f4]"}`}>
+                    <li key={r.id} className={`flex items-baseline justify-between gap-3 ${r.memberId === session.member.id ? "text-[#ffcc29]" : "text-[#e8e8f4]"}`}>
                       <span className="min-w-0 truncate">
                         <span className="mr-2 inline-block w-7 text-[#8a8aa8]">{MEDALS[i]}</span>
                         {r.name}

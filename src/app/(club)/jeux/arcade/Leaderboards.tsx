@@ -2,6 +2,7 @@ import { boardsFor, type BoardRow } from "@/modules/arcade/data";
 import { scoreLabel, type ArcadeGame } from "@/modules/arcade/domain/games";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
+const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", timeZone: "Europe/Paris" });
 
 function Table({ title, rows, game, me }: { title: string; rows: BoardRow[]; game: ArcadeGame; me: string }) {
   return (
@@ -14,10 +15,11 @@ function Table({ title, rows, game, me }: { title: string; rows: BoardRow[]; gam
       ) : (
         <ol className="mt-2 flex flex-col gap-0.5 text-xl">
           {rows.map((r, i) => (
-            <li key={r.memberId} className={`flex items-baseline justify-between gap-3 ${r.memberId === me ? "text-[#ffcc29]" : "text-[#e8e8f4]"}`}>
+            <li key={r.id} className={`flex items-baseline justify-between gap-3 ${r.memberId === me ? "text-[#ffcc29]" : "text-[#e8e8f4]"}`}>
               <span className="min-w-0 truncate">
                 <span className="mr-2 inline-block w-7 text-[#8a8aa8]">{MEDALS[i] ?? `${i + 1}.`}</span>
                 {r.name}
+                <span className="ml-2 text-base text-[#8a8aa8]">{day.format(new Date(r.playedAt))}</span>
               </span>
               <span className="tabular-nums">{scoreLabel(game, r.score)}</span>
             </li>

@@ -41,7 +41,7 @@ describe("arcade boards", () => {
     if (ids.users.length) await db.delete(user).where(inArray(user.id, ids.users));
   });
 
-  it("keeps each member's best score, highest first, with the first place flagged", async () => {
+  it("lists the best scores themselves, highest first (one member may hold several lines), with the first place flagged", async () => {
     const first = await saveScore(snake, lea, 120);
     expect(first.personalBest).toBe(true);
     await saveScore(snake, lea, 80);
@@ -51,7 +51,7 @@ describe("arcade boards", () => {
     expect(lower.personalBest).toBe(false);
     expect(lower.club).toBe(false);
     const b = await boardsFor(snake, lea, 1000);
-    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Sam Arcade", 300], ["Léa Arcade", 120]]);
+    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Sam Arcade", 300], ["Léa Arcade", 120], ["Léa Arcade", 90], ["Léa Arcade", 80]]);
     expect(b.mine).toEqual({ allTime: 120, week: 120 });
   });
 
@@ -60,7 +60,7 @@ describe("arcade boards", () => {
     await saveScore(mines, lea, 45);
     await saveScore(mines, sam, 60);
     const b = await boardsFor(mines, sam, 1000);
-    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Léa Arcade", 45], ["Sam Arcade", 60]]);
+    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Léa Arcade", 45], ["Sam Arcade", 60], ["Léa Arcade", 70]]);
   });
 
   it("resets the weekly board each Monday without losing the all-time one", async () => {
