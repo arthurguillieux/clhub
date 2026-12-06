@@ -16,6 +16,7 @@ import {
   inviteMore,
   markRepaid,
   removeIdea,
+  removeParticipant,
   setPrice,
   takeCharge,
   toggleVote,
@@ -87,6 +88,11 @@ export async function answerAction(id: string, value: "yes" | "no"): Promise<Res
 export async function inviteMoreAction(id: string, memberIds: string[]): Promise<Result> {
   const m = await me();
   return done(id, await inviteMore(id, m.id, m.name, memberIds.filter((v) => uuid.safeParse(v).success)));
+}
+
+export async function removeParticipantAction(id: string, participantId: string): Promise<Result> {
+  if (!uuid.safeParse(participantId).success) return { ok: false, error: "Cette personne n'est plus dans la confidence." };
+  return done(id, await removeParticipant(id, (await me()).id, participantId));
 }
 
 const ideaSchema = z.object({

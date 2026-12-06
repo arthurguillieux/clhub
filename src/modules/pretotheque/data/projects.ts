@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { booking, item, project, type Project } from "@/core/db/schema";
 import { createBookingRequest, type BookingRequestResult } from "./bookings";
@@ -104,4 +104,15 @@ export async function listProjectsForMember(requesterId: string): Promise<Projec
   }
 
   return projects.map((p) => ({ ...p, bookings: bookingsByProject.get(p.id) ?? [] }));
+}
+
+/** The chantier's label goes; the loans made for it stay, each to be cancelled on its own. */
+export async function deleteProject(projectId: string, requesterId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [mine] = await tx.select({ id: project.id }).from(project).where(and(eq(project.id, projectId), eq(project.requesterId, requesterId))).limit(1);
+    if (!mine) return false;
+    await tx.update(booking).set({ projectId: null }).where(eq(booking.projectId, projectId));
+    await tx.delete(project).where(eq(project.id, projectId));
+    return true;
+  });
 }

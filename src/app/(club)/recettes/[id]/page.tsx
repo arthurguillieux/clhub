@@ -10,6 +10,7 @@ import { Card } from "@/core/ui/components/Card";
 import { Badge } from "@/core/ui/components/Badge";
 import { StarRating } from "@/core/ui/components/StarRating";
 import { ActionLink } from "@/core/ui/components/ActionLink";
+import { RecipeBody } from "./RecipeBody";
 import { ReviewForm } from "./ReviewForm";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
 import { DeleteReviewButton } from "./DeleteReviewButton";
@@ -23,13 +24,16 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function RecipeDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ version?: string }>;
 }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
   const { id } = await params;
+  const { version } = await searchParams;
   const [r, myReview] = await Promise.all([getRecipeDetail(id), getMyReview(id, session.member.id)]);
   if (!r) notFound();
 
@@ -56,7 +60,7 @@ export default async function RecipeDetailPage({
           {canManage && (
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 pt-1">
               <ActionLink href={`/recettes/${r.id}/edit`}>Modifier</ActionLink>
-              {isAdmin && <DeleteRecipeButton recipeId={r.id} title={r.title} />}
+              <DeleteRecipeButton recipeId={r.id} title={r.title} />
             </div>
           )}
         </div>
@@ -90,20 +94,12 @@ export default async function RecipeDetailPage({
         )}
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <Card className="p-5 sm:col-span-1">
-          <h2 className="font-display text-sm font-extrabold tracking-wide text-ink uppercase">
-            Ingrédients
-          </h2>
-          <p className="mt-3 text-sm whitespace-pre-line text-ink">{r.ingredients}</p>
-        </Card>
-        <Card className="p-5 sm:col-span-2">
-          <h2 className="font-display text-sm font-extrabold tracking-wide text-ink uppercase">
-            Préparation
-          </h2>
-          <p className="mt-3 text-sm whitespace-pre-line text-ink">{r.instructions}</p>
-        </Card>
-      </div>
+      <RecipeBody
+        original={{ ingredients: r.ingredients, instructions: r.instructions }}
+        glutenFree={r.gfIngredients ? { ingredients: r.gfIngredients, instructions: r.gfInstructions ?? r.instructions } : null}
+        // Straight to it for whoever came from the « Sans gluten » filter, or eats gluten-free.
+        startGlutenFree={version === "sans-gluten" || (version === undefined && parseDietaryTags(session.member.dietaryTags).includes("sans-gluten"))}
+      />
 
       <section className="mt-8">
         <SectionTitle>Ton avis</SectionTitle>
@@ -122,7 +118,7 @@ export default async function RecipeDetailPage({
                   <p className="text-sm font-semibold text-ink">{rev.memberName}</p>
                   <div className="flex flex-wrap items-center gap-x-3">
                     <StarRating value={rev.rating} />
-                    {isAdmin && (
+                    {(isAdmin || rev.memberId === session.member.id) && (
                       <DeleteReviewButton recipeId={r.id} memberId={rev.memberId} />
                     )}
                   </div>

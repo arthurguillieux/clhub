@@ -86,7 +86,7 @@ export default async function RecettesPage({
           {recipes.map((r) => {
             const tags = parseDietaryTags(r.dietaryTags);
             return (
-              <Link key={r.id} href={`/recettes/${r.id}`}>
+              <Link key={r.id} href={`/recettes/${r.id}${diet === "sans-gluten" && r.gfIngredients ? "?version=sans-gluten" : ""}`}>
                 <Card className="h-full p-5 transition-shadow hover:shadow-md">
                   <h3 className="font-display text-base font-extrabold text-ink">{r.title}</h3>
                   <p className="mt-1 text-xs text-muted">Par {r.authorName}</p>
@@ -99,11 +99,12 @@ export default async function RecettesPage({
                     <p className="mt-2 text-xs text-muted">Pas encore d&apos;avis</p>
                   )}
                   <p className="mt-3 line-clamp-3 text-sm text-muted">{r.ingredients}</p>
-                  {tags.length > 0 && (
+                  {(tags.length > 0 || r.gfIngredients) && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {tags.map((tag) => (
                         <Badge key={tag}>{dietaryTagLabel(tag)}</Badge>
                       ))}
+                      {r.gfIngredients && !tags.includes("sans-gluten") && <Badge>Version sans gluten</Badge>}
                     </div>
                   )}
                 </Card>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
 import { typedEuros } from "@/core/money";
 import { flash } from "@/core/ui/flash";
 import {
@@ -19,6 +20,7 @@ import {
   createEdition,
   declarePaid,
   deleteEdition,
+  mayDeleteEdition,
   editionPath,
   expenseOwner,
   findByToken,
@@ -291,8 +293,9 @@ export async function createEditionAction(_prev: NewEditionState, formData: Form
 export async function deleteEditionAction(code: string): Promise<void> {
   const m = await me();
   const e = await getEditionByCode(code);
-  if (m && e && e.hostMemberId === m.id) await deleteEdition(e);
+  const allowed = !!m && !!e && mayDeleteEdition(e, m.id, await isAdminModeActive());
+  if (allowed) await deleteEdition(e, m.id);
   revalidatePath("/celebrer");
-  await flash("Nouvel an supprimé");
+  await flash(allowed ? `« ${e.title} » supprimé` : e ? "Rien n'a été supprimé : c'est à la personne qui l'a créé de le faire, ou à un admin" : "Ce nouvel an n'existe plus");
   redirect("/celebrer/nouvel-an");
 }

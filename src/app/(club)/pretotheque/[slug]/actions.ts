@@ -12,7 +12,7 @@ import {
 } from "@/modules/pretotheque/data/bookings";
 import { joinWaitlist } from "@/modules/pretotheque/data/waitlist";
 import { addComment, deleteComment } from "@/modules/pretotheque/data/comments";
-import { reportIssue, resolveMaintenance } from "@/modules/pretotheque/data/maintenance";
+import { deleteLogEntry, reportIssue, resolveMaintenance } from "@/modules/pretotheque/data/maintenance";
 import {
   addItemPhotos,
   deleteItemPhoto,
@@ -26,7 +26,7 @@ import {
   unarchiveItemUnit,
   type UnitResult,
 } from "@/modules/pretotheque/data/itemUnits";
-import { createItem, getItemBySlug, restoreItem, retireItem, setItemPhoto, updateItem } from "@/modules/pretotheque/data/items";
+import { createItem, deleteOwnItem, getItemBySlug, restoreItem, retireItem, setItemPhoto, updateItem } from "@/modules/pretotheque/data/items";
 import { eq } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { item } from "@/core/db/schema";
@@ -187,17 +187,38 @@ export async function postComment(
   return { status: "success" };
 }
 
-/** Admin-mode only — moderation, not a self-delete for the comment's own author. */
+/** One's own comment, or any of them for an admin. */
 export async function deleteCommentAction(
   itemId: string,
   itemSlug: string,
   commentId: string,
 ): Promise<void> {
-  const isAdmin = await isAdminModeActive();
-  if (!isAdmin) return;
-
-  await deleteComment(commentId, itemId);
+  const session = await getSession();
+  if (!session) return;
+  await deleteComment(commentId, itemId, session.member.id, await isAdminModeActive());
   revalidatePath(`/pretotheque/${itemSlug}`);
+}
+
+/** A signalement or an entretien: whoever wrote it, the object's owner, or an admin. */
+export async function deleteLogEntryAction(entryId: string, itemSlug: string): Promise<void> {
+  const session = await getSession();
+  if (!session) return;
+  await deleteLogEntry(entryId, session.member.id, await isAdminModeActive());
+  revalidatePath(`/pretotheque/${itemSlug}`);
+  revalidatePath("/pretotheque");
+}
+
+/** « Supprimer définitivement »: the owner's, while it has never been lent (an admin deletes any). */
+export async function deleteItemAction(itemId: string): Promise<{ ok: false; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  const r = await deleteOwnItem(itemId, session.member.id);
+  if (!r.ok) return { ok: false, message: r.reason === "lent" ? "Il a déjà été prêté : retire-le plutôt de la Prêtothèque, son historique reste." : "Cet objet n'est pas à toi, ou il n'existe plus." };
+  revalidatePath("/pretotheque");
+  revalidatePath("/pretotheque/mine");
+  revalidatePath("/bibliotheque");
+  await flash(`« ${r.name} » supprimé`);
+  redirect("/pretotheque/mine");
 }
 
 export type PhotoGalleryState =

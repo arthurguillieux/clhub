@@ -4,8 +4,10 @@ import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { GroupLabel, PageTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
-import { listForMember, span } from "@/modules/nouvel-an/data";
+import { isAdminModeActive } from "@/core/auth/admin";
+import { listForMember, listRemovable, span } from "@/modules/nouvel-an/data";
 import { nextNewYear, nextTitle } from "@/modules/nouvel-an/domain/template";
+import { DeleteEditionButton } from "./_ui/DeleteEditionButton";
 import { NewEditionForm } from "./NewEditionForm";
 
 export const metadata: Metadata = { title: "Nouvel an" };
@@ -13,7 +15,9 @@ export const metadata: Metadata = { title: "Nouvel an" };
 /** The New Years I organize or am invited to, and a new one (often from last year's). */
 export default async function NouvelAnPage() {
   const me = (await getSession())!.member.id; // the (club) layout lets signed-in members only
-  const all = await listForMember(me);
+  const [all, removable] = await Promise.all([listForMember(me), listRemovable(me, await isAdminModeActive())]);
+  // In admin mode: the club's other editions, only to delete one (the party itself stays private).
+  const others = removable.filter((r) => !all.some((e) => e.code === r.code));
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
   const next = nextNewYear(today);
   const organized = all.filter((e) => e.organizer);
@@ -35,7 +39,9 @@ export default async function NouvelAnPage() {
           <GroupLabel>Les nouvels ans</GroupLabel>
           <Card className="mt-2">
             <ul className="divide-y divide-line-soft">
-              {all.map((e) => (
+              {all.map((e) => {
+                const gone = removable.find((r) => r.code === e.code);
+                return (
                 <li key={e.code}>
                   <Link href={`/celebrer/nouvel-an/${e.code}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 hover:bg-surface-raised">
                     <span>
@@ -51,6 +57,31 @@ export default async function NouvelAnPage() {
                       →
                     </span>
                   </Link>
+                  {gone && (
+                    <div className="px-4 pb-3">
+                      <DeleteEditionButton code={gone.code} title={gone.title} guests={gone.guests} answered={gone.answered} />
+                    </div>
+                  )}
+                </li>
+                );
+              })}
+            </ul>
+          </Card>
+        </section>
+      )}
+
+      {others.length > 0 && (
+        <section className="mt-6">
+          <GroupLabel>Ceux des autres (mode administrateur)</GroupLabel>
+          <Card className="mt-2">
+            <ul className="divide-y divide-line-soft">
+              {others.map((e) => (
+                <li key={e.code} className="px-4 py-3">
+                  <p className="font-semibold text-ink">🥂 {e.title}</p>
+                  <p className="mb-2 text-sm text-muted">
+                    {span(e.startsOn, e.endsOn)} · organisé par {e.hostName}
+                  </p>
+                  <DeleteEditionButton code={e.code} title={e.title} guests={e.guests} answered={e.answered} />
                 </li>
               ))}
             </ul>

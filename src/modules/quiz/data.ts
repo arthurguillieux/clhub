@@ -292,6 +292,7 @@ export async function createMix(memberId: string, count: number): Promise<{ ok: 
 
 export interface SoireeSummary {
   id: string;
+  hostId: string | null;
   playedAt: Date;
   hostName: string;
   results: { name: string; avatarId: string; score: number; totalMs: number }[];
@@ -300,12 +301,20 @@ export interface SoireeSummary {
 /** The soirées this quiz was played at (most recent first): their own standings, apart from the solo ranking. */
 export async function listSoirees(quizId: string, limit = 5): Promise<SoireeSummary[]> {
   const rows = await db
-    .select({ id: quizSoiree.id, playedAt: quizSoiree.playedAt, hostName: user.name, results: quizSoiree.results })
+    .select({ id: quizSoiree.id, hostId: quizSoiree.hostId, playedAt: quizSoiree.playedAt, hostName: user.name, results: quizSoiree.results })
     .from(quizSoiree)
     .leftJoin(member, eq(member.id, quizSoiree.hostId))
     .leftJoin(user, eq(user.id, member.userId))
     .where(eq(quizSoiree.quizId, quizId))
     .orderBy(desc(quizSoiree.playedAt))
     .limit(limit);
-  return rows.map((r) => ({ id: r.id, playedAt: r.playedAt, hostName: r.hostName ?? "Un ancien membre", results: r.results as SoireeSummary["results"] }));
+  return rows.map((r) => ({ id: r.id, hostId: r.hostId, playedAt: r.playedAt, hostName: r.hostName ?? "Un ancien membre", results: r.results as SoireeSummary["results"] }));
+}
+
+/** A soirée's results (a trial run…): whoever hosted it, the quiz's author, or an admin. */
+export async function deleteSoiree(id: string, memberId: string, isAdmin: boolean): Promise<string | null> {
+  const [row] = await db.select({ quizId: quizSoiree.quizId, hostId: quizSoiree.hostId, authorId: quiz.authorId }).from(quizSoiree).innerJoin(quiz, eq(quiz.id, quizSoiree.quizId)).where(eq(quizSoiree.id, id)).limit(1);
+  if (!row || !(isAdmin || row.hostId === memberId || row.authorId === memberId)) return null;
+  await db.delete(quizSoiree).where(eq(quizSoiree.id, id));
+  return row.quizId;
 }

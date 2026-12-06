@@ -7,6 +7,7 @@ import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
 import { logActivity } from "@/core/activity";
 import { createNotification } from "@/core/notifications";
+import { afterRemoval } from "@/core/notifications/removed";
 import { saveDonPhoto } from "@/core/storage/donPhoto";
 import {
   createListing,
@@ -131,12 +132,17 @@ export async function updateListingAction(
   redirect(`/dons/${listingId}`);
 }
 
-/** Admin-mode only — same split as recipe/item deletion. */
+/** Its author, or an admin. Whoever it was set aside for is told. */
 export async function deleteListingAction(listingId: string): Promise<void> {
-  const isAdmin = await isAdminModeActive();
-  if (!isAdmin) return;
+  const session = await getSession();
+  const target = session && (await getListingById(listingId));
+  if (!target || (target.createdById !== session.member.id && !(await isAdminModeActive()))) return;
 
   await deleteListing(listingId);
+  await afterRemoval(
+    { kinds: "don.", key: "listingId", value: listingId },
+    { memberIds: target.status === "reserved" && target.reservedForMemberId && target.reservedForMemberId !== session.member.id ? [target.reservedForMemberId] : [], text: `🎁 L'annonce « ${target.title} », qui t'était réservée, a été supprimée.` },
+  );
   revalidatePath("/dons");
   await flash("Annonce supprimée");
   redirect("/dons");

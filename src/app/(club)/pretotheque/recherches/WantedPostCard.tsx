@@ -3,7 +3,8 @@
 import { useTransition } from "react";
 import { formatFrench, type CalendarDate } from "@/core/date";
 import { Button } from "@/core/ui/components/Button";
-import { closeWantedPostAction, expressInterestAction, withdrawInterestAction } from "./actions";
+import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
+import { closeWantedPostAction, deleteWantedPostAction, expressInterestAction, withdrawInterestAction } from "./actions";
 
 export function WantedPostCard({
   id,
@@ -14,6 +15,7 @@ export function WantedPostCard({
   interestCount,
   isInterested,
   isRequester,
+  canDelete,
   groupBuyTriggered,
 }: {
   id: string;
@@ -24,6 +26,7 @@ export function WantedPostCard({
   interestCount: number;
   isInterested: boolean;
   isRequester: boolean;
+  canDelete: boolean;
   groupBuyTriggered: boolean;
 }) {
   const [pending, startTransition] = useTransition();
@@ -38,16 +41,19 @@ export function WantedPostCard({
             {neededBy && ` — besoin avant le ${formatFrench(neededBy as CalendarDate)}`}
           </p>
         </div>
-        {isRequester && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => startTransition(() => closeWantedPostAction(id))}
-            className="text-xs text-muted underline underline-offset-2 hover:text-ink"
-          >
-            Marquer comme résolu
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {isRequester && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => startTransition(() => closeWantedPostAction(id))}
+              className="text-xs text-muted underline underline-offset-2 hover:text-ink"
+            >
+              Marquer comme résolu
+            </button>
+          )}
+          {canDelete && <ConfirmDeleteButton quiet question={`Supprimer la recherche « ${title} » ?`} confirmLabel="Supprimer la recherche" keepLabel="Garder la recherche" onConfirm={() => deleteWantedPostAction(id)} />}
+        </div>
       </div>
 
       {description && <p className="text-sm text-ink">{description}</p>}

@@ -94,4 +94,10 @@ test("repas: a raclette, the calculator, a guest without an account takes her pa
   await page.reload();
   await expect(page.getByRole("listitem").filter({ hasText: /^Léa/ })).toContainText("vient");
   await expect(page.locator('[id^="ligne-"]').filter({ hasText: "Pommes de terre" })).toContainText("✓ pris");
+
+  // It's hers to delete, no admin needed.
+  await page.getByRole("button", { name: "Supprimer ce potluck" }).click();
+  await page.getByRole("button", { name: "Supprimer le potluck" }).click();
+  await expect(page).toHaveURL(/\/repas$/);
+  await expect(page.getByText(/» supprimé$/)).toBeVisible();
 });

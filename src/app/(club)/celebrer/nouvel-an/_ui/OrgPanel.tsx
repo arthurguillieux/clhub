@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
-import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
 import { GroupLabel, SectionTitle } from "@/core/ui/components/Heading";
 import { centsForInput, euros } from "@/core/money";
 import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
-import { deleteEditionAction, nyeOrgAction } from "../actions";
+import { nyeOrgAction } from "../actions";
+import { DeleteEditionButton } from "./DeleteEditionButton";
 import { ExpenseForm, packs } from "./GuestScreen";
 import { ANSWERS, Chip, DayToggles, ErrorLine, Remove, TextButton, dayLabel, useNye, type Run } from "./kit";
 
@@ -996,11 +996,16 @@ function Settings({ view, run, pending }: P) {
         )}
       </div>
 
-      {view.isHost && (
-        <div className="border-t border-line-soft pt-4">
-          <ConfirmDeleteButton triggerLabel="Supprimer ce nouvel an" question={`Supprimer « ${view.title} », ses invités, ses listes et son budget ? On ne peut pas revenir en arrière.`} confirmLabel="Supprimer le nouvel an" onConfirm={() => deleteEditionAction(view.code)} />
-        </div>
-      )}
+      <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
+        <SectionTitle>Supprimer</SectionTitle>
+        {view.isHost ? (
+          <div>
+            <DeleteEditionButton code={view.code} title={view.title} guests={view.guests.length} answered={view.guests.filter((g) => g.answer !== "pending").length} />
+          </div>
+        ) : (
+          <p className="text-sm text-muted">{view.hostName} l&apos;a créé : c&apos;est à {view.hostName} de le supprimer, ou à un admin du club.</p>
+        )}
+      </div>
     </section>
   );
 }

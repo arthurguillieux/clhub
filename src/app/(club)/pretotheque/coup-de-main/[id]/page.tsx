@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
+import { today } from "@/core/date";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle, SectionTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
 import { Badge } from "@/core/ui/components/Badge";
 import { getHelpRequest, type OfferView } from "@/modules/coup-de-main/data";
 import { pickedLabel, whenLabel } from "@/modules/coup-de-main/domain/ask";
-import { CloseButton, HandsForm, OfferThingForm, PickButton } from "./HelpControls";
+import { CloseButton, DeleteHelpButton, HandsForm, OfferThingForm, PickButton } from "./HelpControls";
 
 export const metadata: Metadata = { title: "Un coup de main" };
 
@@ -34,6 +36,7 @@ export default async function HelpRequestPage({ params }: { params: Promise<{ id
   const me = session.member.id;
   const mineAsker = r.requesterId === me;
   const open = r.status === "open";
+  const admin = await isAdminModeActive();
   const myHands = hands.find((h) => h.memberId === me) ?? null;
 
   return (
@@ -132,6 +135,11 @@ export default async function HelpRequestPage({ params }: { params: Promise<{ id
         <section className="mt-8">
           <CloseButton requestId={r.id} />
         </section>
+      )}
+      {(mineAsker || admin) && (
+        <div className="mt-8 border-t border-line-soft pt-5">
+          <DeleteHelpButton requestId={r.id} title={r.title} ahead={(r.endsOn ?? r.startsOn) >= today()} />
+        </div>
       )}
     </Container>
   );

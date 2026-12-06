@@ -5,6 +5,7 @@ import { Button } from "@/core/ui/components/Button";
 import { FormField, Input, Textarea } from "@/core/ui/components/Field";
 import { DIETARY_TAGS, DIETARY_TAG_LABELS } from "@/core/dietaryTags";
 import { createRecipeAction, type CreateRecipeState } from "../actions";
+import { GlutenFreeFields } from "../GlutenFreeFields";
 
 const initialState: CreateRecipeState = { status: "idle" };
 
@@ -72,6 +73,8 @@ export function NewRecipeForm() {
           required
         />
       </FormField>
+
+      <GlutenFreeFields />
 
       <Button type="submit" disabled={pending} variant="accent" className="self-start">
         {pending ? "Envoi..." : "Ajouter au carnet"}

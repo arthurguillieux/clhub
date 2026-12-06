@@ -16,6 +16,7 @@ import {
   deleteBirthdayAction,
   inviteMoreAction,
   removeIdeaAction,
+  removeParticipantAction,
   repaidAction,
   setPriceAction,
   takeChargeAction,
@@ -277,7 +278,12 @@ export function BirthdayScreen({ view }: { view: BirthdayView }) {
                   {p.name}
                   {p.isCreator && <span className="text-muted"> · organise</span>}
                 </span>
-                <span className={p.answer === "yes" ? "text-ink" : "text-muted"}>{ANSWER_LABEL[p.answer]}</span>
+                <span className="flex flex-wrap items-center gap-x-3">
+                  <span className={p.answer === "yes" ? "text-ink" : "text-muted"}>{ANSWER_LABEL[p.answer]}</span>
+                  {view.isCreator && !p.isCreator && p.id !== view.buyer?.id && !(view.bought && p.answer === "yes") && (
+                    <ConfirmDeleteButton quiet triggerLabel="Retirer" question={`Retirer ${p.name} ?`} confirmLabel={`Retirer ${p.name}`} pendingLabel="Retrait…" onConfirm={() => run(() => removeParticipantAction(view.id, p.id), `${p.name} n'est plus dans la confidence`)} />
+                  )}
+                </span>
               </li>
             ))}
           </ul>

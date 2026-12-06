@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, like, ne, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { birthday, birthdayIdea, birthdayParticipant, birthdayVote, member, user, type Birthday } from "@/core/db/schema";
+import { birthday, birthdayIdea, birthdayParticipant, birthdayVote, member, notification, user, type Birthday } from "@/core/db/schema";
 import { sendMail } from "@/core/mail/send";
 import { BirthdayEmail } from "@/core/mail/templates/BirthdayEmail";
 import { createNotification } from "@/core/notifications";
@@ -196,6 +196,25 @@ export async function inviteMore(id: string, actorId: string, actorName: string,
     [`C'est le ${frDate(b.eventDate)}.`, "Propose des idées de cadeau, mets un pouce à celles qui te plaisent, et dis si tu participes."],
     "Voir les idées",
   );
+  return { ok: true };
+}
+
+/** Someone invited by mistake: the organiser takes them out, with their thumbs. Their ideas stay, for the others. */
+export async function removeParticipant(id: string, actorId: string, participantId: string): Promise<Result> {
+  const b = await visibleBirthday(id, actorId);
+  if (!b) return NOT_FOUND;
+  if (b.createdById !== actorId) return { ok: false, error: "Seul l'organisateur peut retirer quelqu'un." };
+  if (participantId === b.createdById) return { ok: false, error: "Tu organises : tu ne peux pas te retirer." };
+  if (participantId === b.buyerMemberId) return { ok: false, error: "Cette personne s'occupe de l'achat : elle doit d'abord passer la main." };
+  const [p] = await db.select({ answer: birthdayParticipant.answer }).from(birthdayParticipant).where(and(eq(birthdayParticipant.birthdayId, b.id), eq(birthdayParticipant.memberId, participantId)));
+  if (!p) return { ok: false, error: "Cette personne n'est plus dans la confidence." };
+  if (b.boughtAt && p.answer === "yes") return { ok: false, error: "Le cadeau est acheté et sa part est comptée : on ne peut plus retirer cette personne." };
+  await db.transaction(async (tx) => {
+    await tx.delete(birthdayVote).where(and(eq(birthdayVote.memberId, participantId), inArray(birthdayVote.ideaId, tx.select({ id: birthdayIdea.id }).from(birthdayIdea).where(eq(birthdayIdea.birthdayId, b.id)))));
+    await tx.delete(birthdayParticipant).where(and(eq(birthdayParticipant.birthdayId, b.id), eq(birthdayParticipant.memberId, participantId)));
+    // The invitation would lead them to a page they can't open any more.
+    await tx.delete(notification).where(and(eq(notification.memberId, participantId), like(notification.kind, "birthday.%"), sql`${notification.payload}->>'birthdayId' = ${b.id}`));
+  });
   return { ok: true };
 }
 

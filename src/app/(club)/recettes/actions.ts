@@ -54,7 +54,9 @@ const createSchema = z.object({
   cookMinutes: optionalMinutes,
   ingredients: z.string().trim().min(1, "Liste au moins un ingrédient.").max(3000),
   instructions: z.string().trim().min(1, "Décris au moins une étape.").max(5000),
-});
+  gfIngredients: z.string().trim().max(3000).nullish().transform((v) => v || null),
+  gfInstructions: z.string().trim().max(5000).nullish().transform((v) => v || null),
+}).refine((r) => r.gfIngredients || !r.gfInstructions, "Version sans gluten : liste aussi ses ingrédients.");
 
 export type CreateRecipeState = { status: "idle" } | { status: "error"; message: string };
 
@@ -73,6 +75,8 @@ export async function createRecipeAction(
     cookMinutes: formData.get("cookMinutes") || undefined,
     ingredients: formData.get("ingredients"),
     instructions: formData.get("instructions"),
+    gfIngredients: formData.get("gfIngredients"),
+    gfInstructions: formData.get("gfInstructions"),
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
@@ -119,6 +123,8 @@ export async function updateRecipeAction(
     cookMinutes: formData.get("cookMinutes") || undefined,
     ingredients: formData.get("ingredients"),
     instructions: formData.get("instructions"),
+    gfIngredients: formData.get("gfIngredients"),
+    gfInstructions: formData.get("gfInstructions"),
   });
   if (!parsed.success) {
     return { status: "error", message: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
@@ -131,10 +137,11 @@ export async function updateRecipeAction(
   redirect(`/recettes/${recipeId}`);
 }
 
-/** Admin-mode only — deleting your own recipe isn't a self-service action, same split as item deletion. */
+/** Its author, or an admin. */
 export async function deleteRecipeAction(recipeId: string): Promise<void> {
-  const isAdmin = await isAdminModeActive();
-  if (!isAdmin) return;
+  const session = await getSession();
+  const target = session && (await getRecipeById(recipeId));
+  if (!target || (target.createdById !== session.member.id && !(await isAdminModeActive()))) return;
 
   await deleteRecipe(recipeId);
   revalidatePath("/recettes");
@@ -142,10 +149,10 @@ export async function deleteRecipeAction(recipeId: string): Promise<void> {
   redirect("/recettes");
 }
 
-/** Admin-mode only — moderation, not a self-delete for the review's own author. */
+/** One's own review, or any of them for an admin. */
 export async function deleteReviewAction(recipeId: string, memberId: string): Promise<void> {
-  const isAdmin = await isAdminModeActive();
-  if (!isAdmin) return;
+  const session = await getSession();
+  if (!session || (memberId !== session.member.id && !(await isAdminModeActive()))) return;
 
   await deleteReview(recipeId, memberId);
   revalidatePath(`/recettes/${recipeId}`);

@@ -5,6 +5,7 @@ import { Button } from "@/core/ui/components/Button";
 import { FormField, Input, Textarea } from "@/core/ui/components/Field";
 import { DIETARY_TAGS, DIETARY_TAG_LABELS, parseDietaryTags } from "@/core/dietaryTags";
 import { updateRecipeAction, type UpdateRecipeState } from "../actions";
+import { GlutenFreeFields } from "../GlutenFreeFields";
 
 const initialState: UpdateRecipeState = { status: "idle" };
 
@@ -16,6 +17,8 @@ export interface EditableRecipe {
   cookMinutes: number | null;
   ingredients: string;
   instructions: string;
+  gfIngredients: string | null;
+  gfInstructions: string | null;
   dietaryTags: unknown;
 }
 
@@ -89,6 +92,8 @@ export function EditRecipeForm({ recipeId, recipe }: { recipeId: string; recipe:
       <FormField label="Préparation *" htmlFor="instructions">
         <Textarea id="instructions" name="instructions" rows={8} defaultValue={recipe.instructions} required />
       </FormField>
+
+      <GlutenFreeFields ingredients={recipe.gfIngredients} instructions={recipe.gfInstructions} />
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending} variant="accent" className="self-start">

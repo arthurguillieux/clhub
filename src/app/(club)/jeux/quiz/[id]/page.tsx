@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle, SectionTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
@@ -9,6 +10,7 @@ import { LinkButton } from "@/core/ui/components/Button";
 import { canSee, getQuiz, listSoirees, playCount, ranking } from "@/modules/quiz/data";
 import { startLiveAction } from "@/app/(buzzer)/quiz-live/actions";
 import { duplicateAction } from "../actions";
+import { DeleteSoireeButton } from "./DeleteSoireeButton";
 
 export const metadata: Metadata = { title: "Quiz" };
 
@@ -25,6 +27,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
   const board = await ranking(id);
   const played = await playCount(id);
   const soirees = quiz.kind === "quiz" ? await listSoirees(id) : [];
+  const admin = await isAdminModeActive();
   const mine = board.find((r) => r.memberId === me);
   const total = quiz.questions.reduce((s, q) => s + q.points, 0);
 
@@ -128,6 +131,11 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
                     </li>
                   ))}
                 </ol>
+                {(admin || s.hostId === me || quiz.authorId === me) && (
+                  <div className="mt-3">
+                    <DeleteSoireeButton soireeId={s.id} />
+                  </div>
+                )}
               </Card>
             ))}
           </div>

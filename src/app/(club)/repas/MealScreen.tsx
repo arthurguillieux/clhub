@@ -22,7 +22,7 @@ const frDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("fr-F
  * missing, the list, and the organizer's tools. The same screen on the club's page and on the link
  * for guests without an account.
  */
-export function MealScreen({ mealRef, initial, seed, signedIn, admin = false }: { mealRef: MealRef; initial: MealView; seed: number; signedIn: boolean; admin?: boolean }) {
+export function MealScreen({ mealRef, initial, seed, signedIn }: { mealRef: MealRef; initial: MealView; seed: number; signedIn: boolean }) {
   const router = useRouter();
   const [view, setView] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -85,7 +85,7 @@ export function MealScreen({ mealRef, initial, seed, signedIn, admin = false }: 
       {me && <MyPart view={view} me={me} seed={seed} busy={busy} act={act} />}
       <Missing view={view} />
       <List view={view} busy={busy} act={act} />
-      {view.organizer && <Organizer view={view} busy={busy} act={act} admin={admin} />}
+      {view.organizer && <Organizer view={view} busy={busy} act={act} />}
       {!view.organizer && (
         <p className="repas-muted text-center text-xs">
           Organisé par {view.organizerName}.{" "}

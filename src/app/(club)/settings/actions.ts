@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 import { auth } from "@/core/auth/config";
 import { getSession } from "@/core/auth/session";
 import { db } from "@/core/db/client";
-import { member } from "@/core/db/schema";
+import { member, user } from "@/core/db/schema";
 import { saveAvatar } from "@/core/storage/avatar";
 import { fetchBusyDays } from "@/core/ical/fetch";
 import { addDays, today } from "@/core/date";
@@ -32,6 +32,14 @@ export async function uploadAvatar(formData: FormData): Promise<void> {
   revalidatePath("/");
   revalidatePath("/settings");
   revalidatePath("/membres", "layout");
+}
+
+/** Back to the initials. */
+export async function removeAvatar(): Promise<void> {
+  const session = await getSession();
+  if (!session) return;
+  await db.update(user).set({ image: null }).where(eq(user.id, session.user.id));
+  revalidatePath("/", "layout");
 }
 
 export type ProfileFormState =

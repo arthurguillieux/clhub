@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { donCategory, type DonCategory } from "@/core/db/schema";
+import { donCategory, donListing, type DonCategory } from "@/core/db/schema";
 
 export async function listDonCategories(): Promise<DonCategory[]> {
   return db.select().from(donCategory).orderBy(asc(donCategory.sort), asc(donCategory.name));
@@ -21,6 +21,10 @@ export async function getDonCategory(id: string): Promise<DonCategory | null> {
   return row ?? null;
 }
 
-export async function deleteDonCategory(id: string): Promise<void> {
+/** Refused while listings are filed under it (finished ones too): how many, for the admin to know. */
+export async function deleteDonCategory(id: string): Promise<{ ok: true } | { ok: false; listings: number }> {
+  const listings = await db.$count(donListing, eq(donListing.categoryId, id));
+  if (listings > 0) return { ok: false, listings };
   await db.delete(donCategory).where(eq(donCategory.id, id));
+  return { ok: true };
 }

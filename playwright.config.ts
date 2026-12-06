@@ -24,8 +24,8 @@ export default defineConfig({
   // Cold Turbopack compiles (first hit on each route) can take well past
   // Playwright's 5s/30s defaults — generous headroom here, not a sign
   // anything is actually hanging.
-  timeout: 90_000,
-  expect: { timeout: 20_000 },
+  timeout: 180_000,
+  expect: { timeout: 45_000 },
   use: {
     baseURL: "http://localhost:3100",
     trace: "retain-on-failure",

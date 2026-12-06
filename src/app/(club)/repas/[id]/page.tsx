@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isAdminModeActive } from "@/core/auth/admin";
 import { loadMeal } from "../load";
 import { MealScreen } from "../MealScreen";
 import { jokeSeed } from "../seed";
@@ -22,7 +21,7 @@ export default async function MealPage({ params }: Props) {
           ← Potlucks
         </Link>
         {view ? (
-          <MealScreen mealRef={{ id }} initial={view} seed={jokeSeed(view.me?.id ?? id)} signedIn admin={await isAdminModeActive()} />
+          <MealScreen mealRef={{ id }} initial={view} seed={jokeSeed(view.me?.id ?? id)} signedIn />
         ) : (
           <div className="repas-card m-4 p-6 text-center">
             <h1 className="repas-title text-2xl">Ce potluck n&apos;est pas pour toi</h1>

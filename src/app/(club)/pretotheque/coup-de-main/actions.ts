@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
 import { flash } from "@/core/ui/flash";
-import { closeHelpRequest, createHelpRequest, offerHands, offerThing, parseHelpForm, pickOffer, withdrawOffer } from "@/modules/coup-de-main/data";
+import { closeHelpRequest, createHelpRequest, deleteHelpRequest, offerHands, offerThing, parseHelpForm, pickOffer, withdrawOffer } from "@/modules/coup-de-main/data";
 
 export type AskState = { status: "idle" } | { status: "error"; message: string };
 
@@ -65,4 +66,13 @@ export async function closeHelpAction(requestId: string): Promise<HelpActionResu
   const ok = await closeHelpRequest(session.member.id, requestId);
   refresh(requestId);
   return ok ? { ok: true, message: "Merci à tous : ceux qui avaient proposé sont prévenus." } : { ok: false, message: "Cette demande n'est pas à toi, ou elle est déjà terminée." };
+}
+
+export async function deleteHelpAction(requestId: string): Promise<void> {
+  const session = await getSession();
+  if (!session || !(await deleteHelpRequest(session.member.id, requestId, await isAdminModeActive()))) return;
+  revalidatePath("/pretotheque/coup-de-main");
+  revalidatePath("/pretotheque/mine");
+  await flash("Demande supprimée");
+  redirect("/pretotheque/coup-de-main");
 }

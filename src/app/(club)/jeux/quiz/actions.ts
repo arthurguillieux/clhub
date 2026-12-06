@@ -9,7 +9,7 @@ import { isAdminModeActive } from "@/core/auth/admin";
 import { logActivity } from "@/core/activity";
 import { saveUpload } from "@/core/storage";
 import { flash } from "@/core/ui/flash";
-import { answerQuestion, createMix, createQuiz, deleteQuestion, deleteQuiz, duplicateQuiz, finishPlay, getQuestionRow, getQuiz, isLocked, moveQuestion, saveQuestion, setQuizStatus, updateQuizInfo } from "@/modules/quiz/data";
+import { answerQuestion, createMix, createQuiz, deleteQuestion, deleteQuiz, deleteSoiree, duplicateQuiz, finishPlay, getQuestionRow, getQuiz, isLocked, moveQuestion, saveQuestion, setQuizStatus, updateQuizInfo } from "@/modules/quiz/data";
 import { parseDraft, type MediaKind } from "@/modules/quiz/domain/questions";
 
 export type QuizState = { status: "idle" } | { status: "error"; message: string } | { status: "saved"; message: string };
@@ -138,6 +138,13 @@ export async function deleteQuizAction(quizId: string) {
   revalidatePath("/jeux/quiz");
   await flash("Quiz supprimé");
   redirect("/jeux/quiz");
+}
+
+export async function deleteSoireeAction(soireeId: string) {
+  const session = await getSession();
+  if (!session) return;
+  const quizId = await deleteSoiree(soireeId, session.member.id, await isAdminModeActive());
+  if (quizId) revalidatePath(`/jeux/quiz/${quizId}`);
 }
 
 export async function duplicateAction(quizId: string) {

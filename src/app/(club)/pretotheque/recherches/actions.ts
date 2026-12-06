@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
 import {
   closeWantedPost,
   createWantedPost,
+  deleteWantedPost,
   expressInterest,
   withdrawInterest,
 } from "@/modules/pretotheque/data/wantedPosts";
@@ -71,5 +73,12 @@ export async function closeWantedPostAction(wantedPostId: string): Promise<void>
   const session = await getSession();
   if (!session) return;
   await closeWantedPost(wantedPostId, session.member.id);
+  revalidatePath("/pretotheque/recherches");
+}
+
+export async function deleteWantedPostAction(wantedPostId: string): Promise<void> {
+  const session = await getSession();
+  if (!session) return;
+  await deleteWantedPost(wantedPostId, session.member.id, await isAdminModeActive());
   revalidatePath("/pretotheque/recherches");
 }

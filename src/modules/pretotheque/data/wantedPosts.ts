@@ -130,3 +130,14 @@ export async function closeWantedPost(
   await db.update(wantedPost).set({ status: "closed" }).where(eq(wantedPost.id, wantedPostId));
   return { ok: true };
 }
+
+/** Gone for good, with who was interested: whoever posted it, or an admin. */
+export async function deleteWantedPost(wantedPostId: string, memberId: string, isAdmin: boolean): Promise<boolean> {
+  const post = await db.query.wantedPost.findFirst({ where: (w, { eq }) => eq(w.id, wantedPostId) });
+  if (!post || (post.requesterId !== memberId && !isAdmin)) return false;
+  await db.transaction(async (tx) => {
+    await tx.delete(wantedInterest).where(eq(wantedInterest.wantedPostId, wantedPostId));
+    await tx.delete(wantedPost).where(eq(wantedPost.id, wantedPostId));
+  });
+  return true;
+}

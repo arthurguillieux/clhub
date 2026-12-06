@@ -5,6 +5,7 @@ import { Container } from "@/core/ui/components/Container";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
 import { PhotoInput } from "@/core/ui/components/PhotoInput";
+import { RemovePhotoButton } from "./RemovePhotoButton";
 import { uploadAvatar } from "../../../settings/actions";
 import { ProfileForm } from "../../../settings/ProfileForm";
 
@@ -30,6 +31,11 @@ export default async function EditMyProfilePage() {
               Mettre cette photo
             </button>
           </form>
+          {session.user.image && (
+            <div className="mt-4">
+              <RemovePhotoButton />
+            </div>
+          )}
         </Card>
       </section>
 

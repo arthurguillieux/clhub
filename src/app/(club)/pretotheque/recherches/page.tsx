@@ -1,4 +1,5 @@
 import { getSession } from "@/core/auth/session";
+import { isAdminModeActive } from "@/core/auth/admin";
 import { listOpenWantedPosts } from "@/modules/pretotheque/data/wantedPosts";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle, SectionTitle } from "@/core/ui/components/Heading";
@@ -13,7 +14,7 @@ export default async function RecherchesPage() {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
-  const posts = await listOpenWantedPosts();
+  const [posts, admin] = await Promise.all([listOpenWantedPosts(), isAdminModeActive()]);
 
   return (
     <Container>
@@ -48,6 +49,7 @@ export default async function RecherchesPage() {
                 interestCount={post.interestCount}
                 isInterested={post.interestedMemberIds.includes(session.member.id)}
                 isRequester={post.requesterId === session.member.id}
+                canDelete={admin || post.requesterId === session.member.id}
                 groupBuyTriggered={post.groupBuyTriggeredAt !== null}
               />
             ))}

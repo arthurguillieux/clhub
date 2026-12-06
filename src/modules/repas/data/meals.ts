@@ -1,11 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { item, mealClaim, mealGuest, mealItem, member, menuEvent, user, type MealGuest, type MenuEvent } from "@/core/db/schema";
+import { item, mealClaim, mealGuest, mealItem, member, menuEvent, menuResponse, user, type MealGuest, type MenuEvent } from "@/core/db/schema";
 import { parseDietaryTags } from "@/core/dietaryTags";
 import { sendMail } from "@/core/mail/send";
 import { MealEmail } from "@/core/mail/templates/MealEmail";
 import { createNotification } from "@/core/notifications";
+import { afterRemoval } from "@/core/notifications/removed";
+import { formatFrench, today, type CalendarDate } from "@/core/date";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { createExpenseEvent } from "@/modules/caisse/data/events";
 import { amount, coverage, feast, restOf, type Category } from "../domain/list";
@@ -263,8 +265,15 @@ export async function updateMeal(meal: MenuEvent, input: MealInput): Promise<Res
   return { ok: true };
 }
 
-export async function deleteMeal(meal: MenuEvent): Promise<void> {
-  await db.delete(menuEvent).where(eq(menuEvent.id, meal.id));
+/** Its guests, its list and the answers to the old « menus » go with it; a Caisse opened for it stays. The members who hadn't said no are told, unless it's over. */
+export async function deleteMeal(meal: MenuEvent, byId: string | null): Promise<void> {
+  const guests = await db.select({ memberId: mealGuest.memberId, status: mealGuest.status }).from(mealGuest).where(eq(mealGuest.eventId, meal.id));
+  await db.transaction(async (tx) => {
+    await tx.delete(menuResponse).where(eq(menuResponse.eventId, meal.id));
+    await tx.delete(menuEvent).where(eq(menuEvent.id, meal.id));
+  });
+  const told = meal.eventDate >= today() ? guests.flatMap((g) => (g.memberId && g.memberId !== byId && g.status !== "no" ? [g.memberId] : [])) : [];
+  await afterRemoval({ kinds: "meal.", key: "mealId", value: meal.id }, { memberIds: told, text: `🍽️ Le potluck « ${meal.title} » (${formatFrench(meal.eventDate as CalendarDate)}) est annulé.` });
 }
 
 // ───────── The guests ─────────

@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
-import { getItemWithOwnerBySlug } from "@/modules/pretotheque/data/items";
+import { everBooked, getItemWithOwnerBySlug } from "@/modules/pretotheque/data/items";
 import { listBookingsWithBorrowerForItem } from "@/modules/pretotheque/data/bookings";
 import { listCommentsForItem } from "@/modules/pretotheque/data/comments";
 import { listMaintenanceLogForItem } from "@/modules/pretotheque/data/maintenance";
@@ -17,6 +17,8 @@ import { categoryLabel, itemStatusLabel } from "@/core/ui/categories";
 import { BookingWidget } from "./BookingWidget";
 import { CommentForm } from "./CommentForm";
 import { DeleteCommentButton } from "./DeleteCommentButton";
+import { DeleteLogEntryButton } from "./DeleteLogEntryButton";
+import { DeleteOwnItemButton } from "./DeleteOwnItemButton";
 import { MaintenanceForm } from "./MaintenanceForm";
 import { PhotoGallery, PhotoManager } from "./PhotoGallery";
 import { UnitsManager } from "./UnitsManager";
@@ -81,6 +83,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
   const isAdmin = await isAdminModeActive();
   const canManage = isOwner || isAdmin;
   const isAvailable = item.status === "available";
+  const neverLent = isOwner && !(await everBooked(item.id));
 
   const activeUnits = units.filter((u) => !u.archivedAt);
   const showUnitLabels = activeUnits.length > 1;
@@ -193,7 +196,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                 Modifier la fiche
               </LinkButton>
               <RetireItemButton itemId={item.id} itemSlug={item.slug} name={item.name} retired={item.status === "retired"} />
-              {isAdmin && <DeleteItemButton itemId={item.id} name={item.name} redirectTo="/pretotheque" />}
+              {isAdmin ? <DeleteItemButton itemId={item.id} name={item.name} redirectTo="/pretotheque" /> : neverLent && <DeleteOwnItemButton itemId={item.id} name={item.name} />}
             </div>
             <div>
               <GroupLabel>Photos</GroupLabel>
@@ -254,9 +257,12 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                 <li key={entry.id} className="border-b border-line-soft pb-4 last:border-0 last:pb-0">
                   <p className="text-xs font-semibold tracking-wide text-muted uppercase">{MAINTENANCE_KIND_LABELS[entry.kind] ?? entry.kind}</p>
                   <p className="mt-1 text-sm whitespace-pre-wrap text-ink">{entry.note}</p>
-                  <p className="mt-1 text-xs text-muted">
-                    {entry.authorName} — {entry.createdAt.toLocaleDateString("fr-FR")}
-                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3">
+                    <p className="text-xs text-muted">
+                      {entry.authorName} — {entry.createdAt.toLocaleDateString("fr-FR")}
+                    </p>
+                    {(canManage || entry.authorId === session.member.id) && <DeleteLogEntryButton entryId={entry.id} itemSlug={item.slug} issue={entry.kind === "issue"} />}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -279,7 +285,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                     <p className="text-xs text-muted">
                       {c.authorName} — {c.createdAt.toLocaleDateString("fr-FR")}
                     </p>
-                    {isAdmin && <DeleteCommentButton itemId={item.id} itemSlug={item.slug} commentId={c.id} />}
+                    {(isAdmin || c.authorId === session.member.id) && <DeleteCommentButton itemId={item.id} itemSlug={item.slug} commentId={c.id} />}
                   </div>
                 </li>
               ))}

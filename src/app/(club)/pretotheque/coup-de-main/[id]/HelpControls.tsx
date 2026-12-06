@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "@/core/ui/components/Toaster";
-import { closeHelpAction, offerHandsAction, offerThingAction, pickOfferAction, withdrawOfferAction, type HelpActionResult } from "../actions";
+import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
+import { closeHelpAction, deleteHelpAction, offerHandsAction, offerThingAction, pickOfferAction, withdrawOfferAction, type HelpActionResult } from "../actions";
 
 const btn = "min-h-11 rounded-md px-4 text-sm font-semibold disabled:opacity-60";
 const primary = `${btn} bg-accent text-accent-ink hover:opacity-90`;
@@ -154,5 +155,18 @@ export function CloseButton({ requestId }: { requestId: string }) {
       <p className="text-xs text-muted">Ça termine la demande et prévient ceux qui avaient proposé sans être choisis.</p>
       <Err text={error} />
     </div>
+  );
+}
+
+/** The call itself, whether it's open or over. */
+export function DeleteHelpButton({ requestId, title, ahead }: { requestId: string; title: string; ahead: boolean }) {
+  return (
+    <ConfirmDeleteButton
+      triggerLabel="Supprimer la demande"
+      question={`Supprimer « ${title} » et ses réponses ?${ahead ? " Les prêts réservés pour elle sont annulés, et ceux qui avaient répondu sont prévenus." : ""}`}
+      confirmLabel="Supprimer la demande"
+      keepLabel="Garder la demande"
+      onConfirm={() => deleteHelpAction(requestId)}
+    />
   );
 }

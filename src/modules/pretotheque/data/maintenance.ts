@@ -87,3 +87,19 @@ export async function resolveMaintenance(
 
   return { ok: true };
 }
+
+/**
+ * Takes an entry back: its author, the object's owner, or an admin. A mistaken signalement had put the
+ * object out of order: with no other one since the last repair, it's available again.
+ */
+export async function deleteLogEntry(entryId: string, memberId: string, isAdmin: boolean): Promise<boolean> {
+  const [row] = await db.select({ entry: maintenanceLog, ownerId: item.ownerId, status: item.status }).from(maintenanceLog).innerJoin(item, eq(item.id, maintenanceLog.itemId)).where(eq(maintenanceLog.id, entryId)).limit(1);
+  if (!row || !(isAdmin || row.entry.authorId === memberId || row.ownerId === memberId)) return false;
+  const { itemId, kind } = row.entry;
+  await db.delete(maintenanceLog).where(eq(maintenanceLog.id, entryId));
+  if (kind === "issue" && row.status === "broken") {
+    const left = await db.select({ kind: maintenanceLog.kind }).from(maintenanceLog).where(eq(maintenanceLog.itemId, itemId)).orderBy(asc(maintenanceLog.createdAt));
+    if (left.at(-1)?.kind !== "issue") await db.update(item).set({ status: "available", updatedAt: new Date() }).where(eq(item.id, itemId));
+  }
+  return true;
+}

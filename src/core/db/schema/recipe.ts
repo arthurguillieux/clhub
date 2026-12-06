@@ -22,6 +22,10 @@ export const recipe = pgTable("recipe", {
   cookMinutes: integer("cook_minutes"),
   ingredients: text("ingredients").notNull(),
   instructions: text("instructions").notNull(),
+  // Its « version sans gluten », when its author wrote one: the whole list again with the flours changed, and
+  // the steps too when they differ (null: the same steps). No ingredients here: no such version.
+  gfIngredients: text("gf_ingredients"),
+  gfInstructions: text("gf_instructions"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

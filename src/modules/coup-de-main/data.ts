@@ -3,6 +3,7 @@ import { db } from "@/core/db/client";
 import { booking, helpItem, helpOffer, helpRequest, item, member, user, type HelpRequest } from "@/core/db/schema";
 import { addDays, today } from "@/core/date";
 import { createNotification } from "@/core/notifications";
+import { afterRemoval } from "@/core/notifications/removed";
 import { createBookingRequest } from "@/modules/pretotheque/data/bookings";
 import { answers, askText, parseThings, whenLabel, type OfferHow } from "./domain/ask";
 
@@ -317,6 +318,31 @@ export async function closeHelpRequest(requesterId: string, requestId: string): 
     told.add(o.memberId);
     await createNotification({ memberId: o.memberId, kind: "help.closed", entityRef: `help:${requestId}`, payload: { requestId, title: request.title, text: `🤝 ${by} a trouvé ce qu'il lui fallait pour « ${request.title} » : merci d'avoir proposé !` } });
   }
+  return true;
+}
+
+/**
+ * Gone for good: whoever asked, or an admin. While the day is still to come, what it had set up comes
+ * undone (the loans it confirmed are cancelled) and everyone who had answered is told; afterwards the
+ * loans stay as they are.
+ */
+export async function deleteHelpRequest(memberId: string, requestId: string, isAdmin: boolean): Promise<boolean> {
+  const [request] = await db.select().from(helpRequest).where(eq(helpRequest.id, requestId)).limit(1);
+  if (!request || (request.requesterId !== memberId && !isAdmin)) return false;
+  const ahead = (request.endsOn ?? request.startsOn) >= today();
+  const [offers, loans] = await Promise.all([
+    db.select({ memberId: helpOffer.memberId }).from(helpOffer).where(eq(helpOffer.requestId, requestId)),
+    db.select({ bookingId: helpItem.bookingId }).from(helpItem).where(eq(helpItem.requestId, requestId)),
+  ]);
+  const booked = loans.flatMap((l) => (l.bookingId ? [l.bookingId] : []));
+  await db.transaction(async (tx) => {
+    if (ahead && booked.length) await tx.update(booking).set({ status: "cancelled", updatedAt: new Date() }).where(and(inArray(booking.id, booked), inArray(booking.status, ["pending", "approved"])));
+    await tx.delete(helpRequest).where(eq(helpRequest.id, requestId));
+  });
+  await afterRemoval(
+    { kinds: "help.", key: "requestId", value: requestId },
+    { memberIds: ahead ? offers.map((o) => o.memberId).filter((id) => id !== memberId) : [], text: `🤝 « ${request.title} » (${whenLabel(request.startsOn, request.endsOn)}) est annulé : on n'a plus besoin de toi. Merci d'avoir proposé !` },
+  );
   return true;
 }
 

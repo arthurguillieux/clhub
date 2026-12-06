@@ -63,10 +63,10 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
                 </span>
               )}
             </div>
-            {canManage && listing.status !== "completed" && (
+            {canManage && (
               <div className="flex min-w-0 flex-wrap items-center gap-x-3">
-                <ActionLink href={`/dons/${listing.id}/edit`}>Modifier</ActionLink>
-                {isAdmin && <DeleteListingButton listingId={listing.id} title={listing.title} />}
+                {listing.status !== "completed" && <ActionLink href={`/dons/${listing.id}/edit`}>Modifier</ActionLink>}
+                <DeleteListingButton listingId={listing.id} title={listing.title} />
               </div>
             )}
           </div>

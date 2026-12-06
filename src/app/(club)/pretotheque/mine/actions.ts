@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getSession } from "@/core/auth/session";
+import { deleteProject } from "@/modules/pretotheque/data/projects";
 import { isAdminModeActive } from "@/core/auth/admin";
 import {
   answerDatesProposal,
@@ -126,4 +127,11 @@ export async function answerProposalAction(bookingId: string, accept: boolean): 
   if (!r.ok) return { ok: false, message: describe(r) };
   revalidatePath("/pretotheque/mine");
   return { ok: true, message: accept ? "Nouvelles dates acceptées." : "Demande refusée." };
+}
+
+export async function deleteProjectAction(projectId: string): Promise<void> {
+  const session = await getSession();
+  if (!session) return;
+  await deleteProject(projectId, session.member.id);
+  revalidatePath("/pretotheque/mine");
 }

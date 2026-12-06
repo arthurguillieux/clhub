@@ -10,14 +10,14 @@ import type { Act } from "./MealScreen";
 const fmt = (n: number) => String(n).replace(".", ",");
 
 /** The organizer's corner: the calculator, the guests, the link, and what comes around the meal. */
-export function Organizer({ view, busy, act, admin = false }: { view: MealView; busy: boolean; act: Act; admin?: boolean }) {
+export function Organizer({ view, busy, act }: { view: MealView; busy: boolean; act: Act }) {
   return (
     <section className="flex flex-col gap-4 border-t border-[var(--r-line)] pt-5" aria-label="Pour l'organisateur">
       <h2 className="repas-title text-2xl">En cuisine</h2>
       <p className="repas-muted -mt-2 text-sm">Ces outils-là, toi seul les vois.</p>
       <Calculator view={view} busy={busy} act={act} />
       <Guests view={view} busy={busy} act={act} />
-      <Around view={view} busy={busy} act={act} admin={admin} />
+      <Around view={view} busy={busy} act={act} />
       <EditInfo view={view} busy={busy} act={act} />
     </section>
   );
@@ -350,8 +350,8 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
   );
 }
 
-/** Around the meal: nudge, the Caisse, do it again, and (admin) delete. */
-function Around({ view, busy, act, admin }: { view: MealView; busy: boolean; act: Act; admin: boolean }) {
+/** Around the meal: nudge, the Caisse, do it again, and delete. */
+function Around({ view, busy, act }: { view: MealView; busy: boolean; act: Act }) {
   const [again, setAgain] = useState(false);
   const [date, setDate] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -404,22 +404,23 @@ function Around({ view, busy, act, admin }: { view: MealView; busy: boolean; act
           🔁 Refaire ce potluck
         </button>
       )}
-      {admin &&
-        (deleting ? (
+      {deleting ? (
           <div className="repas-raised flex flex-wrap items-center gap-2 p-3 text-sm">
-            <span className="flex-1">Supprimer « {view.title} », ses invités et sa liste ? C&apos;est définitif.</span>
+            <span className="min-w-56 flex-1">
+              Supprimer « {view.title} », ses invités et sa liste ? C&apos;est définitif, et les membres invités sont prévenus.{view.caisseEventId ? " Sa Caisse reste : elle se supprime à part." : ""}
+            </span>
             <button type="button" className="repas-danger" disabled={busy} onClick={() => void act({ type: "delete" })}>
               Supprimer le potluck
             </button>
             <button type="button" className="repas-ghost" onClick={() => setDeleting(false)}>
-              Garder
+              Garder le potluck
             </button>
           </div>
         ) : (
           <button type="button" className="repas-danger self-start text-sm" onClick={() => setDeleting(true)}>
-            Supprimer ce potluck (admin)
+            Supprimer ce potluck
           </button>
-        ))}
+        )}
     </div>
   );
 }

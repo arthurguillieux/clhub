@@ -22,6 +22,8 @@ import { euros } from "@/core/money";
 import { sendMail } from "@/core/mail/send";
 import { NyeEmail } from "@/core/mail/templates/NyeEmail";
 import { createNotification } from "@/core/notifications";
+import { afterRemoval } from "@/core/notifications/removed";
+import { today } from "@/core/date";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { budget, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type Rule, type Split } from "./domain/plan";
 import { TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
@@ -181,8 +183,47 @@ export async function createEdition(input: { hostId: string; title: string; star
   return { ok: true, code };
 }
 
-export async function deleteEdition(e: NyeEdition): Promise<void> {
+/** Its creator, or an admin. Not a co-organizer: what everyone filled in goes with it. */
+export const mayDeleteEdition = (e: Pick<NyeEdition, "hostMemberId">, memberId: string, admin: boolean) => e.hostMemberId === memberId || admin;
+
+/** Everything goes with it. The members who were coming are told, unless it's over. */
+export async function deleteEdition(e: NyeEdition, byId: string): Promise<void> {
+  const coming = await db.select({ memberId: nyeGuest.memberId }).from(nyeGuest).where(and(eq(nyeGuest.editionId, e.id), eq(nyeGuest.answer, "yes")));
   await db.delete(nyeEdition).where(eq(nyeEdition.id, e.id));
+  await afterRemoval(
+    { kinds: "nye.", key: "code", value: e.code },
+    { memberIds: e.endsOn >= today() ? coming.flatMap((g) => (g.memberId && g.memberId !== byId ? [g.memberId] : [])) : [], text: `🥂 « ${e.title} » (${span(e.startsOn, e.endsOn)}) a été supprimé du CLHUB.` },
+  );
+}
+
+export interface RemovableEdition {
+  code: string;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  hostName: string;
+  /** What would go with it, for the question asked first. */
+  guests: number;
+  answered: number;
+}
+
+/** The editions this member may delete: their own, every one of the club's for an admin. */
+export async function listRemovable(memberId: string, admin: boolean): Promise<RemovableEdition[]> {
+  return db
+    .select({
+      code: nyeEdition.code,
+      title: nyeEdition.title,
+      startsOn: nyeEdition.startsOn,
+      endsOn: nyeEdition.endsOn,
+      hostName: user.name,
+      guests: sql<number>`(select count(*)::int from nye_guest g where g.edition_id = ${nyeEdition.id})`,
+      answered: sql<number>`(select count(*)::int from nye_guest g where g.edition_id = ${nyeEdition.id} and g.answer <> 'pending')`,
+    })
+    .from(nyeEdition)
+    .innerJoin(member, eq(member.id, nyeEdition.hostMemberId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(admin ? undefined : eq(nyeEdition.hostMemberId, memberId))
+    .orderBy(desc(nyeEdition.startsOn));
 }
 
 // ───────── The views ─────────

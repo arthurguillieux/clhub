@@ -116,6 +116,11 @@ export function describeNotification(n: Notification): string {
           : "";
       return `Les dates d'un emprunt de ${p.itemName ?? "un objet"} ont changé${dates} — la demande repasse en attente de ta validation.`;
     }
+    case "meal.removed":
+    case "nye.removed":
+    case "don.removed":
+    case "help.removed":
+      return String((n.payload as { text?: unknown }).text ?? "Quelque chose à quoi tu participais a été supprimé.");
     case "help.asked":
     case "help.offer":
     case "help.picked":

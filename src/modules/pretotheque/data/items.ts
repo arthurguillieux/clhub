@@ -2,6 +2,7 @@ import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { booking, item, itemUnit, member, shelfEntry, user, type Item } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
+import { deleteItemCascade } from "@/modules/admin/data/items";
 import { today } from "@/core/date";
 
 const COMBINING_DIACRITICS = /[̀-ͯ]/g;
@@ -157,4 +158,18 @@ export async function restoreItem(itemId: string, memberId: string, isAdmin: boo
   if (!row || row.status !== "retired" || (row.ownerId !== memberId && !isAdmin)) return false;
   await db.update(item).set({ status: "available", updatedAt: new Date() }).where(eq(item.id, itemId));
   return true;
+}
+
+/** The owner deletes for good a thing added by mistake: possible while nobody has borrowed it or asked to. Otherwise it's retired, its history kept. */
+export async function deleteOwnItem(itemId: string, memberId: string): Promise<{ ok: true; name: string } | { ok: false; reason: "not-yours" | "lent" }> {
+  const [row] = await db.select().from(item).where(eq(item.id, itemId)).limit(1);
+  if (!row || row.ownerId !== memberId) return { ok: false, reason: "not-yours" };
+  if (await everBooked(itemId)) return { ok: false, reason: "lent" };
+  await deleteItemCascade(itemId);
+  return { ok: true, name: row.name };
+}
+
+/** Somebody borrowed it or has asked to (refused and cancelled requests don't count). */
+export async function everBooked(itemId: string): Promise<boolean> {
+  return (await db.$count(booking, and(eq(booking.itemId, itemId), inArray(booking.status, ["pending", "approved", "active", "returned"])))) > 0;
 }

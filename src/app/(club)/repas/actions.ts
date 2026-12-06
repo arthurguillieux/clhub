@@ -133,7 +133,7 @@ export async function mealAction(ref: MealRef, input: unknown): Promise<MealResu
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Action invalide." };
   const a = parsed.data;
-  const { meal, session, admin } = r;
+  const { meal, session } = r;
   let actor = r.actor;
   let info: string | undefined;
   let go: string | undefined;
@@ -238,8 +238,9 @@ export async function mealAction(ref: MealRef, input: unknown): Promise<MealResu
         return { ok: true };
       }
       case "delete":
-        if (!admin) return { ok: false, error: "Seul un admin peut supprimer un potluck." };
-        await deleteMeal(meal);
+        if (!actor.organizer) return { ok: false, error: "Seul l'organisateur peut supprimer ce potluck." };
+        await deleteMeal(meal, actor.memberId);
+        await flash(`« ${meal.title} » supprimé`);
         go = "/repas";
         return { ok: true };
     }

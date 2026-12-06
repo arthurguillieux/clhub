@@ -3,6 +3,7 @@ import { listDonCategories } from "@/modules/dons/data/categories";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
+import { DeleteCategoryButton } from "./DeleteCategoryButton";
 import { NewCategoryForm } from "./NewCategoryForm";
 import type { Metadata } from "next";
 
@@ -29,13 +30,14 @@ export default async function AdminDonsPage() {
         <h2 className="font-display text-sm font-extrabold tracking-wide text-ink uppercase">
           Catégories existantes
         </h2>
-        <ul className="mt-3 flex flex-wrap gap-2">
+        <ul className="mt-3 divide-y divide-line-soft">
           {categories.map((c) => (
             <li
               key={c.id}
-              className="rounded-full border border-line-soft bg-surface px-2.5 py-1 text-xs text-ink"
+              className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 py-2 text-sm text-ink"
             >
               {c.name}
+              <DeleteCategoryButton id={c.id} name={c.name} />
             </li>
           ))}
         </ul>

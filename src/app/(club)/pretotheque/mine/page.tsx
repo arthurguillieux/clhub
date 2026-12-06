@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DeleteProjectButton } from "./DeleteProjectButton";
 import { HideBookingButton } from "./HideBookingButton";
 import { DatesEditor, ProposalButtons } from "./DatesEditor";
 import { getSession } from "@/core/auth/session";
@@ -235,6 +236,9 @@ export default async function MyPretothequePage() {
                     </li>
                   ))}
                 </ul>
+                <div className="mt-3">
+                  <DeleteProjectButton projectId={p.id} name={p.name} />
+                </div>
               </div>
             ))}
           </Card>
