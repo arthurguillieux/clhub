@@ -1,137 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CELL, COLS, GUESTS, H, MAX_LEVEL, PATH_CELLS, POINTS_FOR_DRAW, ROWS, START_LIVES, TOWERS, W, WAVES, advance, build, callWave, canBuild, newDefense, pointAt, rangeOf, scoreOf, sell, towerAt, upgrade, upgradeCost, type Defense, type TowerKind } from "@/modules/arcade/domain/defense";
-import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { COLS, MAX_LEVEL, H, ROWS, START_LIVES, TOWERS, W, WAVES, advance, build, callWave, canBuild, newDefense, scoreOf, sell, towerAt, upgrade, upgradeCost, type Defense, type TowerKind } from "@/modules/arcade/domain/defense";
+import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { DENSITY, drawScene, drawTower, newStage, play, type Stage } from "./buffetArt";
 
 const KINDS: TowerKind[] = ["squirt", "pie", "ice"];
 
-function draw(ctx: CanvasRenderingContext2D, s: Defense, sel: { c: number; r: number } | null, pick: TowerKind, hover: { c: number; r: number } | null) {
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#05050a";
-  ctx.fillRect(0, 0, W, H);
-  // the squares of the room, and the road the guests take
-  ctx.strokeStyle = "rgba(255,255,255,0.05)";
-  ctx.lineWidth = 1;
-  for (let c = 1; c < COLS; c++) {
-    ctx.beginPath();
-    ctx.moveTo(c * CELL, 0);
-    ctx.lineTo(c * CELL, H);
-    ctx.stroke();
-  }
-  for (let r = 1; r < ROWS; r++) {
-    ctx.beginPath();
-    ctx.moveTo(0, r * CELL);
-    ctx.lineTo(W, r * CELL);
-    ctx.stroke();
-  }
-  ctx.fillStyle = "#1a1530";
-  for (const k of PATH_CELLS) {
-    const [c, r] = k.split(",").map(Number) as [number, number];
-    ctx.fillRect(c * CELL, r * CELL, CELL, CELL);
-  }
-  ctx.strokeStyle = "#3b2f66";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  POINTS_FOR_DRAW.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-  ctx.setLineDash([6, 8]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-  // the buffet, where the path ends
-  const end = POINTS_FOR_DRAW[POINTS_FOR_DRAW.length - 1]!;
-  ctx.fillStyle = "#ffcc29";
-  ctx.shadowColor = "#ffcc29";
-  ctx.shadowBlur = 12;
-  ctx.fillRect(end.x - 16, end.y - 4, 32, 14);
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = "#ff3ec9";
-  ctx.beginPath();
-  ctx.arc(end.x - 7, end.y - 8, 5, 0, Math.PI * 2);
-  ctx.arc(end.x + 7, end.y - 8, 5, 0, Math.PI * 2);
-  ctx.fill();
-  // range of the selected tower, or of what is about to be built
-  const ring = (cx: number, cy: number, range: number, color: string) => {
-    ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.5;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, range, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  };
-  if (sel) {
-    const t = towerAt(s, sel.c, sel.r);
-    if (t) ring(t.c * CELL + CELL / 2, t.r * CELL + CELL / 2, rangeOf(t), TOWERS[t.kind].color);
-  } else if (hover && canBuild(s, hover.c, hover.r)) {
-    ring(hover.c * CELL + CELL / 2, hover.r * CELL + CELL / 2, TOWERS[pick].range, TOWERS[pick].color);
-  }
-  // towers
-  for (const t of s.towers) {
-    const spec = TOWERS[t.kind];
-    const x = t.c * CELL + CELL / 2;
-    const y = t.r * CELL + CELL / 2;
-    ctx.shadowColor = spec.color;
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = "#0b0b18";
-    ctx.strokeStyle = spec.color;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(x, y, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = spec.color;
-    if (t.kind === "squirt") ctx.fillRect(x - 2, y - 10, 4, 12);
-    else if (t.kind === "pie") {
-      ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.fillRect(x - 6, y - 6, 12, 12);
-    }
-    for (let i = 0; i < t.level; i++) ctx.fillRect(x - 8 + i * 6, y + 17, 4, 3);
-    if (sel && sel.c === t.c && sel.r === t.r) {
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(t.c * CELL + 2, t.r * CELL + 2, CELL - 4, CELL - 4);
-    }
-  }
-  // the guests, with a life bar
-  for (const g of s.guests) {
-    const p = pointAt(g.dist);
-    const spec = GUESTS[g.kind];
-    const r = g.kind === "tank" ? 11 : g.kind === "runner" ? 7 : 9;
-    ctx.shadowColor = spec.color;
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = g.slow > 0 ? "#b8ffe4" : spec.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#05050a";
-    ctx.fillRect(p.x - 4, p.y - 3, 2, 3);
-    ctx.fillRect(p.x + 2, p.y - 3, 2, 3);
-    ctx.fillStyle = "#222";
-    ctx.fillRect(p.x - 10, p.y - r - 7, 20, 3);
-    ctx.fillStyle = "#39ffb0";
-    ctx.fillRect(p.x - 10, p.y - r - 7, 20 * Math.max(0, g.hp / g.maxHp), 3);
-  }
-  // the shots
-  for (const sh of s.shots) {
-    ctx.strokeStyle = sh.color;
-    ctx.globalAlpha = Math.min(1, sh.ttl / 0.14);
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sh.x1, sh.y1);
-    ctx.lineTo(sh.x2, sh.y2);
-    ctx.stroke();
-    if (sh.splash) {
-      ctx.beginPath();
-      ctx.arc(sh.x2, sh.y2, sh.splash, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-  }
+/** The tower's own drawing, on its button. */
+function TowerPicture({ kind }: { kind: TowerKind }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext("2d");
+    if (!g) return;
+    g.setTransform(3, 0, 0, 3, 63, 72);
+    g.clearRect(-30, -30, 60, 60);
+    g.lineJoin = "round";
+    drawTower(g, kind, 1, -0.25, 0, 0);
+  }, [kind]);
+  return <canvas ref={ref} width={132} height={132} aria-hidden className="h-9 w-9 shrink-0 md:h-14 md:w-14" />;
 }
 
 /** What the page shows, copied out of the game's own state when it changes (the game itself lives in a ref). */
@@ -143,6 +30,7 @@ function snapshot(s: Defense, sel: { c: number; r: number } | null) {
 export function Buffet({ best }: { best: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<Defense>(newDefense());
+  const stage = useRef<Stage>(newStage());
   const startedRef = useRef(false);
   const sel = useRef<{ c: number; r: number } | null>(null);
   const pickRef = useRef<TowerKind>("squirt");
@@ -180,7 +68,8 @@ export function Buffet({ best }: { best: number | null }) {
         if (score > 0) void submit(score, { level: s.wave, seconds: Math.round(s.t) });
       }
       const ctx = canvas.current?.getContext("2d");
-      if (ctx) draw(ctx, s, sel.current, pickRef.current, hover.current);
+      play(stage.current, s, pausedRef.current ? 0 : dt);
+      if (ctx) drawScene(ctx, s, stage.current, sel.current, pickRef.current, hover.current);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -212,6 +101,7 @@ export function Buffet({ best }: { best: number | null }) {
 
   function again() {
     game.current = newDefense();
+    stage.current = newStage();
     startedRef.current = false;
     sentRef.current = false;
     sel.current = null;
@@ -224,97 +114,125 @@ export function Buffet({ best }: { best: number | null }) {
 
   const s = view;
   const selected = view.tower;
-  const btn = "grid min-h-16 select-none place-items-center rounded-lg border-2 px-2 text-center text-lg uppercase leading-tight tracking-wider [touch-action:none]";
+  const btn = "select-none rounded-xl border-2 px-1 text-center text-lg uppercase leading-none tracking-wider [touch-action:none] disabled:opacity-40";
   return (
-    <div>
-      <div className="flex items-center justify-between gap-2 bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff7a29]">
+    <div className="bg-[#1b1030]">
+      <div className="flex items-center justify-between gap-2 px-4 pt-2 text-xl uppercase tracking-wider text-[#ffb36b] sm:text-2xl sm:tracking-widest">
         <span className="whitespace-nowrap">
-          <span className="text-[#ffcc29]">●</span> <span className="tabular-nums text-[#e8e8f4]">{s.money}</span>
+          <span className="text-[#ffd34d]">●</span> <span className="tabular-nums text-[#fff3dc]">{s.money}</span>
         </span>
         <span className="whitespace-nowrap">
-          Vague <span className="tabular-nums text-[#e8e8f4]">{Math.max(1, s.wave)}</span>/{WAVES}
+          Vague <span className="tabular-nums text-[#fff3dc]">{Math.max(1, s.wave)}</span>/{WAVES}
         </span>
-        <span aria-label={`${s.lives} vies`} className="whitespace-nowrap text-[#ff4d5e]">
-          ♥ <span className="tabular-nums text-[#e8e8f4]">{s.lives}</span>/{START_LIVES}
+        <span aria-label={`${s.lives} vies`} className="whitespace-nowrap text-[#ff6f91]">
+          ♥ <span className="tabular-nums text-[#fff3dc]">{s.lives}</span>/{START_LIVES}
         </span>
       </div>
-      <p className="bg-black px-4 text-center text-xl">
+      <p className="px-4 pb-1 text-center text-xl leading-tight">
         <HiLine best={best} score={s.score} />
       </p>
-      <div className="relative" style={{ touchAction: "none" }}>
-        <canvas
-          ref={canvas}
-          width={W}
-          height={H}
-          className="block w-full"
-          aria-label="Écran de la défense du buffet"
-          onPointerDown={onPress}
-          onPointerMove={(e) => {
-            if (e.pointerType === "mouse") hover.current = cellAt(e);
-          }}
-          onPointerLeave={() => (hover.current = null)}
-        />
-        <PauseCurtain paused={paused} onResume={resume} />
-        {!started && !over && <p className="pointer-events-none absolute inset-x-0 top-[44%] animate-pulse px-4 text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche une case pour poser une tour</p>}
-        {over && (
-          <Curtain title={s.status === "won" ? "Buffet sauvé !" : "Buffet pillé…"} lines={[`${s.score} points`, `vague ${s.wave}/${WAVES} · ${s.kills} invités arrêtés`]} onAgain={again}>
-            <Banner result={result} />
-          </Curtain>
-        )}
-      </div>
-      <div className="grid grid-cols-3 gap-2 bg-black px-3 pt-3">
-        {KINDS.map((k) => {
-          const spec = TOWERS[k];
-          const on = pick === k;
-          return (
+      <div className="md:flex">
+        <div className="relative md:min-w-0 md:flex-1" style={{ touchAction: "none" }}>
+          <canvas
+            ref={canvas}
+            width={W * DENSITY}
+            height={H * DENSITY}
+            className="block w-full"
+            aria-label="Écran de la défense du buffet"
+            onPointerDown={onPress}
+            onPointerMove={(e) => {
+              if (e.pointerType === "mouse") hover.current = cellAt(e);
+            }}
+            onPointerLeave={() => (hover.current = null)}
+          />
+          <PauseCurtain paused={paused} onResume={resume} />
+          {!started && !over && <p className="pointer-events-none absolute inset-x-6 top-[42%] rounded-xl bg-[#2a1533]/85 px-4 py-3 text-center text-2xl uppercase leading-tight tracking-widest text-[#fff3c4]">Touche une case pour poser une tour</p>}
+          {over && (
+            <Curtain title={s.status === "won" ? "Buffet sauvé !" : "Buffet pillé…"} lines={[`${s.score} points`, `vague ${s.wave}/${WAVES} · ${s.kills} invités arrêtés`]} onAgain={again}>
+              <Banner result={result} />
+            </Curtain>
+          )}
+        </div>
+
+        {/* Under the room on a phone, beside it on a computer. Its height never changes: the cabinet would resize mid-game. */}
+        <div className="flex flex-col gap-2 p-3 md:w-52 md:shrink-0">
+          <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
+            {KINDS.map((k) => {
+              const spec = TOWERS[k];
+              const on = pick === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${spec.name}, ${spec.cost} pièces`}
+                  onClick={() => {
+                    pickRef.current = k;
+                    setPick(k);
+                    sel.current = null;
+                    refresh();
+                  }}
+                  className={`${btn} flex flex-col items-center gap-1 py-1.5 md:min-h-24 md:justify-center`}
+                  style={{ borderColor: on ? spec.color : "#4a3566", color: "#fff3dc", background: on ? `${spec.color}33` : "#2a1a45", opacity: s.money >= spec.cost ? 1 : 0.55 }}
+                >
+                  <span className="flex items-center gap-1">
+                    <TowerPicture kind={k} />
+                    <span className="whitespace-nowrap text-xl tracking-normal text-[#ffd34d]">● {spec.cost}</span>
+                  </span>
+                  <span className="text-base leading-none tracking-normal">{spec.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid h-14 grid-cols-2 gap-2 md:h-32 md:grid-cols-1">
+            {selected ? (
+              <>
+                <button
+                  type="button"
+                  disabled={selected.level >= MAX_LEVEL || s.money < upgradeCost(selected.kind, selected.level)}
+                  onClick={() => {
+                    const t = sel.current && towerAt(game.current, sel.current.c, sel.current.r);
+                    if (t) upgrade(game.current, t);
+                    refresh();
+                  }}
+                  className={`${btn} border-[#7fe05a] bg-[#7fe05a]/15 text-[#b6f59a]`}
+                >
+                  {selected.level >= MAX_LEVEL ? "Niveau max" : `Améliorer ● ${upgradeCost(selected.kind, selected.level)}`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const t = sel.current && towerAt(game.current, sel.current.c, sel.current.r);
+                    if (t) sell(game.current, t);
+                    sel.current = null;
+                    refresh();
+                  }}
+                  className={`${btn} border-[#4a3566] text-[#fff3dc]`}
+                >
+                  Revendre ● {Math.round(selected.spent * 0.6)}
+                </button>
+              </>
+            ) : (
+              <p className="col-span-full self-center text-center text-xl leading-tight text-[#c3b2dc]">{TOWERS[pick].blurb}</p>
+            )}
+          </div>
+          <div className="flex h-16 gap-2 md:mt-auto">
+            <PauseButton show={started && !over} paused={paused} onToggle={toggle} />
             <button
-              key={k}
               type="button"
-              aria-pressed={on}
-              aria-label={`${spec.name}, ${spec.cost} pièces`}
+              disabled={over || s.wave >= WAVES}
               onClick={() => {
-                pickRef.current = k;
-                setPick(k);
-                sel.current = null;
+                begin();
+                callWave(game.current);
+                refresh();
               }}
-              className={btn}
-              style={{ borderColor: on ? spec.color : "#2d2d52", color: spec.color, background: on ? `${spec.color}22` : "#12122a", opacity: s.money >= spec.cost ? 1 : 0.5 }}
+              className={`${btn} min-w-0 flex-1 border-[#ff9f5a] bg-[#ff9f5a]/15 text-[#ffc79a]`}
             >
-              <span className="text-base">{spec.name}</span>
-              <span className="text-xl text-[#ffcc29]">● {spec.cost}</span>
+              {s.wave === 0 ? "Lancer la 1re vague" : s.wave >= WAVES ? "Dernière vague" : `Vague suivante dans ${Math.max(0, Math.ceil(s.nextIn))} s`}
             </button>
-          );
-        })}
+          </div>
+        </div>
       </div>
-      <p className="bg-black px-3 pt-2 text-center text-lg text-[#8a8aa8]">{TOWERS[pick].blurb}</p>
-      <PadRow
-        left={<PauseButton show={started && !over} paused={paused} onToggle={toggle} />}
-        right={
-          selected ? (
-            <div className="flex flex-col gap-1">
-              <button type="button" disabled={selected.level >= MAX_LEVEL || s.money < upgradeCost(selected.kind, selected.level)} onClick={() => { const t = sel.current && towerAt(game.current, sel.current.c, sel.current.r); if (t) upgrade(game.current, t); refresh(); }} className={`${btn} min-h-12 border-[#39ffb0] text-[#39ffb0] disabled:opacity-40`}>
-                {selected.level >= MAX_LEVEL ? "Niveau max" : `Améliorer ● ${upgradeCost(selected.kind, selected.level)}`}
-              </button>
-              <button type="button" onClick={() => { const t = sel.current && towerAt(game.current, sel.current.c, sel.current.r); if (t) sell(game.current, t); sel.current = null; refresh(); }} className={`${btn} min-h-12 border-[#2d2d52] text-[#e8e8f4]`}>
-                Revendre ● {Math.round(selected.spent * 0.6)}
-              </button>
-            </div>
-          ) : null
-        }
-      >
-        <button
-          type="button"
-          disabled={over || s.wave >= WAVES}
-          onClick={() => {
-            begin();
-            callWave(game.current);
-            refresh();
-          }}
-          className={`${btn} min-w-32 border-[#ff7a29] text-[#ff7a29] disabled:opacity-40`}
-        >
-          {s.wave === 0 ? "Lancer la 1re vague" : s.wave >= WAVES ? "Dernière vague" : `Vague suivante dans ${Math.max(0, Math.ceil(s.nextIn))} s`}
-        </button>
-      </PadRow>
     </div>
   );
 }

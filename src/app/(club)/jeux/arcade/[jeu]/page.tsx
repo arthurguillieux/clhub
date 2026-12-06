@@ -52,7 +52,7 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
         ← La borne d&apos;arcade
       </Link>
       <div className="mt-3">
-        <Cabinet title={game.name} color={game.color}>
+        <Cabinet title={game.name} color={game.color} wide={game.id === "buffet"}>
           {screen(stats.best)}
         </Cabinet>
       </div>
