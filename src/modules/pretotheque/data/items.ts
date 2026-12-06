@@ -4,6 +4,7 @@ import { booking, item, itemUnit, member, shelfEntry, user, type Item } from "@/
 import { createNotification } from "@/core/notifications";
 import { deleteItemCascade } from "@/modules/admin/data/items";
 import { today } from "@/core/date";
+import { isTheirs } from "@/modules/household/data";
 
 const COMBINING_DIACRITICS = /[̀-ͯ]/g;
 
@@ -105,12 +106,12 @@ export async function getItemWithOwnerBySlug(slug: string): Promise<ItemWithOwne
 
 export async function listItems(filters?: {
   category?: string;
-  ownerId?: string;
+  ownerIds?: string[];
   status?: string;
 }): Promise<ItemWithOwner[]> {
   const conditions = [];
   if (filters?.category) conditions.push(eq(item.category, filters.category));
-  if (filters?.ownerId) conditions.push(eq(item.ownerId, filters.ownerId));
+  if (filters?.ownerIds) conditions.push(inArray(item.ownerId, filters.ownerIds));
   if (filters?.status) conditions.push(eq(item.status, filters.status));
 
   const rows = await withOwnerName()
@@ -123,14 +124,14 @@ export async function listItems(filters?: {
 export type RetireResult = { ok: true; cancelled: number } | { ok: false; reason: "not-found" | "forbidden" | "on-loan" };
 
 /**
- * « Retirer de la Prêtothèque »: the owner (or an admin) takes an object out of the catalogue. Its
+ * « Retirer de la Prêtothèque »: the owner, someone they live with or an admin takes an object out of the catalogue. Its
  * history stays. Refused while it is out on loan; the reservations still to come are cancelled and
  * their borrowers told; a work lent from the Bibliothèque stays « chez moi » there, no longer lent.
  */
 export async function retireItem(itemId: string, memberId: string, isAdmin: boolean): Promise<RetireResult> {
   const [row] = await db.select().from(item).where(eq(item.id, itemId)).limit(1);
   if (!row) return { ok: false, reason: "not-found" };
-  if (row.ownerId !== memberId && !isAdmin) return { ok: false, reason: "forbidden" };
+  if (!isAdmin && !(await isTheirs(row.ownerId, memberId))) return { ok: false, reason: "forbidden" };
   const open = await db
     .select()
     .from(booking)
@@ -146,7 +147,7 @@ export async function retireItem(itemId: string, memberId: string, isAdmin: bool
     await tx.update(shelfEntry).set({ itemId: null }).where(eq(shelfEntry.itemId, itemId));
   });
   for (const b of open) {
-    if (b.borrowerId === row.ownerId) continue;
+    if (b.borrowerId === row.ownerId || b.borrowerId === memberId) continue;
     await createNotification({ memberId: b.borrowerId, kind: "booking.owner-cancelled", entityRef: `booking:${b.id}`, payload: { itemName: row.name, reason: "retired" } });
   }
   return { ok: true, cancelled: open.length };
@@ -155,15 +156,15 @@ export async function retireItem(itemId: string, memberId: string, isAdmin: bool
 /** The owner changed their mind: back in the catalogue. */
 export async function restoreItem(itemId: string, memberId: string, isAdmin: boolean): Promise<boolean> {
   const [row] = await db.select({ ownerId: item.ownerId, status: item.status }).from(item).where(eq(item.id, itemId)).limit(1);
-  if (!row || row.status !== "retired" || (row.ownerId !== memberId && !isAdmin)) return false;
+  if (!row || row.status !== "retired" || (!isAdmin && !(await isTheirs(row.ownerId, memberId)))) return false;
   await db.update(item).set({ status: "available", updatedAt: new Date() }).where(eq(item.id, itemId));
   return true;
 }
 
-/** The owner deletes for good a thing added by mistake: possible while nobody has borrowed it or asked to. Otherwise it's retired, its history kept. */
+/** The owner (or someone they live with) deletes for good a thing added by mistake: possible while nobody has borrowed it or asked to. Otherwise it's retired, its history kept. */
 export async function deleteOwnItem(itemId: string, memberId: string): Promise<{ ok: true; name: string } | { ok: false; reason: "not-yours" | "lent" }> {
   const [row] = await db.select().from(item).where(eq(item.id, itemId)).limit(1);
-  if (!row || row.ownerId !== memberId) return { ok: false, reason: "not-yours" };
+  if (!row || !(await isTheirs(row.ownerId, memberId))) return { ok: false, reason: "not-yours" };
   if (await everBooked(itemId)) return { ok: false, reason: "lent" };
   await deleteItemCascade(itemId);
   return { ok: true, name: row.name };

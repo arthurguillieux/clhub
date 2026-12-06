@@ -2,6 +2,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { clubEvent, donListing, item, member, recipe, reco, user } from "@/core/db/schema";
 import { shelfOf } from "@/modules/recos/domain/shelves";
+import { householdNames, homesByMember } from "@/modules/household/data";
 import { listMealsFor } from "@/modules/repas/data/meals";
 import { formatFrench, type CalendarDate } from "@/core/date";
 
@@ -39,9 +40,10 @@ export async function searchClub(query: string, memberId: string, admin: boolean
   const q = query.trim();
   if (q.length < 2) return [];
 
-  const [items, dons, recipes, events, members, meals, recos] = await Promise.all([
+  const [homes, items, dons, recipes, events, members, meals, recos] = await Promise.all([
+    homesByMember(),
     db
-      .select({ slug: item.slug, name: item.name, description: item.description, brand: item.brand, model: item.model, owner: user.name })
+      .select({ slug: item.slug, name: item.name, description: item.description, brand: item.brand, model: item.model, ownerId: item.ownerId, owner: user.name })
       .from(item)
       .innerJoin(member, eq(member.id, item.ownerId))
       .innerJoin(user, eq(user.id, member.userId))
@@ -59,7 +61,7 @@ export async function searchClub(query: string, memberId: string, admin: boolean
       label: "Prêtothèque",
       hits: items
         .filter((i) => matches(q, i.name, i.description, i.brand, i.model))
-        .map((i) => ({ href: `/pretotheque/${i.slug}`, title: i.name, detail: `chez ${i.owner}` })),
+        .map((i) => ({ href: `/pretotheque/${i.slug}`, title: i.name, detail: `chez ${householdNames((homes.get(i.ownerId) ?? [{ name: i.owner }]).map((m) => m.name))}` })),
     },
     {
       label: "Cabanes à dons",

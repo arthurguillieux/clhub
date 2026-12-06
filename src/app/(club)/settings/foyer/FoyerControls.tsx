@@ -65,7 +65,7 @@ export function LeaveButton({ others }: { others: string }) {
   return (
     <ConfirmDeleteButton
       triggerLabel="Quitter le foyer"
-      question={`Ne plus vivre avec ${others} au CLHUB ? Vos bibliothèques se séparent : chacun garde ce qu'il a lui-même dit avoir.`}
+      question={`Ne plus vivre avec ${others} au CLHUB ? Vos bibliothèques et vos garages se séparent : chacun garde ce qu'il a lui-même ajouté.`}
       confirmLabel="Quitter le foyer"
       pendingLabel="Un instant…"
       onConfirm={() => leaveAction()}

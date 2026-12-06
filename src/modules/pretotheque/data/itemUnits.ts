@@ -1,11 +1,12 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { db } from "@/core/db/client";
+import { isTheirs } from "@/modules/household/data";
 import { itemUnit, type ItemUnit } from "@/core/db/schema";
 
 async function requireOwnedItem(itemId: string, requesterId: string, isAdmin: boolean = false) {
   const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, itemId) });
   if (!targetItem) return { ok: false as const, reason: "not-found" as const };
-  if (!isAdmin && targetItem.ownerId !== requesterId) return { ok: false as const, reason: "forbidden" as const };
+  if (!isAdmin && !(await isTheirs(targetItem.ownerId, requesterId))) return { ok: false as const, reason: "forbidden" as const };
   return { ok: true as const, item: targetItem };
 }
 

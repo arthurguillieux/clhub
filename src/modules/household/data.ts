@@ -35,6 +35,20 @@ export async function householdsById(): Promise<Map<string, string[]>> {
   return out;
 }
 
+/** Everyone under a member's roof, themselves included: whose things are theirs too. */
+export const homeIds = async (memberId: string): Promise<string[]> => (await householdOf(memberId))?.members.map((m) => m.id) ?? [memberId];
+
+/** Is this thing theirs: added by them, or by someone they live with? */
+export const isTheirs = async (ownerId: string, memberId: string): Promise<boolean> => ownerId === memberId || (await homeIds(ownerId)).includes(memberId);
+
+/** Every household of the club, as member id → everyone in it, by name (to say « chez Léa et Sam »). */
+export async function homesByMember(): Promise<Map<string, { id: string; name: string }[]>> {
+  const homes = await householdsById();
+  if (!homes.size) return new Map();
+  const names = new Map((await db.select({ id: member.id, name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(inArray(member.id, [...homes.keys()]))).map((r) => [r.id, r.name]));
+  return new Map([...homes].map(([id, ids]) => [id, ids.map((x) => ({ id: x, name: names.get(x) ?? "un membre" }))]));
+}
+
 /** The invitations a member sent and received, still waiting. */
 export async function pendingInvites(memberId: string) {
   const rows = await db

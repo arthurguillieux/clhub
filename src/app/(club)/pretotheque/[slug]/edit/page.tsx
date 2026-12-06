@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
+import { isTheirs } from "@/modules/household/data";
 import { getItemBySlug } from "@/modules/pretotheque/data/items";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
@@ -19,7 +20,7 @@ export default async function EditItemPage({ params }: { params: Promise<{ slug:
   const item = await getItemBySlug(slug);
   if (!item) notFound();
 
-  const isOwner = session.member.id === item.ownerId;
+  const isOwner = await isTheirs(item.ownerId, session.member.id);
   const isAdmin = await isAdminModeActive();
   if (!isOwner && !isAdmin) {
     redirect(`/pretotheque/${slug}`);

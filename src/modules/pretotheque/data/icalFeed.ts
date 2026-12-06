@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { booking, item, member, user } from "@/core/db/schema";
 import { addDays, type CalendarDate } from "@/core/date";
+import { homeIds } from "@/modules/household/data";
 import { buildIcsCalendar, type IcsEvent } from "@/core/ical";
 
 /** Confirmed-or-ongoing loans only — pending requests aren't real commitments yet. */
@@ -41,7 +42,7 @@ export async function buildIcsFeedForToken(token: string): Promise<string | null
     .innerJoin(item, eq(item.id, booking.itemId))
     .innerJoin(member, eq(member.id, booking.borrowerId))
     .innerJoin(user, eq(user.id, member.userId))
-    .where(and(eq(item.ownerId, owner.id), inArray(booking.status, FEED_STATUSES)));
+    .where(and(inArray(item.ownerId, await homeIds(owner.id)), inArray(booking.status, FEED_STATUSES)));
 
   const events: IcsEvent[] = [
     ...borrowed.map(

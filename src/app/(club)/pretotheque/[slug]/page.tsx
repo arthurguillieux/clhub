@@ -26,7 +26,8 @@ import { DeleteItemButton } from "@/app/(club)/admin/objets/DeleteItemButton";
 import { RetireItemButton } from "./RetireItemButton";
 import { euros } from "@/core/money";
 import type { Metadata } from "next";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { homeIds, householdNames, householdOf } from "@/modules/household/data";
 import { db } from "@/core/db/client";
 import { item as itemTable } from "@/core/db/schema";
 import { fold } from "@/modules/recos/domain/shelves";
@@ -77,9 +78,11 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
     listAllUnitsForItem(item.id),
   ]);
 
-  const isOwner = session.member.id === item.ownerId;
+  // What one of a home adds is everyone's who lives there.
+  const home = await householdOf(item.ownerId);
+  const isOwner = session.member.id === item.ownerId || !!home?.members.some((m) => m.id === session.member.id);
   // « J'ai le même », unless one already has a thing by that name.
-  const haveSame = !isOwner && (await db.select({ name: itemTable.name }).from(itemTable).where(eq(itemTable.ownerId, session.member.id))).some((m) => fold(m.name) === fold(item.name));
+  const haveSame = !isOwner && (await db.select({ name: itemTable.name }).from(itemTable).where(inArray(itemTable.ownerId, await homeIds(session.member.id)))).some((m) => fold(m.name) === fold(item.name));
   const isAdmin = await isAdminModeActive();
   const canManage = isOwner || isAdmin;
   const isAvailable = item.status === "available";
@@ -118,7 +121,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
           </div>
           <h1 className="mt-3 font-display text-2xl font-extrabold text-balance text-ink">{item.name}</h1>
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm text-muted">
-            <span>Proposé par {item.ownerName}</span>
+            <span>Proposé par {home ? householdNames(home.members.map((m) => m.name)) : item.ownerName}</span>
             {!isOwner && !haveSame && (
               <form action={sameAsAction.bind(null, item.id)}>
                 <button type="submit" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">
@@ -185,7 +188,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
       {canManage && (
         <details className="group mt-6 rounded-card border border-line bg-surface">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 font-display font-bold text-ink [&::-webkit-details-marker]:hidden">
-            {isOwner ? "Gérer mon objet" : "Gérer cet objet"}
+            {isOwner ? (home ? "Gérer notre objet" : "Gérer mon objet") : "Gérer cet objet"}
             <span aria-hidden="true" className="text-muted transition-transform group-open:rotate-180">
               ▾
             </span>

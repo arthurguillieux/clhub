@@ -1,9 +1,7 @@
 "use server";
 
 import { consumeActionToken, invalidateSiblingTokens, lookupActionToken } from "@/core/action-tokens";
-import { logActivity } from "@/core/activity";
-import { createNotification } from "@/core/notifications";
-import { getBookingWithItem, respondToBooking } from "@/modules/pretotheque/data/bookings";
+import { respondToBooking } from "@/modules/pretotheque/data/bookings";
 import { describeRespondError, describeTokenError } from "./labels";
 
 export type ConfirmState =
@@ -38,32 +36,6 @@ export async function confirmAction(
 
   await consumeActionToken(row.id);
   await invalidateSiblingTokens(row.memberId, "bookingId", bookingId, row.id);
-
-  const bookingWithItem = await getBookingWithItem(bookingId);
-  if (bookingWithItem) {
-    await logActivity({
-      section: "pretotheque",
-      kind: decision === "approved" ? "booking.approved" : "booking.rejected",
-      actorId: row.memberId,
-      subjectRef: `booking:${bookingId}`,
-      payload: {
-        itemName: bookingWithItem.item.name,
-        startDate: bookingWithItem.startDate,
-        endDate: bookingWithItem.endDate,
-      },
-    });
-
-    await createNotification({
-      memberId: bookingWithItem.borrowerId,
-      kind: decision === "approved" ? "booking.approved" : "booking.rejected",
-      entityRef: `booking:${bookingId}`,
-      payload: {
-        itemName: bookingWithItem.item.name,
-        startDate: bookingWithItem.startDate,
-        endDate: bookingWithItem.endDate,
-      },
-    });
-  }
 
   return { status: "success", decision };
 }

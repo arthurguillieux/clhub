@@ -1,0 +1,3 @@
+-- "Nouveautés" entry (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-06', 'Prêtothèque : quand tu vis avec quelqu''un du club (Paramètres › Mon foyer), votre garage est commun, comme votre bibliothèque. Les objets s''affichent « chez Léa et Sam », chacun peut les modifier ou les retirer, et vous recevez tous les deux les demandes de prêt : le premier qui répond décide, l''autre est prévenu. Pour tout le monde : quand une demande est acceptée ou refusée depuis « Mon activité », l''emprunteur reçoit maintenant une notification.');

@@ -17,6 +17,8 @@ import {
   type Range,
 } from "@/modules/pretotheque/domain/availability";
 import { listActiveUnitsForItem } from "@/modules/pretotheque/data/itemUnits";
+import { homeIds, isTheirs } from "@/modules/household/data";
+import { notifyHome } from "@/modules/household/notify";
 import { notifyWaitlistIfFreed } from "@/modules/pretotheque/data/waitlist";
 
 export interface BookingRequestInput {
@@ -95,14 +97,15 @@ export async function getBookingWithItem(bookingId: string): Promise<BookingWith
 export type RespondResult =
   | { ok: true; booking: Booking }
   | { ok: false; reason: "not-found" }
-  | { ok: false; reason: "forbidden" } // respondedBy isn't the item's owner
+  | { ok: false; reason: "forbidden" } // respondedBy is neither the item's owner nor lives with them
   | { ok: false; reason: "already-responded" }
   | { ok: false; reason: "conflict" }; // exclusion constraint — dates got taken since the request was made
 
 /**
- * Approves or rejects a pending request. `respondedBy` must be the item's
- * owner — the email-token flow already guarantees this (the token is minted
- * for the owner), but this check is what actually protects the in-app
+ * Approves or rejects a pending request, and tells the borrower (and whoever
+ * the owner lives with). `respondedBy` must be the item's owner or live with
+ * them — the email-token flow already guarantees this (the token is minted
+ * for one of them), but this check is what actually protects the in-app
  * dashboard action, where any logged-in member could otherwise pass any
  * bookingId. Approving can still race another booking confirmed in the
  * meantime — same exclusion-constraint safety net as createBookingRequest.
@@ -118,25 +121,37 @@ export async function respondToBooking(
   const relatedItem = await db.query.item.findFirst({
     where: (i, { eq }) => eq(i.id, existing.itemId),
   });
-  if (!relatedItem || relatedItem.ownerId !== respondedBy) {
+  if (!relatedItem || !(await isTheirs(relatedItem.ownerId, respondedBy))) {
     return { ok: false, reason: "forbidden" };
   }
 
   if (existing.status !== "pending") return { ok: false, reason: "already-responded" };
 
+  let updated: Booking | undefined;
   try {
-    const [updated] = await db
+    // Still pending: two people of the same home may answer at the same moment, the first one counts.
+    [updated] = await db
       .update(booking)
       .set({ status: decision, respondedAt: new Date(), respondedBy, updatedAt: new Date() })
-      .where(eq(booking.id, bookingId))
+      .where(and(eq(booking.id, bookingId), eq(booking.status, "pending")))
       .returning();
-    if (!updated) return { ok: false, reason: "not-found" };
-    return { ok: true, booking: updated };
   } catch (error) {
     if (isExclusionViolation(error)) return { ok: false, reason: "conflict" };
     throw error;
   }
+  if (!updated) return { ok: false, reason: "already-responded" };
+
+  const kind = decision === "approved" ? "booking.approved" : "booking.rejected";
+  const entityRef = `booking:${bookingId}`;
+  const payload = { itemName: relatedItem.name, startDate: updated.startDate, endDate: updated.endDate };
+  await logActivity({ section: "pretotheque", kind, actorId: respondedBy, subjectRef: entityRef, payload });
+  if (updated.borrowerId !== respondedBy) await createNotification({ memberId: updated.borrowerId, kind, entityRef, payload });
+  const [by, borrowerName] = await Promise.all([nameOf(respondedBy), nameOf(updated.borrowerId)]);
+  await notifyHome(relatedItem.ownerId, { kind: "booking.home-answered", entityRef, payload: { ...payload, by, borrowerName, accepted: decision === "approved" } }, [respondedBy, updated.borrowerId]);
+  return { ok: true, booking: updated };
 }
+
+const nameOf = async (memberId: string) => (await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1))[0]?.name ?? "Un membre";
 
 function isExclusionViolation(error: unknown): boolean {
   return (
@@ -218,7 +233,10 @@ export async function createBookingRequest(
     return { ok: false, reason: "db-conflict" };
   }
 
-  const status = input.forceApprove || targetItem.autoApprove ? "approved" : "pending";
+  const home = await homeIds(targetItem.ownerId);
+  // Taking a thing of one's own home asks nobody's leave: the others are told.
+  const fromHome = home.length > 1 && home.includes(input.borrowerId);
+  const status = input.forceApprove || targetItem.autoApprove || fromHome ? "approved" : "pending";
 
   let created: Booking | undefined;
   try {
@@ -255,16 +273,20 @@ export async function createBookingRequest(
   });
 
   if (!input.silent) {
-    await createNotification({
-      memberId: targetItem.ownerId,
-      kind: status === "approved" ? "booking.auto-approved" : "booking.requested",
-      entityRef: `booking:${created.id}`,
-      payload: { itemName: targetItem.name, startDate: input.startDate, endDate: input.endDate },
-    });
+    await notifyHome(
+      targetItem.ownerId,
+      {
+        kind: status === "approved" ? "booking.auto-approved" : "booking.requested",
+        entityRef: `booking:${created.id}`,
+        payload: { itemName: targetItem.name, startDate: input.startDate, endDate: input.endDate },
+      },
+      fromHome ? [input.borrowerId] : [],
+    );
   }
 
   if (status === "pending") {
-    await sendBookingRequestEmail(created, targetItem.name, targetItem.ownerId);
+    // Each with their own links: the first to answer counts.
+    for (const id of home) await sendBookingRequestEmail(created, targetItem.name, id);
   }
 
   return { ok: true, booking: created, status };
@@ -338,12 +360,7 @@ async function notifyOwnerOfTransition(
     payload: { itemName: relatedItem.name },
   });
 
-  await createNotification({
-    memberId: relatedItem.ownerId,
-    kind,
-    entityRef: `booking:${updatedBooking.id}`,
-    payload: { itemName: relatedItem.name },
-  });
+  await notifyHome(relatedItem.ownerId, { kind, entityRef: `booking:${updatedBooking.id}`, payload: { itemName: relatedItem.name } }, [updatedBooking.borrowerId]);
 }
 
 /** Only the borrower confirms pickup/return — see docs/01-produit.md §5.3. */
@@ -427,7 +444,7 @@ export interface PendingRequestForOwner extends Booking {
   borrowerName: string;
 }
 
-/** "À valider" — pending requests on items this member owns. */
+/** "À valider" — pending requests on the things of this member's home. */
 export async function listPendingRequestsForOwner(
   memberId: string,
 ): Promise<PendingRequestForOwner[]> {
@@ -437,7 +454,7 @@ export async function listPendingRequestsForOwner(
     .innerJoin(item, eq(item.id, booking.itemId))
     .innerJoin(member, eq(member.id, booking.borrowerId))
     .innerJoin(user, eq(user.id, member.userId))
-    .where(and(eq(item.ownerId, memberId), eq(booking.status, "pending")))
+    .where(and(inArray(item.ownerId, await homeIds(memberId)), eq(booking.status, "pending")))
     .orderBy(desc(booking.createdAt));
 
   return rows.map((r) => ({
@@ -509,12 +526,7 @@ export async function cancelBooking(bookingId: string, memberId: string): Promis
     where: (i, { eq }) => eq(i.id, updated.itemId),
   });
   if (relatedItem) {
-    await createNotification({
-      memberId: relatedItem.ownerId,
-      kind: "booking.cancelled",
-      entityRef: `booking:${updated.id}`,
-      payload: { itemName: relatedItem.name },
-    });
+    await notifyHome(relatedItem.ownerId, { kind: "booking.cancelled", entityRef: `booking:${updated.id}`, payload: { itemName: relatedItem.name } }, [memberId]);
   }
   if (existing.status === "approved") {
     // Only a confirmed booking actually blocked anything — cancelling a
@@ -606,12 +618,10 @@ export async function updateBookingDates(
       .where(eq(booking.id, bookingId))
       .returning();
     if (!updated) return { ok: false, reason: "not-found" };
-    const [who] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
-    await createNotification({
-      memberId: targetItem.ownerId,
+    await notifyHome(targetItem.ownerId, {
       kind: "booking.dates-proposed",
       entityRef: `booking:${bookingId}`,
-      payload: { itemName: targetItem.name, borrowerName: who?.name ?? "L'emprunteur", startDate: newStartDate, endDate: newEndDate, active: existing.status === "active" },
+      payload: { itemName: targetItem.name, borrowerName: await nameOf(memberId), startDate: newStartDate, endDate: newEndDate, active: existing.status === "active" },
     });
     return { ok: true, booking: updated, proposed: true };
   } catch (error) {
@@ -625,7 +635,7 @@ export type OwnerDatesResult =
   | { ok: false; reason: "not-found" | "forbidden" | "wrong-status" | "no-proposal" | "db-conflict" }
   | DatesRejection;
 
-/** The owner's loan, the owner's call: they change its dates as often as they like, the borrower is told. */
+/** The owner's loan (or of someone they live with), their call: they change its dates as often as they like, the borrower is told. */
 export async function ownerSetBookingDates(
   bookingId: string,
   ownerId: string,
@@ -637,7 +647,7 @@ export async function ownerSetBookingDates(
   if (!existing) return { ok: false, reason: "not-found" };
   const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, existing.itemId) });
   if (!targetItem) return { ok: false, reason: "not-found" };
-  if (targetItem.ownerId !== ownerId && !isAdmin) return { ok: false, reason: "forbidden" };
+  if (!isAdmin && !(await isTheirs(targetItem.ownerId, ownerId))) return { ok: false, reason: "forbidden" };
   if (!CHANGEABLE.includes(existing.status)) return { ok: false, reason: "wrong-status" };
   return applyDates(existing, targetItem, newStartDate, newEndDate, "booking.dates-changed-by-owner");
 }
@@ -678,7 +688,7 @@ export async function answerDatesProposal(bookingId: string, ownerId: string, is
   if (!existing) return { ok: false, reason: "not-found" };
   const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, existing.itemId) });
   if (!targetItem) return { ok: false, reason: "not-found" };
-  if (targetItem.ownerId !== ownerId && !isAdmin) return { ok: false, reason: "forbidden" };
+  if (!isAdmin && !(await isTheirs(targetItem.ownerId, ownerId))) return { ok: false, reason: "forbidden" };
   if (!existing.proposedStartDate || !existing.proposedEndDate) return { ok: false, reason: "no-proposal" };
   if (accept) return applyDates(existing, targetItem, existing.proposedStartDate, existing.proposedEndDate, "booking.proposal-accepted");
   const [updated] = await db
@@ -702,7 +712,7 @@ export interface LoanForOwner extends Booking {
   borrowerName: string;
 }
 
-/** The loans of one's objects that are accepted or under way (and not over): to follow, and to change the dates of. */
+/** The loans of one's home's objects that are accepted or under way (and not over): to follow, and to change the dates of. */
 export async function listLoansForOwner(memberId: string): Promise<LoanForOwner[]> {
   const rows = await db
     .select({ booking, itemName: item.name, itemSlug: item.slug, borrowerName: user.name })
@@ -710,7 +720,7 @@ export async function listLoansForOwner(memberId: string): Promise<LoanForOwner[
     .innerJoin(item, eq(item.id, booking.itemId))
     .innerJoin(member, eq(member.id, booking.borrowerId))
     .innerJoin(user, eq(user.id, member.userId))
-    .where(and(eq(item.ownerId, memberId), inArray(booking.status, ["approved", "active"])))
+    .where(and(inArray(item.ownerId, await homeIds(memberId)), inArray(booking.status, ["approved", "active"])))
     .orderBy(booking.startDate);
   return rows.map((r) => ({ ...r.booking, itemName: r.itemName, itemSlug: r.itemSlug, borrowerName: r.borrowerName }));
 }

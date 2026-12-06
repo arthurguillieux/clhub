@@ -4,6 +4,8 @@ import { booking, helpItem, helpOffer, helpRequest, item, member, user, type Hel
 import { addDays, today } from "@/core/date";
 import { createNotification } from "@/core/notifications";
 import { afterRemoval } from "@/core/notifications/removed";
+import { homeIds } from "@/modules/household/data";
+import { notifyHome } from "@/modules/household/notify";
 import { createBookingRequest } from "@/modules/pretotheque/data/bookings";
 import { answers, askText, parseThings, whenLabel, type OfferHow } from "./domain/ask";
 
@@ -111,7 +113,7 @@ export async function getHelpRequest(id: string, viewerId: string): Promise<Help
   const [items, offers, mine, requesterName] = await Promise.all([
     db.select().from(helpItem).where(eq(helpItem.requestId, id)).orderBy(asc(helpItem.position)),
     offersOf(id),
-    db.select({ id: item.id, name: item.name, slug: item.slug }).from(item).where(and(eq(item.ownerId, viewerId), eq(item.status, "available"))),
+    db.select({ id: item.id, name: item.name, slug: item.slug }).from(item).where(and(inArray(item.ownerId, await homeIds(viewerId)), eq(item.status, "available"))),
     nameOf(request.requesterId),
   ]);
   return {
@@ -188,7 +190,7 @@ export async function offerThing(memberId: string, helpItemId: string, input: { 
   if (request.requesterId === memberId) return { ok: false, message: "C'est ta propre demande." };
   let itemId: string | null = null;
   if (input.how === "have" && input.itemId) {
-    const [mine] = await db.select({ id: item.id }).from(item).where(and(eq(item.id, input.itemId), eq(item.ownerId, memberId), eq(item.status, "available"))).limit(1);
+    const [mine] = await db.select({ id: item.id }).from(item).where(and(eq(item.id, input.itemId), inArray(item.ownerId, await homeIds(memberId)), eq(item.status, "available"))).limit(1);
     itemId = mine?.id ?? null;
   }
   const existing = await db.select({ id: helpOffer.id }).from(helpOffer).where(and(eq(helpOffer.helpItemId, helpItemId), eq(helpOffer.memberId, memberId))).limit(1);
@@ -284,6 +286,9 @@ export async function pickOffer(requesterId: string, offerId: string): Promise<P
     });
     if (!made.ok) return { ok: false, message: MESSAGES[made.reason] ?? "Impossible de réserver cet objet pour ces dates." };
     bookingId = made.booking.id;
+    const [lent] = await db.select({ name: item.name }).from(item).where(eq(item.id, offer.itemId)).limit(1);
+    // Whoever the lender lives with learns that the thing is going out.
+    await notifyHome(offer.memberId, { kind: "booking.auto-approved", entityRef: `booking:${bookingId}`, payload: { itemName: lent?.name ?? thing.name, startDate: made.booking.startDate, endDate: made.booking.endDate } }, [offer.memberId, requesterId]);
   }
 
   if (thing.pickedOfferId) {

@@ -1,7 +1,8 @@
 import { asc, eq } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { item, maintenanceLog, member, user, type MaintenanceLog } from "@/core/db/schema";
-import { createNotification } from "@/core/notifications";
+import { isTheirs } from "@/modules/household/data";
+import { notifyHome } from "@/modules/household/notify";
 import { logActivity } from "@/core/activity";
 
 export interface MaintenanceLogWithAuthor extends MaintenanceLog {
@@ -46,12 +47,11 @@ export async function reportIssue(
     subjectRef: `item:${itemId}`,
     payload: { itemName: targetItem.name },
   });
-  await createNotification({
-    memberId: targetItem.ownerId,
+  await notifyHome(targetItem.ownerId, {
     kind: "item.issue-reported",
     entityRef: `item:${itemId}`,
     payload: { itemName: targetItem.name, note },
-  });
+  }, [reporterId]);
 
   return { ok: true };
 }
@@ -61,7 +61,7 @@ export type ResolveMaintenanceResult =
   | { ok: false; reason: "item-not-found" }
   | { ok: false; reason: "forbidden" };
 
-/** Only the owner — or an admin standing in for them — can declare an item fixed again. */
+/** Only the owner, someone they live with — or an admin standing in for them — can declare an item fixed again. */
 export async function resolveMaintenance(
   itemId: string,
   actorId: string,
@@ -70,7 +70,7 @@ export async function resolveMaintenance(
 ): Promise<ResolveMaintenanceResult> {
   const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, itemId) });
   if (!targetItem) return { ok: false, reason: "item-not-found" };
-  if (!isAdmin && targetItem.ownerId !== actorId) return { ok: false, reason: "forbidden" };
+  if (!isAdmin && !(await isTheirs(targetItem.ownerId, actorId))) return { ok: false, reason: "forbidden" };
 
   await db
     .insert(maintenanceLog)
@@ -94,7 +94,7 @@ export async function resolveMaintenance(
  */
 export async function deleteLogEntry(entryId: string, memberId: string, isAdmin: boolean): Promise<boolean> {
   const [row] = await db.select({ entry: maintenanceLog, ownerId: item.ownerId, status: item.status }).from(maintenanceLog).innerJoin(item, eq(item.id, maintenanceLog.itemId)).where(eq(maintenanceLog.id, entryId)).limit(1);
-  if (!row || !(isAdmin || row.entry.authorId === memberId || row.ownerId === memberId)) return false;
+  if (!row || !(isAdmin || row.entry.authorId === memberId || (await isTheirs(row.ownerId, memberId)))) return false;
   const { itemId, kind } = row.entry;
   await db.delete(maintenanceLog).where(eq(maintenanceLog.id, entryId));
   if (kind === "issue" && row.status === "broken") {

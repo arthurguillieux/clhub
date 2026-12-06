@@ -3,6 +3,7 @@ import { db } from "@/core/db/client";
 import { donListing, item, member, reco, recoVoice, shelfEntry, user } from "@/core/db/schema";
 import { fold, matches } from "@/modules/search/search";
 import { shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
+import { homesByMember } from "@/modules/household/data";
 import { categoryLabel } from "@/core/ui/categories";
 import { genreName } from "@/modules/recos/domain/genres";
 
@@ -47,7 +48,8 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
   if (q.length < 2) return [];
   const whoIs = (id: string | null, name: string | null) => (id === viewerId ? "toi" : name || "un membre");
 
-  const [items, dons, works, owners, voices] = await Promise.all([
+  const [homes, items, dons, works, owners, voices] = await Promise.all([
+    homesByMember(),
     db
       .select({ id: item.id, slug: item.slug, name: item.name, description: item.description, brand: item.brand, model: item.model, category: item.category, photo: item.photoPath, status: item.status, ownerId: item.ownerId, owner: user.name })
       .from(item)
@@ -70,6 +72,8 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
     db.select({ recoId: recoVoice.recoId, memberId: recoVoice.memberId, name: user.name }).from(recoVoice).innerJoin(member, eq(member.id, recoVoice.memberId)).innerJoin(user, eq(user.id, member.userId)),
   ]);
 
+  // A thing of the Prêtothèque is lent by the whole home.
+  const lender = (id: string, name: string) => names((homes.get(id) ?? [{ id, name }]).map((m) => whoIs(m.id, m.name)));
   const things: (WhoThing & { score: number })[] = [];
   const itemById = new Map(items.map((i) => [i.id, i]));
   // Prêtothèque objects that are a book of someone's shelves: shown with the book, not twice.
@@ -84,9 +88,10 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
     if (!has.length && !fans.length) continue;
     const lines: WhoLine[] = [];
     const lending = has.filter((o) => o.itemId && itemById.get(o.itemId));
-    for (const o of lending) {
-      const it = itemById.get(o.itemId!)!;
-      lines.push({ kind: "emprunter", who: whoIs(o.memberId, o.name), href: `/pretotheque/${it.slug}`, note: it.status === "available" ? undefined : "indisponible pour l'instant" });
+    // One copy for a whole home: one line, with their names.
+    for (const id of new Set(lending.map((o) => o.itemId!))) {
+      const it = itemById.get(id)!;
+      lines.push({ kind: "emprunter", who: lender(it.ownerId, it.owner), href: `/pretotheque/${it.slug}`, note: it.status === "available" ? undefined : "indisponible pour l'instant" });
     }
     const home = has.filter((o) => !lending.includes(o));
     if (home.length) lines.push({ kind: "chez", who: names(home.map((o) => whoIs(o.memberId, o.name))), href: null });
@@ -112,7 +117,7 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
       detail: [categoryLabel(it.category), it.brand].filter(Boolean).join(" · "),
       image: it.photo,
       href: `/pretotheque/${it.slug}`,
-      lines: [{ kind: "emprunter", who: whoIs(it.ownerId, it.owner), href: `/pretotheque/${it.slug}`, note: it.status === "available" ? undefined : "indisponible pour l'instant" }],
+      lines: [{ kind: "emprunter", who: lender(it.ownerId, it.owner), href: `/pretotheque/${it.slug}`, note: it.status === "available" ? undefined : "indisponible pour l'instant" }],
       score: exact(it.name) + 1.5,
     });
   }

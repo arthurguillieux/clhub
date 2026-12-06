@@ -11,6 +11,7 @@ export type FoyerState = { status: "idle" } | { status: "sent"; name: string } |
 const done = () => {
   revalidatePath("/settings/foyer");
   revalidatePath("/bibliotheque", "layout");
+  revalidatePath("/pretotheque", "layout");
   revalidatePath("/");
 };
 

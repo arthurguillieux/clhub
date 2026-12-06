@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
+import { householdNames, homesByMember } from "@/modules/household/data";
 import { listItems } from "@/modules/pretotheque/data/items";
 import { CATEGORIES } from "@/modules/pretotheque/itemFormSchema";
 import { Container } from "@/core/ui/components/Container";
@@ -17,6 +18,12 @@ export default async function PretothequePage({ searchParams }: { searchParams: 
   const category = CATEGORIES.find((c) => c === sp.category) ?? null;
   // Retired items stay out of the catalogue; their owner still finds them on their own page.
   const items = (await listItems()).filter((it) => it.status !== "retired" && !it.archivedAt);
+
+  // One home, one garage: « chez Léa et Sam ».
+  const homes = await homesByMember();
+  const homeOf = (id: string, name: string) => homes.get(id) ?? [{ id, name }];
+  const me = session.member.id;
+  const chez = sp.chez && /^[0-9a-f-]{36}$/i.test(sp.chez) ? sp.chez : null;
 
   return (
     <Container size="lg">
@@ -38,19 +45,22 @@ export default async function PretothequePage({ searchParams }: { searchParams: 
         </div>
       </div>
       <Catalog
-        items={items.map((it) => ({
-          slug: it.slug,
-          name: it.name,
-          category: it.category,
-          photoPath: it.photoPath,
-          ownerId: it.ownerId,
-          ownerName: it.ownerName,
-          status: it.status,
-          words: [it.brand, it.model, it.description].filter(Boolean).join(" ").slice(0, 400),
-        }))}
+        items={items.map((it) => {
+          const home = homeOf(it.ownerId, it.ownerName);
+          return {
+            slug: it.slug,
+            name: it.name,
+            category: it.category,
+            photoPath: it.photoPath,
+            homeId: home[0]!.id,
+            homeName: householdNames(home.map((m) => m.name)),
+            ours: home.some((m) => m.id === me) ? (home.length > 1 ? "vous" : "toi") : null,
+            status: it.status,
+            words: [it.brand, it.model, it.description].filter(Boolean).join(" ").slice(0, 400),
+          };
+        })}
         categories={CATEGORIES}
-        me={session.member.id}
-        initial={{ category, q: (sp.q ?? "").slice(0, 100), owner: sp.chez && /^[0-9a-f-]{36}$/i.test(sp.chez) ? sp.chez : null }}
+        initial={{ category, q: (sp.q ?? "").slice(0, 100), home: chez && (homes.get(chez)?.[0]?.id ?? chez) }}
       />
     </Container>
   );

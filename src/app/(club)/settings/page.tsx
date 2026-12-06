@@ -36,7 +36,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       <SettingsGroup label="Le club">
         <SettingsRow href="/settings/inviter" icon="✉️" label="Inviter quelqu'un" hint="Un lien par mail, et tes invitations" />
         <SettingsRow href="/settings/regime" icon="🥗" label="Mon régime alimentaire" hint="Pour les potlucks et les recettes" />
-        <SettingsRow href="/settings/foyer" icon="🏠" label="Mon foyer" hint="Tu vis avec quelqu'un du club : une seule bibliothèque" />
+        <SettingsRow href="/settings/foyer" icon="🏠" label="Mon foyer" hint="Tu vis avec quelqu'un du club : une seule bibliothèque, un seul garage" />
       </SettingsGroup>
 
       <SettingsGroup label="Me prévenir">

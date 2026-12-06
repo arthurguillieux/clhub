@@ -11,8 +11,11 @@ export interface CatalogItem {
   name: string;
   category: string;
   photoPath: string | null;
-  ownerId: string;
-  ownerName: string;
+  /** Whose it is: a member, or everyone of their home (named after the first of them). */
+  homeId: string;
+  homeName: string;
+  /** « toi », or « vous » when one doesn't live alone; null for the others' things. */
+  ours: "toi" | "vous" | null;
   status: string;
   /** Brand, model, a word of description: what the search looks into. */
   words: string;
@@ -22,10 +25,10 @@ export interface CatalogItem {
  * The Prêtothèque the way the Recos look: a shelf by its icon, a few words to find it, whose it
  * is; every item as a photo. Filtered here as one types, the address following along.
  */
-export function Catalog({ items, categories, me, initial }: { items: CatalogItem[]; categories: readonly string[]; me: string; initial: { category: string | null; q: string; owner: string | null } }) {
+export function Catalog({ items, categories, initial }: { items: CatalogItem[]; categories: readonly string[]; initial: { category: string | null; q: string; home: string | null } }) {
   const [category, setCategory] = useState<string | null>(initial.category);
   const [q, setQ] = useState(initial.q);
-  const [owner, setOwner] = useState<string | null>(initial.owner);
+  const [owner, setOwner] = useState<string | null>(initial.home);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -38,11 +41,11 @@ export function Catalog({ items, categories, me, initial }: { items: CatalogItem
 
   const owners = useMemo(() => {
     const names = new Map<string, string>();
-    for (const it of items) names.set(it.ownerId, it.ownerName);
+    for (const it of items) names.set(it.homeId, it.ours ? `${it.homeName} (${it.ours === "vous" ? "nous" : "moi"})` : it.homeName);
     return [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   }, [items]);
 
-  const narrowed = useMemo(() => items.filter((it) => (!owner || it.ownerId === owner) && matchesQuery(q, it.name, it.words, it.ownerName, categoryLabel(it.category))), [items, owner, q]);
+  const narrowed = useMemo(() => items.filter((it) => (!owner || it.homeId === owner) && matchesQuery(q, it.name, it.words, it.homeName, categoryLabel(it.category))), [items, owner, q]);
   const shown = category ? narrowed.filter((it) => it.category === category) : narrowed;
   const count = (c: string | null) => (c ? narrowed.filter((it) => it.category === c).length : narrowed.length);
   // Empty shelves stay out of the way (but the one chosen stays visible).
@@ -92,7 +95,7 @@ export function Catalog({ items, categories, me, initial }: { items: CatalogItem
             <option value="">tout le monde</option>
             {owners.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.id === me ? `${o.name} (moi)` : o.name}
+                {o.name}
               </option>
             ))}
           </select>
@@ -130,7 +133,7 @@ export function Catalog({ items, categories, me, initial }: { items: CatalogItem
                 {it.status !== "available" && <span className="absolute right-2 bottom-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white">{itemStatusLabel(it.status)}</span>}
               </div>
               <h3 className="mt-2 line-clamp-2 text-sm leading-snug font-bold text-ink">{it.name}</h3>
-              <p className="mt-0.5 line-clamp-1 text-xs text-muted">chez {it.ownerId === me ? "toi" : it.ownerName}</p>
+              <p className="mt-0.5 line-clamp-1 text-xs text-muted">chez {it.ours ?? it.homeName}</p>
             </Link>
           </li>
         ))}

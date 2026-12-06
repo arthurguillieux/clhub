@@ -3,6 +3,7 @@ import { DeleteProjectButton } from "./DeleteProjectButton";
 import { HideBookingButton } from "./HideBookingButton";
 import { DatesEditor, ProposalButtons } from "./DatesEditor";
 import { getSession } from "@/core/auth/session";
+import { householdNames, householdOf } from "@/modules/household/data";
 import { listItems } from "@/modules/pretotheque/data/items";
 import {
   listBookingsByBorrower,
@@ -68,8 +69,11 @@ export default async function MyPretothequePage() {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
+  const me = session.member.id;
+  const home = await householdOf(me);
+  const others = home ? householdNames(home.members.filter((m) => m.id !== me).map((m) => m.name)) : null;
   const [myItems, myBookings, pendingRequests, myWaitlist, myProjects, myLoans] = await Promise.all([
-    listItems({ ownerId: session.member.id }),
+    listItems({ ownerIds: home?.members.map((m) => m.id) ?? [me] }),
     listBookingsByBorrower(session.member.id),
     listPendingRequestsForOwner(session.member.id),
     listWaitlistForMember(session.member.id),
@@ -81,6 +85,7 @@ export default async function MyPretothequePage() {
   return (
     <Container size="lg">
       <PageTitle section="pretotheque">Mon activité</PageTitle>
+      {others && <p className="mt-1 text-sm text-muted [text-align:justify]">Votre garage est commun : tu vois et tu gères aussi les objets et les demandes de {others}. Les emprunts restent à chacun.</p>}
 
       <section className="mt-10">
         <SectionTitle>
@@ -132,7 +137,7 @@ export default async function MyPretothequePage() {
 
       {myLoans.length > 0 && (
         <section className="mt-10">
-          <SectionTitle>Mes objets prêtés</SectionTitle>
+          <SectionTitle>{home ? "Nos objets prêtés" : "Mes objets prêtés"}</SectionTitle>
           <Card className="mt-3 divide-y divide-line-soft">
             {myLoans.map((l) => (
               <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -269,7 +274,7 @@ export default async function MyPretothequePage() {
       )}
 
       <section className="mt-10">
-        <SectionTitle>Mes objets</SectionTitle>
+        <SectionTitle>{home ? "Nos objets" : "Mes objets"}</SectionTitle>
         {myItems.length === 0 ? (
           <p className="mt-3 text-sm text-muted">
             Tu n&apos;as encore rien ajouté au catalogue —{" "}
@@ -286,7 +291,10 @@ export default async function MyPretothequePage() {
                 href={`/pretotheque/${it.slug}`}
                 className="flex items-center justify-between p-4 text-sm hover:bg-surface"
               >
-                <span className="font-medium text-ink">{it.name}</span>
+                <span className="font-medium text-ink">
+                  {it.name}
+                  {it.ownerId !== me && <span className="block text-xs font-normal text-muted">ajouté par {it.ownerName}</span>}
+                </span>
                 <span className="text-xs text-muted">
                   {itemStatusLabel(it.status)}
                 </span>

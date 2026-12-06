@@ -1,5 +1,6 @@
 import { and, asc, eq, max, ne } from "drizzle-orm";
 import { db } from "@/core/db/client";
+import { isTheirs } from "@/modules/household/data";
 import { item, itemPhoto, type ItemPhoto } from "@/core/db/schema";
 import { saveItemGalleryPhoto, type SavedItemPhoto } from "@/core/storage/itemPhoto";
 
@@ -24,7 +25,7 @@ export type GalleryResult<T = undefined> =
 async function requireOwnedItem(itemId: string, requesterId: string, isAdmin: boolean = false) {
   const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, itemId) });
   if (!targetItem) return { ok: false as const, reason: "not-found" as const };
-  if (!isAdmin && targetItem.ownerId !== requesterId) return { ok: false as const, reason: "forbidden" as const };
+  if (!isAdmin && !(await isTheirs(targetItem.ownerId, requesterId))) return { ok: false as const, reason: "forbidden" as const };
   return { ok: true as const, item: targetItem };
 }
 

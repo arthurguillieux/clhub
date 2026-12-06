@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { homeIds } from "@/modules/household/data";
 import { getSession } from "@/core/auth/session";
 import { db } from "@/core/db/client";
 import { item } from "@/core/db/schema";
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Le tour du garage" };
 /** « Le tour du garage »: tick what one has, the Prêtothèque is filled. */
 export default async function GarageTourPage() {
   const me = (await getSession())!.member.id;
-  const mine = (await db.select({ name: item.name }).from(item).where(eq(item.ownerId, me))).map((r) => fold(r.name));
+  const mine = (await db.select({ name: item.name }).from(item).where(inArray(item.ownerId, await homeIds(me)))).map((r) => fold(r.name));
   return (
     <Container size="md">
       <Link href="/pretotheque" className="text-sm font-medium text-muted hover:text-ink">

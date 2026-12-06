@@ -2,7 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
+import { homeIds } from "@/modules/household/data";
 import { getSession } from "@/core/auth/session";
 import { logActivity } from "@/core/activity";
 import { allow } from "@/core/net/rateLimit";
@@ -25,7 +26,7 @@ export async function garageTourAction(names: unknown): Promise<GarageState> {
   if (!Array.isArray(names) || names.length === 0) return { status: "error", message: "Coche au moins un objet." };
   if (!allow(`garage:${session.member.id}`, 5, 60 * 60_000)) return { status: "error", message: "Doucement : réessaie dans un moment." };
   const me = session.member.id;
-  const mine = new Set((await db.select({ name: item.name }).from(item).where(eq(item.ownerId, me))).map((r) => fold(r.name)));
+  const mine = new Set((await db.select({ name: item.name }).from(item).where(inArray(item.ownerId, await homeIds(me)))).map((r) => fold(r.name)));
   const things = [...new Set(names.filter((n): n is string => typeof n === "string"))]
     .map(garageThing)
     .filter((t): t is NonNullable<typeof t> => !!t && !mine.has(fold(t.name)))

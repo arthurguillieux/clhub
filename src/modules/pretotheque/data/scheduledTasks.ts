@@ -4,6 +4,8 @@ import { sendHelpReminders } from "@/modules/coup-de-main/data";
 import { db } from "@/core/db/client";
 import { booking, item, member, user } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
+import { homeIds } from "@/modules/household/data";
+import { notifyHome } from "@/modules/household/notify";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { logActivity } from "@/core/activity";
 import { addDays, formatFrench, today, type CalendarDate } from "@/core/date";
@@ -97,12 +99,14 @@ export async function sendLastDayReminders(): Promise<number> {
 
   let sent = 0;
   for (const { booking: b, itemName, slug, ownerId, borrowerName } of due) {
-    for (const [kind, memberId] of [["booking.last-day", b.borrowerId], ["booking.last-day-owner", ownerId]] as const) {
+    for (const kind of ["booking.last-day", "booking.last-day-owner"] as const) {
       const already = await db.query.notification.findFirst({
         where: (n, { and, eq }) => and(eq(n.entityRef, `booking:${b.id}`), eq(n.kind, kind)),
       });
       if (already || (kind === "booking.last-day-owner" && ownerId === b.borrowerId)) continue;
-      await createNotification({ memberId, kind, entityRef: `booking:${b.id}`, payload: { itemName, slug, borrowerName, endDate: b.endDate as CalendarDate } });
+      const entry = { kind, entityRef: `booking:${b.id}`, payload: { itemName, slug, borrowerName, endDate: b.endDate as CalendarDate } };
+      if (kind === "booking.last-day") await createNotification({ memberId: b.borrowerId, ...entry });
+      else await notifyHome(ownerId, entry, [b.borrowerId]);
       sent += 1;
     }
   }
@@ -187,15 +191,11 @@ export async function sendOverdueOwnerReminders(): Promise<number> {
     });
     if (alreadySent) continue;
 
-    await createNotification({
-      memberId: ownerId,
-      kind: "booking.overdue-owner",
-      entityRef: `booking:${b.id}`,
-      payload: { itemName, endDate: b.endDate as CalendarDate },
-    });
+    await notifyHome(ownerId, { kind: "booking.overdue-owner", entityRef: `booking:${b.id}`, payload: { itemName, endDate: b.endDate as CalendarDate } });
 
-    const ownerMember = await db.query.member.findFirst({ where: (m, { eq }) => eq(m.id, ownerId) });
-    if (ownerMember && wantsEmail(ownerMember.notifPrefs, "overdueReminder")) {
+    for (const homeId of await homeIds(ownerId)) {
+      const ownerMember = await db.query.member.findFirst({ where: (m, { eq }) => eq(m.id, homeId) });
+      if (!ownerMember || !wantsEmail(ownerMember.notifPrefs, "overdueReminder")) continue;
       const [ownerUser, borrowerMember] = await Promise.all([
         db.query.user.findFirst({ where: (u, { eq }) => eq(u.id, ownerMember.userId) }),
         db.query.member.findFirst({ where: (m, { eq }) => eq(m.id, b.borrowerId) }),

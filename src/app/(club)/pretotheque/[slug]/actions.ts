@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
+import { isTheirs } from "@/modules/household/data";
 import {
   createBookingRequest,
   updateBookingDates,
@@ -460,7 +461,7 @@ export async function restoreItemAction(itemId: string, itemSlug: string): Promi
 
 export type UpdateItemFormState = { status: "idle" } | { status: "error"; message: string };
 
-/** Owner or admin — unlike delete, editing your own listing is a reasonable thing for any owner to do. */
+/** The owner, whoever they live with, or an admin. */
 export async function updateItemAction(
   itemId: string,
   itemSlug: string,
@@ -478,7 +479,7 @@ export async function updateItemAction(
   }
 
   const isAdmin = await isAdminModeActive();
-  if (targetItem.ownerId !== session.member.id && !isAdmin) {
+  if (!isAdmin && !(await isTheirs(targetItem.ownerId, session.member.id))) {
     return { status: "error", message: "Tu n'as pas le droit de modifier cet objet." };
   }
 
@@ -502,7 +503,7 @@ export async function sameAsAction(itemId: string): Promise<void> {
   if (!session) redirect("/sign-in");
   const me = session.member.id;
   const [source] = await db.select().from(item).where(eq(item.id, itemId)).limit(1);
-  if (!source || source.ownerId === me) redirect("/pretotheque");
+  if (!source || (await isTheirs(source.ownerId, me))) redirect("/pretotheque");
   const created = await createItem(me, {
     name: source.name,
     description: source.description,

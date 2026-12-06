@@ -18,6 +18,7 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind === "library.ask" && typeof askedId === "string" && /^[0-9a-f-]{36}$/i.test(askedId)) return `/recos/${askedId}`;
   const loanSlug = (n.payload as { slug?: unknown }).slug;
   if (n.kind === "booking.last-day" || n.kind === "booking.last-day-owner" || n.kind === "booking.dates-proposed") return "/pretotheque/mine";
+  if (["booking.requested", "booking.auto-approved", "booking.home-answered", "booking.approved"].includes(n.kind)) return "/pretotheque/mine";
   if ((n.kind === "booking.dates-changed-by-owner" || n.kind === "booking.proposal-accepted" || n.kind === "booking.proposal-refused") && typeof loanSlug === "string" && /^[a-z0-9-]{1,120}$/i.test(loanSlug)) return `/pretotheque/${loanSlug}`;
   const helpId = (n.payload as { requestId?: unknown }).requestId;
   if (n.kind.startsWith("help.") && typeof helpId === "string" && /^[0-9a-f-]{36}$/i.test(helpId)) return `/pretotheque/coup-de-main/${helpId}`;
@@ -51,9 +52,9 @@ export function describeNotification(n: Notification): string {
     case "announcement.sent":
       return String((n.payload as { text?: unknown }).text ?? "📣 Annonce envoyée.");
     case "household.invited":
-      return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} te propose de vivre ensemble au CLHUB : une seule bibliothèque pour ce que vous avez à la maison.`;
+      return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} te propose de vivre ensemble au CLHUB : une seule bibliothèque et un seul garage pour ce que vous avez à la maison.`;
     case "household.joined":
-      return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} a dit oui : votre bibliothèque est commune pour ce que vous avez à la maison.`;
+      return `🏠 ${String((n.payload as { by?: unknown }).by ?? "Quelqu'un")} a dit oui : votre bibliothèque et votre garage sont communs.`;
     case "jeux.bring": {
       const p = n.payload as { by?: string; titles?: string[]; eventDate?: string };
       const games = (p.titles ?? []).map((t) => `« ${t} »`).join(" et ");
@@ -83,6 +84,10 @@ export function describeNotification(n: Notification): string {
     case "booking.approved": {
       const p = n.payload as { itemName?: string };
       return `Ta demande pour ${p.itemName ?? "un objet"} a été acceptée !`;
+    }
+    case "booking.home-answered": {
+      const p = n.payload as { itemName?: string; by?: string; borrowerName?: string; accepted?: boolean };
+      return `🏠 ${p.by ?? "Quelqu'un de chez toi"} a ${p.accepted ? "accepté" : "refusé"} la demande de ${p.borrowerName ?? "quelqu'un"} pour ${p.itemName ?? "un objet"}.`;
     }
     case "booking.rejected": {
       const p = n.payload as { itemName?: string };
