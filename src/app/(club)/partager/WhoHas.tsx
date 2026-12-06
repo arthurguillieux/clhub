@@ -71,7 +71,7 @@ export function WhoHas({ color }: { color: string }) {
 
       {failed && query.length >= 2 && <p className="mt-3 text-sm text-red-600 dark:text-red-400">La recherche n&apos;a pas répondu : réessaie dans un instant.</p>}
       {shown && !waiting && shown.things.length === 0 && (
-        <p className="mt-3 text-sm text-muted">Personne au club n&apos;a « {query} » pour l&apos;instant. Tu peux le demander dans les Recherches de la Prêtothèque.</p>
+        <p className="mt-3 text-sm text-muted">Personne au club n&apos;a « {query} » pour l&apos;instant. Tu peux le demander au club avec « Besoin d&apos;un coup de main ? » dans la Prêtothèque.</p>
       )}
       {shown && shown.things.length > 0 && (
         <ul aria-busy={waiting} className={`mt-3 flex flex-col gap-2 transition-opacity ${waiting ? "opacity-60" : ""}`}>

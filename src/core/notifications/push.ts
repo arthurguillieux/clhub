@@ -19,6 +19,7 @@ import { pushCategoryOf, wantsPush } from "./push-categories";
 /** Where tapping it leads when the notification itself doesn't say. */
 function fallbackHref(kind: string): string {
   if (kind.startsWith("booking.")) return "/pretotheque/mine";
+  if (kind.startsWith("help.")) return "/pretotheque/coup-de-main";
   if (kind.startsWith("don.")) return "/dons";
   return "/";
 }

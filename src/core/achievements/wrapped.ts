@@ -23,6 +23,8 @@ export interface WrappedData {
   travelled: { title: string; loans: number } | null;
   /** The author most members finished a book of this year (two at least; « Discret » left out). */
   author: { name: string; members: number } | null;
+  /** The « coups de main » asked this year, and the answers they got (things offered, people coming). */
+  help: { calls: number; answers: number } | null;
 }
 
 async function memberDisplayName(memberId: string): Promise<string> {
@@ -135,11 +137,18 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
     order by n desc, books desc, r.creator limit 1
   `);
   const author = authors.rows[0] as { name: string; n: number } | undefined;
+  const helps = await db.execute(sql`
+    select count(distinct r.id)::int as calls, count(o.id)::int as answers
+    from help_request r left join help_offer o on o.request_id = r.id
+    where r.created_at >= ${yearStartInstant.toISOString()} and r.created_at < ${yearEndInstant.toISOString()}
+  `);
+  const help = helps.rows[0] as { calls: number; answers: number } | undefined;
 
   return {
     year,
     travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,
     author: author ? { name: author.name, members: Number(author.n) } : null,
+    help: help && Number(help.calls) > 0 ? { calls: Number(help.calls), answers: Number(help.answers) } : null,
     sharedRead: top ? { title: top.title, recoId: top.id, doneBy: verbsOf(top.shelf as ShelfId).doneBy, members: Number(top.n) } : null,
     mostCovetedItem: mostCoveted
       ? { name: mostCoveted.name, slug: mostCoveted.slug, requestCount: mostCoveted.count }

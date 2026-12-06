@@ -30,6 +30,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
       loans.travelled ? `Le livre qui a le plus circulé : « ${loans.travelled.title} », prêté ${loans.travelled.loans} fois.` : null,
       loans.author ? `L'auteur du club : ${loans.author.name}, lu par ${loans.author.members} membres.` : null,
       loans.sharedRead ? `Dans les bibliothèques, « ${loans.sharedRead.title} » a été ${loans.sharedRead.doneBy} par ${loans.sharedRead.members} membres.` : null,
+      loans.help ? `${loans.help.calls} demande${loans.help.calls > 1 ? "s" : ""} de coup de main, et ${loans.help.answers} réponse${loans.help.answers > 1 ? "s" : ""} : du matériel prêté, des bras venus aider.` : null,
       loans.topDuo ? `Le duo de l'année : ${loans.topDuo.ownerName} prête, ${loans.topDuo.borrowerName} emprunte (${loans.topDuo.count} fois).` : null,
     ].filter((x): x is string => !!x),
     retrouver: club.spentCents > 0 ? [`${euros(club.spentCents)} de dépenses partagées dans les caisses communes.`] : [],

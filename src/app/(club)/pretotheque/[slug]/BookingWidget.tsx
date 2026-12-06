@@ -40,8 +40,8 @@ export function BookingWidget({
     const result = await updateBookingDatesAction(itemSlug, update.bookingId, update.start, update.end);
     if (!result.ok) {
       setDragMessage(result.message);
-    } else if (result.revertedToPending) {
-      setDragMessage("Dates modifiées — la demande repasse en attente de validation.");
+    } else if (result.proposed) {
+      setDragMessage("Changement proposé : ta réservation garde ses dates jusqu'à ce que le propriétaire accepte.");
     }
   }
 

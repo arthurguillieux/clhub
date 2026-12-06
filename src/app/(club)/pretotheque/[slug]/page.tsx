@@ -21,6 +21,7 @@ import { MaintenanceForm } from "./MaintenanceForm";
 import { PhotoGallery, PhotoManager } from "./PhotoGallery";
 import { UnitsManager } from "./UnitsManager";
 import { DeleteItemButton } from "@/app/(club)/admin/objets/DeleteItemButton";
+import { RetireItemButton } from "./RetireItemButton";
 import { euros } from "@/core/money";
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
@@ -191,6 +192,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
               <LinkButton href={`/pretotheque/${item.slug}/edit`} variant="ghost">
                 Modifier la fiche
               </LinkButton>
+              <RetireItemButton itemId={item.id} itemSlug={item.slug} name={item.name} retired={item.status === "retired"} />
               {isAdmin && <DeleteItemButton itemId={item.id} name={item.name} redirectTo="/pretotheque" />}
             </div>
             <div>

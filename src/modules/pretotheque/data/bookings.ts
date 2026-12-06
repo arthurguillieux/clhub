@@ -27,6 +27,10 @@ export interface BookingRequestInput {
   message?: string | null;
   /** Set when this request is one item of a "chantier" — see project.ts. */
   projectId?: string | null;
+  /** The owner already said yes elsewhere (a « coup de main » they answered): confirmed at once. */
+  forceApprove?: boolean;
+  /** No notification to the owner: the caller tells them in its own words. */
+  silent?: boolean;
 }
 
 export type BookingRequestResult =
@@ -214,7 +218,7 @@ export async function createBookingRequest(
     return { ok: false, reason: "db-conflict" };
   }
 
-  const status = targetItem.autoApprove ? "approved" : "pending";
+  const status = input.forceApprove || targetItem.autoApprove ? "approved" : "pending";
 
   let created: Booking | undefined;
   try {
@@ -250,12 +254,14 @@ export async function createBookingRequest(
     payload: { itemName: targetItem.name, startDate: input.startDate, endDate: input.endDate },
   });
 
-  await createNotification({
-    memberId: targetItem.ownerId,
-    kind: status === "approved" ? "booking.auto-approved" : "booking.requested",
-    entityRef: `booking:${created.id}`,
-    payload: { itemName: targetItem.name, startDate: input.startDate, endDate: input.endDate },
-  });
+  if (!input.silent) {
+    await createNotification({
+      memberId: targetItem.ownerId,
+      kind: status === "approved" ? "booking.auto-approved" : "booking.requested",
+      entityRef: `booking:${created.id}`,
+      payload: { itemName: targetItem.name, startDate: input.startDate, endDate: input.endDate },
+    });
+  }
 
   if (status === "pending") {
     await sendBookingRequestEmail(created, targetItem.name, targetItem.ownerId);
@@ -519,24 +525,52 @@ export async function cancelBooking(bookingId: string, memberId: string): Promis
   return { ok: true, booking: updated };
 }
 
+export type DatesRejection =
+  | { ok: false; reason: "invalid-range" }
+  | { ok: false; reason: "too-long"; requestedDays: number; maxDays: number }
+  | { ok: false; reason: "overlap"; conflictingRange: Range; suggestions: Range[] };
+
 export type UpdateBookingDatesResult =
-  | { ok: true; booking: Booking; revertedToPending: boolean }
+  | { ok: true; booking: Booking; /** Asked, not applied: the owner has to say yes. */ proposed: boolean }
   | { ok: false; reason: "not-found" }
   | { ok: false; reason: "forbidden" }
   | { ok: false; reason: "wrong-status" }
-  | { ok: false; reason: "invalid-range" }
-  | { ok: false; reason: "too-long"; requestedDays: number; maxDays: number }
-  | { ok: false; reason: "overlap"; conflictingRange: Range; suggestions: Range[] }
+  | DatesRejection
   | { ok: false; reason: "db-conflict" };
 
 /**
- * Backs "déplacer ou étirer sa réservation directement sur la grille"
- * (docs/01-produit.md §5.2). Re-runs the same `canBook` check as a fresh
- * request — against every *other* booking on the same unit (ADR-004), since
- * this one is itself being moved — so a drag can't sneak past validation a
- * manual request would have hit. An already-approved booking whose dates
- * actually change drops back to 'pending': the owner approved a specific
- * window, not "whatever the borrower drags it to".
+ * Do these dates fit this booking's own unit, against every *other* booking on it (ADR-004: a
+ * reschedule keeps the borrower's copy, it doesn't hand them another)? The owner changing a loan
+ * isn't held to their own maximum length nor to the pause between loans: `relaxed`.
+ */
+async function datesFit(existing: Booking, targetItem: Item, newStartDate: string, newEndDate: string, relaxed: boolean): Promise<DatesRejection | null> {
+  const start = parse(newStartDate);
+  const end = parse(newEndDate);
+  const otherBookings = (await listBookingsForUnit(existing.unitId)).filter((b) => b.id !== existing.id);
+  const buffer = relaxed ? 0 : targetItem.bufferDays;
+  const busy = busyRanges(
+    otherBookings.map((b) => ({
+      range: { start: b.startDate as CalendarDate, end: b.endDate as CalendarDate },
+      status: b.status,
+    })),
+    buffer,
+  );
+  const check = canBook({ start, end }, busy, { maxLoanDays: relaxed ? null : targetItem.maxLoanDays, bufferDays: buffer });
+  if (check.ok) return null;
+  if (check.reason === "overlap") {
+    const earliestSearch = compare(today(), addDays(start, -14)) > 0 ? today() : addDays(start, -14);
+    const suggestions = suggestAlternatives(busy, { start, end }, { start: earliestSearch, end: addDays(end, 120) }, 3);
+    return { ok: false, reason: "overlap", conflictingRange: check.conflictingRange, suggestions };
+  }
+  return check as DatesRejection;
+}
+
+const CHANGEABLE = ["pending", "approved", "active"];
+
+/**
+ * « Déplacer ou étirer sa réservation » (docs/01-produit.md §5.2), by the borrower. While the owner
+ * hasn't answered (`pending`) the dates simply change. Once they accepted — or the loan is under
+ * way, to extend it — a change is only *asked*: the loan keeps its dates until the owner says yes.
  */
 export async function updateBookingDates(
   bookingId: string,
@@ -547,77 +581,136 @@ export async function updateBookingDates(
   const existing = await db.query.booking.findFirst({ where: (b, { eq }) => eq(b.id, bookingId) });
   if (!existing) return { ok: false, reason: "not-found" };
   if (existing.borrowerId !== memberId) return { ok: false, reason: "forbidden" };
-  if (existing.status !== "pending" && existing.status !== "approved") {
-    return { ok: false, reason: "wrong-status" };
-  }
+  if (!CHANGEABLE.includes(existing.status)) return { ok: false, reason: "wrong-status" };
   if (existing.startDate === newStartDate && existing.endDate === newEndDate) {
-    return { ok: true, booking: existing, revertedToPending: false };
+    return { ok: true, booking: existing, proposed: false };
   }
 
   const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, existing.itemId) });
   if (!targetItem) return { ok: false, reason: "not-found" };
-
-  const start = parse(newStartDate);
-  const end = parse(newEndDate);
-
-  // Scoped to this booking's own unit — a drag reschedules the borrower's
-  // copy, it doesn't hand them a different one. Other units' bookings are
-  // irrelevant here (unlike createBookingRequest, which is choosing among them).
-  const otherBookings = (await listBookingsForUnit(existing.unitId)).filter((b) => b.id !== bookingId);
-  const busy = busyRanges(
-    otherBookings.map((b) => ({
-      range: { start: b.startDate as CalendarDate, end: b.endDate as CalendarDate },
-      status: b.status,
-    })),
-    targetItem.bufferDays,
-  );
-
-  const check = canBook({ start, end }, busy, {
-    maxLoanDays: targetItem.maxLoanDays,
-    bufferDays: targetItem.bufferDays,
-  });
-  if (!check.ok) {
-    if (check.reason === "overlap") {
-      const earliestSearch = compare(today(), addDays(start, -14)) > 0 ? today() : addDays(start, -14);
-      const suggestions = suggestAlternatives(
-        busy,
-        { start, end },
-        { start: earliestSearch, end: addDays(end, 120) },
-        3,
-      );
-      return { ok: false, reason: "overlap", conflictingRange: check.conflictingRange, suggestions };
-    }
-    return check;
-  }
-
-  const revertedToPending = existing.status === "approved";
+  const rejection = await datesFit(existing, targetItem, newStartDate, newEndDate, false);
+  if (rejection) return rejection;
 
   try {
+    if (existing.status === "pending") {
+      const [updated] = await db
+        .update(booking)
+        .set({ startDate: newStartDate, endDate: newEndDate, updatedAt: new Date() })
+        .where(eq(booking.id, bookingId))
+        .returning();
+      return updated ? { ok: true, booking: updated, proposed: false } : { ok: false, reason: "not-found" };
+    }
     const [updated] = await db
       .update(booking)
-      .set({
-        startDate: newStartDate,
-        endDate: newEndDate,
-        status: revertedToPending ? "pending" : existing.status,
-        updatedAt: new Date(),
-      })
+      .set({ proposedStartDate: newStartDate, proposedEndDate: newEndDate, proposedAt: new Date(), updatedAt: new Date() })
       .where(eq(booking.id, bookingId))
       .returning();
     if (!updated) return { ok: false, reason: "not-found" };
-
-    if (revertedToPending) {
-      await createNotification({
-        memberId: targetItem.ownerId,
-        kind: "booking.dates-changed",
-        entityRef: `booking:${bookingId}`,
-        payload: { itemName: targetItem.name, startDate: newStartDate, endDate: newEndDate },
-      });
-      await notifyWaitlistIfFreed(existing.itemId);
-    }
-
-    return { ok: true, booking: updated, revertedToPending };
+    const [who] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
+    await createNotification({
+      memberId: targetItem.ownerId,
+      kind: "booking.dates-proposed",
+      entityRef: `booking:${bookingId}`,
+      payload: { itemName: targetItem.name, borrowerName: who?.name ?? "L'emprunteur", startDate: newStartDate, endDate: newEndDate, active: existing.status === "active" },
+    });
+    return { ok: true, booking: updated, proposed: true };
   } catch (error) {
     if (isExclusionViolation(error)) return { ok: false, reason: "db-conflict" };
     throw error;
   }
+}
+
+export type OwnerDatesResult =
+  | { ok: true; booking: Booking }
+  | { ok: false; reason: "not-found" | "forbidden" | "wrong-status" | "no-proposal" | "db-conflict" }
+  | DatesRejection;
+
+/** The owner's loan, the owner's call: they change its dates as often as they like, the borrower is told. */
+export async function ownerSetBookingDates(
+  bookingId: string,
+  ownerId: string,
+  isAdmin: boolean,
+  newStartDate: string,
+  newEndDate: string,
+): Promise<OwnerDatesResult> {
+  const existing = await db.query.booking.findFirst({ where: (b, { eq }) => eq(b.id, bookingId) });
+  if (!existing) return { ok: false, reason: "not-found" };
+  const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, existing.itemId) });
+  if (!targetItem) return { ok: false, reason: "not-found" };
+  if (targetItem.ownerId !== ownerId && !isAdmin) return { ok: false, reason: "forbidden" };
+  if (!CHANGEABLE.includes(existing.status)) return { ok: false, reason: "wrong-status" };
+  return applyDates(existing, targetItem, newStartDate, newEndDate, "booking.dates-changed-by-owner");
+}
+
+async function applyDates(existing: Booking, targetItem: Item, newStartDate: string, newEndDate: string, kind: string): Promise<OwnerDatesResult> {
+  if (existing.startDate !== newStartDate || existing.endDate !== newEndDate) {
+    const rejection = await datesFit(existing, targetItem, newStartDate, newEndDate, true);
+    if (rejection) return rejection;
+  }
+  try {
+    const [updated] = await db
+      .update(booking)
+      .set({ startDate: newStartDate, endDate: newEndDate, proposedStartDate: null, proposedEndDate: null, proposedAt: null, updatedAt: new Date() })
+      .where(eq(booking.id, existing.id))
+      .returning();
+    if (!updated) return { ok: false, reason: "not-found" };
+    if (existing.borrowerId !== targetItem.ownerId) {
+      await createNotification({
+        memberId: existing.borrowerId,
+        kind,
+        entityRef: `booking:${existing.id}`,
+        payload: { itemName: targetItem.name, slug: targetItem.slug, startDate: newStartDate, endDate: newEndDate },
+      });
+    }
+    if (compare(newEndDate as CalendarDate, existing.endDate as CalendarDate) < 0 || compare(newStartDate as CalendarDate, existing.startDate as CalendarDate) > 0) {
+      await notifyWaitlistIfFreed(existing.itemId);
+    }
+    return { ok: true, booking: updated };
+  } catch (error) {
+    if (isExclusionViolation(error)) return { ok: false, reason: "db-conflict" };
+    throw error;
+  }
+}
+
+/** « Accepter » or « Refuser » the dates a borrower asked for; the borrower is told either way. */
+export async function answerDatesProposal(bookingId: string, ownerId: string, isAdmin: boolean, accept: boolean): Promise<OwnerDatesResult> {
+  const existing = await db.query.booking.findFirst({ where: (b, { eq }) => eq(b.id, bookingId) });
+  if (!existing) return { ok: false, reason: "not-found" };
+  const targetItem = await db.query.item.findFirst({ where: (i, { eq }) => eq(i.id, existing.itemId) });
+  if (!targetItem) return { ok: false, reason: "not-found" };
+  if (targetItem.ownerId !== ownerId && !isAdmin) return { ok: false, reason: "forbidden" };
+  if (!existing.proposedStartDate || !existing.proposedEndDate) return { ok: false, reason: "no-proposal" };
+  if (accept) return applyDates(existing, targetItem, existing.proposedStartDate, existing.proposedEndDate, "booking.proposal-accepted");
+  const [updated] = await db
+    .update(booking)
+    .set({ proposedStartDate: null, proposedEndDate: null, proposedAt: null, updatedAt: new Date() })
+    .where(eq(booking.id, bookingId))
+    .returning();
+  if (!updated) return { ok: false, reason: "not-found" };
+  await createNotification({
+    memberId: existing.borrowerId,
+    kind: "booking.proposal-refused",
+    entityRef: `booking:${bookingId}`,
+    payload: { itemName: targetItem.name, slug: targetItem.slug, startDate: existing.startDate, endDate: existing.endDate },
+  });
+  return { ok: true, booking: updated };
+}
+
+export interface LoanForOwner extends Booking {
+  itemName: string;
+  itemSlug: string;
+  borrowerName: string;
+}
+
+/** The loans of one's objects that are accepted or under way (and not over): to follow, and to change the dates of. */
+export async function listLoansForOwner(memberId: string): Promise<LoanForOwner[]> {
+  const rows = await db
+    .select({ booking, itemName: item.name, itemSlug: item.slug, borrowerName: user.name })
+    .from(booking)
+    .innerJoin(item, eq(item.id, booking.itemId))
+    .innerJoin(member, eq(member.id, booking.borrowerId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(item.ownerId, memberId), inArray(booking.status, ["approved", "active"])))
+    .orderBy(booking.startDate);
+  return rows.map((r) => ({ ...r.booking, itemName: r.itemName, itemSlug: r.itemSlug, borrowerName: r.borrowerName }));
 }

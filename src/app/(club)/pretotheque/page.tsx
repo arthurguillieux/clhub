@@ -29,6 +29,9 @@ export default async function PretothequePage({ searchParams }: { searchParams: 
           <LinkButton href="/pretotheque/new" variant="accent">
             + Ajouter un objet
           </LinkButton>
+          <LinkButton href="/pretotheque/coup-de-main" variant="ghost">
+            Besoin d&apos;un coup de main ?
+          </LinkButton>
           <LinkButton href="/pretotheque/tour-du-garage" variant="ghost">
             Le tour du garage
           </LinkButton>

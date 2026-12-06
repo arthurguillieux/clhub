@@ -18,7 +18,7 @@ export const PUSH_CATEGORIES: PushCategory[] = [
 export function pushCategoryOf(kind: string): string | null {
   if (kind === "club.announcement") return "annonces";
   if (kind.endsWith(".invited") || kind === "lettre.entrusted") return "invitations";
-  if (kind.startsWith("booking.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
+  if (kind.startsWith("booking.") || kind.startsWith("help.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";
   if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.") || kind === "jeux.bring") return "evenements";
   return null;

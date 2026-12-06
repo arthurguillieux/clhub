@@ -41,6 +41,11 @@ export const booking = pgTable("booking", {
   pickedUpAt: timestamp("picked_up_at", { withTimezone: true }),
   returnedAt: timestamp("returned_at", { withTimezone: true }),
   returnCondition: text("return_condition"),
+  // The borrower asked to change the dates of a loan the owner already accepted (or of one under
+  // way, to extend it): the owner says yes or no, and until then the loan keeps its dates.
+  proposedStartDate: date("proposed_start_date", { mode: "string" }),
+  proposedEndDate: date("proposed_end_date", { mode: "string" }),
+  proposedAt: timestamp("proposed_at", { withTimezone: true }),
   // The borrower took it off their own « Mes emprunts » list (a finished one): hidden from them
   // only — the owner's history, the stats and the badges still count it.
   borrowerHiddenAt: timestamp("borrower_hidden_at", { withTimezone: true }),

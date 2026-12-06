@@ -16,6 +16,11 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind === "jeux.bring" && typeof nightDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(nightDay)) return `/agenda?month=${nightDay}`;
   const askedId = (n.payload as { recoId?: unknown }).recoId;
   if (n.kind === "library.ask" && typeof askedId === "string" && /^[0-9a-f-]{36}$/i.test(askedId)) return `/recos/${askedId}`;
+  const loanSlug = (n.payload as { slug?: unknown }).slug;
+  if (n.kind === "booking.last-day" || n.kind === "booking.last-day-owner" || n.kind === "booking.dates-proposed") return "/pretotheque/mine";
+  if ((n.kind === "booking.dates-changed-by-owner" || n.kind === "booking.proposal-accepted" || n.kind === "booking.proposal-refused") && typeof loanSlug === "string" && /^[a-z0-9-]{1,120}$/i.test(loanSlug)) return `/pretotheque/${loanSlug}`;
+  const helpId = (n.payload as { requestId?: unknown }).requestId;
+  if (n.kind.startsWith("help.") && typeof helpId === "string" && /^[0-9a-f-]{36}$/i.test(helpId)) return `/pretotheque/coup-de-main/${helpId}`;
   if (n.kind === "household.invited") return "/settings/foyer";
   if (n.kind === "household.joined") return "/bibliotheque";
   const listingId = (n.payload as { listingId?: unknown }).listingId;
@@ -108,6 +113,45 @@ export function describeNotification(n: Notification): string {
           ? ` (${formatFrench(p.startDate as CalendarDate)} → ${formatFrench(p.endDate as CalendarDate)})`
           : "";
       return `Les dates d'un emprunt de ${p.itemName ?? "un objet"} ont changé${dates} — la demande repasse en attente de ta validation.`;
+    }
+    case "help.asked":
+    case "help.offer":
+    case "help.picked":
+    case "help.closed":
+    case "help.released":
+    case "help.reminder":
+      return String((n.payload as { text?: unknown }).text ?? "🤝 Un coup de main dans la Prêtothèque.");
+    case "booking.last-day": {
+      const p = n.payload as { itemName?: string };
+      return `⏰ C'est le dernier jour pour ${p.itemName ?? "ton emprunt"} : pense à le rendre, ou demande à prolonger.`;
+    }
+    case "booking.last-day-owner": {
+      const p = n.payload as { itemName?: string; borrowerName?: string };
+      return `⏰ ${p.borrowerName ?? "L'emprunteur"} doit te rendre ${p.itemName ?? "ton objet"} aujourd'hui.`;
+    }
+    case "booking.dates-proposed": {
+      const p = n.payload as { itemName?: string; borrowerName?: string; startDate?: string; endDate?: string; active?: boolean };
+      const dates = p.startDate && p.endDate ? ` du ${formatFrench(p.startDate as CalendarDate)} au ${formatFrench(p.endDate as CalendarDate)}` : "";
+      return `📅 ${p.borrowerName ?? "L'emprunteur"} te propose ${p.active ? "de prolonger" : "de changer les dates de"} ${p.itemName ?? "ton objet"}${dates} : à toi de dire oui ou non.`;
+    }
+    case "booking.dates-changed-by-owner": {
+      const p = n.payload as { itemName?: string; startDate?: string; endDate?: string };
+      const dates = p.startDate && p.endDate ? ` : du ${formatFrench(p.startDate as CalendarDate)} au ${formatFrench(p.endDate as CalendarDate)}` : "";
+      return `📅 Le propriétaire a changé les dates de ton emprunt de ${p.itemName ?? "l'objet"}${dates}.`;
+    }
+    case "booking.proposal-accepted": {
+      const p = n.payload as { itemName?: string; startDate?: string; endDate?: string };
+      const dates = p.startDate && p.endDate ? ` : du ${formatFrench(p.startDate as CalendarDate)} au ${formatFrench(p.endDate as CalendarDate)}` : "";
+      return `✅ Ta demande de nouvelles dates pour ${p.itemName ?? "l'objet"} est acceptée${dates}.`;
+    }
+    case "booking.proposal-refused": {
+      const p = n.payload as { itemName?: string; startDate?: string; endDate?: string };
+      const dates = p.startDate && p.endDate ? ` : ton prêt reste du ${formatFrench(p.startDate as CalendarDate)} au ${formatFrench(p.endDate as CalendarDate)}` : "";
+      return `Les nouvelles dates pour ${p.itemName ?? "l'objet"} n'ont pas pu être acceptées${dates}.`;
+    }
+    case "booking.owner-cancelled": {
+      const p = n.payload as { itemName?: string; reason?: string };
+      return `${p.itemName ?? "Un objet"} n'est plus dans la Prêtothèque${p.reason === "retired" ? " : son propriétaire l'a retiré" : ""} — ta réservation est annulée.`;
     }
     case "booking.pickup-reminder": {
       const p = n.payload as { itemName?: string; startDate?: string };

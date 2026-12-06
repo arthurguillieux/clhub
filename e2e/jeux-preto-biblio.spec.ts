@@ -19,9 +19,8 @@ test("a game lent in the Prêtothèque is at home in the Bibliothèque", async (
   }
 
   // Both are on my shelves, « chez moi ».
-  await page.goto("/bibliotheque");
-  await page.getByRole("button", { name: "Affichage" }).click();
-  await page.getByRole("button", { name: "Couvertures", exact: true }).click();
+  // « Chez moi », in covers: other tests may have left finished works that make « Finis » the default view.
+  await page.goto("/bibliotheque#affichage=couvertures&vue=chez-moi");
   await expect(page.getByText(`Azul préto ${stamp}`).first()).toBeVisible();
   await expect(page.getByText(`Dixit préto ${stamp}`).first()).toBeVisible();
 

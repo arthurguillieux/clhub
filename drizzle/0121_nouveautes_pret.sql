@@ -1,0 +1,6 @@
+-- Custom SQL migration file, put your code below! --
+-- "Nouveautés" entries for the Prêtothèque (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-06', 'Besoin d''un coup de main ? Dans la Prêtothèque, un seul bouton remplace les Recherches et les Chantiers : tu listes le matériel qu''il te faut (un objet par ligne) et/ou combien de personnes pour quel jour, et tout le club est prévenu. Chacun répond « J''ai ça » (avec son objet de la Prêtothèque, ou un ami ou un parent qui l''a) ou « Je viens ». Tu choisis, et ce que le club te prête est réservé tout de suite : plus de prêts à lancer un par un.'),
+('2026-12-06', 'Les prêts se modifient : le propriétaire change les dates de ses prêts autant qu''il veut (l''emprunteur est prévenu), l''emprunteur peut demander d''autres dates ou prolonger un prêt en cours, avec l''accord du propriétaire. Le dernier jour d''un prêt, l''emprunteur et le propriétaire reçoivent un rappel.'),
+('2026-12-06', 'Tu peux retirer toi-même un de tes objets de la Prêtothèque (« Gérer mon objet » sur sa fiche) : les réservations à venir sont annulées et leurs auteurs prévenus, et tu peux le remettre quand tu veux. Pas possible tant qu''il est prêté.');

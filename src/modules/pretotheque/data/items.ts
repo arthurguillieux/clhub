@@ -1,6 +1,8 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { item, itemUnit, member, user, type Item } from "@/core/db/schema";
+import { booking, item, itemUnit, member, shelfEntry, user, type Item } from "@/core/db/schema";
+import { createNotification } from "@/core/notifications";
+import { today } from "@/core/date";
 
 const COMBINING_DIACRITICS = /[̀-ͯ]/g;
 
@@ -115,4 +117,44 @@ export async function listItems(filters?: {
     .orderBy(desc(item.createdAt));
 
   return rows.map((row) => ({ ...row.item, ownerName: row.ownerName }));
+}
+
+export type RetireResult = { ok: true; cancelled: number } | { ok: false; reason: "not-found" | "forbidden" | "on-loan" };
+
+/**
+ * « Retirer de la Prêtothèque »: the owner (or an admin) takes an object out of the catalogue. Its
+ * history stays. Refused while it is out on loan; the reservations still to come are cancelled and
+ * their borrowers told; a work lent from the Bibliothèque stays « chez moi » there, no longer lent.
+ */
+export async function retireItem(itemId: string, memberId: string, isAdmin: boolean): Promise<RetireResult> {
+  const [row] = await db.select().from(item).where(eq(item.id, itemId)).limit(1);
+  if (!row) return { ok: false, reason: "not-found" };
+  if (row.ownerId !== memberId && !isAdmin) return { ok: false, reason: "forbidden" };
+  const open = await db
+    .select()
+    .from(booking)
+    .where(and(eq(booking.itemId, itemId), inArray(booking.status, ["pending", "approved", "active"]), gte(booking.endDate, today())));
+  if (open.some((b) => b.status === "active")) return { ok: false, reason: "on-loan" };
+  // An active loan whose date has passed is still out: never retire under it.
+  const [late] = await db.select({ id: booking.id }).from(booking).where(and(eq(booking.itemId, itemId), eq(booking.status, "active"))).limit(1);
+  if (late) return { ok: false, reason: "on-loan" };
+
+  await db.transaction(async (tx) => {
+    if (open.length) await tx.update(booking).set({ status: "cancelled", updatedAt: new Date() }).where(inArray(booking.id, open.map((b) => b.id)));
+    await tx.update(item).set({ status: "retired", updatedAt: new Date() }).where(eq(item.id, itemId));
+    await tx.update(shelfEntry).set({ itemId: null }).where(eq(shelfEntry.itemId, itemId));
+  });
+  for (const b of open) {
+    if (b.borrowerId === row.ownerId) continue;
+    await createNotification({ memberId: b.borrowerId, kind: "booking.owner-cancelled", entityRef: `booking:${b.id}`, payload: { itemName: row.name, reason: "retired" } });
+  }
+  return { ok: true, cancelled: open.length };
+}
+
+/** The owner changed their mind: back in the catalogue. */
+export async function restoreItem(itemId: string, memberId: string, isAdmin: boolean): Promise<boolean> {
+  const [row] = await db.select({ ownerId: item.ownerId, status: item.status }).from(item).where(eq(item.id, itemId)).limit(1);
+  if (!row || row.status !== "retired" || (row.ownerId !== memberId && !isAdmin)) return false;
+  await db.update(item).set({ status: "available", updatedAt: new Date() }).where(eq(item.id, itemId));
+  return true;
 }

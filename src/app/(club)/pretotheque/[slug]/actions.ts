@@ -26,7 +26,7 @@ import {
   unarchiveItemUnit,
   type UnitResult,
 } from "@/modules/pretotheque/data/itemUnits";
-import { createItem, getItemBySlug, setItemPhoto, updateItem } from "@/modules/pretotheque/data/items";
+import { createItem, getItemBySlug, restoreItem, retireItem, setItemPhoto, updateItem } from "@/modules/pretotheque/data/items";
 import { eq } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { item } from "@/core/db/schema";
@@ -110,7 +110,7 @@ export async function requestBooking(
 }
 
 export type UpdateBookingDatesActionResult =
-  | { ok: true; revertedToPending: boolean }
+  | { ok: true; proposed: boolean }
   | { ok: false; message: string };
 
 export async function updateBookingDatesAction(
@@ -140,7 +140,7 @@ export async function updateBookingDatesAction(
   }
 
   revalidatePath(`/pretotheque/${itemSlug}`);
-  return { ok: true, revertedToPending: result.revertedToPending };
+  return { ok: true, proposed: result.proposed };
 }
 
 export async function joinWaitlistAction(
@@ -404,6 +404,37 @@ export async function unarchiveItemUnitAction(
 
   revalidatePath(`/pretotheque/${itemSlug}`);
   return { ok: true };
+}
+
+export async function retireItemAction(itemId: string, itemSlug: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  const result = await retireItem(itemId, session.member.id, await isAdminModeActive());
+  if (!result.ok) {
+    return {
+      ok: false,
+      message:
+        result.reason === "on-loan"
+          ? "Cet objet est actuellement prêté : tu pourras le retirer une fois qu'il sera rendu."
+          : result.reason === "forbidden"
+            ? "Cet objet n'est pas à toi."
+            : "Cet objet n'existe plus.",
+    };
+  }
+  revalidatePath(`/pretotheque/${itemSlug}`);
+  revalidatePath("/pretotheque");
+  revalidatePath("/pretotheque/mine");
+  revalidatePath("/bibliotheque");
+  return { ok: true };
+}
+
+export async function restoreItemAction(itemId: string, itemSlug: string): Promise<{ ok: boolean; message: string }> {
+  const session = await getSession();
+  if (!session) return { ok: false, message: "Tu dois être connecté." };
+  const ok = await restoreItem(itemId, session.member.id, await isAdminModeActive());
+  revalidatePath(`/pretotheque/${itemSlug}`);
+  revalidatePath("/pretotheque");
+  return ok ? { ok: true, message: "" } : { ok: false, message: "Impossible de remettre cet objet." };
 }
 
 export type UpdateItemFormState = { status: "idle" } | { status: "error"; message: string };

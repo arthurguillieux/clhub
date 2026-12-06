@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { HideBookingButton } from "./HideBookingButton";
+import { DatesEditor, ProposalButtons } from "./DatesEditor";
 import { getSession } from "@/core/auth/session";
 import { listItems } from "@/modules/pretotheque/data/items";
 import {
   listBookingsByBorrower,
+  listLoansForOwner,
   listPendingRequestsForOwner,
 } from "@/modules/pretotheque/data/bookings";
 import { listWaitlistForMember } from "@/modules/pretotheque/data/waitlist";
@@ -65,13 +67,15 @@ export default async function MyPretothequePage() {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
-  const [myItems, myBookings, pendingRequests, myWaitlist, myProjects] = await Promise.all([
+  const [myItems, myBookings, pendingRequests, myWaitlist, myProjects, myLoans] = await Promise.all([
     listItems({ ownerId: session.member.id }),
     listBookingsByBorrower(session.member.id),
     listPendingRequestsForOwner(session.member.id),
     listWaitlistForMember(session.member.id),
     listProjectsForMember(session.member.id),
+    listLoansForOwner(session.member.id),
   ]);
+  const proposals = myLoans.filter((l) => l.proposedStartDate && l.proposedEndDate);
 
   return (
     <Container size="lg">
@@ -79,11 +83,29 @@ export default async function MyPretothequePage() {
 
       <section className="mt-10">
         <SectionTitle>
-          À valider {pendingRequests.length > 0 && <Badge className="ml-2">{pendingRequests.length}</Badge>}
+          À valider {pendingRequests.length + proposals.length > 0 && <Badge className="ml-2">{pendingRequests.length + proposals.length}</Badge>}
         </SectionTitle>
-        {pendingRequests.length === 0 ? (
+        {proposals.length > 0 && (
+          <Card className="mt-3 divide-y divide-line-soft">
+            {proposals.map((l) => (
+              <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <Link href={`/pretotheque/${l.itemSlug}`} className="text-sm font-semibold text-ink hover:underline">
+                    {l.itemName}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {l.borrowerName} {l.status === "active" ? "voudrait prolonger" : "voudrait changer les dates"} : du {formatFrench(l.proposedStartDate as CalendarDate)} au {formatFrench(l.proposedEndDate as CalendarDate)} (actuellement du{" "}
+                    {formatFrench(l.startDate as CalendarDate)} au {formatFrench(l.endDate as CalendarDate)})
+                  </p>
+                </div>
+                <ProposalButtons bookingId={l.id} />
+              </div>
+            ))}
+          </Card>
+        )}
+        {pendingRequests.length === 0 && proposals.length === 0 ? (
           <p className="mt-3 text-sm text-muted">Rien à valider pour l&apos;instant.</p>
-        ) : (
+        ) : pendingRequests.length === 0 ? null : (
           <Card className="mt-3 divide-y divide-line-soft">
             {pendingRequests.map((r) => (
               <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -107,6 +129,27 @@ export default async function MyPretothequePage() {
         )}
       </section>
 
+      {myLoans.length > 0 && (
+        <section className="mt-10">
+          <SectionTitle>Mes objets prêtés</SectionTitle>
+          <Card className="mt-3 divide-y divide-line-soft">
+            {myLoans.map((l) => (
+              <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <Link href={`/pretotheque/${l.itemSlug}`} className="text-sm font-semibold text-ink hover:underline">
+                    {l.itemName}
+                  </Link>
+                  <p className="text-xs text-muted">
+                    {l.borrowerName} — du {formatFrench(l.startDate as CalendarDate)} au {formatFrench(l.endDate as CalendarDate)} — {BOOKING_STATUS_LABELS[l.status] ?? l.status}
+                  </p>
+                </div>
+                <DatesEditor bookingId={l.id} start={l.startDate} end={l.endDate} mode="owner" trigger="Changer les dates" />
+              </div>
+            ))}
+          </Card>
+        </section>
+      )}
+
       <section className="mt-10">
         <SectionTitle>Mes emprunts</SectionTitle>
         {myBookings.length === 0 ? (
@@ -124,8 +167,16 @@ export default async function MyPretothequePage() {
                     {formatFrench(b.endDate as CalendarDate)} —{" "}
                     {BOOKING_STATUS_LABELS[b.status] ?? b.status}
                   </p>
+                  {b.proposedStartDate && b.proposedEndDate && (
+                    <p className="mt-1 text-xs text-ink">
+                      Demande en attente : du {formatFrench(b.proposedStartDate as CalendarDate)} au {formatFrench(b.proposedEndDate as CalendarDate)}
+                    </p>
+                  )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  {(b.status === "pending" || b.status === "approved" || b.status === "active") && (
+                    <DatesEditor bookingId={b.id} start={b.startDate} end={b.endDate} mode="borrower" trigger={b.status === "active" ? "Prolonger" : "Changer les dates"} />
+                  )}
                   {b.status === "approved" && (
                     <ActionButton action={confirmPickup} bookingId={b.id} label="J'ai récupéré" variant="accent" />
                   )}
@@ -149,16 +200,16 @@ export default async function MyPretothequePage() {
         <div className="flex items-center justify-between">
           <SectionTitle>Mes chantiers</SectionTitle>
           <Link
-            href="/pretotheque/chantiers/new"
+            href="/pretotheque/coup-de-main"
             className="text-xs font-semibold text-primary underline underline-offset-2"
           >
-            + Nouveau chantier
+            Besoin d&apos;un coup de main ?
           </Link>
         </div>
         {myProjects.length === 0 ? (
           <p className="mt-3 text-sm text-muted">
-            Un projet qui demande plusieurs objets à la fois ? Regroupe la demande en un
-            chantier.
+            Un projet qui demande plusieurs objets, ou des bras ? Demande un coup de main :
+            tout le club est prévenu.
           </p>
         ) : (
           <Card className="mt-3 divide-y divide-line-soft">

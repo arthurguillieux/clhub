@@ -1,7 +1,8 @@
 import { and, eq, lt, lte } from "drizzle-orm";
 import { sendMealReminders } from "@/modules/repas/data/meals";
+import { sendHelpReminders } from "@/modules/coup-de-main/data";
 import { db } from "@/core/db/client";
-import { booking, item } from "@/core/db/schema";
+import { booking, item, member, user } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { logActivity } from "@/core/activity";
@@ -78,6 +79,33 @@ export async function sendPickupReminders(): Promise<number> {
     sent += 1;
   }
 
+  return sent;
+}
+
+/**
+ * The last day of a loan, in the morning: the borrower hears « c'est le dernier jour » (with a way to
+ * ask for more time), and so does the owner, who then knows what to expect. One of each per booking.
+ */
+export async function sendLastDayReminders(): Promise<number> {
+  const due = await db
+    .select({ booking, itemName: item.name, slug: item.slug, ownerId: item.ownerId, borrowerName: user.name })
+    .from(booking)
+    .innerJoin(item, eq(item.id, booking.itemId))
+    .innerJoin(member, eq(member.id, booking.borrowerId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(booking.status, "active"), eq(booking.endDate, today())));
+
+  let sent = 0;
+  for (const { booking: b, itemName, slug, ownerId, borrowerName } of due) {
+    for (const [kind, memberId] of [["booking.last-day", b.borrowerId], ["booking.last-day-owner", ownerId]] as const) {
+      const already = await db.query.notification.findFirst({
+        where: (n, { and, eq }) => and(eq(n.entityRef, `booking:${b.id}`), eq(n.kind, kind)),
+      });
+      if (already || (kind === "booking.last-day-owner" && ownerId === b.borrowerId)) continue;
+      await createNotification({ memberId, kind, entityRef: `booking:${b.id}`, payload: { itemName, slug, borrowerName, endDate: b.endDate as CalendarDate } });
+      sent += 1;
+    }
+  }
   return sent;
 }
 
@@ -199,22 +227,27 @@ export async function sendOverdueOwnerReminders(): Promise<number> {
 export interface ScheduledTasksSummary {
   expired: number;
   remindersSent: number;
+  lastDayRemindersSent: number;
   overdueBorrowerRemindersSent: number;
   overdueOwnerRemindersSent: number;
   badgesUnlocked: number;
   mealRemindersSent: number;
+  helpRemindersSent: number;
 }
 
 export async function runScheduledTasks(): Promise<ScheduledTasksSummary> {
-  const [expired, remindersSent, overdueBorrowerRemindersSent, overdueOwnerRemindersSent, badgesUnlocked, mealRemindersSent] =
+  const [expired, remindersSent, lastDayRemindersSent, overdueBorrowerRemindersSent, overdueOwnerRemindersSent, badgesUnlocked, mealRemindersSent, helpRemindersSent] =
     await Promise.all([
       expireStalePendingRequests(),
       sendPickupReminders(),
+      sendLastDayReminders(),
       sendOverdueBorrowerReminders(),
       sendOverdueOwnerReminders(),
       syncAllAchievements(),
       // The day before a meal: each member guest hears what they bring.
       sendMealReminders(),
+      // The day before a « coup de main »: who was picked, and who comes.
+      sendHelpReminders(),
     ]);
-  return { expired, remindersSent, overdueBorrowerRemindersSent, overdueOwnerRemindersSent, badgesUnlocked, mealRemindersSent };
+  return { expired, remindersSent, lastDayRemindersSent, overdueBorrowerRemindersSent, overdueOwnerRemindersSent, badgesUnlocked, mealRemindersSent, helpRemindersSent };
 }
