@@ -12,7 +12,7 @@ import { SectionTile } from "./SectionIcon";
 export function BottomNav() {
   const here = poleOfPath(usePathname());
   return (
-    <nav aria-label="Le club" className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-ground/95 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden print:hidden">
+    <nav aria-label="Le club" data-bottom-nav="" className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-ground/95 px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden print:hidden">
       <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
         {POLES.map((p) => {
           const on = here === p.id;

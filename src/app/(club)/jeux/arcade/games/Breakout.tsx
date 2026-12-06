@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BALL_R, H, PADDLE_H, PADDLE_W, PADDLE_Y, W, advance, launch, movePaddle, newGame, type BreakoutState } from "@/modules/arcade/domain/breakout";
-import { Banner, Curtain, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, useGameLock, useScore } from "../useScore";
 
 const BRICK_W = W / 9;
 const BRICK_H = 16;
@@ -33,13 +33,15 @@ function draw(ctx: CanvasRenderingContext2D, s: BreakoutState) {
   ctx.shadowBlur = 0;
 }
 
-export function Breakout() {
+export function Breakout({ best }: { best: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<BreakoutState>(newGame());
   const keys = useRef({ left: false, right: false });
   const shown = useRef({ score: 0, lives: 3, level: 1, stuck: true, over: false });
   const [hud, setHud] = useState({ score: 0, lives: 3, level: 1, stuck: true, over: false });
   const { result, submit, reset } = useScore("casse-briques");
+  const [launched, setLaunched] = useState(false);
+  useGameLock(launched && !hud.over);
 
   useEffect(() => {
     let raf = 0;
@@ -68,7 +70,10 @@ export function Breakout() {
     const down = (e: KeyboardEvent) => {
       if (e.key === "ArrowLeft" || e.key === "q" || e.key === "a") keys.current.left = true;
       else if (e.key === "ArrowRight" || e.key === "d") keys.current.right = true;
-      else if (e.key === " " || e.key === "ArrowUp") state.current = launch(state.current, Math.random);
+      else if (e.key === " " || e.key === "ArrowUp") {
+        setLaunched(true);
+        state.current = launch(state.current, Math.random);
+      }
       else return;
       e.preventDefault();
     };
@@ -92,10 +97,12 @@ export function Breakout() {
     state.current = movePaddle(state.current, ((clientX - r.left) / r.width) * W);
   };
   const fire = () => {
+    setLaunched(true);
     state.current = launch(state.current, Math.random);
   };
 
   function again() {
+    setLaunched(false);
     state.current = newGame();
     shown.current = { score: 0, lives: 3, level: 1, stuck: true, over: false };
     setHud(shown.current);
@@ -107,6 +114,9 @@ export function Breakout() {
       <div className="flex items-center justify-between bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff3ec9]">
         <span>
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
+        </span>
+        <span className="text-xl">
+          <HiLine best={best} score={hud.score} />
         </span>
         <span aria-label={`${hud.lives} vies`}>{"♥".repeat(Math.max(0, hud.lives))}</span>
         <span>

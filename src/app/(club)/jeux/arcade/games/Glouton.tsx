@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SIZE, advance, dropTable, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
-import { Banner, Curtain, DPad, useScore } from "../useScore";
+import { Banner, Curtain, DPad, HiLine, useGameLock, useScore } from "../useScore";
 
 const T = 22;
 const GUEST_COLORS = { chaser: "#ff4d5e", ambusher: "#ff7a29", wanderer: "#c04dff" } as const;
@@ -135,7 +135,7 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number) {
   ctx.fill();
 }
 
-export function Glouton() {
+export function Glouton({ best }: { best: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<GloutonState>(newGame());
   const [hud, setHud] = useState({ score: 0, lives: 3, level: 1, tables: 3, over: false });
@@ -143,6 +143,7 @@ export function Glouton() {
   const [started, setStarted] = useState(false);
   const startedRef = useRef(false);
   const { result, submit, reset } = useScore("glouton");
+  useGameLock(started && !hud.over);
 
   const dir = useCallback((d: Dir) => {
     startedRef.current = true;
@@ -220,6 +221,9 @@ export function Glouton() {
         <span>
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
         </span>
+        <span className="text-xl">
+          <HiLine best={best} score={hud.score} />
+        </span>
         <span aria-label={`${hud.lives} vies`}>{"●".repeat(Math.max(0, hud.lives))}</span>
         <span>
           Niv. <span className="text-[#e8e8f4]">{hud.level}</span>
@@ -248,6 +252,7 @@ export function Glouton() {
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
+        {!hud.over && <DPad onDir={dir} overlay />}
         {hud.over && (
           <Curtain title="Game over" lines={[`${hud.score} points`, `niveau ${hud.level}`]} onAgain={again}>
             <Banner result={result} />
@@ -258,7 +263,6 @@ export function Glouton() {
         <button type="button" onClick={table} disabled={hud.tables <= 0} className="mt-3 min-h-12 rounded-md border-2 border-[#b9722e] px-4 text-xl uppercase tracking-widest text-[#e8c488] disabled:opacity-40 md:mt-2">
           Renverser une table ({hud.tables})
         </button>
-        <DPad onDir={dir} />
       </div>
     </div>
   );

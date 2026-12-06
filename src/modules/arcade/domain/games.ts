@@ -1,5 +1,5 @@
 /** The arcade's games: what each one is called, how it's scored, and what a believable score looks like. */
-export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton";
+export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement";
 
 export interface ArcadeGame {
   id: ArcadeGameId;
@@ -22,6 +22,7 @@ export const GAMES: ArcadeGame[] = [
   { id: "demineur", name: "Démineur", tagline: "9 × 9, 10 mines, le plus vite possible.", color: "#29e0ff", better: "low", unit: "s", max: 999, how: "Touche une case pour la dévoiler ; le bouton drapeau (ou clic droit) pose un drapeau. Le classement garde le temps des parties gagnées." },
   { id: "casse-briques", name: "Casse-briques", tagline: "Une balle, une raquette, des briques.", color: "#ff3ec9", better: "high", unit: "pts", max: 60000, how: "Flèches, souris ou doigt pour la raquette. Trois vies ; chaque tableau vide en ouvre un plus rapide." },
   { id: "glouton", name: "Le Glouton", tagline: "Les miettes du buffet, et des invités affamés.", color: "#ffcc29", better: "high", unit: "pts", max: 60000, how: "Mange toutes les miettes sans te faire attraper. Une table renversée (espace ou bouton) bloque un couloir quelques secondes ; les tartes étourdissent les invités." },
+  { id: "demenagement", name: "Le Déménagement", tagline: "Des cartons à ranger dans le camion, rangée après rangée.", color: "#ff7a1a", better: "high", unit: "pts", max: 150000, how: "Flèches pour déplacer, haut pour tourner, bas pour descendre, espace pour lâcher. Une rangée pleine est chargée et disparaît : plus tu en charges d'un coup, plus ça rapporte. Le camion accélère toutes les 10 rangées." },
 ];
 
 export const gameById = (id: string): ArcadeGame | null => GAMES.find((g) => g.id === id) ?? null;

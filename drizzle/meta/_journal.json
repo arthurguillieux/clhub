@@ -897,6 +897,13 @@
       "when": 1796548802478,
       "tag": "0127_nouveautes_arcade",
       "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1796555764280,
+      "tag": "0128_nouveautes_arcade_a2",
+      "breakpoints": true
     }
   ]
 }

@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
  */
 export function Cabinet({ title, color, children }: { title: string; color: string; children: ReactNode }) {
   return (
-    <div data-own-theme="" className="mx-auto w-full max-w-[540px] font-[family-name:var(--arcade-font)]">
-      <div className="rounded-t-[2.2rem] rounded-b-2xl border-[5px] border-[#23233d] bg-gradient-to-b from-[#16162e] via-[#0d0d1c] to-[#08080f] p-3 shadow-[0_0_40px_-8px_var(--neon),inset_0_0_0_2px_#06060c]" style={{ "--neon": color } as React.CSSProperties}>
-        <div className="mx-auto mb-3 flex items-center justify-center rounded-xl border-2 border-[#2d2d52] bg-[#05050b] px-4 py-1.5 shadow-[inset_0_0_14px_#000]">
-          <h1 className="text-4xl uppercase leading-none tracking-[0.18em]" style={{ color, textShadow: `0 0 6px ${color}, 0 0 18px ${color}, 0 0 38px ${color}` }}>
+    <div data-own-theme="" data-arcade-cabinet="" className="mx-auto w-full max-w-[540px] font-[family-name:var(--arcade-font)]">
+      <div className="rounded-t-[2.2rem] rounded-b-2xl border-[5px] border-[#23233d] bg-gradient-to-b from-[#16162e] via-[#0d0d1c] to-[#08080f] p-2 sm:p-3 shadow-[0_0_40px_-8px_var(--neon),inset_0_0_0_2px_#06060c]" style={{ "--neon": color } as React.CSSProperties}>
+        <div className="mx-auto mb-2 flex items-center justify-center rounded-xl border-2 border-[#2d2d52] bg-[#05050b] px-3 py-1 sm:mb-3 sm:px-4 sm:py-1.5 shadow-[inset_0_0_14px_#000]">
+          <h1 className="text-2xl uppercase leading-none tracking-[0.1em] sm:text-4xl sm:tracking-[0.18em]" style={{ color, textShadow: `0 0 6px ${color}, 0 0 18px ${color}, 0 0 38px ${color}` }}>
             {title}
           </h1>
         </div>
@@ -20,7 +20,7 @@ export function Cabinet({ title, color, children }: { title: string; color: stri
           <div aria-hidden className="pointer-events-none absolute inset-0 rounded-[1.1rem] shadow-[inset_0_0_60px_rgba(0,0,0,0.75)]" />
         </div>
 
-        <div aria-hidden className="mt-3 flex items-center justify-between gap-4 rounded-xl border-2 border-[#23233d] bg-gradient-to-b from-[#1a1a33] to-[#0c0c18] px-5 py-3">
+        <div aria-hidden className="mt-3 flex items-center justify-between gap-4 max-md:hidden rounded-xl border-2 border-[#23233d] bg-gradient-to-b from-[#1a1a33] to-[#0c0c18] px-5 py-3">
           <div className="relative h-14 w-14 rounded-full bg-[#05050b] shadow-[inset_0_0_10px_#000]">
             <span className="absolute left-1/2 top-1/2 h-9 w-1.5 -translate-x-1/2 -translate-y-1/2 -rotate-12 rounded bg-[#8a8aa8]" />
             <span className="absolute left-1/2 top-[18%] h-6 w-6 -translate-x-1/2 -rotate-12 rounded-full" style={{ background: color, boxShadow: `0 0 12px ${color}` }} />

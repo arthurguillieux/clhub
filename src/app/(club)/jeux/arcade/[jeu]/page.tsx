@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
+import { myStats } from "@/modules/arcade/data";
 import { gameById } from "@/modules/arcade/domain/games";
 import { Cabinet } from "../Cabinet";
 import { Leaderboards } from "../Leaderboards";
@@ -10,17 +11,20 @@ import { Snake } from "../games/Snake";
 import { Minesweeper } from "../games/Minesweeper";
 import { Breakout } from "../games/Breakout";
 import { Glouton } from "../games/Glouton";
+import { Demenagement } from "../games/Demenagement";
+import { MyScores } from "../MyScores";
 
 export async function generateMetadata({ params }: { params: Promise<{ jeu: string }> }): Promise<Metadata> {
   const game = gameById((await params).jeu);
   return { title: game ? `${game.name} · Borne d'arcade` : "Borne d'arcade" };
 }
 
-const SCREENS: Partial<Record<string, React.ReactNode>> = {
-  serpent: <Snake />,
-  demineur: <Minesweeper />,
-  "casse-briques": <Breakout />,
-  glouton: <Glouton />,
+const SCREENS: Record<string, (best: number | null) => React.ReactNode> = {
+  serpent: (best) => <Snake best={best} />,
+  demineur: (best) => <Minesweeper best={best} />,
+  "casse-briques": (best) => <Breakout best={best} />,
+  glouton: (best) => <Glouton best={best} />,
+  demenagement: (best) => <Demenagement best={best} />,
 };
 
 export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu: string }> }) {
@@ -29,6 +33,7 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
   const game = gameById((await params).jeu);
   const screen = game ? SCREENS[game.id] : null;
   if (!game || !screen) notFound();
+  const stats = await myStats(game, session.member.id);
 
   return (
     <Container size="lg">
@@ -37,10 +42,11 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
       </Link>
       <div className="mt-3">
         <Cabinet title={game.name} color={game.color}>
-          {screen}
+          {screen(stats.best)}
         </Cabinet>
       </div>
       <p className="mx-auto mt-4 max-w-[540px] text-sm text-muted [text-align:justify]">{game.how}</p>
+      <MyScores game={game} stats={stats} />
       <Leaderboards game={game} viewerId={session.member.id} />
     </Container>
   );

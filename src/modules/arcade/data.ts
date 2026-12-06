@@ -73,3 +73,47 @@ export async function playsOf(memberId: string): Promise<number> {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(arcadeScore).where(and(eq(arcadeScore.memberId, memberId)));
   return r?.n ?? 0;
 }
+
+export interface MyStats {
+  best: number | null;
+  weekBest: number | null;
+  /** Place among the members who played this game, and how many did. */
+  rank: number | null;
+  players: number;
+  plays: number;
+  /** Latest scores, newest first. */
+  recent: number[];
+}
+
+/** What a member sees of their own progress in a game. */
+export async function myStats(game: ArcadeGame, memberId: string): Promise<MyStats> {
+  const fn = game.better === "high" ? sql`max` : sql`min`;
+  const cmp = game.better === "high" ? sql`>` : sql`<`;
+  const r = await db.execute(sql`
+    with per as (select member_id, ${fn}(score) as s from arcade_score where game = ${game.id} group by member_id)
+    select (select s from per where member_id = ${memberId})::int as best,
+           (select ${fn}(score) from arcade_score where game = ${game.id} and member_id = ${memberId} and created_at >= ${WEEK_START})::int as "weekBest",
+           (select count(*) from per where s ${cmp} (select s from per where member_id = ${memberId}))::int as ahead,
+           (select count(*) from per)::int as players,
+           (select count(*) from arcade_score where game = ${game.id} and member_id = ${memberId})::int as plays
+  `);
+  const row = r.rows[0] as { best: number | null; weekBest: number | null; ahead: number; players: number; plays: number };
+  const recent = await db.execute(sql`select score from arcade_score where game = ${game.id} and member_id = ${memberId} order by created_at desc limit 5`);
+  const best = row.best === null ? null : Number(row.best);
+  return {
+    best,
+    weekBest: row.weekBest === null ? null : Number(row.weekBest),
+    rank: best === null ? null : Number(row.ahead) + 1,
+    players: Number(row.players),
+    plays: Number(row.plays),
+    recent: recent.rows.map((x) => Number(x.score)),
+  };
+}
+
+/** A member's best in every game they played (their card shows them, so others can challenge them). */
+export async function recordsOf(memberId: string): Promise<{ gameId: string; best: number }[]> {
+  const r = await db.execute(sql`
+    select game, case when game = 'demineur' then min(score) else max(score) end::int as best
+    from arcade_score where member_id = ${memberId} group by game`);
+  return r.rows.map((x) => ({ gameId: x.game as string, best: Number(x.best) }));
+}

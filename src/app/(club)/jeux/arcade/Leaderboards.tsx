@@ -35,12 +35,6 @@ export async function Leaderboards({ game, viewerId }: { game: ArcadeGame; viewe
     <div className="mx-auto mt-6 grid w-full max-w-[540px] gap-4 md:max-w-3xl md:grid-cols-2">
       <Table title="Meilleurs scores" rows={b.allTime} game={game} me={viewerId} />
       <Table title="Cette semaine" rows={b.week} game={game} me={viewerId} />
-      {b.mine.allTime !== null && (
-        <p className="text-center text-sm text-muted md:col-span-2">
-          Ton record : {scoreLabel(game, b.mine.allTime)}
-          {b.mine.week !== null ? ` · cette semaine : ${scoreLabel(game, b.mine.week)}` : ""}
-        </p>
-      )}
     </div>
   );
 }

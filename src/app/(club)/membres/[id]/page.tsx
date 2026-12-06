@@ -8,6 +8,8 @@ import { gaugePosition } from "@/core/achievements/gauge";
 import { listCatalogForMember, listUnlockedBadges, syncMemberAchievements } from "@/core/achievements/engine";
 import { Container } from "@/core/ui/components/Container";
 import { SectionTitle } from "@/core/ui/components/Heading";
+import { recordsOf } from "@/modules/arcade/data";
+import { GAMES, scoreLabel } from "@/modules/arcade/domain/games";
 import { Card } from "@/core/ui/components/Card";
 import { MemberCard } from "@/core/ui/components/MemberCard";
 import { AdminProfileEditor } from "./AdminProfileEditor";
@@ -43,6 +45,7 @@ export default async function MemberProfilePage({
   // One's own page syncs the badges (a freshly earned one shows at once) and lists those still to earn.
   if (self) await syncMemberAchievements(profile.id);
   const catalog = self ? await listCatalogForMember(profile.id) : null;
+  const records = await recordsOf(profile.id);
   const [gaugeDays, badges, editable, life] = await Promise.all([
     computeGaugeDays(profile.id),
     listUnlockedBadges(profile.id),
@@ -135,6 +138,27 @@ export default async function MemberProfilePage({
           {self ? "Ma bibliothèque ›" : `La bibliothèque de ${profile.name || "ce membre"} ›`}
         </Link>
       </p>
+      )}
+
+      {records.length > 0 && (
+        <section className="mt-8">
+          <SectionTitle>{self ? "Mes records d'arcade" : "Records d'arcade"}</SectionTitle>
+          <Card className="mt-3 p-5">
+            <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              {GAMES.map((g) => ({ g, r: records.find((x) => x.gameId === g.id) }))
+                .filter((x) => x.r)
+                .map(({ g, r }) => (
+                  <li key={g.id} className="flex items-baseline justify-between gap-3">
+                    <Link href={`/jeux/arcade/${g.id}`} className="font-medium text-ink hover:underline">
+                      {g.name}
+                    </Link>
+                    <span className="tabular-nums text-muted">{scoreLabel(g, r!.best)}</span>
+                  </li>
+                ))}
+            </ul>
+            {!self && <p className="mt-3 text-xs text-muted">De quoi le défier : bats-le sur la borne.</p>}
+          </Card>
+        </section>
       )}
 
       <section id="ecussons" className="mt-8 scroll-mt-20">

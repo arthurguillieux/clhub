@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { booking, item, itemUnit, member, user } from "@/core/db/schema";
+import { booking, item, itemUnit, member, notification, user } from "@/core/db/schema";
 
 describe("booking exclusion constraint", () => {
   let userId: string;
@@ -42,6 +42,8 @@ describe("booking exclusion constraint", () => {
     await db.delete(booking).where(eq(booking.itemId, itemId));
     await db.delete(itemUnit).where(eq(itemUnit.itemId, itemId));
     await db.delete(item).where(eq(item.id, itemId));
+    // Club-wide notifications (a coup de main) may have reached the member meanwhile.
+    await db.delete(notification).where(eq(notification.memberId, memberId));
     await db.delete(member).where(eq(member.id, memberId));
     await db.delete(user).where(eq(user.id, userId));
   });

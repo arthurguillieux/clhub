@@ -6,8 +6,8 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, member, user } from "@/core/db/schema";
-import { boardsFor, saveScore } from "./data";
+import { arcadeScore, member, notification, user } from "@/core/db/schema";
+import { boardsFor, myStats, recordsOf, saveScore } from "./data";
 import { gameById } from "./domain/games";
 
 describe("arcade boards", () => {
@@ -35,6 +35,8 @@ describe("arcade boards", () => {
 
   afterAll(async () => {
     if (ids.members.length) await db.delete(arcadeScore).where(inArray(arcadeScore.memberId, ids.members));
+    // Club-wide notifications (a coup de main) may have reached them meanwhile.
+    if (ids.members.length) await db.delete(notification).where(inArray(notification.memberId, ids.members));
     if (ids.members.length) await db.delete(member).where(inArray(member.id, ids.members));
     if (ids.users.length) await db.delete(user).where(inArray(user.id, ids.users));
   });
@@ -71,5 +73,32 @@ describe("arcade boards", () => {
     expect(mine(b.week).map((r) => [r.name, r.score])).toEqual([["Léa Arcade", 300]]);
     expect(b.mine).toEqual({ allTime: 5000, week: null });
     expect(await db.select().from(arcadeScore).where(eq(arcadeScore.memberId, sam))).toHaveLength(3);
+  });
+  it("tells a member their own progress: best, week, rank, plays and last scores", async () => {
+    const box = gameById("demenagement")!;
+    // Scores near the ceiling, so nobody else sits between them.
+    await db.insert(arcadeScore).values([
+      { game: box.id, memberId: lea, score: 149000, createdAt: new Date(Date.now() - 20 * 86_400_000) },
+      { game: box.id, memberId: lea, score: 149500 },
+      { game: box.id, memberId: sam, score: 149900 },
+    ]);
+    const a = await myStats(box, lea);
+    const b = await myStats(box, sam);
+    expect(a).toMatchObject({ best: 149500, weekBest: 149500, plays: 2 });
+    expect(a.recent).toEqual([149500, 149000]);
+    expect(a.rank).toBe(b.rank! + 1);
+    expect(a.players).toBeGreaterThanOrEqual(2);
+    expect((await myStats(box, randomUUID())).best).toBeNull();
+    expect((await myStats(box, randomUUID())).rank).toBeNull();
+  });
+
+  it("lists a member's records, the low-is-better game by its smallest", async () => {
+    await db.insert(arcadeScore).values([
+      { game: "demineur", memberId: sam, score: 70 },
+      { game: "demineur", memberId: sam, score: 45 },
+    ]);
+    const r = await recordsOf(sam);
+    expect(r.find((x) => x.gameId === "demineur")?.best).toBe(45);
+    expect(r.find((x) => x.gameId === "demenagement")?.best).toBe(149900);
   });
 });

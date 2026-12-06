@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { member, quiz, user } from "@/core/db/schema";
+import { member, notification, quiz, user } from "@/core/db/schema";
 import { answerQuestion, createMix, createQuiz, deleteQuestion, deleteQuiz, duplicateQuiz, finishPlay, getQuiz, isLocked, listQuizzes, moveQuestion, ranking, saveQuestion, setQuizStatus, startPlay } from "./data";
 import { parseDraft } from "./domain/questions";
 
@@ -41,6 +41,8 @@ describe("quiz", () => {
 
   afterAll(async () => {
     if (ids.quizzes.length) await db.delete(quiz).where(inArray(quiz.id, ids.quizzes));
+    // Club-wide notifications (a coup de main) may have reached them meanwhile.
+    if (ids.members.length) await db.delete(notification).where(inArray(notification.memberId, ids.members));
     if (ids.members.length) await db.delete(member).where(inArray(member.id, ids.members));
     if (ids.users.length) await db.delete(user).where(inArray(user.id, ids.users));
   });

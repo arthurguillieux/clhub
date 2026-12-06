@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, ROWS, newSnake, step, stepDelay, turn, type Dir, type SnakeState } from "@/modules/arcade/domain/snake";
-import { Banner, Curtain, DPad, useScore } from "../useScore";
+import { Banner, Curtain, DPad, HiLine, useGameLock, useScore } from "../useScore";
 
 const CELL = 24;
 const GREEN = "#39ffb0";
@@ -39,13 +39,14 @@ function draw(ctx: CanvasRenderingContext2D, s: SnakeState) {
   ctx.shadowBlur = 0;
 }
 
-export function Snake() {
+export function Snake({ best }: { best: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<SnakeState>(newSnake(Math.random));
   const running = useRef(false);
   const [phase, setPhase] = useState<"ready" | "playing" | "over">("ready");
   const [score, setScore] = useState(0);
   const { result, submit, reset } = useScore("serpent");
+  useGameLock(phase === "playing");
 
   const redraw = useCallback(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -134,26 +135,26 @@ export function Snake() {
   return (
     <div>
       <div className="flex items-center justify-between bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#39ffb0]">
-        <span>Score</span>
-        <span className="tabular-nums" data-testid="snake-score">
-          {score}
+        <span>
+          Score <span className="tabular-nums text-[#e8e8f4]" data-testid="snake-score">{score}</span>
+        </span>
+        <span className="text-xl">
+          <HiLine best={best} score={score} />
         </span>
       </div>
       <div className="relative" onTouchStart={onTouchStart} onTouchMove={onTouchMove} style={{ touchAction: "none" }}>
-        <canvas ref={canvas} width={COLS * CELL} height={ROWS * CELL} className="block w-full" aria-label="Écran du serpent" />
+        <canvas ref={canvas} width={COLS * CELL} height={ROWS * CELL} className="block w-full border-4 border-[#e8e8f4]/85" aria-label="Écran du serpent" />
         {phase === "ready" && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-4 text-center">
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
+        {phase !== "over" && <DPad onDir={press} overlay />}
         {phase === "over" && (
           <Curtain title="Game over" lines={[`${score} points`]} onAgain={again}>
             <Banner result={result} />
           </Curtain>
         )}
-      </div>
-      <div className="bg-black pb-3">
-        <DPad onDir={press} />
       </div>
     </div>
   );

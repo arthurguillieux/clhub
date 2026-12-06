@@ -16,9 +16,9 @@ test("the arcade: boards and games", async ({ page }) => {
     // The rival's score is old (not this week); mine is fresh. The scores are huge so they top any leftover.
     await db.query("insert into arcade_score (game, member_id, score, created_at) values ('casse-briques', $1, 59000, now() - interval '20 days'), ('casse-briques', $2, 58000, now())", [rivalId, me]);
 
-    // Hub: the four cartridges, with the club's record on Casse-briques.
+    // Hub: the five cartridges, with the club's record on Casse-briques.
     await page.goto("/jeux/arcade");
-    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton", "Le Déménagement"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(`Record : 59 000 pts (${rival})`.replace(/ /g, " ")).or(page.getByText(/Record : 59\s000 pts/))).toBeVisible();
 
     // Boards: all-time has the rival first; this week only me.
@@ -49,10 +49,25 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByLabel("Écran du Glouton")).toBeVisible();
     await page.goto("/jeux/arcade/casse-briques");
     await expect(page.getByLabel("Écran du casse-briques")).toBeVisible();
+    // « Mes scores » shows my own record to beat.
+    await expect(page.getByRole("heading", { name: "Mes scores" })).toBeVisible();
+    await expect(page.getByText("Mon record")).toBeVisible();
+
+    // Le Déménagement: launch, drop boxes until the truck is full, then the end screen.
+    await page.goto("/jeux/arcade/demenagement");
+    await expect(page.getByLabel("Le camion")).toBeVisible();
+    await page.waitForTimeout(1000); // hydration
+    await page.getByRole("button", { name: "Lancer" }).click();
+    for (let i = 0; i < 30; i++) await page.keyboard.press("Space");
+    await expect(page.getByText("Camion plein")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Rejouer" }).click();
+    await expect(page.getByText("Chargeons le camion")).toBeVisible();
+
     await page.goto("/jeux/arcade/nimporte-quoi");
     await expect(page.getByText(/introuvable|not found|404/i)).toBeVisible();
   } finally {
     await db.query("delete from arcade_score where member_id = $1 or score in (59000, 58000)", [rivalId]);
+    await db.query("delete from arcade_score where game = 'demenagement' and member_id = (select m.id from member m join \"user\" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1)");
     await db.query("delete from arcade_score where score = 58000");
     await db.query("delete from activity where kind = 'arcade.record' and (payload->>'score')::int in (59000, 58000)");
     await db.query("delete from notification where member_id = $1", [rivalId]);

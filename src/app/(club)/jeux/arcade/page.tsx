@@ -23,14 +23,13 @@ export default async function ArcadeHubPage() {
           Arcade
         </h1>
         <p className="mt-2 text-center text-2xl uppercase tracking-[0.3em] text-[#29e0ff]" style={{ textShadow: "0 0 10px #29e0ff" }}>
-          Le CLHUB · quatre jeux · un seul but : le n°1
+          Le CLHUB · cinq jeux · un seul but : le n°1
         </p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {boards.map(({ g, b }) => {
             const top = b.allTime[0];
-            const live = g.id === "serpent" || g.id === "demineur" || g.id === "casse-briques" || g.id === "glouton";
             return (
-              <Link key={g.id} href={`/jeux/arcade/${g.id}`} aria-disabled={!live} className="group rounded-2xl border-2 bg-[#05050b] p-4 transition-transform hover:-translate-y-0.5" style={{ borderColor: g.color, boxShadow: `0 0 18px -4px ${g.color}` }}>
+              <Link key={g.id} href={`/jeux/arcade/${g.id}`} className="group rounded-2xl border-2 bg-[#05050b] p-4 transition-transform hover:-translate-y-0.5" style={{ borderColor: g.color, boxShadow: `0 0 18px -4px ${g.color}` }}>
                 <p className="text-4xl uppercase tracking-[0.12em]" style={{ color: g.color, textShadow: `0 0 12px ${g.color}` }}>
                   {g.name}
                 </p>
@@ -44,7 +43,7 @@ export default async function ArcadeHubPage() {
                     "Aucun record : à toi !"
                   )}
                 </p>
-                {b.mine.allTime !== null && <p className="text-xl text-[#ffcc29]">Ton record : {scoreLabel(g, b.mine.allTime)}</p>}
+                <p className="text-xl text-[#ffcc29]">{b.mine.allTime !== null ? `Ton record : ${scoreLabel(g, b.mine.allTime)}` : "Pas encore joué : pose ton premier score"}</p>
               </Link>
             );
           })}

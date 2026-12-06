@@ -1,0 +1,302 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { COLS, KINDS, ROWS, cells, fallDelay, hardDrop, landingY, levelOf, move, newGame, rotate, softDrop, tick, type Kind, type TruckState } from "@/modules/arcade/domain/demenagement";
+import { Banner, Curtain, HiLine, useGameLock, useScore } from "../useScore";
+
+const CELL = 28;
+const NEXT_CELL = 18;
+const COLORS: Record<Kind, string> = { I: "#29e0ff", O: "#ffcc29", T: "#c04dff", S: "#39ffb0", Z: "#ff4d5e", J: "#5b8bff", L: "#ff7a1a" };
+const rnd = () => Math.random();
+
+/** One moving box: a neon-edged carton with a strip of tape across it. */
+function box(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#0b0b18";
+  ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = alpha * 0.55;
+  ctx.fillRect(x + size / 2 - 2, y + 2, 4, size - 4); // the tape
+  ctx.globalAlpha = 1;
+}
+
+function drawBoard(ctx: CanvasRenderingContext2D, s: TruckState) {
+  ctx.fillStyle = "#05050a";
+  ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
+  ctx.strokeStyle = "rgba(255,122,26,0.08)";
+  ctx.lineWidth = 1;
+  for (let i = 1; i < COLS; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * CELL, 0);
+    ctx.lineTo(i * CELL, ROWS * CELL);
+    ctx.stroke();
+  }
+  for (let i = 1; i < ROWS; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, i * CELL);
+    ctx.lineTo(COLS * CELL, i * CELL);
+    ctx.stroke();
+  }
+  s.board.forEach((row, r) =>
+    row.forEach((v, c) => {
+      if (v) box(ctx, c * CELL, r * CELL, CELL, COLORS[KINDS[v - 1]!]);
+    }),
+  );
+  if (!s.alive) return;
+  const color = COLORS[s.piece.kind];
+  const gy = landingY(s);
+  for (const [cx, cy] of cells(s.piece.kind, s.piece.rot)) {
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 2;
+    ctx.strokeRect((s.piece.x + cx) * CELL + 3, (gy + cy) * CELL + 3, CELL - 6, CELL - 6);
+    ctx.globalAlpha = 1;
+  }
+  for (const [cx, cy] of cells(s.piece.kind, s.piece.rot)) {
+    if (s.piece.y + cy >= 0) box(ctx, (s.piece.x + cx) * CELL, (s.piece.y + cy) * CELL, CELL, color);
+  }
+}
+
+function drawNext(ctx: CanvasRenderingContext2D, kind: Kind) {
+  ctx.clearRect(0, 0, 4 * NEXT_CELL, 4 * NEXT_CELL);
+  const c = cells(kind, 0);
+  const minX = Math.min(...c.map(([x]) => x));
+  const maxX = Math.max(...c.map(([x]) => x));
+  const minY = Math.min(...c.map(([, y]) => y));
+  const maxY = Math.max(...c.map(([, y]) => y));
+  const ox = (4 - (maxX - minX + 1)) / 2 - minX;
+  const oy = (4 - (maxY - minY + 1)) / 2 - minY;
+  for (const [x, y] of c) box(ctx, (x + ox) * NEXT_CELL, (y + oy) * NEXT_CELL, NEXT_CELL, COLORS[kind]);
+}
+
+/** A key of the control panel that repeats while held (a thumb parked on ◀ keeps sliding). */
+function Hold({ onHold, label, children, wide }: { onHold: () => void; label: string; children: React.ReactNode; wide?: boolean }) {
+  const timers = useRef<{ t?: ReturnType<typeof setTimeout>; i?: ReturnType<typeof setInterval> }>({});
+  const stop = useCallback(() => {
+    clearTimeout(timers.current.t);
+    clearInterval(timers.current.i);
+  }, []);
+  useEffect(() => stop, [stop]);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className={`grid h-16 ${wide ? "w-24 text-xl uppercase tracking-widest" : "w-16 text-2xl"} select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]`}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onHold();
+        stop();
+        timers.current.t = setTimeout(() => {
+          timers.current.i = setInterval(onHold, 55);
+        }, 180);
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onPointerLeave={stop}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Demenagement({ best }: { best: number | null }) {
+  const board = useRef<HTMLCanvasElement>(null);
+  const nextCanvas = useRef<HTMLCanvasElement>(null);
+  const [first] = useState(() => newGame(rnd));
+  const state = useRef<TruckState>(first);
+  const running = useRef(false);
+  const [phase, setPhase] = useState<"ready" | "playing" | "over">("ready");
+  const [hud, setHud] = useState({ score: 0, lines: 0, next: first.next });
+  const { result, submit, reset } = useScore("demenagement");
+  useGameLock(phase === "playing");
+
+  const act = useCallback((fn: (s: TruckState) => TruckState) => {
+    if (running.current) state.current = fn(state.current);
+  }, []);
+  const left = useCallback(() => act((s) => move(s, -1)), [act]);
+  const right = useCallback(() => act((s) => move(s, 1)), [act]);
+  const turn = useCallback(() => act((s) => rotate(s, 1)), [act]);
+  const turnBack = useCallback(() => act((s) => rotate(s, -1)), [act]);
+  const down = useCallback(() => act((s) => softDrop(s, rnd)), [act]);
+  const drop = useCallback(() => act((s) => hardDrop(s, rnd)), [act]);
+
+  const start = useCallback(() => {
+    running.current = true;
+    setPhase("playing");
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const handled = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter", "a", "d", "q", "w", "s", "z", "x"].includes(e.key);
+      if (!handled) return;
+      e.preventDefault();
+      if (!running.current) {
+        if (phase === "ready" && (e.key === " " || e.key === "Enter")) start();
+        return;
+      }
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "q") left();
+      else if (e.key === "ArrowRight" || e.key === "d") right();
+      else if (e.key === "ArrowUp" || e.key === "w" || e.key === "x") turn();
+      else if (e.key === "z") turnBack();
+      else if (e.key === "ArrowDown" || e.key === "s") down();
+      else if (e.key === " ") drop();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phase, start, left, right, turn, turnBack, down, drop]);
+
+  // Gravity at the level's pace; every frame is drawn.
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let acc = 0;
+    const loop = (now: number) => {
+      acc += Math.min(100, now - last);
+      last = now;
+      if (running.current) {
+        const delay = fallDelay(levelOf(state.current.lines));
+        while (acc >= delay && state.current.alive) {
+          acc -= delay;
+          state.current = tick(state.current, rnd);
+        }
+        const s = state.current;
+        setHud((h) => (h.score === s.score && h.lines === s.lines && h.next === s.next ? h : { score: s.score, lines: s.lines, next: s.next }));
+        if (!s.alive) {
+          running.current = false;
+          setPhase("over");
+          if (s.score > 0) void submit(s.score);
+        }
+      } else acc = 0;
+      const ctx = board.current?.getContext("2d");
+      if (ctx) drawBoard(ctx, state.current);
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [submit]);
+
+  useEffect(() => {
+    const ctx = nextCanvas.current?.getContext("2d");
+    if (ctx) drawNext(ctx, hud.next);
+  }, [hud.next]);
+
+  // On the screen: a tap turns the box, a drag slides it one column per cell, a drag down pushes it.
+  const touch = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0]!;
+    touch.current = { x: t.clientX, y: t.clientY, t: Date.now(), moved: false };
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const g = touch.current;
+    if (!g) return;
+    const t = e.touches[0]!;
+    const cell = e.currentTarget.getBoundingClientRect().width / COLS;
+    while (t.clientX - g.x >= cell) {
+      right();
+      g.x += cell;
+      g.moved = true;
+    }
+    while (g.x - t.clientX >= cell) {
+      left();
+      g.x -= cell;
+      g.moved = true;
+    }
+    while (t.clientY - g.y >= cell) {
+      down();
+      g.y += cell;
+      g.moved = true;
+    }
+  };
+  const onTouchEnd = () => {
+    const g = touch.current;
+    touch.current = null;
+    if (g && !g.moved && Date.now() - g.t < 250) turn();
+  };
+
+  function again() {
+    state.current = newGame(rnd);
+    running.current = false;
+    setHud({ score: 0, lines: 0, next: state.current.next });
+    reset();
+    setPhase("ready");
+  }
+
+  const level = levelOf(hud.lines);
+  return (
+    <div className="bg-black pb-3">
+      <div className="flex items-center justify-between px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff7a1a]">
+        <span>
+          Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
+        </span>
+        <span className="text-xl">
+          <HiLine best={best} score={hud.score} />
+        </span>
+      </div>
+      <div className="mt-2 flex items-start justify-center gap-3 px-3">
+        <div
+          className="relative"
+          style={{ height: "min(46vh, 560px)", aspectRatio: "1 / 2", touchAction: "none" }}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+        >
+          <canvas ref={board} width={COLS * CELL} height={ROWS * CELL} className="block h-full w-full border-2 border-[#ff7a1a]/50" aria-label="Le camion" />
+          {phase === "ready" && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 p-2 text-center">
+              <p className="text-2xl uppercase tracking-widest text-[#e8e8f4]">Chargeons le camion</p>
+              <button type="button" onClick={start} className="min-h-12 rounded-md border-2 border-[#ff7a1a] px-5 text-2xl uppercase tracking-widest text-[#ff7a1a] hover:bg-[#ff7a1a]/15" style={{ textShadow: "0 0 8px #ff7a1a" }}>
+                Lancer
+              </button>
+              <p className="text-lg text-[#8a8aa8]">ou Entrée</p>
+            </div>
+          )}
+          {phase === "over" && (
+            <Curtain title="Camion plein" lines={[`${hud.score} points`, `${hud.lines} rangée${hud.lines > 1 ? "s" : ""} chargée${hud.lines > 1 ? "s" : ""}`]} onAgain={again}>
+              <Banner result={result} />
+            </Curtain>
+          )}
+        </div>
+        <div className="flex w-20 flex-col gap-2 text-lg uppercase tracking-widest text-[#8a8aa8]">
+          <div>
+            <p>Suivant</p>
+            <canvas ref={nextCanvas} width={4 * NEXT_CELL} height={4 * NEXT_CELL} className="mt-1 block rounded border-2 border-[#2d2d52]" aria-label="Carton suivant" />
+          </div>
+          <p>
+            Rangées
+            <span className="block text-3xl tabular-nums text-[#e8e8f4]" data-testid="demenagement-lines">
+              {hud.lines}
+            </span>
+          </p>
+          <p>
+            Niveau
+            <span className="block text-3xl tabular-nums text-[#e8e8f4]">{level}</span>
+          </p>
+        </div>
+      </div>
+      <div className="mx-auto mt-3 flex items-center justify-center gap-2 md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
+        <Hold onHold={left} label="Gauche">
+          ◀
+        </Hold>
+        <Hold onHold={down} label="Descendre">
+          ▼
+        </Hold>
+        <Hold onHold={right} label="Droite">
+          ▶
+        </Hold>
+        <Hold onHold={turn} label="Tourner">
+          ⟳
+        </Hold>
+        <Hold onHold={drop} label="Lâcher" wide>
+          Lâcher
+        </Hold>
+      </div>
+    </div>
+  );
+}

@@ -2172,3 +2172,26 @@ body {
     opacity: 0;
   }
 }
+
+/* La borne: pendant une partie, la page ne bouge plus (ni défilement, ni zoom, ni sélection) sous les doigts. */
+html[data-arcade-playing],
+html[data-arcade-playing] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html[data-arcade-playing] [data-arcade-cabinet] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Sur téléphone, un jeu de la borne prend (presque) tout l'écran : plus de barre des sections en bas. */
+@media (max-width: 767px) {
+  html:has([data-arcade-cabinet]) [data-bottom-nav] {
+    display: none;
+  }
+  html:has([data-arcade-cabinet]) #contenu {
+    padding-bottom: 1rem;
+  }
+}
