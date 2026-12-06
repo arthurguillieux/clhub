@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, KINDS, ROWS, cells, fallDelay, hardDrop, landingY, levelOf, move, newGame, rotate, softDrop, tick, type Kind, type TruckState } from "@/modules/arcade/domain/demenagement";
-import { Banner, Curtain, HiLine, useGameLock, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const CELL = 28;
 const NEXT_CELL = 18;
@@ -116,10 +116,11 @@ export function Demenagement({ best }: { best: number | null }) {
   const [hud, setHud] = useState({ score: 0, lines: 0, next: first.next });
   const { result, submit, reset } = useScore("demenagement");
   useGameLock(phase === "playing");
+  const { paused, pausedRef, toggle, resume } = usePause(phase === "playing");
 
   const act = useCallback((fn: (s: TruckState) => TruckState) => {
-    if (running.current) state.current = fn(state.current);
-  }, []);
+    if (running.current && !pausedRef.current) state.current = fn(state.current);
+  }, [pausedRef]);
   const left = useCallback(() => act((s) => move(s, -1)), [act]);
   const right = useCallback(() => act((s) => move(s, 1)), [act]);
   const turn = useCallback(() => act((s) => rotate(s, 1)), [act]);
@@ -160,7 +161,7 @@ export function Demenagement({ best }: { best: number | null }) {
     const loop = (now: number) => {
       acc += Math.min(100, now - last);
       last = now;
-      if (running.current) {
+      if (running.current && !pausedRef.current) {
         const delay = fallDelay(levelOf(state.current.lines));
         while (acc >= delay && state.current.alive) {
           acc -= delay;
@@ -180,7 +181,7 @@ export function Demenagement({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [submit]);
+  }, [submit, pausedRef]);
 
   useEffect(() => {
     const ctx = nextCanvas.current?.getContext("2d");
@@ -223,6 +224,7 @@ export function Demenagement({ best }: { best: number | null }) {
   function again() {
     state.current = newGame(rnd);
     running.current = false;
+    resume();
     setHud({ score: 0, lines: 0, next: state.current.next });
     reset();
     setPhase("ready");
@@ -257,6 +259,7 @@ export function Demenagement({ best }: { best: number | null }) {
               <p className="text-lg text-[#8a8aa8]">ou Entrée</p>
             </div>
           )}
+          <PauseCurtain paused={paused} onResume={resume} />
           {phase === "over" && (
             <Curtain title="Camion plein" lines={[`${hud.score} points`, `${hud.lines} rangée${hud.lines > 1 ? "s" : ""} chargée${hud.lines > 1 ? "s" : ""}`]} onAgain={again}>
               <Banner result={result} />
@@ -278,6 +281,7 @@ export function Demenagement({ best }: { best: number | null }) {
             Niveau
             <span className="block text-3xl tabular-nums text-[#e8e8f4]">{level}</span>
           </p>
+          <PauseButton show={phase === "playing"} onToggle={toggle} inline />
         </div>
       </div>
       <div className="mx-auto mt-3 flex items-center justify-center gap-2 md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>

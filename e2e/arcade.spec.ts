@@ -58,6 +58,12 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByLabel("Le camion")).toBeVisible();
     await page.waitForTimeout(1000); // hydration
     await page.getByRole("button", { name: "Lancer" }).click();
+    // Pause: the key stops the game behind a curtain, the button resumes it.
+    await page.keyboard.press("p");
+    await expect(page.getByRole("button", { name: "Reprendre" })).toBeVisible();
+    await page.getByRole("button", { name: "Reprendre" }).click();
+    await expect(page.getByRole("button", { name: "Reprendre" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
     for (let i = 0; i < 30; i++) await page.keyboard.press("Space");
     await expect(page.getByText("Camion plein")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Rejouer" }).click();

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { H, W, minesLeft, newBoard, reveal, toggleFlag, type Board } from "@/modules/arcade/domain/minesweeper";
-import { Banner, Curtain, HiLine, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, usePause, useScore } from "../useScore";
 
 const COLORS = ["", "#29e0ff", "#39ffb0", "#ff4d5e", "#c04dff", "#ff7a29", "#ffcc29", "#e8e8f4", "#8a8aa8"];
 
@@ -12,14 +12,25 @@ export function Minesweeper({ best }: { best: number | null }) {
   const [seconds, setSeconds] = useState(0);
   const startedAt = useRef<number | null>(null);
   const { result, submit, reset } = useScore("demineur");
+  const { paused, toggle, resume } = usePause(board.laid && board.status === "playing");
+  const pausedAt = useRef<number | null>(null);
 
   // The clock runs from the first reveal until the game ends.
   useEffect(() => {
-    if (!board.laid || board.status !== "playing") return;
+    if (!board.laid || board.status !== "playing" || paused) return;
     startedAt.current ??= Date.now();
     const t = setInterval(() => setSeconds(Math.min(999, Math.floor((Date.now() - startedAt.current!) / 1000))), 100);
     return () => clearInterval(t);
-  }, [board.laid, board.status]);
+  }, [board.laid, board.status, paused]);
+
+  // The clock stops while paused: what was spent paused is taken off the start.
+  useEffect(() => {
+    if (paused) pausedAt.current = Date.now();
+    else if (pausedAt.current !== null) {
+      if (startedAt.current !== null) startedAt.current += Date.now() - pausedAt.current;
+      pausedAt.current = null;
+    }
+  }, [paused]);
 
   // A win sends the time on the clock (it stopped with the game).
   const sent = useRef(false);
@@ -41,6 +52,7 @@ export function Minesweeper({ best }: { best: number | null }) {
     setSeconds(0);
     startedAt.current = null;
     setFlagMode(false);
+    resume();
     sent.current = false;
     reset();
   }
@@ -58,9 +70,12 @@ export function Minesweeper({ best }: { best: number | null }) {
           {String(seconds).padStart(3, "0")} s
         </span>
       </div>
-      <p className="pb-2 text-center text-xl">
+      <div className="flex items-center justify-between gap-2 pb-2 text-xl">
+        <span aria-hidden className="w-10" />
         <HiLine best={best} score={0} better="low" unit="s" />
-      </p>
+        {board.laid && board.status === "playing" ? <PauseButton show onToggle={toggle} inline /> : <span aria-hidden className="w-10" />}
+      </div>
+      <PauseCurtain paused={paused} onResume={resume} />
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }} role="grid" aria-label="Champ de mines" onContextMenu={(e) => e.preventDefault()}>
         {board.cells.map((c, i) => {
           const boom = board.boom === i;

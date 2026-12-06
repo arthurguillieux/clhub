@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, ROWS, newSnake, step, stepDelay, turn, type Dir, type SnakeState } from "@/modules/arcade/domain/snake";
-import { Banner, Curtain, DPad, HiLine, useGameLock, useScore } from "../useScore";
+import { Banner, Curtain, DPad, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const CELL = 24;
 const GREEN = "#39ffb0";
@@ -47,6 +47,7 @@ export function Snake({ best }: { best: number | null }) {
   const [score, setScore] = useState(0);
   const { result, submit, reset } = useScore("serpent");
   useGameLock(phase === "playing");
+  const { paused, pausedRef, toggle, resume } = usePause(phase === "playing");
 
   const redraw = useCallback(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -55,6 +56,7 @@ export function Snake({ best }: { best: number | null }) {
 
   const press = useCallback(
     (dir: Dir) => {
+      if (pausedRef.current) return;
       if (!running.current) {
         if (phase === "over") return;
         running.current = true;
@@ -62,7 +64,7 @@ export function Snake({ best }: { best: number | null }) {
       }
       state.current = turn(state.current, dir);
     },
-    [phase],
+    [phase, pausedRef],
   );
 
   // Keys.
@@ -86,7 +88,7 @@ export function Snake({ best }: { best: number | null }) {
     const loop = (now: number) => {
       acc += now - last;
       last = now;
-      if (running.current) {
+      if (running.current && !pausedRef.current) {
         const delay = stepDelay(state.current.eaten);
         while (acc >= delay) {
           acc -= delay;
@@ -106,7 +108,7 @@ export function Snake({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [redraw, submit]);
+  }, [redraw, submit, pausedRef]);
 
   // Swipes on the screen.
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -127,6 +129,7 @@ export function Snake({ best }: { best: number | null }) {
   function again() {
     state.current = newSnake(Math.random);
     running.current = false;
+    resume();
     setScore(0);
     reset();
     setPhase("ready");
@@ -149,6 +152,8 @@ export function Snake({ best }: { best: number | null }) {
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
+        <PauseButton show={phase === "playing"} onToggle={toggle} />
+        <PauseCurtain paused={paused} onResume={resume} />
         {phase !== "over" && <DPad onDir={press} overlay />}
         {phase === "over" && (
           <Curtain title="Game over" lines={[`${score} points`]} onAgain={again}>

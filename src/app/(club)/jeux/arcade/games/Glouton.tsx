@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SIZE, advance, dropTable, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
-import { Banner, Curtain, DPad, HiLine, useGameLock, useScore } from "../useScore";
+import { Banner, Curtain, DPad, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const T = 22;
 const GUEST_COLORS = { chaser: "#ff4d5e", ambusher: "#ff7a29", wanderer: "#c04dff" } as const;
@@ -144,15 +144,18 @@ export function Glouton({ best }: { best: number | null }) {
   const startedRef = useRef(false);
   const { result, submit, reset } = useScore("glouton");
   useGameLock(started && !hud.over);
+  const { paused, pausedRef, toggle, resume } = usePause(started && !hud.over);
 
   const dir = useCallback((d: Dir) => {
+    if (pausedRef.current) return;
     startedRef.current = true;
     setStarted(true);
     state.current = want(state.current, d);
-  }, []);
+  }, [pausedRef]);
   const table = useCallback(() => {
+    if (pausedRef.current) return;
     state.current = dropTable(state.current);
-  }, []);
+  }, [pausedRef]);
 
   useEffect(() => {
     const map: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", z: "up", q: "left" };
@@ -179,7 +182,7 @@ export function Glouton({ best }: { best: number | null }) {
       const dt = Math.min(100, now - last);
       last = now;
       let s = state.current;
-      if (startedRef.current) {
+      if (startedRef.current && !pausedRef.current) {
         if (s.status === "dead") {
           deadAt ||= now;
           if (now - deadAt > 900) {
@@ -202,11 +205,12 @@ export function Glouton({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [submit]);
+  }, [submit, pausedRef]);
 
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   function again() {
+    resume();
     state.current = newGame();
     startedRef.current = false;
     setStarted(false);
@@ -252,6 +256,8 @@ export function Glouton({ best }: { best: number | null }) {
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
+        <PauseButton show={started && !hud.over} onToggle={toggle} />
+        <PauseCurtain paused={paused} onResume={resume} />
         {!hud.over && <DPad onDir={dir} overlay />}
         {hud.over && (
           <Curtain title="Game over" lines={[`${hud.score} points`, `niveau ${hud.level}`]} onAgain={again}>

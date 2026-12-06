@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { submitScoreAction, type ScoreResult } from "./actions";
 
 /** Sends a finished game's score once and keeps what it changed on the boards. */
@@ -46,6 +46,76 @@ export function useGameLock(active: boolean) {
       document.removeEventListener("contextmenu", noMenu);
     };
   }, [active]);
+}
+
+/**
+ * Pause: the button, P or Échap, and an automatic pause when the page is hidden (a call, another app).
+ * `pausedRef` is for the game loops (they read it every frame); `paused` is for drawing the curtain.
+ */
+export function usePause(active: boolean) {
+  const ref = useRef(false);
+  const activeRef = useRef(active);
+  const [paused, setPaused] = useState(false);
+  const set = useCallback((v: boolean) => {
+    ref.current = v;
+    setPaused(v);
+  }, []);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === "p" || e.key === "P" || e.key === "Escape") && activeRef.current) {
+        e.preventDefault();
+        set(!ref.current);
+      }
+    };
+    const onHide = () => {
+      if (document.hidden && activeRef.current) set(true);
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [set]);
+  return { paused: paused && active, pausedRef: ref, toggle: () => activeRef.current && set(!ref.current), resume: () => set(false) };
+}
+
+/** The pause key: floating on the screen's corner, or `inline` in a panel. Taps on it never reach the game's own gestures. */
+export function PauseButton({ show, onToggle, inline }: { show: boolean; onToggle: () => void; inline?: boolean }) {
+  if (!show) return null;
+  const stop = (e: React.TouchEvent) => e.stopPropagation();
+  return (
+    <button
+      type="button"
+      aria-label="Pause"
+      onClick={onToggle}
+      onTouchStart={stop}
+      onTouchMove={stop}
+      onTouchEnd={stop}
+      className={`${inline ? "" : "absolute right-2 top-2 z-10 opacity-60"} grid h-10 w-10 select-none place-items-center rounded-md border border-[#2d2d52] bg-black/50 text-xl text-[#e8e8f4] hover:opacity-100 [touch-action:none]`}
+    >
+      ❚❚
+    </button>
+  );
+}
+
+/** The screen while paused: it hides the board (no thinking time for free) until « Reprendre ». */
+export function PauseCurtain({ paused, onResume }: { paused: boolean; onResume: () => void }) {
+  if (!paused) return null;
+  return (
+    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 p-4 text-center" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
+      <p className="text-5xl uppercase tracking-[0.2em] text-[#29e0ff]" style={{ textShadow: "0 0 18px #29e0ff" }}>
+        Pause
+      </p>
+      <button type="button" onClick={onResume} className="min-h-12 rounded-md border-2 border-[#29e0ff] px-6 text-2xl uppercase tracking-widest text-[#29e0ff] hover:bg-[#29e0ff]/15" style={{ textShadow: "0 0 8px #29e0ff" }}>
+        Reprendre
+      </button>
+      <p className="text-lg text-[#8a8aa8]">ou P / Échap</p>
+    </div>
+  );
 }
 
 /** « HI 1 240 » and how far from it you are: the arcade's own challenge, against your own record. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BALL_R, H, PADDLE_H, PADDLE_W, PADDLE_Y, W, advance, launch, movePaddle, newGame, type BreakoutState } from "@/modules/arcade/domain/breakout";
-import { Banner, Curtain, HiLine, useGameLock, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const BRICK_W = W / 9;
 const BRICK_H = 16;
@@ -42,6 +42,7 @@ export function Breakout({ best }: { best: number | null }) {
   const { result, submit, reset } = useScore("casse-briques");
   const [launched, setLaunched] = useState(false);
   useGameLock(launched && !hud.over);
+  const { paused, pausedRef, toggle, resume } = usePause(launched && !hud.over);
 
   useEffect(() => {
     let raf = 0;
@@ -51,9 +52,11 @@ export function Breakout({ best }: { best: number | null }) {
       last = now;
       let s = state.current;
       const k = keys.current;
-      if (k.left !== k.right) s = movePaddle(s, s.paddleX + (k.right ? 420 : -420) * dt);
-      s = advance(s, dt);
-      state.current = s;
+      if (!pausedRef.current) {
+        if (k.left !== k.right) s = movePaddle(s, s.paddleX + (k.right ? 420 : -420) * dt);
+        s = advance(s, dt);
+        state.current = s;
+      }
       // The page's own numbers change rarely: only then do we re-render.
       const next = { score: s.score, lives: s.lives, level: s.level, stuck: s.ball.stuck, over: s.status === "over" };
       const cur = shown.current;
@@ -68,6 +71,7 @@ export function Breakout({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     const down = (e: KeyboardEvent) => {
+      if (pausedRef.current) return;
       if (e.key === "ArrowLeft" || e.key === "q" || e.key === "a") keys.current.left = true;
       else if (e.key === "ArrowRight" || e.key === "d") keys.current.right = true;
       else if (e.key === " " || e.key === "ArrowUp") {
@@ -88,21 +92,24 @@ export function Breakout({ best }: { best: number | null }) {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
     };
-  }, [submit]);
+  }, [submit, pausedRef]);
 
   // Mouse and finger drive the paddle; a press launches the ball.
   const aim = (clientX: number) => {
+    if (pausedRef.current) return;
     const r = canvas.current?.getBoundingClientRect();
     if (!r) return;
     state.current = movePaddle(state.current, ((clientX - r.left) / r.width) * W);
   };
   const fire = () => {
+    if (pausedRef.current) return;
     setLaunched(true);
     state.current = launch(state.current, Math.random);
   };
 
   function again() {
     setLaunched(false);
+    resume();
     state.current = newGame();
     shown.current = { score: 0, lives: 3, level: 1, stuck: true, over: false };
     setHud(shown.current);
@@ -138,6 +145,8 @@ export function Breakout({ best }: { best: number | null }) {
           }}
           onClick={fire}
         />
+        <PauseButton show={launched && !hud.over} onToggle={toggle} />
+        <PauseCurtain paused={paused} onResume={resume} />
         {!hud.over && hud.stuck && <p className="pointer-events-none absolute inset-x-0 bottom-16 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou espace pour lancer</p>}
         {hud.over && (
           <Curtain title="Game over" lines={[`${hud.score} points`]} onAgain={again}>
