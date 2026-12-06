@@ -20,7 +20,7 @@ export default async function EditQuizPage({ params }: { params: Promise<{ id: s
   if (!session) return null; // guarded by (club)/layout.tsx
   const { id } = await params;
   const quiz = await getQuiz(id);
-  if (!quiz) notFound();
+  if (!quiz || quiz.kind === "mix") notFound();
   if (quiz.authorId !== session.member.id && !(await isAdminModeActive())) notFound();
   const locked = await isLocked(id, quiz.authorId);
 

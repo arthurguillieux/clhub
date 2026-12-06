@@ -93,3 +93,20 @@ export const quizAnswer = pgTable(
 export type Quiz = typeof quiz.$inferSelect;
 export type QuizQuestionRow = typeof quizQuestion.$inferSelect;
 export type QuizPlay = typeof quizPlay.$inferSelect;
+
+/** A quiz played live at a soirée: the final standings, kept apart from the solo ranking. */
+export const quizSoiree = pgTable(
+  "quiz_soiree",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    quizId: uuid("quiz_id")
+      .notNull()
+      .references(() => quiz.id, { onDelete: "cascade" }),
+    hostId: uuid("host_id").references(() => member.id, { onDelete: "set null" }),
+    roomCode: text("room_code").notNull(),
+    playedAt: timestamp("played_at", { withTimezone: true }).notNull().defaultNow(),
+    /** [{ name, avatarId, score, totalMs }] best first. */
+    results: jsonb("results").notNull(),
+  },
+  (t) => [index("quiz_soiree_quiz_idx").on(t.quizId, t.playedAt)],
+);

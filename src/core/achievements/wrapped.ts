@@ -147,7 +147,7 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   const help = helps.rows[0] as { calls: number; answers: number } | undefined;
 
   const qz = await db.execute(sql`
-    select (select count(*)::int from quiz where status = 'published' and created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}) as written,
+    select (select count(*)::int from quiz where status = 'published' and kind = 'quiz' and created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}) as written,
            (select count(*)::int from quiz_play where finished_at >= ${yearStartInstant.toISOString()} and finished_at < ${yearEndInstant.toISOString()}) as played
   `);
   const quizRow = qz.rows[0] as { written: number; played: number } | undefined;

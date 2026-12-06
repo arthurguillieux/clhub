@@ -4,8 +4,10 @@ import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle, SectionTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
-import { LinkButton } from "@/core/ui/components/Button";
+import { Button, LinkButton } from "@/core/ui/components/Button";
+import { startMixAction } from "./actions";
 import { listQuizzes, type QuizSummary } from "@/modules/quiz/data";
+import { listLiveRoomsByHost } from "@/modules/quiz/liveRooms";
 
 export const metadata: Metadata = { title: "Quiz et buzzer" };
 
@@ -39,6 +41,7 @@ export default async function QuizHubPage() {
   const all = await listQuizzes(me);
   const drafts = all.filter((q) => q.status === "draft");
   const published = all.filter((q) => q.status === "published");
+  const running = listLiveRoomsByHost(me);
 
   return (
     <Container size="sm">
@@ -59,6 +62,40 @@ export default async function QuizHubPage() {
           Buzzer pour une soirée
         </LinkButton>
       </div>
+
+      <Card className="mt-6 p-4">
+        <h2 className="font-display text-base font-bold text-ink">Le grand mélange</h2>
+        <p className="mt-1 text-sm text-muted [text-align:justify]">Des questions tirées au hasard dans les quiz des autres, sans jamais en croiser une de ton quiz ni d&apos;un quiz que tu as déjà fini.</p>
+        <form action={startMixAction} className="mt-3 flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-sm text-ink">
+            Combien de questions ?
+            <select name="count" defaultValue="10" className="min-h-11 rounded-md border border-line bg-surface-raised px-2">
+              {[5, 10, 15, 20].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" variant="accent">
+            Lancer le mélange
+          </Button>
+        </form>
+      </Card>
+
+      {running.length > 0 && (
+        <section className="mt-8">
+          <SectionTitle>Tes soirées en cours</SectionTitle>
+          <Card className="mt-3 divide-y divide-line">
+            {running.map((r) => (
+              <Link key={r.code} href={`/quiz-live/${r.code}/animateur`} className="flex min-h-14 items-center justify-between gap-3 p-4 hover:bg-surface-raised">
+                <span className="text-sm font-semibold text-ink">{r.title}</span>
+                <span className="font-mono text-xs tracking-widest text-muted">{r.code} · Reprendre</span>
+              </Link>
+            ))}
+          </Card>
+        </section>
+      )}
 
       {drafts.length > 0 && (
         <section className="mt-8">

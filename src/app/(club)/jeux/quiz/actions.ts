@@ -9,7 +9,7 @@ import { isAdminModeActive } from "@/core/auth/admin";
 import { logActivity } from "@/core/activity";
 import { saveUpload } from "@/core/storage";
 import { flash } from "@/core/ui/flash";
-import { answerQuestion, createQuiz, deleteQuestion, deleteQuiz, duplicateQuiz, finishPlay, getQuestionRow, getQuiz, isLocked, moveQuestion, saveQuestion, setQuizStatus, updateQuizInfo } from "@/modules/quiz/data";
+import { answerQuestion, createMix, createQuiz, deleteQuestion, deleteQuiz, duplicateQuiz, finishPlay, getQuestionRow, getQuiz, isLocked, moveQuestion, saveQuestion, setQuizStatus, updateQuizInfo } from "@/modules/quiz/data";
 import { parseDraft, type MediaKind } from "@/modules/quiz/domain/questions";
 
 export type QuizState = { status: "idle" } | { status: "error"; message: string } | { status: "saved"; message: string };
@@ -161,4 +161,15 @@ export async function finishAction(playId: string) {
   const r = await finishPlay(playId, session.member.id);
   revalidatePath("/jeux/quiz");
   return r;
+}
+
+export async function startMixAction(formData: FormData) {
+  const session = await getSession();
+  if (!session) return;
+  const r = await createMix(session.member.id, Number(formData.get("count")));
+  if (!r.ok) {
+    await flash(r.message);
+    redirect("/jeux/quiz");
+  }
+  redirect(`/jeux/quiz/${r.id}/jouer`);
 }

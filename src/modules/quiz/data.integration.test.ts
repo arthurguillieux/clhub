@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { member, quiz, user } from "@/core/db/schema";
-import { answerQuestion, createQuiz, deleteQuestion, deleteQuiz, duplicateQuiz, finishPlay, getQuiz, isLocked, listQuizzes, moveQuestion, ranking, saveQuestion, setQuizStatus, startPlay } from "./data";
+import { answerQuestion, createMix, createQuiz, deleteQuestion, deleteQuiz, duplicateQuiz, finishPlay, getQuiz, isLocked, listQuizzes, moveQuestion, ranking, saveQuestion, setQuizStatus, startPlay } from "./data";
 import { parseDraft } from "./domain/questions";
 
 describe("quiz", () => {
@@ -88,6 +88,28 @@ describe("quiz", () => {
     expect(board).toHaveLength(1);
     expect(board[0]).toMatchObject({ memberId: lea, score: 150 });
     expect((await listQuizzes(lea)).find((q) => q.id === quizId)).toMatchObject({ played: 2, mine: { score: 150, maxScore: 150 } });
+  });
+
+  it("draws a grand mélange from other people's unplayed quizzes only", async () => {
+    // Léa played Alex's quiz, wrote none: nothing is left for her, and nothing of hers for Alex but Léa's own.
+    expect((await createMix(lea, 5)).ok).toBe(false);
+    const other = await createQuiz(lea, "Quiz de Léa", null);
+    ids.quizzes.push(other);
+    for (const p of ["Un", "Deux", "Trois", "Quatre"]) await saveQuestion(other, null, draft({ prompt: `${p} ?`, kind: "text", answers: p }), { kind: "none", path: null });
+    await setQuizStatus(other, "published");
+    const mix = await createMix(author, 5);
+    expect(mix.ok).toBe(true);
+    if (!mix.ok) return;
+    ids.quizzes.push(mix.id);
+    const m = (await getQuiz(mix.id))!;
+    // Alex hasn't played Léa's quiz: 4 questions, none of his own (Léa's and none of "Capitale…").
+    expect(m.kind).toBe("mix");
+    expect(m.questions).toHaveLength(4);
+    expect(m.questions.some((q) => q.prompt.startsWith("Capitale"))).toBe(false);
+    // a mix never shows in the club's list
+    expect((await listQuizzes(author)).some((q) => q.id === mix.id)).toBe(false);
+    // Léa has her own quiz only: nothing to mix for her still.
+    expect((await createMix(lea, 5)).ok).toBe(false);
   });
 
   it("locks once played by someone else, and duplicates for editing", async () => {

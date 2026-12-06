@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { member, quiz, quizAnswer, quizPlay, quizQuestion, user } from "@/core/db/schema";
+import { member, quiz, quizAnswer, quizPlay, quizQuestion, quizSoiree, user } from "@/core/db/schema";
 import { forPlayer, mark, type Marked, type MediaKind, type PlayerQuestion, type QuestionConfig, type QuestionDraft, type StoredQuestion } from "./domain/questions";
 
 export interface QuizSummary {
@@ -47,7 +47,7 @@ export async function getQuiz(id: string) {
 }
 
 /** Who may see it: a published quiz, anybody; a draft, its author. */
-export const canSee = (q: { status: string; authorId: string | null }, memberId: string) => q.status === "published" || q.authorId === memberId;
+export const canSee = (q: { status: string; kind?: string; authorId: string | null }, memberId: string) => (q.kind === "mix" ? q.authorId === memberId : q.status === "published" || q.authorId === memberId);
 
 export async function listQuizzes(viewerId: string): Promise<QuizSummary[]> {
   const rows = await db
@@ -65,7 +65,7 @@ export async function listQuizzes(viewerId: string): Promise<QuizSummary[]> {
     .from(quiz)
     .leftJoin(member, eq(member.id, quiz.authorId))
     .leftJoin(user, eq(user.id, member.userId))
-    .where(or(eq(quiz.status, "published"), eq(quiz.authorId, viewerId)))
+    .where(and(eq(quiz.kind, "quiz"), or(eq(quiz.status, "published"), eq(quiz.authorId, viewerId))))
     .orderBy(desc(quiz.createdAt));
   const ids = rows.map((r) => r.id);
   const mine = ids.length
@@ -258,4 +258,54 @@ export async function ranking(quizId: string): Promise<RankRow[]> {
 export async function playCount(quizId: string): Promise<number> {
   const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(quizPlay).where(and(eq(quizPlay.quizId, quizId), isNotNull(quizPlay.finishedAt)));
   return r?.n ?? 0;
+}
+
+/**
+ * « Le grand mélange »: N questions drawn at random from the club's published quizzes, leaving out
+ * my own quizzes and those I already finished (nothing I've seen, nothing I wrote). Stored as a real
+ * quiz of kind « mix » — copies, so a later edit of the source changes nothing — and only mine.
+ */
+export async function createMix(memberId: string, count: number): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
+  const n = Math.max(3, Math.min(20, Math.round(count) || 10));
+  const pool = await db
+    .select({ q: quizQuestion })
+    .from(quizQuestion)
+    .innerJoin(quiz, eq(quiz.id, quizQuestion.quizId))
+    .where(
+      and(
+        eq(quiz.status, "published"),
+        eq(quiz.kind, "quiz"),
+        or(sql`${quiz.authorId} is null`, ne(quiz.authorId, memberId)),
+        sql`${quiz.id} not in (select ${quizPlay.quizId} from ${quizPlay} where ${quizPlay.memberId} = ${memberId} and ${quizPlay.finishedAt} is not null)`,
+      ),
+    )
+    .orderBy(sql`random()`)
+    .limit(n);
+  if (pool.length < 3) return { ok: false, message: "Il n'y a pas encore assez de nouvelles questions : joue les quiz des autres, ou attends-en de nouveaux." };
+  const [row] = await db.insert(quiz).values({ authorId: memberId, title: "Le grand mélange", kind: "mix", status: "published" }).returning({ id: quiz.id });
+  if (!row) return { ok: false, message: "Le mélange n'a pas pu être créé." };
+  await db.insert(quizQuestion).values(
+    pool.map(({ q }, position) => ({ quizId: row.id, position, prompt: q.prompt, kind: q.kind, config: q.config, points: q.points, timeLimit: q.timeLimit, mediaKind: q.mediaKind, mediaPath: q.mediaPath, sourceQuestionId: q.id })),
+  );
+  return { ok: true, id: row.id };
+}
+
+export interface SoireeSummary {
+  id: string;
+  playedAt: Date;
+  hostName: string;
+  results: { name: string; avatarId: string; score: number; totalMs: number }[];
+}
+
+/** The soirées this quiz was played at (most recent first): their own standings, apart from the solo ranking. */
+export async function listSoirees(quizId: string, limit = 5): Promise<SoireeSummary[]> {
+  const rows = await db
+    .select({ id: quizSoiree.id, playedAt: quizSoiree.playedAt, hostName: user.name, results: quizSoiree.results })
+    .from(quizSoiree)
+    .leftJoin(member, eq(member.id, quizSoiree.hostId))
+    .leftJoin(user, eq(user.id, member.userId))
+    .where(eq(quizSoiree.quizId, quizId))
+    .orderBy(desc(quizSoiree.playedAt))
+    .limit(limit);
+  return rows.map((r) => ({ id: r.id, playedAt: r.playedAt, hostName: r.hostName ?? "Un ancien membre", results: r.results as SoireeSummary["results"] }));
 }

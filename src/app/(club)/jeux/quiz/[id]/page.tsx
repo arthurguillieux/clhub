@@ -6,7 +6,8 @@ import { Container } from "@/core/ui/components/Container";
 import { PageTitle, SectionTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
 import { LinkButton } from "@/core/ui/components/Button";
-import { canSee, getQuiz, playCount, ranking } from "@/modules/quiz/data";
+import { canSee, getQuiz, listSoirees, playCount, ranking } from "@/modules/quiz/data";
+import { startLiveAction } from "@/app/(buzzer)/quiz-live/actions";
 import { duplicateAction } from "../actions";
 
 export const metadata: Metadata = { title: "Quiz" };
@@ -23,6 +24,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
   const me = session.member.id;
   const board = await ranking(id);
   const played = await playCount(id);
+  const soirees = quiz.kind === "quiz" ? await listSoirees(id) : [];
   const mine = board.find((r) => r.memberId === me);
   const total = quiz.questions.reduce((s, q) => s + q.points, 0);
 
@@ -44,6 +46,13 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
           <LinkButton href={`/jeux/quiz/${id}/jouer`} variant="accent">
             {mine ? "Rejouer pour le plaisir" : "Jouer"}
           </LinkButton>
+        )}
+        {quiz.status === "published" && quiz.questions.length > 0 && (
+          <form action={startLiveAction.bind(null, id)}>
+            <button type="submit" className="min-h-11 rounded-md border border-line px-4 text-sm font-semibold text-ink hover:bg-surface">
+              Lancer en soirée
+            </button>
+          </form>
         )}
         {quiz.authorId === me && (
           <LinkButton href={`/jeux/quiz/${id}/modifier`} variant="ghost">
@@ -98,6 +107,32 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
           </>
         )}
       </section>
+
+      {soirees.length > 0 && (
+        <section className="mt-8">
+          <SectionTitle>Les soirées</SectionTitle>
+          <p className="mt-1 text-xs text-muted">Joué en direct, téléphones en main : ces résultats sont à part du classement ci-dessus.</p>
+          <div className="mt-3 flex flex-col gap-3">
+            {soirees.map((s) => (
+              <Card key={s.id} className="p-4">
+                <p className="text-xs text-muted">
+                  {new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }).format(s.playedAt)} · animé par {s.hostName} · {s.results.length} joueur{s.results.length > 1 ? "s" : ""}
+                </p>
+                <ol className="mt-2 flex flex-col gap-1 text-sm text-ink">
+                  {s.results.slice(0, 3).map((r, i) => (
+                    <li key={`${r.name}-${i}`} className="flex justify-between gap-3">
+                      <span>
+                        {MEDALS[i]} {r.name}
+                      </span>
+                      <span className="tabular-nums">{r.score}</span>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
     </Container>
   );
 }
