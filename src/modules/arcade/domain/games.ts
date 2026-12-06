@@ -1,5 +1,5 @@
 /** The arcade's games: what each one is called, how it's scored, and what a believable score looks like. */
-export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement" | "2048";
+export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement" | "2048" | "saute-nuages" | "dindon";
 
 export interface ArcadeGame {
   id: ArcadeGameId;
@@ -22,8 +22,10 @@ export const GAMES: ArcadeGame[] = [
   { id: "demineur", name: "Démineur", tagline: "9 × 9, 10 mines, le plus vite possible.", color: "#29e0ff", better: "low", unit: "s", max: 999, how: "Touche une case pour la dévoiler ; le bouton drapeau (ou clic droit) pose un drapeau. Le classement garde le temps des parties gagnées." },
   { id: "casse-briques", name: "Casse-briques", tagline: "Une balle, une raquette, des briques.", color: "#ff3ec9", better: "high", unit: "pts", max: 250000, how: "Flèches, souris ou doigt pour la raquette. Trois vies ; chaque tableau vide en ouvre un plus rapide, avec une raquette plus étroite. Attrape les capsules qui tombent des briques : trois billes, raquette large, bille lente, boule de feu, vie en plus." },
   { id: "glouton", name: "Le Glouton", tagline: "Les miettes du buffet, et des invités affamés.", color: "#ffcc29", better: "high", unit: "pts", max: 60000, how: "Mange toutes les miettes sans te faire attraper. Une table renversée (touche T ou bouton) bloque un couloir quelques secondes ; les tartes étourdissent les invités." },
-  { id: "demenagement", name: "Le Déménagement", tagline: "Des cartons à ranger dans le camion, rangée après rangée.", color: "#ff7a1a", better: "high", unit: "pts", max: 150000, how: "Flèches pour déplacer, haut pour tourner, bas pour descendre, Entrée pour lâcher. Espace met en pause. Une rangée pleine est chargée et disparaît : plus tu en charges d'un coup, plus ça rapporte. Le camion accélère toutes les 10 rangées." },
+  { id: "demenagement", name: "Le Déménagement", tagline: "Des cartons à ranger dans le camion, rangée après rangée.", color: "#ff7a1a", better: "high", unit: "pts", max: 150000, how: "Flèches pour déplacer, haut pour tourner, bas pour descendre, Entrée pour lâcher. Espace met en pause. Une rangée pleine est chargée et disparaît : plus tu en charges d'un coup, plus ça rapporte. Le camion accélère à chaque rangée chargée." },
   { id: "2048", name: "2048", tagline: "Fusionne les tuiles jusqu'à 2048, vite.", color: "#b8ffe4", better: "low", unit: "s", max: 999, how: "Flèches ou glisse le doigt : toutes les tuiles glissent, deux tuiles égales fusionnent. Atteins 2048 le plus vite possible : le classement garde le temps des parties gagnées, pas le score. Plus aucun mouvement possible, c'est perdu." },
+  { id: "saute-nuages", name: "Saute-nuages", tagline: "Rebondis de nuage en nuage, le plus haut possible.", color: "#39ffb0", better: "high", unit: "m", max: 30000, how: "Glisse le doigt (ou la souris, ou les flèches) pour diriger le sauteur : il rebondit tout seul. Les nuages violets bougent, les gris s'évaporent dès qu'on les touche, le ressort jaune propulse très haut. Tomber sous l'écran, c'est fini. Le score est la hauteur, en mètres." },
+  { id: "dindon", name: "La Course du Dindon", tagline: "Il court pour ne pas finir au four : saute, baisse-toi.", color: "#ffcc29", better: "high", unit: "m", max: 20000, how: "Touche l'écran, ou ↑, pour sauter les bûches et les buissons ; ▼ (ou la flèche bas) pour passer sous les oies. Le dindon court de plus en plus vite. Le score est la distance, en mètres." },
 ];
 
 export const gameById = (id: string): ArcadeGame | null => GAMES.find((g) => g.id === id) ?? null;

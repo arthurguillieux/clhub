@@ -1,0 +1,3 @@
+-- "Nouveautés" entry (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-06', 'Deux jeux de plus à la borne d''arcade : Saute-nuages (rebondis de nuage en nuage, le plus haut possible : glisse le doigt pour diriger) et La Course du Dindon (le dindon file pour ne pas finir au four : saute les bûches, baisse-toi sous les oies, il va de plus en plus vite). Le casse-briques est aussi plus fluide : il saccadait sur certains téléphones. Le Déménagement démarre plus vite et accélère à chaque rangée chargée, pour des parties plus courtes (les scores et les records ne changent pas).');

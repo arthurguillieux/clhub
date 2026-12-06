@@ -162,7 +162,7 @@ export function Demenagement({ best }: { best: number | null }) {
       acc += Math.min(100, now - last);
       last = now;
       if (running.current && !pausedRef.current) {
-        const delay = fallDelay(levelOf(state.current.lines));
+        const delay = fallDelay(state.current.lines);
         while (acc >= delay && state.current.alive) {
           acc -= delay;
           state.current = tick(state.current, rnd);

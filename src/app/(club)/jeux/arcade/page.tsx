@@ -25,7 +25,7 @@ export default async function ArcadeHubPage() {
           Arcade
         </h1>
         <p className="mt-2 text-center text-2xl uppercase tracking-[0.3em] text-[#29e0ff]" style={{ textShadow: "0 0 10px #29e0ff" }}>
-          Le CLHUB · six jeux · un seul but : le n°1
+          Le CLHUB · huit jeux · un seul but : le n°1
         </p>
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {boards.map(({ g, b }) => (

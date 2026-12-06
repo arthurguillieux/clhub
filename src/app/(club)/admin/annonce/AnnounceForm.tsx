@@ -23,9 +23,9 @@ const ARCADE: typeof BIBLIOTHEQUE = {
   subject: "La borne d'arcade du CLHUB : relève le défi 🕹️",
   heading: "La borne d'arcade est ouverte",
   body:
-    "Six jeux, un seul but : le n°1. Serpent, démineur, casse-briques, Le Glouton (un gourmand qui mange les miettes du buffet pendant que des invités affamés lui courent après) et le petit dernier, Le Déménagement : des cartons à ranger dans le camion, rangée après rangée.\n\n" +
+    "Huit jeux, un seul but : le n°1. Serpent, démineur, casse-briques, Le Glouton (un gourmand qui mange les miettes du buffet pendant que des invités affamés lui courent après) Le Déménagement (des cartons à ranger dans le camion, rangée après rangée), le 2048 (à atteindre le plus vite possible), Saute-nuages (rebondir le plus haut) et La Course du Dindon (courir, sauter, se baisser).\n\n" +
     "Chaque jeu a deux classements : les meilleurs scores de tous les temps, et celui de la semaine, remis à zéro chaque lundi. Ton propre record t'attend en haut de l'écran, à battre à chaque partie ; tu retrouves ceux des autres sur leur fiche de membre, de quoi se défier. Sur téléphone, la borne prend tout l'écran, avec de grosses flèches et un bouton pause.\n\n" +
-    "Le défi, pour les motivés : voir son nom en tête des six jeux de la semaine. Lundi, tout repart de zéro.",
+    "Le défi, pour les motivés : voir son nom en tête des huit jeux de la semaine. Lundi, tout repart de zéro.",
   path: "/jeux/arcade",
   cta: "Entrer dans la salle d'arcade",
 };

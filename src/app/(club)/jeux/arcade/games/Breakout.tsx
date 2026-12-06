@@ -8,19 +8,39 @@ const BRICK_W = W / 9;
 const rnd = () => Math.random();
 const BRICK_H = 16;
 
-function draw(ctx: CanvasRenderingContext2D, s: BreakoutState) {
-  ctx.fillStyle = "#05050a";
-  ctx.fillRect(0, 0, W, H);
-  for (const b of s.bricks) {
-    ctx.shadowColor = b.color;
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = b.hp > 1 ? "#e8e8f4" : b.color;
-    ctx.fillRect(b.x + 1.5, b.y + 1.5, BRICK_W - 3, BRICK_H - 3);
+/** The bricks, glow included, drawn once into a layer of their own and redrawn only when one breaks:
+ * a blur on every brick, sixty times a second, is what made the game stutter on phones. */
+const layer: { key: string; canvas: HTMLCanvasElement | null } = { key: "", canvas: null };
+function bricksLayer(bricks: BreakoutState["bricks"]): HTMLCanvasElement | null {
+  const key = bricks.map((b) => `${b.x},${b.y},${b.hp}`).join("|");
+  if (layer.canvas && layer.key === key) return layer.canvas;
+  const c = layer.canvas ?? document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.clearRect(0, 0, W, H);
+  for (const b of bricks) {
+    g.shadowColor = b.color;
+    g.shadowBlur = 8;
+    g.fillStyle = b.hp > 1 ? "#e8e8f4" : b.color;
+    g.fillRect(b.x + 1.5, b.y + 1.5, BRICK_W - 3, BRICK_H - 3);
     if (b.hp > 1) {
-      ctx.fillStyle = b.color;
-      ctx.fillRect(b.x + 4, b.y + 4, BRICK_W - 8, BRICK_H - 8);
+      g.fillStyle = b.color;
+      g.fillRect(b.x + 4, b.y + 4, BRICK_W - 8, BRICK_H - 8);
     }
   }
+  layer.key = key;
+  layer.canvas = c;
+  return c;
+}
+
+function draw(ctx: CanvasRenderingContext2D, s: BreakoutState) {
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#05050a";
+  ctx.fillRect(0, 0, W, H);
+  const bl = bricksLayer(s.bricks);
+  if (bl) ctx.drawImage(bl, 0, 0);
   // The capsules falling from broken bricks.
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

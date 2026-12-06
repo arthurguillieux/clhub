@@ -932,6 +932,13 @@
       "when": 1796570360340,
       "tag": "0132_deuxmille_news",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1796571639808,
+      "tag": "0133_arcade_trois_jeux_news",
+      "breakpoints": true
     }
   ]
 }

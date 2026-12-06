@@ -99,7 +99,9 @@ describe("Le Déménagement", () => {
     expect(levelOf(0)).toBe(1);
     expect(levelOf(9)).toBe(1);
     expect(levelOf(10)).toBe(2);
-    expect(fallDelay(2)).toBeLessThan(fallDelay(1));
-    expect(fallDelay(99)).toBeGreaterThanOrEqual(70);
+    expect(fallDelay(10)).toBeLessThan(fallDelay(0));
+    expect(fallDelay(5)).toBeLessThan(fallDelay(4));
+    expect(fallDelay(0)).toBeLessThanOrEqual(480);
+    expect(fallDelay(999)).toBeGreaterThanOrEqual(60);
   });
 });

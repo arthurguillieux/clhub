@@ -84,7 +84,12 @@ export function newGame(rand: () => number): TruckState {
 
 export const levelOf = (lines: number) => Math.floor(lines / 10) + 1;
 /** Milliseconds a box takes to fall one row: quicker each level, never absurd. */
-export const fallDelay = (level: number) => Math.max(70, 800 - (level - 1) * 65);
+/**
+ * Milliseconds between two falls. It speeds up with every line loaded (not every 10): a game starts quicker
+ * and gets hard sooner, so it stays a quick one. The score still counts by level (levelOf), unchanged, so the
+ * records of before stay comparable.
+ */
+export const fallDelay = (lines: number) => Math.max(60, Math.round(480 * Math.pow(0.86, lines / 10)));
 
 const LINE_POINTS = [0, 100, 300, 500, 800];
 
