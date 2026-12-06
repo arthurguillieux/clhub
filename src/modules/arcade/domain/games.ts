@@ -1,5 +1,5 @@
 /** The arcade's games: what each one is called, how it's scored, and what a believable score looks like. */
-export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement";
+export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement" | "2048";
 
 export interface ArcadeGame {
   id: ArcadeGameId;
@@ -23,6 +23,7 @@ export const GAMES: ArcadeGame[] = [
   { id: "casse-briques", name: "Casse-briques", tagline: "Une balle, une raquette, des briques.", color: "#ff3ec9", better: "high", unit: "pts", max: 250000, how: "Flèches, souris ou doigt pour la raquette. Trois vies ; chaque tableau vide en ouvre un plus rapide, avec une raquette plus étroite. Attrape les capsules qui tombent des briques : trois billes, raquette large, bille lente, boule de feu, vie en plus." },
   { id: "glouton", name: "Le Glouton", tagline: "Les miettes du buffet, et des invités affamés.", color: "#ffcc29", better: "high", unit: "pts", max: 60000, how: "Mange toutes les miettes sans te faire attraper. Une table renversée (touche T ou bouton) bloque un couloir quelques secondes ; les tartes étourdissent les invités." },
   { id: "demenagement", name: "Le Déménagement", tagline: "Des cartons à ranger dans le camion, rangée après rangée.", color: "#ff7a1a", better: "high", unit: "pts", max: 150000, how: "Flèches pour déplacer, haut pour tourner, bas pour descendre, Entrée pour lâcher. Espace met en pause. Une rangée pleine est chargée et disparaît : plus tu en charges d'un coup, plus ça rapporte. Le camion accélère toutes les 10 rangées." },
+  { id: "2048", name: "2048", tagline: "Fusionne les tuiles jusqu'à 2048, vite.", color: "#b8ffe4", better: "low", unit: "s", max: 999, how: "Flèches ou glisse le doigt : toutes les tuiles glissent, deux tuiles égales fusionnent. Atteins 2048 le plus vite possible : le classement garde le temps des parties gagnées, pas le score. Plus aucun mouvement possible, c'est perdu." },
 ];
 
 export const gameById = (id: string): ArcadeGame | null => GAMES.find((g) => g.id === id) ?? null;

@@ -925,6 +925,13 @@
       "when": 1796568509368,
       "tag": "0131_casse_briques_reboot",
       "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1796570360340,
+      "tag": "0132_deuxmille_news",
+      "breakpoints": true
     }
   ]
 }
