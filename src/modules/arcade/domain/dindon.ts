@@ -1,7 +1,5 @@
 /** La Course du Dindon: a turkey running from the Christmas table, jumping the logs and ducking the geese. Pure; y grows upwards. */
 export const W = 480;
-export const H = 200;
-export const GROUND = 24; // y of the ground line from the bottom of the screen
 export const X = 70; // the turkey's x
 export const STAND = 46;
 export const DUCK = 24;

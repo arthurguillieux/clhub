@@ -1,29 +1,118 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DUCK, GROUND, H, STAND, W, X, duck, isNight, jump, metres, newRun, step, type Run } from "@/modules/arcade/domain/dindon";
+import { DUCK, STAND, W, X, duck, isNight, jump, metres, newRun, step, type Run } from "@/modules/arcade/domain/dindon";
 import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const rnd = () => Math.random();
 const COLORS = { log: "#ff7a29", bush: "#39ffb0", goose: "#ff3ec9" } as const;
 
-function draw(ctx: CanvasRenderingContext2D, r: Run) {
+/** The empty strip behind the turkey isn't shown: everything is drawn bigger, and one sees as far ahead as before. */
+const LEFT = 30;
+const VIEW = W - LEFT;
+
+/** A number from 0 to 1 that never changes for a given tree, cloud or star. */
+const fixed = (n: number) => {
+  const s = Math.sin(n * 127.1 + 11.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+
+/** The countryside behind him, the far slower than the near. */
+function drawScenery(ctx: CanvasRenderingContext2D, r: Run, h: number, ground: number, night: boolean) {
+  if (night) {
+    ctx.fillStyle = "#e8e8f4";
+    for (let i = 0; i < 46; i++) {
+      ctx.globalAlpha = 0.35 + 0.5 * Math.abs(Math.sin(r.t * 1.5 + i));
+      const size = fixed(i + 300) > 0.8 ? 2 : 1.2;
+      ctx.fillRect(LEFT + fixed(i) * VIEW, fixed(i + 100) * ground * 0.7, size, size);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Things that come back along the road: `gap` apart, `speed` of the turkey's own.
+  const along = (gap: number, speed: number, one: (x: number, n: number) => void) => {
+    const off = r.dist * speed;
+    for (let n = Math.floor((off - gap) / gap); n * gap - off < W + gap; n++) one(n * gap - off, n);
+  };
+  ctx.fillStyle = night ? "rgba(90,90,150,0.22)" : "rgba(255,180,220,0.2)";
+  along(190, 0.04, (x, n) => {
+    const y = ground * (0.12 + fixed(n + 40) * 0.4);
+    const s = 0.8 + fixed(n + 70) * 0.7;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 34 * s, 9 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 16 * s, y - 7 * s, 18 * s, 10 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const hills = (speed: number, base: number, height: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(LEFT, ground);
+    for (let x = LEFT; x <= W + 8; x += 8) {
+      const at = x + r.dist * speed;
+      ctx.lineTo(x, ground - base - height * (0.5 + 0.3 * Math.sin(at / 83) + 0.2 * Math.sin(at / 37)));
+    }
+    ctx.lineTo(W + 8, ground);
+    ctx.fill();
+  };
+  hills(0.06, h * 0.12, h * 0.16, night ? "#10102a" : "#3a1a5e");
+  // The farm he ran away from, its oven lit.
+  along(1150, 0.12, (start) => {
+    const x = start + 150;
+    const y = ground - h * 0.09;
+    ctx.fillStyle = night ? "#1c1c3a" : "#1c0c34";
+    ctx.fillRect(x, y - 30, 48, 60);
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y - 30);
+    ctx.lineTo(x + 24, y - 54);
+    ctx.lineTo(x + 54, y - 30);
+    ctx.fill();
+    ctx.fillRect(x + 36, y - 60, 7, 24);
+    ctx.fillStyle = "#ffb347";
+    ctx.fillRect(x + 10, y - 20, 10, 10);
+    ctx.fillRect(x + 28, y - 20, 10, 10);
+  });
+  hills(0.12, h * 0.02, h * 0.11, night ? "#0c1826" : "#2b1650");
+  ctx.fillStyle = night ? "#0a2420" : "#1f2150";
+  along(58, 0.3, (x, n) => {
+    if (fixed(n) < 0.3) return;
+    const tall = 34 + fixed(n + 20) * 42;
+    for (let k = 0; k < 3; k++) {
+      const top = ground - tall + k * tall * 0.24;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x + 9 + k * 4, top + tall * 0.5);
+      ctx.lineTo(x - 9 - k * 4, top + tall * 0.5);
+      ctx.fill();
+    }
+  });
+}
+
+/** `k`: the canvas's pixels for one of the game's. The height is whatever the screen gives: more of it is more sky and more field. */
+function draw(ctx: CanvasRenderingContext2D, r: Run, k: number) {
+  const H = ctx.canvas.height / k;
+  const ground = Math.round(H * 0.76);
+  ctx.setTransform(k, 0, 0, k, -LEFT * k, 0);
   ctx.shadowBlur = 0;
   // Day and night swap every 600 m.
   const night = isNight(r);
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  const sky = ctx.createLinearGradient(0, 0, 0, ground);
   sky.addColorStop(0, night ? "#05050a" : "#1a0f3a");
-  sky.addColorStop(1, night ? "#0a0a1c" : "#4a1a5a");
+  sky.addColorStop(1, night ? "#14143a" : "#8a2a62");
   ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(LEFT, 0, VIEW, H);
   ctx.fillStyle = night ? "#e8e8f4" : "#ffcc29";
   ctx.shadowColor = ctx.fillStyle;
-  ctx.shadowBlur = 16;
+  ctx.shadowBlur = 16 * k;
   ctx.beginPath();
-  ctx.arc(380 - ((r.dist / 40) % 440), 36, night ? 11 : 16, 0, Math.PI * 2);
+  ctx.arc(W + 30 - ((r.dist / 40 + 100) % (VIEW + 60)), H * 0.2, night ? 17 : 24, 0, Math.PI * 2);
   ctx.fill();
   ctx.shadowBlur = 0;
-  const ground = H - GROUND;
+  drawScenery(ctx, r, H, ground, night);
+  // The field under the road.
+  const field = ctx.createLinearGradient(0, ground, 0, H);
+  field.addColorStop(0, night ? "#0a1420" : "#241040");
+  field.addColorStop(1, "#05050a");
+  ctx.fillStyle = field;
+  ctx.fillRect(LEFT, ground, VIEW, H - ground);
   // The treats and the corn.
   for (const it of r.items) {
     const x = it.x;
@@ -36,7 +125,7 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
     } else if (it.kind === "egg") {
       ctx.fillStyle = "#ffe9a0";
       ctx.shadowColor = "#ffcc29";
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 * k;
       ctx.beginPath();
       ctx.ellipse(x, y, 7, 9, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -44,7 +133,7 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
     } else {
       ctx.fillStyle = "#ff4d5e";
       ctx.shadowColor = "#ff4d5e";
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 12 * k;
       ctx.beginPath();
       ctx.moveTo(x - 7, y - 5);
       ctx.quadraticCurveTo(x + 4, y - 9, x + 9, y + 7);
@@ -55,24 +144,27 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
       ctx.fillRect(x - 9, y - 8, 4, 3);
     }
   }
-  // The road scrolls under the turkey.
+  // The road scrolls under the turkey, the furrows nearer to us faster.
   ctx.strokeStyle = "#29e0ff";
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, ground + 0.5);
+  ctx.moveTo(LEFT, ground + 0.5);
   ctx.lineTo(W, ground + 0.5);
   ctx.stroke();
-  ctx.strokeStyle = "rgba(41,224,255,0.35)";
-  for (let x = -(r.dist % 40); x < W; x += 40) {
+  for (let row = 0, y = ground + 8; y < H; row++, y += 8 + row * 6) {
+    const gap = 40 + row * 26;
+    ctx.strokeStyle = `rgba(41,224,255,${Math.max(0.1, 0.35 - row * 0.05)})`;
     ctx.beginPath();
-    ctx.moveTo(x, ground + 8);
-    ctx.lineTo(x + 14, ground + 8);
+    for (let x = LEFT - ((r.dist * (1 + row * 0.18)) % gap); x < W; x += gap) {
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + 14 + row * 9, y);
+    }
     ctx.stroke();
   }
   for (const o of r.obstacles) {
     ctx.fillStyle = COLORS[o.kind];
     ctx.shadowColor = COLORS[o.kind];
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = 8 * k;
     const top = ground - o.y - o.h;
     if (o.kind === "goose") {
       const flap = Math.sin(r.t * 18) > 0 ? -8 : 6;
@@ -100,7 +192,7 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
   const h = r.ducking ? DUCK : STAND;
   const feet = ground - r.y;
   ctx.shadowColor = r.rage > 0 ? "#ff4d5e" : "#ffcc29";
-  ctx.shadowBlur = r.rage > 0 ? 22 : 10;
+  ctx.shadowBlur = (r.rage > 0 ? 22 : 10) * k;
   ctx.fillStyle = r.rage > 0 && Math.floor(r.t * 14) % 2 ? "#ff9a5a" : "#ffcc29";
   if (r.shield) {
     ctx.strokeStyle = "#ffe9a0";
@@ -177,8 +269,18 @@ export function Dindon({ best }: { best: number | null }) {
         shown.current = { m, over };
         setHud(shown.current);
       }
-      const ctx = canvas.current?.getContext("2d");
-      if (ctx) draw(ctx, r);
+      const el = canvas.current;
+      const ctx = el?.getContext("2d");
+      if (el && ctx && el.clientWidth) {
+        // As many pixels as the screen has, whatever size the cabinet is given.
+        const density = Math.min(2, window.devicePixelRatio || 1);
+        const [w, h] = [Math.round(el.clientWidth * density), Math.round(el.clientHeight * density)];
+        if (el.width !== w || el.height !== h) {
+          el.width = w;
+          el.height = h;
+        }
+        draw(ctx, r, w / VIEW);
+      }
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
@@ -223,7 +325,8 @@ export function Dindon({ best }: { best: number | null }) {
         </span>
       </div>
       <div className="relative" style={{ touchAction: "none" }} onPointerDown={() => hop()}>
-        <canvas ref={canvas} width={W} height={H} className="block w-full" aria-label="Écran du dindon" />
+        {/* On a phone, all the height the buttons leave; on a computer, a wide screen. */}
+        <canvas ref={canvas} className="block h-[clamp(260px,calc(100svh-270px),600px)] w-full md:aspect-[450/275] md:h-auto" aria-label="Écran du dindon" />
         <PauseCurtain paused={paused} onResume={resume} />
         {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 top-1/3 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou ↑ pour courir</p>}
         {hud.over && (
