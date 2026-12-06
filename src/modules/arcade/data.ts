@@ -53,12 +53,22 @@ export interface SubmitOutcome {
   club: boolean;
   /** Takes the first place of this week's board. */
   weekLeader: boolean;
+  /** Already recorded (a retry after a lost answer): nothing changed. */
+  duplicate?: boolean;
 }
 
-/** Records a finished game and says what it changed on the boards. */
-export async function saveScore(game: ArcadeGame, memberId: string, score: number): Promise<SubmitOutcome> {
+/**
+ * Records a finished game and says what it changed on the boards. `clientId` makes it safe to send twice;
+ * `playedAt` is for a score that waited for a connection (it still counts for the week it was played in).
+ */
+export async function saveScore(game: ArcadeGame, memberId: string, score: number, opts: { clientId?: string; playedAt?: Date } = {}): Promise<SubmitOutcome> {
   const before = await boardsFor(game, memberId, 1);
-  await db.insert(arcadeScore).values({ game: game.id, memberId, score });
+  const inserted = await db
+    .insert(arcadeScore)
+    .values({ game: game.id, memberId, score, clientId: opts.clientId ?? null, ...(opts.playedAt ? { createdAt: opts.playedAt } : {}) })
+    .onConflictDoNothing({ target: arcadeScore.clientId })
+    .returning({ id: arcadeScore.id });
+  if (inserted.length === 0) return { personalBest: false, club: false, weekLeader: false, duplicate: true };
   const topAll = before.allTime[0]?.score;
   const topWeek = before.week[0]?.score;
   return {

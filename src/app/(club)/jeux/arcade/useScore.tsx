@@ -1,18 +1,44 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { submitScoreAction, type ScoreResult } from "./actions";
+import { enqueue, dequeue, flushQueue, newClientId, send, type PendingScore, type ScoreResult } from "./scoreQueue";
 
-/** Sends a finished game's score once and keeps what it changed on the boards. */
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const KEPT = "Le CLHUB se met à jour : ton score est gardé sur ton téléphone et partira tout seul.";
+
+/**
+ * Sends a finished game's score and keeps what it changed on the boards. The score is written to the phone first, then
+ * sent (again a few times if an update of the site is in progress); whatever is still waiting leaves with the next game.
+ */
 export function useScore(gameId: string) {
   const [result, setResult] = useState<ScoreResult | null>(null);
+
+  useEffect(() => {
+    void flushQueue();
+    const online = () => void flushQueue();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
+
   const submit = useCallback(
     async (score: number) => {
+      const pending: PendingScore = { game: gameId, score, clientId: newClientId(), playedAt: Date.now() };
+      enqueue(pending);
       setResult(null);
-      try {
-        setResult(await submitScoreAction(gameId, score));
-      } catch {
-        setResult({ ok: false, message: "Score non enregistré (pas de connexion ?)." });
+      for (const wait of [0, 2500, 7000, 20000]) {
+        if (wait) await sleep(wait);
+        const r = await send(pending);
+        if (r.kind === "done") {
+          dequeue(pending.clientId);
+          setResult({ ok: true, ...r.outcome });
+          return;
+        }
+        if (r.kind === "refused") {
+          dequeue(pending.clientId);
+          setResult({ ok: false, message: r.message });
+          return;
+        }
+        setResult({ ok: false, kept: true, message: KEPT });
       }
     },
     [gameId],
@@ -140,7 +166,7 @@ export function HiLine({ best, score, better = "high", unit = "pts" }: { best: n
 
 export function Banner({ result }: { result: ScoreResult | null }) {
   if (!result) return null;
-  if (!result.ok) return <p className="text-lg text-[#ff4d5e]">{result.message}</p>;
+  if (!result.ok) return <p className={`text-lg ${result.kept ? "text-[#ffcc29]" : "text-[#ff4d5e]"}`}>{result.message}</p>;
   const line = result.club ? "RECORD DU CLUB !" : result.weekLeader ? "N°1 DE LA SEMAINE !" : result.personalBest ? "NOUVEAU RECORD PERSO !" : "Score enregistré";
   return <p className={`text-xl uppercase tracking-widest ${result.club || result.weekLeader || result.personalBest ? "animate-pulse text-[#ffcc29]" : "text-[#8a8aa8]"}`}>{line}</p>;
 }

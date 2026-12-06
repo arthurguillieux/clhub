@@ -101,4 +101,15 @@ describe("arcade boards", () => {
     expect(r.find((x) => x.gameId === "demineur")?.best).toBe(45);
     expect(r.find((x) => x.gameId === "demenagement")?.best).toBe(149900);
   });
+  it("counts a score once however many times it is sent, and keeps the day it was played", async () => {
+    const id = randomUUID();
+    const when = new Date(Date.now() - 2 * 86_400_000);
+    const first = await saveScore(snake, lea, 111, { clientId: id, playedAt: when });
+    const again = await saveScore(snake, lea, 111, { clientId: id, playedAt: when });
+    expect(first.duplicate).toBeUndefined();
+    expect(again).toMatchObject({ duplicate: true, personalBest: false, club: false });
+    const rows = await db.select().from(arcadeScore).where(eq(arcadeScore.clientId, id));
+    expect(rows).toHaveLength(1);
+    expect(Math.abs(rows[0]!.createdAt.getTime() - when.getTime())).toBeLessThan(1000);
+  });
 });

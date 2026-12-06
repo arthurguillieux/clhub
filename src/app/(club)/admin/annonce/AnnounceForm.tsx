@@ -18,6 +18,36 @@ const BIBLIOTHEQUE = {
   cta: "Ouvrir ma bibliothèque",
 };
 
+/** La borne d'arcade: five games, the boards, the week's challenge. */
+const ARCADE: typeof BIBLIOTHEQUE = {
+  subject: "La borne d'arcade du CLHUB : relève le défi 🕹️",
+  heading: "La borne d'arcade est ouverte",
+  body:
+    "Cinq jeux, un seul but : le n°1. Serpent, démineur, casse-briques, Le Glouton (un gourmand qui mange les miettes du buffet pendant que des invités affamés lui courent après) et le petit dernier, Le Déménagement : des cartons à ranger dans le camion, rangée après rangée.\n\n" +
+    "Chaque jeu a deux classements : les meilleurs scores de tous les temps, et celui de la semaine, remis à zéro chaque lundi. Ton propre record t'attend en haut de l'écran, à battre à chaque partie ; tu retrouves ceux des autres sur leur fiche de membre, de quoi se défier. Sur téléphone, la borne prend tout l'écran, avec de grosses flèches et un bouton pause.\n\n" +
+    "Le défi, pour les motivés : voir son nom en tête des cinq jeux de la semaine. Lundi, tout repart de zéro.",
+  path: "/jeux/arcade",
+  cta: "Entrer dans la salle d'arcade",
+};
+
+/** Les quiz: write one, play alone or at a soirée, the grand mélange. */
+const QUIZ: typeof BIBLIOTHEQUE = {
+  subject: "Écris ton quiz, fais jouer le club 🎯",
+  heading: "Les quiz du CLHUB",
+  body:
+    "Tout le monde peut écrire un quiz : questions à choix, vrai ou faux, estimation, réponse libre (les fautes de frappe sont tolérées), remise en ordre, avec une image ou un petit extrait audio de ton cru, un chrono et des points si tu veux.\n\n" +
+    "Tu peux jouer seul chez toi, ou en soirée : un écran de télé, les téléphones en manette, un code ou un QR code pour rejoindre, et un podium à la fin. Le classement de chaque quiz ne garde que ta première partie : ne grille pas tes essais !\n\n" +
+    "Pas d'idée ? « Le grand mélange » pioche au hasard dans les questions des autres, celles que tu n'as pas encore vues.",
+  path: "/jeux/quiz",
+  cta: "Voir les quiz",
+};
+
+const TEMPLATES = [
+  { id: "arcade", label: "La borne d'arcade", text: ARCADE },
+  { id: "quiz", label: "Les quiz", text: QUIZ },
+  { id: "bibliotheque", label: "La Bibliothèque", text: BIBLIOTHEQUE },
+];
+
 /** A phone's screenshot is several megabytes: made small here (1040 px wide, JPEG) before it goes. */
 async function shrink(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file);
@@ -49,7 +79,7 @@ const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center rounded
  */
 export function AnnounceForm({ members, mailable }: { members: { id: string; name: string }[]; mailable: number }) {
   const [state, action, pending] = useActionState<AnnounceState, FormData>(announceAction, { status: "idle" });
-  const [a, setA] = useState(BIBLIOTHEQUE);
+  const [a, setA] = useState<typeof BIBLIOTHEQUE>(ARCADE);
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel>("mail");
@@ -70,6 +100,18 @@ export function AnnounceForm({ members, mailable }: { members: { id: string; nam
         }}
         className="flex flex-col gap-5"
       >
+        <fieldset>
+          <legend className="text-sm font-medium text-ink">Texte de départ</legend>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {TEMPLATES.map((t) => (
+              <button key={t.id} type="button" onClick={() => setA(t.text)} className={pill(a === t.text)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs text-muted">Un texte prêt à envoyer ou à réécrire. En choisir un autre remplace ce que tu as écrit.</p>
+        </fieldset>
+
         <fieldset>
           <legend className="text-sm font-medium text-ink">Comment</legend>
           <div className="mt-2 flex flex-wrap gap-2">

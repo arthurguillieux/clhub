@@ -17,7 +17,12 @@ test("admin announcement with a picture", async ({ page }) => {
   const dir = "public/uploads/annonces";
   const before = new Set(fs.existsSync(dir) ? fs.readdirSync(dir) : []);
   await page.goto("/admin/annonce");
-  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("La Bibliothèque du CLHUB est ouverte");
+  // The ready-made texts: the arcade first, the quiz and the library one click away.
+  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("La borne d'arcade est ouverte");
+  await page.getByRole("button", { name: "Les quiz" }).click();
+  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Les quiz du CLHUB");
+  await page.getByRole("button", { name: "La borne d'arcade" }).click();
+  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("La borne d'arcade est ouverte");
   await page.locator("#image-pick").setInputFiles("public/icons/icon-512.png");
   const preview = page.locator('img[src^="blob:"]');
   await expect(preview).toBeVisible();

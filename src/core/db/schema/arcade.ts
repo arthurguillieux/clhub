@@ -1,4 +1,4 @@
-import { index, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { member } from "./member";
 
 /**
@@ -16,8 +16,10 @@ export const arcadeScore = pgTable(
       .references(() => member.id, { onDelete: "cascade" }),
     score: integer("score").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Made by the browser for each finished game: a score sent twice (a retry after a lost answer) counts once. */
+    clientId: text("client_id"),
   },
-  (t) => [index("arcade_score_game_idx").on(t.game, t.createdAt), index("arcade_score_member_idx").on(t.memberId)],
+  (t) => [index("arcade_score_game_idx").on(t.game, t.createdAt), index("arcade_score_member_idx").on(t.memberId), uniqueIndex("arcade_score_client_id_idx").on(t.clientId)],
 );
 
 export type ArcadeScore = typeof arcadeScore.$inferSelect;
