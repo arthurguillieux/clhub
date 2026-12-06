@@ -5,7 +5,7 @@
  * their own look in flight AND on the customers: jokes = « Ha ! » bubbles, then they laugh; dishes = a plate and a
  * ring as wide as it pleases, then hearts; drinks = a glass they keep for as long as they are slowed.
  */
-import { CELL, COLS, GUESTS, H, PATH_CELLS, POINTS_FOR_DRAW, TREAT_RANGE, ROWS, START_LIVES, TOWERS, W, WAVES, canBuild, costOf, pointAt, rangeOf, resists, towerAt, type Mood, type Defense, type GuestKind, type Power, type Tray, type Tower, type TowerKind } from "@/modules/arcade/domain/defense";
+import { CELL, COLS, GUESTS, H, PATH_CELLS, POINTS_FOR_DRAW, TREAT_RANGE, ROWS, START_LIVES, TOWERS, W, canBuild, isRush, costOf, pointAt, rangeOf, resists, towerAt, type Mood, type Defense, type GuestKind, type Power, type Tray, type Tower, type TowerKind } from "@/modules/arcade/domain/defense";
 
 type Ctx = CanvasRenderingContext2D;
 type Cell = { c: number; r: number };
@@ -1018,7 +1018,7 @@ export function drawScene(g: Ctx, s: Defense, st: Stage, sel: Cell | null, pick:
   if (st.banner > 0 && s.wave > 0) {
     const k = 1 - st.banner / BANNER;
     const x = W / 2 + (k < 0.2 ? (1 - k / 0.2) ** 2 * -W : k > 0.82 ? ((k - 0.82) / 0.18) ** 2 * W : 0);
-    const last = s.wave >= WAVES;
+    const rush = isRush(s.wave);
     g.save();
     g.translate(x, 18); // at the top, off the aisle: it hides nobody
     g.rotate(-0.03);
@@ -1026,7 +1026,7 @@ export function drawScene(g: Ctx, s: Defense, st: Stage, sel: Cell | null, pick:
     shape(g, [[-112, -17], [-84, -17], [-84, 21], [-112, 21], [-100, 2]], "#8a4f26", 2);
     shape(g, [[112, -17], [84, -17], [84, 21], [112, 21], [100, 2]], "#8a4f26", 2);
     box(g, -92, -23, 184, 40, 6, "#c9824a", 2.2);
-    label(g, last ? "Le coup de feu !" : `Tablée ${s.wave}`, 0, -2, last ? 19 : 24, "#fff3c4");
+    label(g, rush ? "Le coup de feu !" : `Tablée ${s.wave}`, 0, -2, rush ? 19 : 24, "#fff3c4");
     g.restore();
   }
 }

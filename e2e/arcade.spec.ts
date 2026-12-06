@@ -82,8 +82,8 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByRole("button", { name: /Chaud !, prêt dans/ })).toBeVisible();
     // Its rules changed: a score from a page still running the old ones is refused, a current one is kept.
     const post = (rules?: number) => page.request.post("/api/arcade/score", { data: { game: "buffet", score: 123, clientId: crypto.randomUUID(), rules } });
-    expect((await post()).status()).toBe(400);
-    expect((await post(2)).ok()).toBe(true);
+    expect((await post(2)).status()).toBe(400);
+    expect((await post(3)).ok()).toBe(true);
 
     await page.goto("/jeux/arcade/nimporte-quoi");
     await expect(page.getByText(/introuvable|not found|404/i)).toBeVisible();

@@ -1,7 +1,8 @@
 /**
  * Un service à l'Espiègle (a nod to the restaurant two members run): grumpy customers file through the room towards
  * the door; jokes, dishes and drinks cheer them up on the way. One who is won over tips and sits down; one who
- * leaves grumpy costs stars. Twelve short tables. Three things keep it from being « put towers down and watch »:
+ * leaves grumpy costs stars. The service never ends by itself: the tables get harder until the last star is gone,
+ * and the score says how far one held. Three things keep it from being « put towers down and watch »:
  * customers one tower leaves cold (MOODS), two powers to time (the treat, « Chaud devant ! »), and a tower that costs
  * more each time the same kind is bought. In the code `hp` is the grumpiness left, and a « tower » whoever serves.
  * Pure and mutable: every function changes the state it's handed, which is what a game loop wants.
@@ -11,7 +12,8 @@ export const ROWS = 12;
 export const CELL = 40;
 export const W = COLS * CELL;
 export const H = ROWS * CELL;
-export const WAVES = 12;
+/** The tables written one by one; past them the service goes on (see LATER). */
+export const WRITTEN = 12;
 export const START_LIVES = 10;
 export const START_MONEY = 130;
 
@@ -109,6 +111,7 @@ export interface Guest {
   /** Seconds of slowness left, and how strong. */
   slow: number;
   slowBy: number;
+  wave: number;
 }
 export interface Shot {
   x1: number;
@@ -145,19 +148,20 @@ export interface Defense {
   wave: number;
   queue: (Arrival & { wave: number })[];
   spawnIn: number;
-  /** Seconds before the next wave leaves by itself. */
+  /** Waves entirely gone through, the house still open: what counts as « how far ». */
+  served: number;
+  /** Seconds before the next wave leaves by itself, counted once everyone of this one is in. */
   nextIn: number;
   kills: number;
-  /** Points won by calling waves early. */
+  /** Points won by calling waves early, and those still to earn by serving the wave called. */
   daring: number;
-  status: "playing" | "won" | "lost";
+  promised: { wave: number; points: number }[];
+  status: "playing" | "lost";
   t: number;
   nextId: number;
-  /** The clear bonus of the current wave was given. */
-  paid: boolean;
 }
 
-export const newDefense = (): Defense => ({ towers: [], guests: [], shots: [], trays: [], wait: { treat: 0, hot: 0 }, freeze: 0, money: START_MONEY, lives: START_LIVES, wave: 0, queue: [], spawnIn: 0, nextIn: 8, kills: 0, daring: 0, status: "playing", t: 0, nextId: 1, paid: true });
+export const newDefense = (): Defense => ({ towers: [], guests: [], shots: [], trays: [], wait: { treat: 0, hot: 0 }, freeze: 0, money: START_MONEY, lives: START_LIVES, wave: 0, served: 0, queue: [], spawnIn: 0, nextIn: 8, kills: 0, daring: 0, promised: [], status: "playing", t: 0, nextId: 1 });
 
 /** The moods of each wave, in turn along the line. */
 const CROWD: Record<number, (Mood | null)[]> = {
@@ -186,20 +190,38 @@ const NEWS: Record<number, string> = {
   11: "Difficiles, pressés, critiques",
   12: "Le coup de feu : tous à la fois",
 };
-export const waveNews = (n: number) => NEWS[n] ?? "";
+/** Past the written tables, these six come round again and again, each time grumpier. */
+const LATER: { crowd: Mood[]; news: string; tanks?: number; grumps?: number }[] = [
+  { crowd: ["blase", "blase", "hurried"], news: "Les blasés sont de retour" },
+  { crowd: ["picky", "picky", "hurried"], news: "Une bande de difficiles" },
+  { crowd: ["hurried", "hurried", "picky"], news: "Des pressés plein la salle", grumps: 1 },
+  { crowd: ["blase", "picky"], news: "Les critiques se sont passé le mot", tanks: 3 },
+  { crowd: ["picky", "blase", "blase"], news: "Le club des râleurs", grumps: 3 },
+  { crowd: ["picky", "blase", "hurried"], news: "Le coup de feu : tous à la fois", tanks: 2, grumps: 1 },
+];
+const later = (n: number) => (n > WRITTEN ? LATER[(n - WRITTEN - 1) % LATER.length]! : null);
+/** Every sixth table from the twelfth on: everyone at once. */
+export const isRush = (n: number) => n >= WRITTEN && (n - WRITTEN) % LATER.length === 0;
+export const waveNews = (n: number) => later(n)?.news ?? NEWS[n] ?? "";
 
-/** Who walks in wave `n` (1-based): runners from the 3rd, moods from the 4th, tanks from the 5th, grumps from the 7th. */
+/**
+ * Who walks in wave `n` (1-based): runners from the 3rd, moods from the 4th, tanks from the 5th, grumps from the 7th.
+ * Past the written ones the line stops growing (a table must not take minutes to come in): more critics and grumps.
+ */
 export function waveList(n: number): Arrival[] {
   const kinds: GuestKind[] = [];
-  const walkers = 6 + Math.round(n * 1.8);
-  const runners = n >= 3 ? Math.floor(n / 2) + 1 : 0;
-  const tanks = n >= 5 ? Math.floor((n - 3) / 2) : 0;
-  const grumps = n >= 7 ? Math.floor((n - 5) / 2) : 0;
+  const size = Math.min(n, WRITTEN);
+  const more = later(n);
+  const turns = Math.min(4, Math.ceil(Math.max(0, n - WRITTEN) / LATER.length));
+  const tanks = (size >= 5 ? Math.floor((size - 3) / 2) : 0) + (more ? turns + (more.tanks ?? 0) : 0);
+  const grumps = (size >= 7 ? Math.floor((size - 5) / 2) : 0) + (more?.grumps ?? 0);
+  const walkers = 6 + Math.round(size * 1.8) - (more ? turns + (more.tanks ?? 0) + (more.grumps ?? 0) : 0);
+  const runners = size >= 3 ? Math.floor(size / 2) + 1 : 0;
   for (let i = 0; i < walkers; i++) kinds.push("walker");
   for (let i = 0; i < runners; i++) kinds.splice(2 + i * 3, 0, "runner");
   for (let i = 0; i < tanks; i++) kinds.splice(4 + i * 4, 0, "tank");
   for (let i = 0; i < grumps; i++) kinds.splice(5 + i * 6, 0, "grump");
-  const crowd = CROWD[n] ?? [null];
+  const crowd = more?.crowd ?? CROWD[n] ?? [null];
   return kinds.map((kind, i) => ({ kind, mood: kind === "grump" ? null : crowd[i % crowd.length]! }));
 }
 /** The next wave at a glance: how many of each kind of threat (a mood says more than who has it). */
@@ -214,7 +236,10 @@ export function waveSummary(n: number): (Arrival & { count: number })[] {
   return out;
 }
 /** Set with scripts/espiegle-curve.ts, like RISE and the price of upgrades. */
-const hpMul = (n: number) => Math.pow(1.2, n - 1);
+const hpMul = (n: number) => Math.pow(1.18, n - 1);
+/** The pause once everyone is in, and how much closer together they come in as the service goes on. */
+const PAUSE = 7;
+const hurry = (n: number) => Math.max(0.5, 1 - 0.03 * (n - 1));
 
 export const canBuild = (s: Defense, c: number, r: number) => c >= 0 && r >= 0 && c < COLS && r < ROWS && !PATH_CELLS.has(`${c},${r}`) && !s.towers.some((t) => t.c === c && t.r === r);
 
@@ -261,11 +286,13 @@ function atTray(p: { x: number; y: number }, g: Guest) {
   return Math.hypot(at.x - p.x, at.y - p.y) <= TREAT_RANGE;
 }
 
-/** Sends the next wave now; the seconds saved become a few coins, and points (not for the first one, which costs nothing to call). */
+/** One table ahead at most: the one before must be all in, or coins and points would come from the button alone. */
+export const canCall = (s: Defense) => s.status === "playing" && !s.queue.some((a) => a.wave < s.wave);
+/** Sends the next wave now; the seconds saved become a few coins, and points once that wave is served (not for the first one, which costs nothing to call). */
 export function callWave(s: Defense): boolean {
-  if (s.status !== "playing" || s.wave >= WAVES) return false;
+  if (!canCall(s)) return false;
   s.money += Math.round(s.nextIn * 0.8);
-  if (s.wave > 0) s.daring += Math.floor(s.nextIn) * 5;
+  if (s.wave > 0) s.promised.push({ wave: s.wave + 1, points: Math.ceil(s.nextIn) * 10 });
   startWave(s);
   return true;
 }
@@ -273,18 +300,17 @@ function startWave(s: Defense) {
   s.wave += 1;
   s.queue = [...s.queue, ...waveList(s.wave).map((a) => ({ ...a, wave: s.wave }))];
   s.spawnIn = Math.min(s.spawnIn, 0);
-  s.paid = false;
-  s.nextIn = s.wave >= WAVES ? Infinity : 14;
+  s.nextIn = PAUSE;
 }
 
-/** Points: every customer won over, every wave served, every second saved by calling a wave early, and a bonus for keeping a star to the end. */
-export const scoreOf = (s: Defense) => s.kills * 10 + s.daring + Math.max(0, s.wave - 1 + (s.status === "won" ? 1 : 0)) * 100 + (s.status === "won" ? 500 + s.lives * 100 : 0);
+/** Points: every customer won over, every wave gone through, every second saved by calling one early. */
+export const scoreOf = (s: Defense) => s.kills * 10 + s.served * 100 + s.daring;
 
 export function advance(s: Defense, dt: number): void {
   if (s.status !== "playing") return;
   s.t += dt;
   // The waves.
-  if (s.wave < WAVES) {
+  if (s.queue.length === 0) {
     s.nextIn -= dt;
     if (s.nextIn <= 0) startWave(s);
   }
@@ -293,8 +319,8 @@ export function advance(s: Defense, dt: number): void {
     if (s.spawnIn <= 0) {
       const { kind, mood, wave } = s.queue.shift()!;
       const hp = Math.round(GUESTS[kind].hp * hpMul(wave));
-      s.guests.push({ id: s.nextId++, kind, mood, healIn: HEAL_EVERY, hp, maxHp: hp, dist: 0, slow: 0, slowBy: 0 });
-      s.spawnIn = kind === "runner" ? 0.5 : kind === "tank" ? 1.3 : 0.8;
+      s.guests.push({ id: s.nextId++, kind, mood, healIn: HEAL_EVERY, hp, maxHp: hp, dist: 0, slow: 0, slowBy: 0, wave });
+      s.spawnIn = (kind === "runner" ? 0.5 : kind === "tank" ? 1.3 : 0.8) * hurry(wave);
     }
   }
   // The powers.
@@ -365,10 +391,12 @@ export function advance(s: Defense, dt: number): void {
   }
   for (const sh of s.shots) sh.ttl -= dt;
   s.shots = s.shots.filter((sh) => sh.ttl > 0);
-  // A wave that is over pays a little.
-  if (!s.paid && s.queue.length === 0 && s.guests.length === 0) {
-    s.paid = true;
-    s.money += 10 + s.wave * 2;
+  // A wave that is over pays a little, and counts, even when the next one is already in the room.
+  const behind = Math.min(s.wave + 1, ...s.guests.map((g) => g.wave), ...s.queue.map((a) => a.wave)) - 1;
+  while (s.served < behind) {
+    s.served += 1;
+    s.money += 10 + s.served * 2;
+    for (const p of s.promised) if (p.wave === s.served) s.daring += p.points;
+    s.promised = s.promised.filter((p) => p.wave > s.served);
   }
-  if (s.wave >= WAVES && s.queue.length === 0 && s.guests.length === 0) s.status = "won";
 }

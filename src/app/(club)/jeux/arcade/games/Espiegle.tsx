@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { COLS, H, MAX_LEVEL, POWERS, ROWS, START_LIVES, TOWERS, W, WAVES, advance, build, callWave, canBuild, costOf, newDefense, offerTreat, shoutHot, scoreOf, sell, towerAt, upgrade, upgradeCost, waveNews, waveSummary, type Defense, type Power, type TowerKind } from "@/modules/arcade/domain/defense";
+import { COLS, H, MAX_LEVEL, POWERS, ROWS, START_LIVES, TOWERS, W, advance, build, callWave, canCall, canBuild, costOf, newDefense, offerTreat, shoutHot, scoreOf, sell, towerAt, upgrade, upgradeCost, waveNews, waveSummary, type Defense, type Power, type TowerKind } from "@/modules/arcade/domain/defense";
 import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 import { DENSITY, drawPortrait, drawPower, drawScene, drawTower, newStage, play, type Stage } from "./espiegleArt";
 
@@ -23,9 +23,14 @@ function Picture({ paint, className }: { paint: (g: CanvasRenderingContext2D) =>
 }
 const TOWER_PAINT: Record<TowerKind, (g: CanvasRenderingContext2D) => void> = { joke: (g) => drawTower(g, "joke", 1, -0.25, 0, 0), dish: (g) => drawTower(g, "dish", 1, -0.25, 0, 0), drink: (g) => drawTower(g, "drink", 1, -0.25, 0, 0) };
 const POWER_PAINT: Record<Power, (g: CanvasRenderingContext2D) => void> = { treat: (g) => drawPower(g, "treat"), hot: (g) => drawPower(g, "hot") };
-/** Each wave's customers with their drawing, worked out once. */
-const NEXT = Array.from({ length: WAVES }, (_, i) =>
-  waveSummary(i + 1).map(({ kind, mood, count }) => ({
+/** Each wave's customers with their drawing, worked out once per wave (the service has no last one). */
+const NEXT = new Map<number, ReturnType<typeof portraits>>();
+function nextUp(n: number) {
+  if (!NEXT.has(n)) NEXT.set(n, portraits(n));
+  return NEXT.get(n)!;
+}
+const portraits = (n: number) =>
+  waveSummary(n).map(({ kind, mood, count }) => ({
     key: `${kind}-${mood}`,
     count,
     paint: (g: CanvasRenderingContext2D) => {
@@ -34,13 +39,12 @@ const NEXT = Array.from({ length: WAVES }, (_, i) =>
       g.scale(k, k);
       drawPortrait(g, kind, mood);
     },
-  })),
-);
+  }));
 
 /** What the page shows, copied out of the game's own state when it changes (the game itself lives in a ref). */
 function snapshot(s: Defense, sel: { c: number; r: number } | null) {
   const t = sel ? towerAt(s, sel.c, sel.r) : null;
-  return { money: s.money, lives: s.lives, wave: s.wave, nextIn: s.nextIn, status: s.status, kills: s.kills, score: scoreOf(s), t: s.t, tower: t ? { kind: t.kind, level: t.level, spent: t.spent } : null, costs: { joke: costOf(s, "joke"), dish: costOf(s, "dish"), drink: costOf(s, "drink") }, wait: { treat: Math.ceil(s.wait.treat), hot: Math.ceil(s.wait.hot) } };
+  return { money: s.money, lives: s.lives, wave: s.wave, served: s.served, nextIn: s.nextIn, entering: s.queue.length > 0, canCall: canCall(s), status: s.status, kills: s.kills, score: scoreOf(s), t: s.t, tower: t ? { kind: t.kind, level: t.level, spent: t.spent } : null, costs: { joke: costOf(s, "joke"), dish: costOf(s, "dish"), drink: costOf(s, "drink") }, wait: { treat: Math.ceil(s.wait.treat), hot: Math.ceil(s.wait.hot) } };
 }
 
 export function Espiegle({ best }: { best: number | null }) {
@@ -77,7 +81,7 @@ export function Espiegle({ best }: { best: number | null }) {
       if (startedRef.current && !pausedRef.current) advance(s, dt);
       const t = sel.current ? towerAt(s, sel.current.c, sel.current.r) : null;
       if (sel.current && !t) sel.current = null;
-      const next = `${s.money}|${s.lives}|${s.wave}|${s.status}|${s.towers.length}|${Math.ceil(s.nextIn)}|${t?.level ?? 0}|${s.kills}|${Math.ceil(s.wait.treat)}|${Math.ceil(s.wait.hot)}`;
+      const next = `${s.money}|${s.lives}|${s.wave}|${s.served}|${s.queue.length > 0}|${canCall(s)}|${s.status}|${s.towers.length}|${Math.ceil(s.nextIn)}|${t?.level ?? 0}|${s.kills}|${Math.ceil(s.wait.treat)}|${Math.ceil(s.wait.hot)}`;
       if (next !== sig.current) {
         sig.current = next;
         refresh();
@@ -151,7 +155,7 @@ export function Espiegle({ best }: { best: number | null }) {
 
   const s = view;
   const selected = view.tower;
-  const comes = Math.min(WAVES, s.wave + 1);
+  const comes = s.wave + 1;
   const btn = "select-none rounded-xl border-2 px-1 text-center text-lg uppercase leading-none tracking-wider [touch-action:none] disabled:opacity-40";
   return (
     <div className="bg-[#012a14]">
@@ -160,7 +164,7 @@ export function Espiegle({ best }: { best: number | null }) {
           <span className="text-[#ffd34d]">●</span> <span className="tabular-nums text-[#fff3dc]">{s.money}</span>
         </span>
         <span className="whitespace-nowrap">
-          Tablée <span className="tabular-nums text-[#fff3dc]">{Math.max(1, s.wave)}</span>/{WAVES}
+          Tablée <span className="tabular-nums text-[#fff3dc]">{Math.max(1, s.wave)}</span>
         </span>
         <span aria-label={`${s.lives} étoiles`} className="whitespace-nowrap text-[#ffd34d]">
           ★ <span className="tabular-nums text-[#fff3dc]">{s.lives}</span>/{START_LIVES}
@@ -191,7 +195,7 @@ export function Espiegle({ best }: { best: number | null }) {
           <PauseCurtain paused={paused} onResume={resume} />
           {!started && !over && <p className="pointer-events-none absolute inset-x-6 top-[42%] rounded-xl bg-[#012a14]/85 px-4 py-3 text-center text-2xl uppercase leading-tight tracking-widest text-[#fff3c4]">Des clients grognons ! Touche une case pour les dérider</p>}
           {over && (
-            <Curtain title={s.status === "won" ? "Service réussi !" : "Plus une étoile…"} lines={[`${s.score} points`, `${s.kills} client${s.kills > 1 ? "s repartis" : " reparti"} avec le sourire`, `tablée ${s.wave}/${WAVES}${s.status === "won" ? ` · ${s.lives} étoile${s.lives > 1 ? "s gardées" : " gardée"}` : ""}`]} onAgain={again}>
+            <Curtain title="Plus une étoile…" lines={[`${s.score} points`, `${s.kills} client${s.kills > 1 ? "s repartis" : " reparti"} avec le sourire`, s.served === 0 ? "aucune tablée servie" : `${s.served} tablée${s.served > 1 ? "s servies" : " servie"}`]} onAgain={again}>
               <Banner result={result} />
             </Curtain>
           )}
@@ -201,7 +205,7 @@ export function Espiegle({ best }: { best: number | null }) {
         <div className="flex flex-col gap-2 p-2 md:w-56 md:shrink-0 md:p-3">
           <div className="flex h-16 flex-col justify-center gap-0.5 rounded-xl bg-[#024520] px-1 text-center md:h-24" data-next-wave="">
             <span className="flex items-center justify-center gap-1 md:gap-0">
-              {NEXT[comes - 1]!.map((g) => (
+              {nextUp(comes).map((g) => (
                 <span key={g.key} className="flex items-center text-lg leading-none text-[#fff3dc] md:flex-col md:text-base">
                   <Picture paint={g.paint} className="-mx-0.5 h-7 w-7 md:mx-0 md:h-8 md:w-8" />
                   {g.count}
@@ -209,8 +213,7 @@ export function Espiegle({ best }: { best: number | null }) {
               ))}
             </span>
             <span className="text-base leading-none text-[#ffc79a]">
-              {s.wave >= WAVES ? "" : `Tablée ${comes} · `}
-              {waveNews(comes)}
+              Tablée {comes} · {waveNews(comes)}
             </span>
           </div>
           <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
@@ -303,7 +306,7 @@ export function Espiegle({ best }: { best: number | null }) {
             })}
             <button
               type="button"
-              disabled={over || s.wave >= WAVES}
+              disabled={over || !s.canCall}
               onClick={() => {
                 begin();
                 callWave(game.current);
@@ -311,7 +314,7 @@ export function Espiegle({ best }: { best: number | null }) {
               }}
               className={`${btn} h-16 min-w-0 flex-1 border-[#ff9f5a] bg-[#ff9f5a]/15 text-[#ffc79a] md:h-14 md:flex-none md:basis-full`}
             >
-              {s.wave === 0 ? "Ouvrir le restaurant" : s.wave >= WAVES ? "Dernière tablée" : `Tablée suivante ${Math.max(0, Math.ceil(s.nextIn))}\u00a0s`}
+              {s.wave === 0 ? "Ouvrir le restaurant" : s.entering ? "Tablée suivante" : `Tablée suivante ${Math.max(0, Math.ceil(s.nextIn))}\u00a0s`}
             </button>
           </div>
         </div>

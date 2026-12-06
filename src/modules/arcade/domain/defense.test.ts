@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CELL, PATH_CELLS, PATH_LENGTH, POWERS, START_MONEY, TOWERS, WAVES, advance, build, callWave, canBuild, costOf, newDefense, pointAt, offerTreat, shoutHot, scoreOf, sell, upgrade, waveList, waveNews, waveSummary, type Mood, type Defense, type GuestKind, type TowerKind } from "./defense";
+import { CELL, PATH_CELLS, PATH_LENGTH, POWERS, START_MONEY, TOWERS, WRITTEN, advance, build, callWave, canBuild, canCall, isRush, costOf, newDefense, pointAt, offerTreat, shoutHot, scoreOf, sell, upgrade, waveList, waveNews, waveSummary, type Mood, type Defense, type GuestKind, type TowerKind } from "./defense";
 
 const guest = (s: Defense, dist: number, mood: Mood | null = null, kind: GuestKind = "walker", hp = 1000) => {
-  const g = { id: s.nextId++, kind, mood, healIn: 0.01, hp, maxHp: 1000, dist, slow: 0, slowBy: 0 };
+  const g = { id: s.nextId++, kind, mood, healIn: 0.01, hp, maxHp: 1000, dist, slow: 0, slowBy: 0, wave: 1 };
   s.guests.push(g);
   return g;
 };
@@ -56,7 +56,7 @@ describe("Un service à l'Espiègle", () => {
     expect(waveList(1).every((g) => g.kind === "walker" && !g.mood)).toBe(true);
   });
   it("announces each wave, everyone counted", () => {
-    for (let n = 1; n <= WAVES; n++) {
+    for (let n = 1; n <= WRITTEN * 4; n++) {
       expect(waveNews(n)).not.toBe("");
       expect(waveSummary(n).reduce((a, g) => a + g.count, 0)).toBe(waveList(n).length);
     }
@@ -119,9 +119,34 @@ describe("Un service à l'Espiègle", () => {
   it("calling a wave early gives points, except the first", () => {
     const s = newDefense();
     callWave(s);
-    expect(scoreOf(s)).toBe(0);
+    expect(s.promised).toHaveLength(0);
     callWave(s);
+    expect(s.promised).toHaveLength(1);
+    // Earned once that wave is served, not by pressing the button.
+    expect(scoreOf(s)).toBe(0);
+    s.queue = [];
+    advance(s, 1 / 30);
+    expect(s.served).toBe(2);
     expect(s.daring).toBeGreaterThan(0);
+  });
+  it("only one wave can be called ahead: the button alone earns nothing", () => {
+    const s = newDefense();
+    for (let i = 0; i < 100; i++) callWave(s);
+    expect(s.wave).toBe(2);
+    expect(canCall(s)).toBe(false);
+    expect(scoreOf(s)).toBe(0);
+  });
+  it("goes on past the written waves: same length, harder crowd, a rush every sixth", () => {
+    expect(waveList(40).length).toBe(waveList(WRITTEN).length);
+    expect(waveList(40).filter((g) => g.kind === "tank").length).toBeGreaterThan(waveList(WRITTEN).filter((g) => g.kind === "tank").length);
+    expect([11, 12, 13, 18, 24].map(isRush)).toEqual([false, true, false, true, true]);
+    for (let n = WRITTEN; n <= 60; n++) expect(waveSummary(n).length).toBeLessThanOrEqual(5);
+    const s = newDefense();
+    s.wave = s.served = 30;
+    s.nextIn = 0;
+    advance(s, 1 / 30);
+    expect(s.wave).toBe(31);
+    expect(s.status).toBe("playing");
   });
   it("loses lives when guests get through, and the game with them", () => {
     const s = newDefense();
@@ -149,13 +174,16 @@ describe("Un service à l'Espiègle", () => {
     }
     return s;
   };
-  it("is lost with one kind of tower, or with towers and nothing else", () => {
-    for (const mix of [["joke"], ["dish"], ["joke", "dish", "joke", "drink", "dish"]] as TowerKind[][]) expect(alone(mix, false).status).toBe("lost");
-  });
-  it("is saved by varied, upgraded towers and the two powers", () => {
-    const s = alone(["joke", "dish", "joke", "drink", "dish"], true);
-    expect(s.status).toBe("won");
-    expect(s.wave).toBe(WAVES);
-    expect(scoreOf(s)).toBeGreaterThan(4000);
+  it("varied, upgraded towers and the two powers go much further than towers alone, and nobody holds for ever", () => {
+    const all: TowerKind[] = ["joke", "dish", "joke", "drink", "dish"];
+    const careful = alone(all, true);
+    for (const mix of [["joke"], ["dish"], all] as TowerKind[][]) {
+      const s = alone(mix, false);
+      expect(s.status).toBe("lost");
+      expect(careful.served).toBeGreaterThanOrEqual(s.served + 3);
+      expect(scoreOf(careful)).toBeGreaterThan(scoreOf(s));
+    }
+    expect(careful.status).toBe("lost");
+    expect(careful.served).toBeGreaterThanOrEqual(WRITTEN);
   });
 });
