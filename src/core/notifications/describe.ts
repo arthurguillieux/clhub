@@ -21,6 +21,8 @@ export function notificationHref(n: Notification): string | null {
   if ((n.kind === "booking.dates-changed-by-owner" || n.kind === "booking.proposal-accepted" || n.kind === "booking.proposal-refused") && typeof loanSlug === "string" && /^[a-z0-9-]{1,120}$/i.test(loanSlug)) return `/pretotheque/${loanSlug}`;
   const helpId = (n.payload as { requestId?: unknown }).requestId;
   if (n.kind.startsWith("help.") && typeof helpId === "string" && /^[0-9a-f-]{36}$/i.test(helpId)) return `/pretotheque/coup-de-main/${helpId}`;
+  const arcadeGame = (n.payload as { gameId?: unknown }).gameId;
+  if (n.kind === "arcade.dethroned" && typeof arcadeGame === "string" && /^[a-z0-9-]{1,40}$/.test(arcadeGame)) return `/jeux/arcade/${arcadeGame}#classements`;
   if (n.kind === "household.invited") return "/settings/foyer";
   if (n.kind === "household.joined") return "/bibliotheque";
   const listingId = (n.payload as { listingId?: unknown }).listingId;
@@ -121,6 +123,10 @@ export function describeNotification(n: Notification): string {
     case "help.released":
     case "help.reminder":
       return String((n.payload as { text?: unknown }).text ?? "🤝 Un coup de main dans la Prêtothèque.");
+    case "arcade.dethroned": {
+      const p = n.payload as { game?: string; byName?: string; score?: string };
+      return `👑 ${p.byName ?? "Quelqu'un"} vient de te prendre la 1re place du ${p.game ?? "jeu"}${p.score ? ` (${p.score})` : ""}. Reprends ta couronne !`;
+    }
     case "booking.last-day": {
       const p = n.payload as { itemName?: string };
       return `⏰ C'est le dernier jour pour ${p.itemName ?? "ton emprunt"} : pense à le rendre, ou demande à prolonger.`;

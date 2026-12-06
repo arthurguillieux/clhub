@@ -55,6 +55,24 @@ export function GameIcon({ id, color, size = 64 }: { id: ArcadeGameId; color: st
           <path d="M38 18V6M33 11l5-5 5 5" {...stroke} />
         </>
       )}
+      {id === "pigeon" && (
+        <>
+          <path d="M6 0v14M6 30v18M42 0v8M42 24v24" {...stroke} strokeWidth={5} opacity="0.55" />
+          <ellipse cx="24" cy="21" rx="9" ry="8" fill={color} />
+          <path d="M16 21c-4 3-7 2-9-1 3-1 6-1 9 1z" fill={color} />
+          <circle cx="29" cy="19" r="1.6" fill="#05050b" />
+          <path d="M33 21l5 1.5-5 1.5" fill="#ff7a29" stroke="#ff7a29" strokeWidth={1.5} strokeLinejoin="round" />
+        </>
+      )}
+      {id === "buffet" && (
+        <>
+          <path d="M4 34c8-6 14 6 22 0s12-4 18-8" {...stroke} strokeDasharray="3 4" opacity="0.6" />
+          <rect x="30" y="30" width="14" height="10" rx="2" fill={color} />
+          <circle cx="14" cy="20" r="8" {...stroke} />
+          <rect x="12" y="8" width="4" height="12" fill={color} />
+          <circle cx="40" cy="12" r="4" fill="#ff4d5e" />
+        </>
+      )}
       {id === "dindon" && (
         <>
           <path d="M8 30c-4-4-4-12 2-16M13 32c-5-2-7-9-3-15M18 33c-4-1-8-6-6-13" {...stroke} strokeWidth={2.4} />

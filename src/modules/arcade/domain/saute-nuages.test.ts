@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { H, JUMP, metres, newRun, step } from "./saute-nuages";
+import { BOOST_SPEED, H, JUMP, STAR_METRES, metres, newRun, step } from "./saute-nuages";
 
 const rand = () => 0.5;
 const none = { dir: 0, target: null };
@@ -30,6 +30,21 @@ describe("Saute-nuages", () => {
     for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeLessThanOrEqual(150);
     expect(JUMP * JUMP / (2 * 1500)).toBeGreaterThan(160);
   });
+  it("never leaves a gap between the reliable clouds that a bounce can't climb, fragile ones aside", () => {
+    const r = newRun(Math.random);
+    r.peak = 30000;
+    r.cam = 30000;
+    r.top = 30000;
+    r.clouds = [];
+    for (let i = 0; i < 20; i++) {
+      r.cam += 400;
+      r.peak = r.cam;
+      step(r, 1 / 60, none, Math.random);
+      r.y = r.cam + 200;
+    }
+    const ys = r.clouds.filter((c) => c.kind !== "fragile").map((c) => c.y).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeLessThanOrEqual(150);
+  });
   it("wraps around the screen sides", () => {
     const r = newRun(rand);
     r.x = 1;
@@ -41,5 +56,33 @@ describe("Saute-nuages", () => {
     r.peak = 1234;
     expect(metres(r)).toBe(123);
     expect(H).toBe(480);
+  });
+  it("a star is worth metres", () => {
+    const r = newRun(rand);
+    r.items = [{ kind: "star", x: r.x, y: r.y + 14 }];
+    step(r, 1 / 60, none, rand);
+    expect(r.bonus).toBe(STAR_METRES);
+    expect(r.items.filter((i) => i.kind === "star").some((i) => i.x === r.x)).toBe(false);
+  });
+  it("a propeller cap lifts the hopper by itself", () => {
+    const r = newRun(rand);
+    r.items = [{ kind: "prop", x: r.x, y: r.y + 14 }];
+    step(r, 1 / 60, none, rand);
+    expect(r.boost).toBeGreaterThan(1);
+    expect(r.vy).toBe(BOOST_SPEED);
+    const y0 = r.y;
+    for (let i = 0; i < 60; i++) step(r, 1 / 60, none, rand);
+    expect(r.y - y0).toBeGreaterThan(500);
+  });
+  it("a storm cloud ends the climb, unless the propeller is on", () => {
+    const r = newRun(rand);
+    r.storms = [{ x: r.x, y: r.y + 14, vx: 0 }];
+    step(r, 1 / 60, none, rand);
+    expect(r.alive).toBe(false);
+    const p = newRun(rand);
+    p.boost = 1;
+    p.storms = [{ x: p.x, y: p.y + 14, vx: 0 }];
+    step(p, 1 / 60, none, rand);
+    expect(p.alive).toBe(true);
   });
 });

@@ -939,6 +939,13 @@
       "when": 1796571639808,
       "tag": "0133_arcade_trois_jeux_news",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1796574371727,
+      "tag": "0134_arcade_dix_jeux_news",
+      "breakpoints": true
     }
   ]
 }

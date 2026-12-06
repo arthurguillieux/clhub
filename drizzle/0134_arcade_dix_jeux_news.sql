@@ -1,0 +1,3 @@
+-- "Nouveautés" entry (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-06', 'La borne d''arcade passe à dix jeux : Le Pigeon (bats des ailes entre les cheminées) et La Défense du Buffet, un tower defense : pose des pistolets à eau, des canons à tartes et des bacs à glaçons pour arrêter les invités affamés avant qu''ils pillent le buffet. Saute-nuages et La Course du Dindon gagnent des bonus (étoiles, casquette à hélice, nuages d''orage ; maïs, œuf doré, piment, jour et nuit), le Glouton est plus fluide, et tu reçois une notification quand quelqu''un te prend la 1re place d''un jeu.');

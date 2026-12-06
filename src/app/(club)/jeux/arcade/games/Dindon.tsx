@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DUCK, GROUND, H, STAND, W, X, duck, jump, metres, newRun, step, type Run } from "@/modules/arcade/domain/dindon";
+import { DUCK, GROUND, H, STAND, W, X, duck, isNight, jump, metres, newRun, step, type Run } from "@/modules/arcade/domain/dindon";
 import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const rnd = () => Math.random();
@@ -9,9 +9,52 @@ const COLORS = { log: "#ff7a29", bush: "#39ffb0", goose: "#ff3ec9" } as const;
 
 function draw(ctx: CanvasRenderingContext2D, r: Run) {
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "#05050a";
+  // Day and night swap every 600 m.
+  const night = isNight(r);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, night ? "#05050a" : "#1a0f3a");
+  sky.addColorStop(1, night ? "#0a0a1c" : "#4a1a5a");
+  ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = night ? "#e8e8f4" : "#ffcc29";
+  ctx.shadowColor = ctx.fillStyle;
+  ctx.shadowBlur = 16;
+  ctx.beginPath();
+  ctx.arc(380 - ((r.dist / 40) % 440), 36, night ? 11 : 16, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
   const ground = H - GROUND;
+  // The treats and the corn.
+  for (const it of r.items) {
+    const x = it.x;
+    const y = ground - it.y;
+    if (it.kind === "corn") {
+      ctx.fillStyle = "#ffcc29";
+      ctx.beginPath();
+      ctx.ellipse(x, y, 3.5, 6, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (it.kind === "egg") {
+      ctx.fillStyle = "#ffe9a0";
+      ctx.shadowColor = "#ffcc29";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 7, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    } else {
+      ctx.fillStyle = "#ff4d5e";
+      ctx.shadowColor = "#ff4d5e";
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(x - 7, y - 5);
+      ctx.quadraticCurveTo(x + 4, y - 9, x + 9, y + 7);
+      ctx.quadraticCurveTo(x - 4, y + 4, x - 7, y - 5);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#39ffb0";
+      ctx.fillRect(x - 9, y - 8, 4, 3);
+    }
+  }
   // The road scrolls under the turkey.
   ctx.strokeStyle = "#29e0ff";
   ctx.lineWidth = 2;
@@ -56,9 +99,16 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
   // The turkey: a round body, a head with a red wattle, two legs that run while it's on the ground.
   const h = r.ducking ? DUCK : STAND;
   const feet = ground - r.y;
-  ctx.shadowColor = "#ffcc29";
-  ctx.shadowBlur = 10;
-  ctx.fillStyle = "#ffcc29";
+  ctx.shadowColor = r.rage > 0 ? "#ff4d5e" : "#ffcc29";
+  ctx.shadowBlur = r.rage > 0 ? 22 : 10;
+  ctx.fillStyle = r.rage > 0 && Math.floor(r.t * 14) % 2 ? "#ff9a5a" : "#ffcc29";
+  if (r.shield) {
+    ctx.strokeStyle = "#ffe9a0";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(X, feet - h / 2 - 4, 26, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.beginPath();
   ctx.ellipse(X, feet - h / 2 - 4, 17, r.ducking ? 9 : 14, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -172,7 +222,7 @@ export function Dindon({ best }: { best: number | null }) {
           <HiLine best={best} score={hud.m} unit="m" />
         </span>
       </div>
-      <div className="relative" style={{ touchAction: "none" }} onTouchStart={() => hop()} onMouseDown={() => hop()}>
+      <div className="relative" style={{ touchAction: "none" }} onPointerDown={() => hop()}>
         <canvas ref={canvas} width={W} height={H} className="block w-full" aria-label="Écran du dindon" />
         <PauseCurtain paused={paused} onResume={resume} />
         {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 top-1/3 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou ↑ pour courir</p>}

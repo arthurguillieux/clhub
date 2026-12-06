@@ -2,8 +2,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getSession } from "@/core/auth/session";
 import { logActivity } from "@/core/activity";
+import { createNotification } from "@/core/notifications";
 import { saveScore } from "@/modules/arcade/data";
-import { checkScore, gameById } from "@/modules/arcade/domain/games";
+import { checkScore, gameById, scoreLabel } from "@/modules/arcade/domain/games";
 
 /**
  * A finished game's score. A plain route (not a server action) on purpose: its address never changes, so a game
@@ -28,9 +29,17 @@ export async function POST(request: Request) {
   const now = Date.now();
   const at = parsed.data.playedAt;
   const playedAt = at !== undefined && at <= now && now - at <= WEEK_MS ? new Date(at) : undefined;
-  const outcome = await saveScore(game, session.member.id, checked.score, { clientId: parsed.data.clientId, playedAt, level: parsed.data.level, durationSeconds: parsed.data.seconds });
+  const { dethroned, ...outcome } = await saveScore(game, session.member.id, checked.score, { clientId: parsed.data.clientId, playedAt, level: parsed.data.level, durationSeconds: parsed.data.seconds });
   if (outcome.club) {
     await logActivity({ section: "jeux", kind: "arcade.record", actorId: session.member.id, subjectRef: `arcade:${game.id}`, payload: { game: game.name, gameId: game.id, score: checked.score, unit: game.unit } });
+  }
+  // The member who held the first place is told who took it.
+  if (dethroned) {
+    try {
+      await createNotification({ memberId: dethroned.memberId, kind: "arcade.dethroned", entityRef: `arcade:${game.id}`, payload: { game: game.name, gameId: game.id, byName: session.user.name, score: scoreLabel(game, checked.score) } });
+    } catch (error) {
+      console.error("Dethroned notification failed", error);
+    }
   }
   revalidatePath(`/jeux/arcade/${game.id}`);
   revalidatePath("/jeux/arcade");

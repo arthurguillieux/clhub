@@ -32,6 +32,53 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
       ctx.stroke();
     }
   }
+  for (const it of r.items) {
+    const x = it.x;
+    const y = sy(it.y);
+    if (it.kind === "star") {
+      ctx.fillStyle = "#ffcc29";
+      ctx.shadowColor = "#ffcc29";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const rad = k % 2 ? 5 : 11;
+        const a = -Math.PI / 2 + (k * Math.PI) / 5;
+        ctx.lineTo(x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.shadowColor = "#ff3ec9";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#ff3ec9";
+      ctx.fillRect(x - 11, y - 8, 22, 6); // the cap
+      ctx.fillRect(x - 1.5, y - 14, 3, 6);
+      ctx.fillRect(x - 12 + Math.sin(performance.now() / 40) * 4, y - 16, 24 - Math.abs(Math.sin(performance.now() / 40)) * 8, 2.5); // the propeller
+    }
+    ctx.shadowBlur = 0;
+  }
+  for (const st of r.storms) {
+    const x = st.x;
+    const y = sy(st.y);
+    ctx.shadowColor = "#c04dff";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#3a2a6a";
+    ctx.beginPath();
+    ctx.ellipse(x, y, 28, 14, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - 14, y + 4, 14, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 14, y + 4, 14, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffcc29";
+    ctx.beginPath(); // a lightning bolt
+    ctx.moveTo(x + 2, y + 6);
+    ctx.lineTo(x - 5, y + 18);
+    ctx.lineTo(x, y + 18);
+    ctx.lineTo(x - 3, y + 28);
+    ctx.lineTo(x + 8, y + 14);
+    ctx.lineTo(x + 2, y + 14);
+    ctx.fill();
+  }
   // The hopper: a rounded neon block with two eyes, drawn again on the other side when it wraps.
   const py = sy(r.y);
   for (const px of [r.x, r.x - W - HALF * 2, r.x + W + HALF * 2]) {
@@ -50,6 +97,11 @@ function draw(ctx: CanvasRenderingContext2D, r: Run) {
     ctx.fillStyle = "#fff";
     ctx.fillRect(px - 7, py - 21 + look, 2, 3);
     ctx.fillRect(px + 4, py - 21 + look, 2, 3);
+    if (r.boost > 0) {
+      ctx.fillStyle = "#ff3ec9";
+      ctx.fillRect(px - 10, py - 34, 20, 4);
+      ctx.fillRect(px - 14 + Math.sin(performance.now() / 40) * 4, py - 38, 28 - Math.abs(Math.sin(performance.now() / 40)) * 8, 2.5);
+    }
   }
 }
 

@@ -12,6 +12,7 @@ export const PUSH_CATEGORIES: PushCategory[] = [
   { key: "prets", label: "Prêts et dons", description: "Une demande de prêt sur ton objet ou ton livre, sa réponse, un rappel de retour, quelqu'un intéressé par ton don." },
   { key: "recos", label: "Les recos", description: "Quelqu'un recommande la même chose que toi, commente une reco que tu suis, un livre de ta liste arrive chez quelqu'un du club, ou ton import Babelio est fini." },
   { key: "evenements", label: "Tes évènements", description: "La veille d'un potluck, les relances, le cadeau choisi ou acheté, les nouvelles d'un nouvel an." },
+  { key: "jeux", label: "La borne d'arcade", description: "Quelqu'un vient de battre ton record du club sur un jeu de la borne." },
 ];
 
 /** Which category a notification belongs to, or null when it doesn't go to the phone (écussons…). */
@@ -21,6 +22,7 @@ export function pushCategoryOf(kind: string): string | null {
   if (kind.startsWith("booking.") || kind.startsWith("help.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";
   if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.") || kind === "jeux.bring") return "evenements";
+  if (kind === "arcade.dethroned") return "jeux";
   return null;
 }
 

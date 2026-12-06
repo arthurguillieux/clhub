@@ -55,6 +55,8 @@ export interface SubmitOutcome {
   club: boolean;
   /** Takes the first place of this week's board. */
   weekLeader: boolean;
+  /** Whose first place of the all-time board this score takes (never the player's own): they are told by the caller. */
+  dethroned?: { memberId: string; score: number } | null;
   /** Already recorded (a retry after a lost answer): nothing changed. */
   duplicate?: boolean;
 }
@@ -73,9 +75,12 @@ export async function saveScore(game: ArcadeGame, memberId: string, score: numbe
   if (inserted.length === 0) return { personalBest: false, club: false, weekLeader: false, duplicate: true };
   const topAll = before.allTime[0]?.score;
   const topWeek = before.week[0]?.score;
+  const club = topAll === undefined || beats(game, score, topAll);
+  const holder = before.allTime[0];
   return {
+    dethroned: club && holder && holder.memberId !== memberId ? { memberId: holder.memberId, score: holder.score } : null,
     personalBest: before.mine.allTime === null || beats(game, score, before.mine.allTime),
-    club: topAll === undefined || beats(game, score, topAll),
+    club,
     weekLeader: topWeek === undefined || beats(game, score, topWeek),
   };
 }

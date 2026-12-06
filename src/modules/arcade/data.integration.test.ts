@@ -55,6 +55,16 @@ describe("arcade boards", () => {
     expect(b.mine).toEqual({ allTime: 120, week: 120 });
   });
 
+  it("says whose first place a new record takes (never one's own)", async () => {
+    const game = { ...snake, id: `test-${randomUUID()}` } as unknown as typeof snake;
+    expect((await saveScore(game, lea, 100)).dethroned).toBeNull(); // nobody to dethrone
+    expect((await saveScore(game, lea, 150)).dethroned).toBeNull(); // her own record
+    const taken = await saveScore(game, sam, 200);
+    expect(taken.dethroned).toEqual({ memberId: lea, score: 150 });
+    expect((await saveScore(game, lea, 190)).dethroned).toBeNull(); // not a record
+    await db.delete(arcadeScore).where(eq(arcadeScore.game, game.id));
+  });
+
   it("ranks the quickest first when lower is better", async () => {
     await saveScore(mines, lea, 70);
     await saveScore(mines, lea, 45);

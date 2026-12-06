@@ -15,6 +15,8 @@ import { Demenagement } from "../games/Demenagement";
 import { DeuxMille } from "../games/DeuxMille";
 import { SauteNuages } from "../games/SauteNuages";
 import { Dindon } from "../games/Dindon";
+import { Pigeon } from "../games/Pigeon";
+import { Buffet } from "../games/Buffet";
 import { MyScores } from "../MyScores";
 import { HashScroll } from "../HashScroll";
 
@@ -32,6 +34,8 @@ const SCREENS: Record<string, (best: number | null) => React.ReactNode> = {
   "2048": (best) => <DeuxMille best={best} />,
   "saute-nuages": (best) => <SauteNuages best={best} />,
   dindon: (best) => <Dindon best={best} />,
+  pigeon: (best) => <Pigeon best={best} />,
+  buffet: (best) => <Buffet best={best} />,
 };
 
 export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu: string }> }) {
