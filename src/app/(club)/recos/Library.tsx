@@ -35,7 +35,12 @@ export function Library({
     if (mine) params.set("liste", "1");
     if (tops) params.set("vue", "tops");
     const qs = params.toString();
-    window.history.replaceState(null, "", qs ? `/recos?${qs}` : "/recos");
+    const address = qs ? `/recos?${qs}` : "/recos";
+    // Only when it really changes: rewriting the same address on arrival
+    // cancelled a link tapped while the page was still waking up.
+    if (address !== window.location.pathname + window.location.search) {
+      window.history.replaceState(null, "", address);
+    }
   }, [shelf, q, by, mine, tops]);
 
   const people = useMemo(() => {

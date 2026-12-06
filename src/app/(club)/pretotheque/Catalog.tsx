@@ -36,7 +36,12 @@ export function Catalog({ items, categories, initial }: { items: CatalogItem[]; 
     if (q.trim()) params.set("q", q.trim());
     if (owner) params.set("chez", owner);
     const qs = params.toString();
-    window.history.replaceState(null, "", qs ? `/pretotheque?${qs}` : "/pretotheque");
+    const address = qs ? `/pretotheque?${qs}` : "/pretotheque";
+    // Only when it really changes: rewriting the same address on arrival
+    // cancelled a link tapped while the page was still waking up.
+    if (address !== window.location.pathname + window.location.search) {
+      window.history.replaceState(null, "", address);
+    }
   }, [category, q, owner]);
 
   const owners = useMemo(() => {

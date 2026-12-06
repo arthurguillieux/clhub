@@ -65,7 +65,12 @@ export function DonsCatalog({ items, categories, me, initial }: { items: DonItem
     if (q.trim()) params.set("q", q.trim());
     if (giver) params.set("de", giver);
     const qs = params.toString();
-    window.history.replaceState(null, "", qs ? `/dons?${qs}` : "/dons");
+    const address = qs ? `/dons?${qs}` : "/dons";
+    // Only when it really changes: rewriting the same address on arrival
+    // cancelled a link tapped while the page was still waking up.
+    if (address !== window.location.pathname + window.location.search) {
+      window.history.replaceState(null, "", address);
+    }
   }, [category, q, giver]);
 
   const nameOf = useMemo(() => new Map(categories.map((c) => [c.id, c.name])), [categories]);
