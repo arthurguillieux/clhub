@@ -54,13 +54,13 @@ export function Minesweeper({ best }: { best: number | null }) {
         <button type="button" onClick={() => setFlagMode((f) => !f)} aria-pressed={flagMode} className={`min-h-11 rounded-md border-2 px-3 text-xl ${flagMode ? "border-[#ff3ec9] bg-[#ff3ec9]/20 text-[#ff3ec9]" : "border-[#2d2d52] text-[#8a8aa8]"}`}>
           ⚑ Drapeau
         </button>
-        <span className="text-xl">
-          <HiLine best={best} score={0} better="low" unit="s" />
-        </span>
         <span className="tabular-nums" aria-label="Temps">
           {String(seconds).padStart(3, "0")} s
         </span>
       </div>
+      <p className="pb-2 text-center text-xl">
+        <HiLine best={best} score={0} better="low" unit="s" />
+      </p>
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }} role="grid" aria-label="Champ de mines" onContextMenu={(e) => e.preventDefault()}>
         {board.cells.map((c, i) => {
           const boom = board.boom === i;

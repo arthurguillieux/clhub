@@ -56,7 +56,7 @@ export function HiLine({ best, score, better = "high", unit = "pts" }: { best: n
   if (score > best) return <span className="animate-pulse whitespace-nowrap text-[#ffcc29]">RECORD BATTU !</span>;
   return (
     <span className="whitespace-nowrap text-[#ffcc29]">
-      HI {nf.format(best)} <span className="text-[#8a8aa8]">· encore {nf.format(best - score + 1)}</span>
+      HI {nf.format(best)} <span className="text-base text-[#8a8aa8]">· −{nf.format(best - score + 1)}</span>
     </span>
   );
 }

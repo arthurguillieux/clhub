@@ -231,8 +231,8 @@ export function Demenagement({ best }: { best: number | null }) {
   const level = levelOf(hud.lines);
   return (
     <div className="bg-black pb-3">
-      <div className="flex items-center justify-between px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff7a1a]">
-        <span>
+      <div className="flex items-center justify-between gap-3 px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff7a1a]">
+        <span className="whitespace-nowrap">
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
         </span>
         <span className="text-xl">

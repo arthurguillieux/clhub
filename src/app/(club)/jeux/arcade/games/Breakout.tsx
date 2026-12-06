@@ -111,8 +111,8 @@ export function Breakout({ best }: { best: number | null }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff3ec9]">
-        <span>
+      <div className="flex items-center justify-between gap-2 bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff3ec9]">
+        <span className="whitespace-nowrap">
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
         </span>
         <span className="text-xl">
