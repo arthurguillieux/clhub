@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { shrinkFile } from "@/core/ui/shrinkFile";
 
 /**
  * A photo picker that speaks French: the browser's own file field says « Choose File / No file
@@ -26,6 +27,30 @@ export function PhotoInput({
   const live = useRef<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
 
+  /** Phone photos are made light before they leave: the field then holds the shrunk files. */
+  async function shrinkThenPick(list: FileList | null) {
+    const originals = Array.from(list ?? []);
+    pick(originals);
+    if (!originals.length || !input.current) return;
+    const field = input.current;
+    const shrunk = await Promise.all(originals.map(shrinkFile));
+    // The member may have picked again (or left) while it worked.
+    if (field.files && originals.some((f, i) => field.files![i] !== f)) return;
+    if (shrunk.every((f, i) => f === originals[i])) return;
+    const transfer = new DataTransfer();
+    shrunk.forEach((f) => transfer.items.add(f));
+    field.files = transfer.files;
+    pick(shrunk);
+  }
+
+  function pick(list: FileList | File[] | null) {
+    const next = Array.from(list ?? []);
+    live.current.forEach((u) => URL.revokeObjectURL(u));
+    live.current = next.slice(0, 6).map((f) => URL.createObjectURL(f));
+    setFiles(next);
+    setPreviews(live.current);
+  }
+
   // A form that resets after sending (React does so after an action) empties the field: follow it.
   // And let go of the previews' memory when the picker leaves the page.
   useEffect(() => {
@@ -37,14 +62,6 @@ export function PhotoInput({
       live.current.forEach((u) => URL.revokeObjectURL(u));
     };
   }, []);
-
-  function pick(list: FileList | null) {
-    const next = Array.from(list ?? []);
-    live.current.forEach((u) => URL.revokeObjectURL(u));
-    live.current = next.slice(0, 6).map((f) => URL.createObjectURL(f));
-    setFiles(next);
-    setPreviews(live.current);
-  }
 
   const chosen = files.length === 0 ? "Aucune photo choisie" : files.length === 1 ? files[0]!.name : `${files.length} photos choisies`;
 
@@ -65,7 +82,7 @@ export function PhotoInput({
           multiple={multiple}
           required={required}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          onChange={(e) => pick(e.target.files)}
+          onChange={(e) => void shrinkThenPick(e.target.files)}
         />
       </label>
       <span className="min-w-0 truncate text-sm text-muted" aria-live="polite">

@@ -7,9 +7,9 @@ import { today } from "@/core/date";
 import { clubGames } from "@/modules/recos/data/club";
 import { GameNightPlanner } from "./GameNightPlanner";
 
-export const metadata: Metadata = { title: "Les jeux du club" };
+export const metadata: Metadata = { title: "Organiser une soirée jeux" };
 
-/** Every board game on the club's shelves, and a game night made from them. */
+/** A game night made from the club's board games (the games themselves live in the Bibliothèque and the Prêtothèque, in Partager). */
 export default async function ClubGamesPage() {
   const me = (await getSession())!.member.id;
   const games = await clubGames(me);
@@ -19,9 +19,9 @@ export default async function ClubGamesPage() {
         ← Jouer
       </Link>
       <div className="mt-4">
-        <PageTitle section="jeux">Les jeux du club</PageTitle>
+        <PageTitle section="jeux">Organiser une soirée jeux</PageTitle>
         <p className="mt-1 text-sm text-muted [text-align:justify]">
-          Les jeux de société que les membres ont chez eux, d&apos;après leurs bibliothèques. Coche ceux qui te tentent : la soirée va dans l&apos;agenda, et ceux qui les apportent sont prévenus.
+          Coche les jeux de société qui te tentent : la soirée va dans l&apos;agenda, et ceux qui les ont chez eux sont prévenus. Pour ajouter les tiens, ou voir qui prête quoi : ta <Link href="/bibliotheque" className="font-semibold text-cat-bricolage hover:underline">Bibliothèque</Link> et la <Link href="/pretotheque" className="font-semibold text-cat-bricolage hover:underline">Prêtothèque</Link>, dans Partager.
         </p>
       </div>
       {games.length === 0 ? (

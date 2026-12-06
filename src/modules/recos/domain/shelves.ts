@@ -170,6 +170,32 @@ export function linkLabel(shelf: ShelfId, link: string): string {
 }
 
 /**
+ * A list already in its order (latest first, say), with every series gathered: the tomes of one
+ * series sit together, in their order, at the place of the series' best-placed tome. Works with no
+ * series keep their place.
+ */
+export function keepSeriesTogether<T extends { title: string }>(sorted: T[]): T[] {
+  const groups = new Map<string, T[]>();
+  const order: (T | string)[] = [];
+  for (const e of sorted) {
+    const key = seriesOf(e.title)?.key;
+    if (!key) {
+      order.push(e);
+      continue;
+    }
+    const group = groups.get(key);
+    if (group) group.push(e);
+    else {
+      groups.set(key, [e]);
+      order.push(key);
+    }
+  }
+  return order.flatMap((x) =>
+    typeof x === "string" ? groups.get(x)!.sort((a, b) => seriesOf(a.title)!.number - seriesOf(b.title)!.number || a.title.localeCompare(b.title, "fr")) : [x],
+  );
+}
+
+/**
  * The series a title belongs to, and its number: « Berserk, tome 41 » → Berserk, 41; « L'Incal,
  * Tome 5 : La cinquième essence » → L'Incal, 5; « Cycle 3 », « vol. 2 », « livre 4 » too. Null
  * for a work on its own. `key`: the name folded, to find the others.

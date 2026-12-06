@@ -17,7 +17,7 @@ import {
   youtubeKind,
   type Candidate,
 } from "./lookup";
-import { SCOPES, SHELVES, creatorLabel, fold, isScopeOf, isShelfId, looksLikeUrl, matchesQuery, sameWork, scopeLabel, seriesOf, voicesLine } from "./shelves";
+import { SCOPES, SHELVES, creatorLabel, fold, isScopeOf, isShelfId, keepSeriesTogether, looksLikeUrl, matchesQuery, sameWork, scopeLabel, seriesOf, voicesLine } from "./shelves";
 
 describe("shelves", () => {
   it("has the eight shelves, music included, each with its words", () => {
@@ -212,5 +212,20 @@ describe("Spotify", () => {
     expect(seriesOf("Le Seigneur des Anneaux, tome 2 : Les deux tours")?.key).toBe("le seigneur des anneaux");
     expect(seriesOf("Dune")).toBeNull();
     expect(seriesOf("Une vie")).toBeNull();
+  });
+});
+
+describe("keepSeriesTogether", () => {
+  const t = (title: string) => ({ title });
+  it("gathers a series in tome order at the place of its best-placed tome", () => {
+    const sorted = [t("Dune"), t("Astérix, tome 3"), t("Fondation"), t("Astérix, tome 1"), t("Astérix, tome 2"), t("Zadig")];
+    expect(keepSeriesTogether(sorted).map((e) => e.title)).toEqual(["Dune", "Astérix, tome 1", "Astérix, tome 2", "Astérix, tome 3", "Fondation", "Zadig"]);
+  });
+  it("leaves works with no series where they are", () => {
+    const sorted = [t("B"), t("A"), t("C")];
+    expect(keepSeriesTogether(sorted)).toEqual(sorted);
+  });
+  it("puts tome 10 after tome 2", () => {
+    expect(keepSeriesTogether([t("Xavier, tome 10"), t("Xavier, tome 2")]).map((e) => e.title)).toEqual(["Xavier, tome 2", "Xavier, tome 10"]);
   });
 });

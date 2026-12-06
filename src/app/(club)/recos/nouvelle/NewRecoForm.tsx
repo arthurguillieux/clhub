@@ -325,7 +325,7 @@ export function NewRecoForm({ initialShelf, known, mode = "reco", today }: { ini
               <fieldset>
                 <legend className="text-sm font-medium text-ink">Où tu en es</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {(["lu", "en-cours", "a-lire"] as const).map((st) => (
+                  {(["lu", "en-cours", "a-lire"] as const).filter((st) => st !== "en-cours" || verbs.hasDoing).map((st) => (
                     <label key={st} className={`flex min-h-11 cursor-pointer items-center rounded-full px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-primary ${status === st ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}>
                       <input type="radio" name="status" value={st} checked={status === st} onChange={() => setStatus(st)} className="sr-only" />
                       {st === "lu" ? verbs.done : st === "en-cours" ? verbs.doing : verbs.todo}
@@ -343,7 +343,7 @@ export function NewRecoForm({ initialShelf, known, mode = "reco", today }: { ini
               {status === "lu" && (
                 <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="finishedOn">Fini le</Label>
+                    <Label htmlFor="finishedOn">{verbs.when}</Label>
                     <Input id="finishedOn" name="finishedOn" type="date" defaultValue={today} max={today} className="w-44" />
                   </div>
                   <div className="flex flex-col gap-1.5">

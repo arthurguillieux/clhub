@@ -9,12 +9,13 @@ export const READING_STATUSES = ["a-lire", "en-cours", "lu"] as const;
 export type ReadingStatus = (typeof READING_STATUSES)[number];
 export const isReadingStatus = (v: unknown): v is ReadingStatus => typeof v === "string" && (READING_STATUSES as readonly string[]).includes(v);
 
-type Verbs = { todo: string; doing: string; done: string; doneBy: string; finished: string };
+type Verbs = { todo: string; doing: string; done: string; doneBy: string; finished: string; /** « Fini le » on the fiche. */ when: string; /** A board game is never « en cours »: one wants to play it, or has. */ hasDoing: boolean };
 
-const READ: Verbs = { todo: "À lire", doing: "En cours", done: "Lu", doneBy: "lu", finished: "a fini de lire" };
-const WATCH: Verbs = { todo: "À voir", doing: "En cours", done: "Vu", doneBy: "vu", finished: "a vu" };
-const LISTEN: Verbs = { todo: "À écouter", doing: "En cours", done: "Écouté", doneBy: "écouté", finished: "a écouté" };
-const PLAY: Verbs = { todo: "À essayer", doing: "En cours", done: "Joué", doneBy: "joué", finished: "a joué à" };
+const READ: Verbs = { todo: "À lire", doing: "En cours", done: "Lu", doneBy: "lu", finished: "a fini de lire", when: "Fini le", hasDoing: true };
+const WATCH: Verbs = { todo: "À voir", doing: "En cours", done: "Vu", doneBy: "vu", finished: "a vu", when: "Vu le", hasDoing: true };
+const LISTEN: Verbs = { todo: "À écouter", doing: "En cours", done: "Écouté", doneBy: "écouté", finished: "a écouté", when: "Écouté le", hasDoing: true };
+const PLAY: Verbs = { todo: "À essayer", doing: "En cours", done: "Joué", doneBy: "joué", finished: "a joué à", when: "Joué le", hasDoing: true };
+const BOARD: Verbs = { todo: "J'aimerais y jouer", doing: "En cours", done: "On y a joué", doneBy: "joué", finished: "a joué à", when: "Joué le", hasDoing: false };
 
 const VERBS: Record<ShelfId, Verbs> = {
   roman: READ,
@@ -31,7 +32,7 @@ const VERBS: Record<ShelfId, Verbs> = {
   musique: LISTEN,
   audio: LISTEN,
   "jeu-video": PLAY,
-  "jeu-societe": PLAY,
+  "jeu-societe": BOARD,
 };
 
 export const verbsOf = (shelf: ShelfId): Verbs => VERBS[shelf] ?? READ;

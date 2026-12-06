@@ -3,7 +3,8 @@ import { db } from "@/core/db/client";
 import { activity, item, member, reco, recoVoice, shelfEntry, user, type Item, type ShelfEntry } from "@/core/db/schema";
 import { createItem, setItemPhoto } from "@/modules/pretotheque/data/items";
 import { coverColorOf } from "@/core/storage/recoCover";
-import { pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
+import { createWork, findSameWork, setCover } from "@/modules/recos/data/recos";
+import { guessShelf, pretothequeCategoryOf, type ReadingStatus } from "@/modules/recos/domain/library";
 import { householdOf } from "@/modules/household/data";
 import type { RecoScope, ShelfId } from "@/modules/recos/domain/shelves";
 
@@ -205,6 +206,30 @@ export async function lendWork(recoId: string, memberId: string): Promise<Item |
   if (work.imagePath) await setItemPhoto(created.id, work.imagePath);
   await saveEntry(recoId, memberId, { owned: true, itemId: created.id });
   return created;
+}
+
+/** What a Prêtothèque object of these categories is, on the Bibliothèque's shelves (the tools have no work behind them). */
+const SHELF_OF_CATEGORY: Record<string, ShelfId | "livres"> = { livres: "livres", bd: "bd", films: "film", "jeux-video": "jeu-video", jeux: "jeu-societe", musique: "musique" };
+
+/**
+ * A book, a comic, a film, a game or an album added to the Prêtothèque is also « chez moi » in the
+ * Bibliothèque (« ma bibliothèque, c'est tous mes objets »): the work is found or made, and the
+ * member's entry points at the object. Tools and the like (no work behind them) return null.
+ */
+export async function shelveItem(memberId: string, created: Pick<Item, "id" | "name" | "category" | "photoPath">): Promise<string | null> {
+  const kind = SHELF_OF_CATEGORY[created.category];
+  if (!kind) return null;
+  const shelf: ShelfId = kind === "livres" ? guessShelf(created.name, null, null) : kind;
+  const fiche = { shelf, scope: null, title: created.name, creator: null, year: null, link: null, externalRef: null, isbn: null };
+  const existing = await findSameWork(fiche);
+  const recoId = existing ?? (await createWork(memberId, fiche));
+  // A picture hotlinked from a shop is never shown from there: only our own files become the cover.
+  if (!existing && created.photoPath && !/^https?:/i.test(created.photoPath)) await setCover(recoId, created.photoPath);
+  const entry = await getEntry(recoId, memberId);
+  // Already lent by someone at home (one copy per household), or by this member: nothing to change.
+  if (entry?.itemId) return recoId;
+  await saveEntry(recoId, memberId, { owned: true, itemId: created.id });
+  return recoId;
 }
 
 /** A finish made « discret » afterwards leaves the club's feed too. */

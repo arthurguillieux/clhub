@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
   // which is what actually gets the full package (native binary included)
   // copied into .next/standalone.
   serverExternalPackages: ["sharp"],
+  // Photos are shrunk in the browser (core/ui/shrinkFile.ts); this is the safety net for what slips
+  // through (a HEIC the browser can't decode, a long audio clip for a quiz): the default is 1 MB.
+  experimental: { serverActions: { bodySizeLimit: "12mb" } },
   // One stamp per build, inlined in the server and in the pages alike: a page left open across a
   // new version notices it (core/ui/components/UpdateBanner.tsx, /api/version).
   env: { CLHUB_BUILD: process.env.CLHUB_BUILD ?? String(Date.now()) },

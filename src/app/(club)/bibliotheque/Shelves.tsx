@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { SHELVES, fold, isShelfId, matchesQuery, seriesOf, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
+import { SHELVES, fold, isShelfId, matchesQuery, keepSeriesTogether, seriesOf, shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { GENRES, genreName, isGenreId, type GenreId } from "@/modules/recos/domain/genres";
 import { statusLabel, type ReadingStatus } from "@/modules/recos/domain/library";
 import type { ShelfItem } from "@/modules/recos/data/library";
@@ -243,8 +243,10 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   const searched = useMemo(() => (genre ? typed.filter((e) => e.genres.includes(genre)) : typed), [typed, genre]);
   const genresHere = GENRES.map((g) => ({ ...g, n: typed.filter((e) => e.genres.includes(g.id)).length })).filter((g) => g.n > 0);
   const inThisView = searched.filter((e) => inView(e, view));
-  const list = (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(
-    coverSort === "alpha" ? bookshopOrder : coverSort === "auteur" ? byAuthor : (a, b) => b.addedAt.localeCompare(a.addedAt) || sortFor(view)(a, b),
+  const list = keepSeriesTogether(
+    (shelf ? inThisView.filter((e) => e.shelf === shelf) : inThisView).sort(
+      coverSort === "alpha" ? bookshopOrder : coverSort === "auteur" ? byAuthor : (a, b) => b.addedAt.localeCompare(a.addedAt) || sortFor(view)(a, b),
+    ),
   );
   const shelvesHere = SHELVES.filter((s) => (display === "etageres" ? searched : inThisView).some((e) => e.shelf === s.id));
 
@@ -281,9 +283,9 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
     ...(arrange === "rayon"
       ? SHELVES.map((s) => ({ id: `rayon-${s.id}`, name: s.name, items: cased.filter((e) => e.shelf === s.id && e.status !== "en-cours").sort(bookshopOrder) }))
       : [
-          { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire")) },
-          { id: "lu", name: "Finis", items: cased.filter((e) => e.status === "lu").sort(sortFor("lu")) },
-          { id: "chez-moi", name: atHome, items: cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi")) },
+          { id: "a-lire", name: mine ? "Ma liste" : "Sa liste", items: keepSeriesTogether(cased.filter((e) => e.status === "a-lire").sort(sortFor("a-lire"))) },
+          { id: "lu", name: "Finis", items: keepSeriesTogether(cased.filter((e) => e.status === "lu").sort(sortFor("lu"))) },
+          { id: "chez-moi", name: atHome, items: keepSeriesTogether(cased.filter((e) => e.owned && !e.status).sort(sortFor("chez-moi"))) },
         ]),
   ].filter((b) => b.items.length > 0);
 

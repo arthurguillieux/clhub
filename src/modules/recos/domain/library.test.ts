@@ -7,9 +7,13 @@ describe("la Bibliothèque", () => {
     expect(statusLabel("roman", "a-lire")).toBe("À lire");
     expect(statusLabel("film", "lu")).toBe("Vu");
     expect(statusLabel("musique", "lu")).toBe("Écouté");
-    expect(statusLabel("jeu-societe", "a-lire")).toBe("À essayer");
+    expect(statusLabel("jeu-societe", "a-lire")).toBe("J'aimerais y jouer");
+    expect(statusLabel("jeu-video", "a-lire")).toBe("À essayer");
     expect(verbsOf("bd").finished).toBe("a fini de lire");
     expect(verbsOf("jeu-video").finished).toBe("a joué à");
+    expect(verbsOf("jeu-societe").todo).toBe("J'aimerais y jouer");
+    expect(verbsOf("jeu-societe").done).toBe("On y a joué");
+    expect(verbsOf("jeu-societe").hasDoing).toBe(false);
   });
 
   it("knows where an owned work goes in the Prêtothèque, and that a podcast can't be lent", () => {

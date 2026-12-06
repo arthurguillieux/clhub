@@ -28,7 +28,7 @@ export function LibraryPanel({
 }: {
   recoId: string;
   entry: PanelEntry | null;
-  verbs: { todo: string; doing: string; done: string };
+  verbs: { todo: string; doing: string; done: string; when: string; hasDoing: boolean };
   lendable: boolean;
   today: string;
 }) {
@@ -59,14 +59,14 @@ export function LibraryPanel({
     <div className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
         {chip("a-lire", verbs.todo)}
-        {chip("en-cours", verbs.doing)}
+        {(verbs.hasDoing || status === "en-cours") && chip("en-cours", verbs.doing)}
         {chip("lu", verbs.done)}
       </div>
 
       {status === "lu" && (
         <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
           <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
-            Fini le
+            {verbs.when}
             <input
               type="date"
               defaultValue={entry?.finishedOn ?? today}

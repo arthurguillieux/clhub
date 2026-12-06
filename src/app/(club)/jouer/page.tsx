@@ -31,9 +31,9 @@ export default async function JouerPage() {
           🎲
         </span>
         <span className="min-w-0 flex-1">
-          <b className="block font-display text-base text-ink">Les jeux du club</b>
+          <b className="block font-display text-base text-ink">Organiser une soirée jeux</b>
           <span className="block text-sm text-muted">
-            {boardGames.length ? `${boardGames.length} jeu${boardGames.length > 1 ? "x" : ""} de société chez les membres : prépare une soirée jeux.` : "Les jeux de société des bibliothèques, pour préparer une soirée."}
+            {boardGames.length ? `Choisis parmi les ${boardGames.length} jeu${boardGames.length > 1 ? "x" : ""} de société du club : ceux qui les ont sont prévenus.` : "Choisis des jeux de société du club : ceux qui les ont sont prévenus."}
           </span>
         </span>
         <span aria-hidden="true" className="text-muted">

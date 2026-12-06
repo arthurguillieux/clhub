@@ -21,7 +21,7 @@ test("a game night made from the club's board games", async ({ page }) => {
   await db.end();
 
   await page.goto("/jouer");
-  await page.getByRole("link", { name: /Les jeux du club/ }).click();
+  await page.getByRole("link", { name: /Organiser une soirée jeux/ }).click();
   await page.getByLabel("Chercher un jeu").fill(String(stamp));
   await page.getByLabel(`Choisir Azul ${stamp}`).check();
   await page.getByLabel(`Choisir Dixit ${stamp}`).check();
