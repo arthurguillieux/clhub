@@ -48,6 +48,7 @@ export const POLES: Pole[] = [
     { label: "Dés", href: "/jeux/des" },
     { label: "Points", href: "/jeux/points" },
     { label: "Quiz et buzzer", href: "/jeux/quiz" },
+    { label: "Arcade", href: "/jeux/arcade" },
   ] },
   { id: "celebrer", name: "Célébrer", href: "/celebrer", tagline: "Les fêtes du club : les anniversaires en secret, le nouvel an, le Secret Santa, la lettre au Père Noël des enfants.", color: "#ff3ec9", ink: "#1a0512", icon: "celebrer" },
 ];

@@ -26,7 +26,19 @@ export default async function JouerPage() {
       <PoleHeader pole="jouer" />
       <RunningList running={running} />
       <GameRows label="Les grands jeux" games={BIG} />
-      <Link href="/jeux/du-club" className="mt-6 flex items-center gap-3 rounded-card border border-line bg-surface p-4 hover:brightness-110">
+      <Link href="/jeux/arcade" className="mt-6 flex items-center gap-3 rounded-card border border-[#ff3ec9]/60 bg-[#0b0b18] p-4 shadow-[0_0_18px_-6px_#ff3ec9] hover:brightness-110">
+        <span aria-hidden="true" className="text-2xl">
+          🕹️
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block font-display text-base text-[#ff3ec9]">La borne d&apos;arcade</b>
+          <span className="block text-sm text-muted">Serpent, démineur, casse-briques et Le Glouton : les records du club, et le n°1 de la semaine.</span>
+        </span>
+        <span aria-hidden="true" className="text-muted">
+          ›
+        </span>
+      </Link>
+      <Link href="/jeux/du-club" className="mt-3 flex items-center gap-3 rounded-card border border-line bg-surface p-4 hover:brightness-110">
         <span aria-hidden="true" className="text-2xl">
           🎲
         </span>

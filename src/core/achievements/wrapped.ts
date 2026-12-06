@@ -27,6 +27,8 @@ export interface WrappedData {
   help: { calls: number; answers: number } | null;
   /** The quizzes written this year, and the goes played (finished) on them. */
   quizzes: { written: number; played: number } | null;
+  /** Arcade games played this year, and whose name is on a board's first place today. */
+  arcade: { plays: number } | null;
 }
 
 async function memberDisplayName(memberId: string): Promise<string> {
@@ -152,8 +154,12 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   `);
   const quizRow = qz.rows[0] as { written: number; played: number } | undefined;
 
+  const ar = await db.execute(sql`select count(*)::int as plays from arcade_score where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}`);
+  const arcadePlays = Number((ar.rows[0] as { plays: number } | undefined)?.plays ?? 0);
+
   return {
     year,
+    arcade: arcadePlays > 0 ? { plays: arcadePlays } : null,
     quizzes: quizRow && (Number(quizRow.written) > 0 || Number(quizRow.played) > 0) ? { written: Number(quizRow.written), played: Number(quizRow.played) } : null,
     travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,
     author: author ? { name: author.name, members: Number(author.n) } : null,

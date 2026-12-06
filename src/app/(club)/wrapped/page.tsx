@@ -33,7 +33,10 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
       loans.help ? `${loans.help.calls} demande${loans.help.calls > 1 ? "s" : ""} de coup de main, et ${loans.help.answers} réponse${loans.help.answers > 1 ? "s" : ""} : du matériel prêté, des bras venus aider.` : null,
       loans.topDuo ? `Le duo de l'année : ${loans.topDuo.ownerName} prête, ${loans.topDuo.borrowerName} emprunte (${loans.topDuo.count} fois).` : null,
     ].filter((x): x is string => !!x),
-    jouer: loans.quizzes ? [`${loans.quizzes.written ? `${loans.quizzes.written} quiz écrit${loans.quizzes.written > 1 ? "s" : ""} par les membres, et ` : ""}${loans.quizzes.played} partie${loans.quizzes.played > 1 ? "s" : ""} jouée${loans.quizzes.played > 1 ? "s" : ""}.`] : [],
+    jouer: [
+      loans.quizzes ? `${loans.quizzes.written ? `${loans.quizzes.written} quiz écrit${loans.quizzes.written > 1 ? "s" : ""} par les membres, et ` : ""}${loans.quizzes.played} partie${loans.quizzes.played > 1 ? "s" : ""} de quiz jouée${loans.quizzes.played > 1 ? "s" : ""}.` : null,
+      loans.arcade ? `${loans.arcade.plays} partie${loans.arcade.plays > 1 ? "s" : ""} sur la borne d'arcade.` : null,
+    ].filter((x): x is string => !!x),
     retrouver: club.spentCents > 0 ? [`${euros(club.spentCents)} de dépenses partagées dans les caisses communes.`] : [],
   };
   const empty = club.poles.length === 0 && !extras.partager?.length && !extras.jouer?.length;

@@ -883,6 +883,20 @@
       "when": 1796548335747,
       "tag": "0125_nouveautes_quiz_soiree",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796548471418,
+      "tag": "0126_arcade",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796548802478,
+      "tag": "0127_nouveautes_arcade",
+      "breakpoints": true
     }
   ]
 }

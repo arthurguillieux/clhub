@@ -36,3 +36,4 @@ export * from "./push";
 export * from "./household";
 export * from "./helpRequest";
 export * from "./quiz";
+export * from "./arcade";

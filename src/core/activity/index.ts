@@ -121,6 +121,8 @@ export async function listFeed(limit = 20): Promise<FeedEntry[]> {
         return games.has(id) ? `/jeux/points/carnet/${id}` : undefined;
       case "reco":
         return recos.has(id) ? `/recos/${id}` : undefined;
+      case "arcade":
+        return `/jeux/arcade/${id}`;
       case "quiz":
         return quizzes.has(id) ? `/jeux/quiz/${id}` : undefined;
       case "member":

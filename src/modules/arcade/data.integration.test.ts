@@ -1,0 +1,75 @@
+/**
+ * Integration test — needs a live Postgres with migrations applied (DATABASE_URL).
+ * Arcade boards: best per member, all-time and this week (Monday reset), low-is-better games.
+ */
+import { randomUUID } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db } from "@/core/db/client";
+import { arcadeScore, member, user } from "@/core/db/schema";
+import { boardsFor, saveScore } from "./data";
+import { gameById } from "./domain/games";
+
+describe("arcade boards", () => {
+  const ids = { users: [] as string[], members: [] as string[] };
+  let lea: string;
+  let sam: string;
+  // The real boards share this database: look at our two players only.
+  const mine = <T extends { memberId: string }>(rows: T[]) => rows.filter((r) => r.memberId === lea || r.memberId === sam);
+  const snake = gameById("serpent")!;
+  const mines = gameById("demineur")!;
+
+  async function someone(name: string) {
+    const userId = randomUUID();
+    await db.insert(user).values({ id: userId, email: `arcade-${userId}@example.com`, name, emailVerified: true });
+    const [m] = await db.insert(member).values({ userId }).returning();
+    ids.users.push(userId);
+    ids.members.push(m!.id);
+    return m!.id;
+  }
+
+  beforeAll(async () => {
+    lea = await someone("Léa Arcade");
+    sam = await someone("Sam Arcade");
+  });
+
+  afterAll(async () => {
+    if (ids.members.length) await db.delete(arcadeScore).where(inArray(arcadeScore.memberId, ids.members));
+    if (ids.members.length) await db.delete(member).where(inArray(member.id, ids.members));
+    if (ids.users.length) await db.delete(user).where(inArray(user.id, ids.users));
+  });
+
+  it("keeps each member's best score, highest first, with the first place flagged", async () => {
+    const first = await saveScore(snake, lea, 120);
+    expect(first.personalBest).toBe(true);
+    await saveScore(snake, lea, 80);
+    const better = await saveScore(snake, sam, 300);
+    expect(better.personalBest).toBe(true);
+    const lower = await saveScore(snake, lea, 90);
+    expect(lower.personalBest).toBe(false);
+    expect(lower.club).toBe(false);
+    const b = await boardsFor(snake, lea, 1000);
+    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Sam Arcade", 300], ["Léa Arcade", 120]]);
+    expect(b.mine).toEqual({ allTime: 120, week: 120 });
+  });
+
+  it("ranks the quickest first when lower is better", async () => {
+    await saveScore(mines, lea, 70);
+    await saveScore(mines, lea, 45);
+    await saveScore(mines, sam, 60);
+    const b = await boardsFor(mines, sam, 1000);
+    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Léa Arcade", 45], ["Sam Arcade", 60]]);
+  });
+
+  it("resets the weekly board each Monday without losing the all-time one", async () => {
+    // An old score of Sam's, a fortnight ago: counts for all-time, not for this week.
+    await db.insert(arcadeScore).values({ game: "casse-briques", memberId: sam, score: 5000, createdAt: new Date(Date.now() - 14 * 86_400_000) });
+    await db.insert(arcadeScore).values({ game: "casse-briques", memberId: lea, score: 300 });
+    const game = gameById("casse-briques")!;
+    const b = await boardsFor(game, sam, 1000);
+    expect(mine(b.allTime).map((r) => [r.name, r.score])).toEqual([["Sam Arcade", 5000], ["Léa Arcade", 300]]);
+    expect(mine(b.week).map((r) => [r.name, r.score])).toEqual([["Léa Arcade", 300]]);
+    expect(b.mine).toEqual({ allTime: 5000, week: null });
+    expect(await db.select().from(arcadeScore).where(eq(arcadeScore.memberId, sam))).toHaveLength(3);
+  });
+});

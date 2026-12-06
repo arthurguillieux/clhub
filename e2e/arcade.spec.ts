@@ -1,0 +1,61 @@
+import { test, expect } from "@playwright/test";
+import { Client } from "pg";
+import { createTestMember } from "./helpers/db";
+
+const E2E_DB_URL = process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e";
+
+/** La borne d'arcade: the hub, the boards (all-time and this week), and a game running to its end. */
+test("the arcade: boards and games", async ({ page }) => {
+  const stamp = Date.now();
+  const rival = `Rival ${stamp}`;
+  const { memberId: rivalId } = await createTestMember(rival, `e2e-arcade-${stamp}@example.test`);
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  try {
+    const me = (await db.query(`select m.id from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`)).rows[0].id as string;
+    // The rival's score is old (not this week); mine is fresh. The scores are huge so they top any leftover.
+    await db.query("insert into arcade_score (game, member_id, score, created_at) values ('casse-briques', $1, 59000, now() - interval '20 days'), ('casse-briques', $2, 58000, now())", [rivalId, me]);
+
+    // Hub: the four cartridges, with the club's record on Casse-briques.
+    await page.goto("/jeux/arcade");
+    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(`Record : 59 000 pts (${rival})`.replace(/ /g, " ")).or(page.getByText(/Record : 59\s000 pts/))).toBeVisible();
+
+    // Boards: all-time has the rival first; this week only me.
+    await page.goto("/jeux/arcade/casse-briques");
+    const allTime = page.locator("div", { has: page.getByRole("heading", { name: "Meilleurs scores" }) }).last();
+    await expect(allTime.getByText(rival)).toBeVisible();
+    const week = page.locator("div", { has: page.getByRole("heading", { name: "Cette semaine" }) }).last();
+    await expect(week.getByText(rival)).toHaveCount(0);
+    await expect(week.getByText("e2e-member1")).toBeVisible();
+
+    // The snake runs into the wall: game over, and a button to try again.
+    await page.goto("/jeux/arcade/serpent");
+    await expect(page.getByText("Appuie sur une flèche")).toBeVisible();
+    await page.waitForTimeout(1000); // hydration
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByText("Game over")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Rejouer" }).click();
+    await expect(page.getByText("Appuie sur une flèche")).toBeVisible();
+
+    // Minesweeper: the first click is safe and opens something.
+    await page.goto("/jeux/arcade/demineur");
+    await page.getByRole("gridcell").nth(40).click();
+    await expect(page.getByRole("gridcell", { name: "case fermée" })).not.toHaveCount(81);
+    await expect(page.getByText("Boum !")).toHaveCount(0);
+
+    // Le Glouton and the breakout open on their screens.
+    await page.goto("/jeux/arcade/glouton");
+    await expect(page.getByLabel("Écran du Glouton")).toBeVisible();
+    await page.goto("/jeux/arcade/casse-briques");
+    await expect(page.getByLabel("Écran du casse-briques")).toBeVisible();
+    await page.goto("/jeux/arcade/nimporte-quoi");
+    await expect(page.getByText(/introuvable|not found|404/i)).toBeVisible();
+  } finally {
+    await db.query("delete from arcade_score where member_id = $1 or score in (59000, 58000)", [rivalId]);
+    await db.query("delete from arcade_score where score = 58000");
+    await db.query("delete from activity where kind = 'arcade.record' and (payload->>'score')::int in (59000, 58000)");
+    await db.query("delete from notification where member_id = $1", [rivalId]);
+    await db.end();
+  }
+});
