@@ -1,30 +1,46 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { COLS, MAX_LEVEL, H, ROWS, START_LIVES, TOWERS, W, WAVES, advance, build, callWave, canBuild, newDefense, scoreOf, sell, towerAt, upgrade, upgradeCost, type Defense, type TowerKind } from "@/modules/arcade/domain/defense";
+import { COLS, H, MAX_LEVEL, POWERS, ROWS, START_LIVES, TOWERS, W, WAVES, advance, build, callWave, canBuild, costOf, newDefense, pourPunch, ringBell, scoreOf, sell, towerAt, upgrade, upgradeCost, waveNews, waveSummary, type Defense, type Power, type TowerKind } from "@/modules/arcade/domain/defense";
 import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
-import { DENSITY, drawScene, drawTower, newStage, play, type Stage } from "./buffetArt";
+import { DENSITY, drawPortrait, drawPower, drawScene, drawTower, newStage, play, type Stage } from "./buffetArt";
 
 const KINDS: TowerKind[] = ["squirt", "pie", "ice"];
 
-/** The tower's own drawing, on its button. */
-function TowerPicture({ kind }: { kind: TowerKind }) {
+/** A small drawing from the game, on a button or in the list of who comes next. `paint` must not change between renders. */
+function Picture({ paint, className }: { paint: (g: CanvasRenderingContext2D) => void; className: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const g = ref.current?.getContext("2d");
     if (!g) return;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, 132, 132);
     g.setTransform(3, 0, 0, 3, 63, 72);
-    g.clearRect(-30, -30, 60, 60);
     g.lineJoin = "round";
-    drawTower(g, kind, 1, -0.25, 0, 0);
-  }, [kind]);
-  return <canvas ref={ref} width={132} height={132} aria-hidden className="h-9 w-9 shrink-0 md:h-14 md:w-14" />;
+    paint(g);
+  }, [paint]);
+  return <canvas ref={ref} width={132} height={132} aria-hidden className={`shrink-0 ${className}`} />;
 }
+const TOWER_PAINT: Record<TowerKind, (g: CanvasRenderingContext2D) => void> = { squirt: (g) => drawTower(g, "squirt", 1, -0.25, 0, 0), pie: (g) => drawTower(g, "pie", 1, -0.25, 0, 0), ice: (g) => drawTower(g, "ice", 1, -0.25, 0, 0) };
+const POWER_PAINT: Record<Power, (g: CanvasRenderingContext2D) => void> = { punch: (g) => drawPower(g, "punch"), bell: (g) => drawPower(g, "bell") };
+/** Each wave's guests with their drawing, worked out once. */
+const NEXT = Array.from({ length: WAVES }, (_, i) =>
+  waveSummary(i + 1).map(({ kind, coat, count }) => ({
+    key: `${kind}-${coat}`,
+    count,
+    paint: (g: CanvasRenderingContext2D) => {
+      g.translate(-1, 19);
+      const k = kind === "tank" ? 0.75 : coat === "umbrella" ? 0.82 : 1;
+      g.scale(k, k);
+      drawPortrait(g, kind, coat);
+    },
+  })),
+);
 
 /** What the page shows, copied out of the game's own state when it changes (the game itself lives in a ref). */
 function snapshot(s: Defense, sel: { c: number; r: number } | null) {
   const t = sel ? towerAt(s, sel.c, sel.r) : null;
-  return { money: s.money, lives: s.lives, wave: s.wave, nextIn: s.nextIn, status: s.status, kills: s.kills, score: scoreOf(s), t: s.t, tower: t ? { kind: t.kind, level: t.level, spent: t.spent } : null };
+  return { money: s.money, lives: s.lives, wave: s.wave, nextIn: s.nextIn, status: s.status, kills: s.kills, score: scoreOf(s), t: s.t, tower: t ? { kind: t.kind, level: t.level, spent: t.spent } : null, costs: { squirt: costOf(s, "squirt"), pie: costOf(s, "pie"), ice: costOf(s, "ice") }, wait: { punch: Math.ceil(s.wait.punch), bell: Math.ceil(s.wait.bell) } };
 }
 
 export function Buffet({ best }: { best: number | null }) {
@@ -35,6 +51,10 @@ export function Buffet({ best }: { best: number | null }) {
   const sel = useRef<{ c: number; r: number } | null>(null);
   const pickRef = useRef<TowerKind>("squirt");
   const hover = useRef<{ c: number; r: number } | null>(null);
+  /** The punch bowl is in hand: the next touch of the room pours it. */
+  const pouringRef = useRef(false);
+  const [pouring, setPouring] = useState(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
   const sentRef = useRef(false);
   const [started, setStarted] = useState(false);
   const [pick, setPick] = useState<TowerKind>("squirt");
@@ -57,7 +77,7 @@ export function Buffet({ best }: { best: number | null }) {
       if (startedRef.current && !pausedRef.current) advance(s, dt);
       const t = sel.current ? towerAt(s, sel.current.c, sel.current.r) : null;
       if (sel.current && !t) sel.current = null;
-      const next = `${s.money}|${s.lives}|${s.wave}|${s.status}|${s.towers.length}|${Math.ceil(s.nextIn)}|${t?.level ?? 0}|${s.kills}`;
+      const next = `${s.money}|${s.lives}|${s.wave}|${s.status}|${s.towers.length}|${Math.ceil(s.nextIn)}|${t?.level ?? 0}|${s.kills}|${Math.ceil(s.wait.punch)}|${Math.ceil(s.wait.bell)}`;
       if (next !== sig.current) {
         sig.current = next;
         refresh();
@@ -69,16 +89,25 @@ export function Buffet({ best }: { best: number | null }) {
       }
       const ctx = canvas.current?.getContext("2d");
       play(stage.current, s, pausedRef.current ? 0 : dt);
-      if (ctx) drawScene(ctx, s, stage.current, sel.current, pickRef.current, hover.current);
+      if (ctx) drawScene(ctx, s, stage.current, sel.current, pickRef.current, hover.current, pouringRef.current ? pointer.current : null);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [submit, pausedRef]);
 
-  const cellAt = (e: React.PointerEvent) => {
+  const pointAtEvent = (e: React.PointerEvent) => {
     const rect = canvas.current!.getBoundingClientRect();
-    return { c: Math.floor(((e.clientX - rect.left) / rect.width) * COLS), r: Math.floor(((e.clientY - rect.top) / rect.height) * ROWS) };
+    return { x: ((e.clientX - rect.left) / rect.width) * W, y: ((e.clientY - rect.top) / rect.height) * H };
+  };
+  const cellAt = (e: React.PointerEvent) => {
+    const p = pointAtEvent(e);
+    return { c: Math.floor((p.x / W) * COLS), r: Math.floor((p.y / H) * ROWS) };
+  };
+  const hold = (on: boolean) => {
+    pouringRef.current = on;
+    if (!on) pointer.current = null;
+    setPouring(on);
   };
   const begin = () => {
     if (!startedRef.current) {
@@ -88,8 +117,15 @@ export function Buffet({ best }: { best: number | null }) {
   };
   const onPress = (e: React.PointerEvent) => {
     if (pausedRef.current || game.current.status !== "playing") return;
-    const { c, r } = cellAt(e);
     const s = game.current;
+    if (pouringRef.current) {
+      const p = pointAtEvent(e);
+      pourPunch(s, p.x, p.y);
+      hold(false);
+      refresh();
+      return;
+    }
+    const { c, r } = cellAt(e);
     const t = towerAt(s, c, r);
     if (t) sel.current = { c, r };
     else if (canBuild(s, c, r) && build(s, pickRef.current, c, r)) {
@@ -106,6 +142,7 @@ export function Buffet({ best }: { best: number | null }) {
     sentRef.current = false;
     sel.current = null;
     sig.current = "";
+    hold(false);
     setView(snapshot(game.current, null));
     setStarted(false);
     resume();
@@ -114,6 +151,7 @@ export function Buffet({ best }: { best: number | null }) {
 
   const s = view;
   const selected = view.tower;
+  const comes = Math.min(WAVES, s.wave + 1);
   const btn = "select-none rounded-xl border-2 px-1 text-center text-lg uppercase leading-none tracking-wider [touch-action:none] disabled:opacity-40";
   return (
     <div className="bg-[#1b1030]">
@@ -141,9 +179,14 @@ export function Buffet({ best }: { best: number | null }) {
             aria-label="Écran de la défense du buffet"
             onPointerDown={onPress}
             onPointerMove={(e) => {
-              if (e.pointerType === "mouse") hover.current = cellAt(e);
+              if (e.pointerType !== "mouse") return;
+              hover.current = cellAt(e);
+              pointer.current = pointAtEvent(e);
             }}
-            onPointerLeave={() => (hover.current = null)}
+            onPointerLeave={() => {
+              hover.current = null;
+              pointer.current = null;
+            }}
           />
           <PauseCurtain paused={paused} onResume={resume} />
           {!started && !over && <p className="pointer-events-none absolute inset-x-6 top-[42%] rounded-xl bg-[#2a1533]/85 px-4 py-3 text-center text-2xl uppercase leading-tight tracking-widest text-[#fff3c4]">Touche une case pour poser une tour</p>}
@@ -155,7 +198,21 @@ export function Buffet({ best }: { best: number | null }) {
         </div>
 
         {/* Under the room on a phone, beside it on a computer. Its height never changes: the cabinet would resize mid-game. */}
-        <div className="flex flex-col gap-2 p-3 md:w-52 md:shrink-0">
+        <div className="flex flex-col gap-2 p-2 md:w-56 md:shrink-0 md:p-3">
+          <div className="flex h-16 flex-col justify-center gap-0.5 rounded-xl bg-[#2a1a45] px-1 text-center md:h-24" data-next-wave="">
+            <span className="flex items-center justify-center gap-1 md:gap-0">
+              {NEXT[comes - 1]!.map((g) => (
+                <span key={g.key} className="flex items-center text-lg leading-none text-[#fff3dc] md:flex-col md:text-base">
+                  <Picture paint={g.paint} className="-mx-0.5 h-7 w-7 md:mx-0 md:h-8 md:w-8" />
+                  {g.count}
+                </span>
+              ))}
+            </span>
+            <span className="text-base leading-none text-[#ffc79a]">
+              {s.wave >= WAVES ? "" : `Vague ${comes} · `}
+              {waveNews(comes)}
+            </span>
+          </div>
           <div className="grid grid-cols-3 gap-2 md:grid-cols-1">
             {KINDS.map((k) => {
               const spec = TOWERS[k];
@@ -165,27 +222,30 @@ export function Buffet({ best }: { best: number | null }) {
                   key={k}
                   type="button"
                   aria-pressed={on}
-                  aria-label={`${spec.name}, ${spec.cost} pièces`}
+                  aria-label={`${spec.name}, ${s.costs[k]} pièces`}
                   onClick={() => {
                     pickRef.current = k;
                     setPick(k);
+                    hold(false);
                     sel.current = null;
                     refresh();
                   }}
-                  className={`${btn} flex flex-col items-center gap-1 py-1.5 md:min-h-24 md:justify-center`}
-                  style={{ borderColor: on ? spec.color : "#4a3566", color: "#fff3dc", background: on ? `${spec.color}33` : "#2a1a45", opacity: s.money >= spec.cost ? 1 : 0.55 }}
+                  className={`${btn} flex flex-col items-center gap-1 py-1 md:min-h-20 md:justify-center`}
+                  style={{ borderColor: on ? spec.color : "#4a3566", color: "#fff3dc", background: on ? `${spec.color}33` : "#2a1a45", opacity: s.money >= s.costs[k] ? 1 : 0.55 }}
                 >
                   <span className="flex items-center gap-1">
-                    <TowerPicture kind={k} />
-                    <span className="whitespace-nowrap text-xl tracking-normal text-[#ffd34d]">● {spec.cost}</span>
+                    <Picture paint={TOWER_PAINT[k]} className="h-9 w-9 md:h-12 md:w-12" />
+                    <span className="whitespace-nowrap text-xl tracking-normal text-[#ffd34d]">● {s.costs[k]}</span>
                   </span>
                   <span className="text-base leading-none tracking-normal">{spec.name}</span>
                 </button>
               );
             })}
           </div>
-          <div className="grid h-14 grid-cols-2 gap-2 md:h-32 md:grid-cols-1">
-            {selected ? (
+          <div className="grid h-12 grid-cols-2 gap-2 md:h-24 md:grid-cols-1">
+            {pouring ? (
+              <p className="col-span-full self-center text-center text-xl leading-tight text-[#ffd08a]">{POWERS.punch.blurb}</p>
+            ) : selected ? (
               <>
                 <button
                   type="button"
@@ -216,8 +276,31 @@ export function Buffet({ best }: { best: number | null }) {
               <p className="col-span-full self-center text-center text-xl leading-tight text-[#c3b2dc]">{TOWERS[pick].blurb}</p>
             )}
           </div>
-          <div className="flex h-16 gap-2 md:mt-auto">
+          <div className="flex flex-wrap gap-2 md:mt-auto">
             <PauseButton show={started && !over} paused={paused} onToggle={toggle} />
+            {(["punch", "bell"] as const).map((p) => {
+              const wait = s.wait[p];
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  disabled={!started || over || paused || wait > 0}
+                  aria-label={wait > 0 ? `${POWERS[p].name}, prêt dans ${wait} s` : POWERS[p].name}
+                  aria-pressed={p === "punch" ? pouring : undefined}
+                  title={POWERS[p].blurb}
+                  onClick={() => {
+                    if (p === "punch") hold(!pouringRef.current);
+                    else ringBell(game.current);
+                    refresh();
+                  }}
+                  className={`${btn} relative grid h-16 w-14 place-items-center overflow-hidden !px-0 md:flex-1 ${p === "punch" && pouring ? "border-[#ffd08a] bg-[#ff9a3d]/40" : "border-[#ff9a3d] bg-[#ff9a3d]/15"} text-[#ffe9c4]`}
+                >
+                  <Picture paint={POWER_PAINT[p]} className="h-10 w-10" />
+                  <span className="text-base leading-none tracking-normal">{wait > 0 ? `${wait} s` : POWERS[p].name}</span>
+                  {wait > 0 && <span aria-hidden className="absolute inset-x-0 bottom-0 bg-black/45" style={{ height: `${(wait / POWERS[p].every) * 100}%` }} />}
+                </button>
+              );
+            })}
             <button
               type="button"
               disabled={over || s.wave >= WAVES}
@@ -226,9 +309,9 @@ export function Buffet({ best }: { best: number | null }) {
                 callWave(game.current);
                 refresh();
               }}
-              className={`${btn} min-w-0 flex-1 border-[#ff9f5a] bg-[#ff9f5a]/15 text-[#ffc79a]`}
+              className={`${btn} h-16 min-w-0 flex-1 border-[#ff9f5a] bg-[#ff9f5a]/15 text-[#ffc79a] md:h-14 md:flex-none md:basis-full`}
             >
-              {s.wave === 0 ? "Lancer la 1re vague" : s.wave >= WAVES ? "Dernière vague" : `Vague suivante dans ${Math.max(0, Math.ceil(s.nextIn))} s`}
+              {s.wave === 0 ? "Lancer la 1re vague" : s.wave >= WAVES ? "Dernière vague" : `Vague suivante ${Math.max(0, Math.ceil(s.nextIn))}\u00a0s`}
             </button>
           </div>
         </div>

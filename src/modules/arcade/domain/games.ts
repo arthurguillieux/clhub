@@ -13,6 +13,8 @@ export interface ArcadeGame {
   unit: string;
   /** Anything beyond is refused (a score typed by hand in the browser). */
   max: number;
+  /** Raised when a game changes so much that its board starts again: scores from pages still running the old rules are refused. */
+  rules?: number;
   /** How to play, one line. */
   how: string;
 }
@@ -27,7 +29,7 @@ export const GAMES: ArcadeGame[] = [
   { id: "saute-nuages", name: "Saute-nuages", tagline: "Rebondis de nuage en nuage, le plus haut possible.", color: "#39ffb0", better: "high", unit: "m", max: 30000, how: "Glisse le doigt (ou la souris, ou les flèches) pour diriger le sauteur : il rebondit tout seul. Les nuages violets bougent, les gris s'évaporent dès qu'on les touche, le ressort jaune propulse très haut. Ramasse les étoiles (+10 m chacune) et la casquette à hélice qui te fait monter toute seule ; évite les nuages d'orage. Tomber sous l'écran, c'est fini. Le score est la hauteur, en mètres." },
   { id: "dindon", name: "La Course du Dindon", tagline: "Il court pour ne pas finir au four : saute, baisse-toi.", color: "#ffcc29", better: "high", unit: "m", max: 20000, how: "Touche l'écran, ou ↑, pour sauter les bûches et les buissons ; ▼ (ou la flèche bas) pour passer sous les oies. Ramasse le maïs (+5 m), l'œuf doré (il pare un choc) et le piment : un sprint de quelques secondes où le dindon casse tout sur son passage. Le jour et la nuit se relaient tous les 600 m, et les oies volent parfois très haut : ne saute pas ! Le score est la distance, en mètres." },
   { id: "pigeon", name: "Le Pigeon", tagline: "Bats des ailes entre les cheminées.", color: "#29e0ff", better: "high", unit: "portes", max: 2000, how: "Touche l'écran (ou ↑, ou le bouton Ailes) pour battre des ailes : le pigeon monte un peu, puis retombe. Passe entre les cheminées sans les toucher ni toucher le sol ou le plafond. Le score est le nombre de portes franchies ; ça va de plus en plus vite." },
-  { id: "buffet", name: "La Défense du Buffet", tagline: "Des invités affamés, des tours, un buffet à sauver.", color: "#ff7a29", better: "high", unit: "pts", max: 20000, how: "Les invités suivent le chemin jusqu'au buffet. Choisis une tour en bas puis touche une case libre (hors du chemin) pour la poser : pistolet à eau (rapide), canon à tartes (éclabousse), bac à glaçons (ralentit). Touche une tour pour l'améliorer ou la revendre. 12 vagues, une toutes les 14 secondes : « Vague suivante » les appelle plus tôt. Chaque invité arrêté et chaque vague tenue rapportent des points, avec un gros bonus si le buffet est sauvé." },
+  { id: "buffet", name: "La Défense du Buffet", tagline: "Des invités affamés, des tours, un buffet à sauver.", color: "#ff7a29", better: "high", unit: "pts", max: 20000, rules: 2, how: "Choisis une tour puis touche une case libre pour la poser ; touche une tour posée pour l'améliorer ou la revendre. Varie : chaque tour identique coûte plus cher que la précédente, et les invités s'équipent. L'eau glisse sur les parapluies, la crème sur les cirés, le froid ne fait rien aux doudounes, et les serveurs soignent les autres. La vague suivante est toujours annoncée. Deux pouvoirs se rechargent : le punch, à renverser sur le tapis, blesse et fait glisser ; la cloche arrête tout le monde. 12 vagues : les appeler en avance rapporte des pièces et des points, et chaque vie gardée compte si le buffet est sauvé." },
 ];
 
 export const gameById = (id: string): ArcadeGame | null => GAMES.find((g) => g.id === id) ?? null;

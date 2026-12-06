@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { gameById } from "@/modules/arcade/domain/games";
 import { enqueue, dequeue, flushQueue, newClientId, send, type PendingScore, type ScoreResult } from "./scoreQueue";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +23,7 @@ export function useScore(gameId: string) {
 
   const submit = useCallback(
     async (score: number, how: { level?: number; seconds?: number } = {}) => {
-      const pending: PendingScore = { game: gameId, score, clientId: newClientId(), playedAt: Date.now(), ...how };
+      const pending: PendingScore = { game: gameId, score, clientId: newClientId(), playedAt: Date.now(), rules: gameById(gameId)?.rules, ...how };
       enqueue(pending);
       setResult(null);
       for (const wait of [0, 2500, 7000, 20000]) {

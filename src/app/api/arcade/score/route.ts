@@ -12,7 +12,7 @@ import { checkScore, gameById, scoreLabel } from "@/modules/arcade/domain/games"
  */
 export const dynamic = "force-dynamic";
 
-const body = z.object({ game: z.string().max(40), score: z.unknown(), clientId: z.string().uuid(), playedAt: z.number().optional(), level: z.number().int().min(1).max(200).optional(), seconds: z.number().int().min(0).max(36_000).optional() });
+const body = z.object({ game: z.string().max(40), score: z.unknown(), clientId: z.string().uuid(), playedAt: z.number().optional(), rules: z.number().optional(), level: z.number().int().min(1).max(200).optional(), seconds: z.number().int().min(0).max(36_000).optional() });
 const WEEK_MS = 7 * 86_400_000;
 
 export async function POST(request: Request) {
@@ -22,6 +22,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ ok: false, message: "Score invalide." }, { status: 400 });
   const game = gameById(parsed.data.game);
   if (!game) return Response.json({ ok: false, message: "Jeu inconnu." }, { status: 400 });
+  if (game.rules && parsed.data.rules !== game.rules) return Response.json({ ok: false, message: "Ce jeu vient de changer : recharge la page pour jouer à la nouvelle version." }, { status: 400 });
   const checked = checkScore(game, parsed.data.score);
   if (!checked.ok) return Response.json({ ok: false, message: checked.message }, { status: 400 });
 

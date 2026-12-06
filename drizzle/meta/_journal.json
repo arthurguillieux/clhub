@@ -953,6 +953,13 @@
       "when": 1796580886104,
       "tag": "0135_arcade_buffet_dessin_news",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1796582596938,
+      "tag": "0136_arcade_buffet_corse",
+      "breakpoints": true
     }
   ]
 }

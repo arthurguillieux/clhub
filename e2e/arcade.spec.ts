@@ -73,12 +73,26 @@ test("the arcade: boards and games", async ({ page }) => {
     await page.getByRole("button", { name: "Rejouer" }).click();
     await expect(page.getByText("Chargeons le camion")).toBeVisible();
 
+    // La Défense du Buffet: a tower, a wave, the bell.
+    await page.goto("/jeux/arcade/buffet");
+    await page.waitForTimeout(1000); // hydration
+    await expect(page.getByRole("button", { name: "Cloche" })).toBeDisabled();
+    await page.getByRole("button", { name: "Lancer la 1re vague" }).click();
+    await page.getByRole("button", { name: "Cloche" }).click();
+    await expect(page.getByRole("button", { name: /Cloche, prêt dans/ })).toBeVisible();
+    // Its rules changed: a score from a page still running the old ones is refused, a current one is kept.
+    const post = (rules?: number) => page.request.post("/api/arcade/score", { data: { game: "buffet", score: 123, clientId: crypto.randomUUID(), rules } });
+    expect((await post()).status()).toBe(400);
+    expect((await post(2)).ok()).toBe(true);
+
     await page.goto("/jeux/arcade/nimporte-quoi");
     await expect(page.getByText(/introuvable|not found|404/i)).toBeVisible();
   } finally {
     await db.query("delete from arcade_score where member_id = $1 or score in (59000, 58000)", [rivalId]);
     await db.query("delete from arcade_score where game = 'demenagement' and member_id = (select m.id from member m join \"user\" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1)");
     await db.query("delete from arcade_score where score = 58000");
+    await db.query("delete from arcade_score where game = 'buffet' and score = 123");
+    await db.query("delete from activity where subject_ref = 'arcade:buffet' and (payload->>'score')::int = 123");
     await db.query("delete from activity where kind = 'arcade.record' and (payload->>'score')::int in (59000, 58000)");
     await db.query("delete from notification where member_id = $1", [rivalId]);
     await db.end();

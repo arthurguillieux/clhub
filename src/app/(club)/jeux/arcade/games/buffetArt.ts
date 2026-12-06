@@ -5,7 +5,7 @@
  * water = a blue jet and drips, pies = a pink ring as wide as the splash and cream on the faces,
  * ice = a frosty trail, then a block of ice at the feet and a snowflake for as long as the guest is slowed.
  */
-import { CELL, COLS, GUESTS, H, PATH_CELLS, POINTS_FOR_DRAW, ROWS, START_LIVES, TOWERS, W, WAVES, canBuild, pointAt, rangeOf, towerAt, type Defense, type GuestKind, type Tower, type TowerKind } from "@/modules/arcade/domain/defense";
+import { CELL, COLS, GUESTS, H, PATH_CELLS, POINTS_FOR_DRAW, PUNCH_RANGE, ROWS, START_LIVES, TOWERS, W, WAVES, canBuild, costOf, pointAt, rangeOf, resists, towerAt, type Coat, type Defense, type GuestKind, type Power, type Puddle, type Tower, type TowerKind } from "@/modules/arcade/domain/defense";
 
 type Ctx = CanvasRenderingContext2D;
 type Cell = { c: number; r: number };
@@ -289,10 +289,11 @@ export function drawTower(g: Ctx, kind: TowerKind, level: number, angle: number,
 const SKIN = ["#ffd7b0", "#e8ac7c", "#b87648", "#7d4b2e", "#ffe3c9"];
 const HAIR = ["#3b2417", "#8a4b22", "#e9b44c", "#1f1a2b", "#c4512d", "#b9b4c9"];
 const SHIRT = ["#ff8a3d", "#3fb6a8", "#f2c230", "#5d8df5", "#e65f9c", "#7cc04b"];
-const SIZE: Record<GuestKind, number> = { walker: 1, runner: 0.86, tank: 1.3 };
+const SIZE: Record<GuestKind, number> = { walker: 1, runner: 0.86, tank: 1.3, waiter: 1.05 };
 
 interface Look {
   kind: GuestKind;
+  coat: Coat | null;
   id: number;
   walk: number;
   left: boolean;
@@ -304,7 +305,7 @@ interface Look {
 }
 
 function drawGuest(g: Ctx, o: Look) {
-  const { kind, id, cold, hurt } = o;
+  const { kind, coat, id, cold, hurt } = o;
   const skin = cold ? "#a9d8f5" : SKIN[id % SKIN.length]!;
   const hair = HAIR[(id * 5 + 2) % HAIR.length]!;
   const size = SIZE[kind];
@@ -320,9 +321,21 @@ function drawGuest(g: Ctx, o: Look) {
   if (kind === "runner") g.rotate(0.2); // leaning into the run
   if (hurt) g.scale(1.1, 0.92);
 
-  const shirt = kind === "tank" ? "#4a3f7a" : kind === "runner" ? "#a45cf0" : SHIRT[id % SHIRT.length]!;
+  const shirt = coat === "raincoat" ? "#ffd21f" : coat === "puffer" ? "#ff6a4d" : kind === "waiter" ? "#ffffff" : kind === "tank" ? "#4a3f7a" : kind === "runner" ? "#a45cf0" : SHIRT[id % SHIRT.length]!;
   stick(g, -6, -12, -8 - swing, -7, 2.4, shirt); // back arm
-  if (kind === "tank") {
+  const wide = kind === "tank" ? 1.3 : 1;
+  if (coat === "puffer") {
+    // quilted, roll upon roll
+    for (const [y, w] of [[-6.5, 8.6], [-10.5, 8.9], [-14.5, 7.4]] as const) blob(g, 0, y, w * wide, 3.2, shirt, 1.2);
+  } else if (coat === "raincoat") {
+    shape(g, [[-5 * wide, -17], [5 * wide, -17], [8.6 * wide, -4.5], [-8.6 * wide, -4.5]], shirt);
+    for (const y of [-13, -8.5]) blob(g, 2.5, y, 1, 1, INK, 0);
+  } else if (kind === "waiter") {
+    box(g, -6.4, -16, 12.8, 11.6, 5, "#ffffff");
+    shape(g, [[-6, -15], [-1, -15], [2, -5], [-6, -5]], "#2e2a44", 0.9); // the waistcoat
+    shape(g, [[0, -17], [3.6, -15.4], [0, -13.8]], "#39c987", 0.9);
+    shape(g, [[7, -17], [3.6, -15.4], [7, -13.8]], "#39c987", 0.9);
+  } else if (kind === "tank") {
     blob(g, 0, -11, 10, 8.6, shirt);
     blob(g, 2, -9.8, 6.4, 6.6, "#fff4e2", 1); // the shirt over the belly
     blob(g, 3, -9, 0.8, 0.8, INK, 0);
@@ -334,8 +347,9 @@ function drawGuest(g: Ctx, o: Look) {
 
   // the head: hungry eyes, tongue out
   const hy = kind === "tank" ? -24 : -22;
-  blob(g, 0, hy, 7.6, 7.2, skin);
-  if (kind !== "tank") {
+  if (coat === "raincoat") blob(g, -0.8, hy - 0.8, 9.8, 9.4, "#ffd21f"); // the hood, round the face
+  blob(g, coat === "raincoat" ? 1 : 0, hy, 7.6, 7.2, skin);
+  if (kind !== "tank" && coat !== "raincoat") {
     g.fillStyle = hair;
     g.beginPath();
     g.arc(0, hy, 7.3, Math.PI * 0.92, Math.PI * 1.9);
@@ -351,11 +365,23 @@ function drawGuest(g: Ctx, o: Look) {
 
   if (kind === "tank") {
     shape(g, [[3.6, hy + 2.2], [9, hy + 1.2], [7, hy + 4], [0, hy + 4], [-1.6, hy + 1.6]], hair, 0.9); // moustache
-    box(g, -4.4, hy - 15, 8.8, 9, 1.4, "#231c3d", 1.1); // top hat
-    box(g, -4.4, hy - 9.6, 8.8, 2, 0, "#e0405e", 0);
-    box(g, -7, hy - 7.6, 14, 2.8, 1.4, "#231c3d", 1.1);
-    shape(g, [[0, -17.6], [4, -15.8], [0, -14]], "#e0405e", 0.9); // bow tie
-    shape(g, [[8, -17.6], [4, -15.8], [8, -14]], "#e0405e", 0.9);
+    if (!coat || coat === "umbrella") {
+      box(g, -4.4, hy - 15, 8.8, 9, 1.4, "#231c3d", 1.1); // top hat
+      box(g, -4.4, hy - 9.6, 8.8, 2, 0, "#e0405e", 0);
+      box(g, -7, hy - 7.6, 14, 2.8, 1.4, "#231c3d", 1.1);
+      shape(g, [[0, -17.6], [4, -15.8], [0, -14]], "#e0405e", 0.9); // bow tie
+      shape(g, [[8, -17.6], [4, -15.8], [8, -14]], "#e0405e", 0.9);
+    }
+  }
+  if (coat === "puffer") {
+    g.beginPath(); // a woolly hat with its bobble
+    g.arc(0, hy - 1.8, 7.8, Math.PI, 0);
+    g.closePath();
+    finish(g, "#4d7cff", 1.3);
+    box(g, -8.4, hy - 4, 16.8, 3.6, 1.8, "#ffffff", 1.1);
+    blob(g, 0, hy - 10.6, 2.9, 2.9, "#ffffff", 1.1);
+  } else if (kind === "tank" || kind === "waiter" || coat) {
+    // no party hat
   } else if (kind === "runner") {
     g.beginPath(); // a cap
     g.arc(0, hy - 1.4, 7.5, Math.PI, 0);
@@ -370,8 +396,27 @@ function drawGuest(g: Ctx, o: Look) {
   // the front arm, fork (or spoon) held high
   const ay = -17 + swing * 1.5;
   stick(g, 6, -12, 10, ay + 3, 2.4, shirt);
-  stick(g, 10, ay + 4, 11, ay - 6, 1.2, "#e8eef8");
-  if (kind === "runner") blob(g, 11.2, ay - 8, 2, 2.8, "#e8eef8", 1);
+  if (kind === "waiter") {
+    // a tray of things that put the others back on their feet
+    box(g, 2, ay - 1, 17, 2.4, 1.2, "#dfe6f2", 1.1);
+    blob(g, 6, ay - 3.4, 2.8, 2.6, "#39c987", 1);
+    blob(g, 12, ay - 3.4, 2.8, 2.6, "#39c987", 1);
+    box(g, 11.3, ay - 5, 1.4, 3.4, 0, "#ffffff", 0);
+    box(g, 10.3, ay - 4, 3.4, 1.4, 0, "#ffffff", 0);
+  } else if (coat === "umbrella") {
+    const top = hy - 17;
+    stick(g, 10, ay + 4, 3, top + 4, 1.2, "#c9803f");
+    g.beginPath();
+    g.arc(2, top + 7, 15, Math.PI, 0);
+    for (let i = 0; i < 3; i++) g.quadraticCurveTo(12 - i * 10, top + 3, 7 - i * 10, top + 7);
+    g.closePath();
+    finish(g, "#3fa9ff", 1.5);
+    shape(g, [[2, top - 8], [7, top + 5], [-3, top + 5]], "#ffffff", 0);
+    blob(g, 2, top - 9, 1.5, 1.5, "#ffd34d", 0.9);
+  } else stick(g, 10, ay + 4, 11, ay - 6, 1.2, "#e8eef8");
+  if (kind === "waiter" || coat === "umbrella") {
+    // hands full: no cutlery
+  } else if (kind === "runner") blob(g, 11.2, ay - 8, 2, 2.8, "#e8eef8", 1);
   else shape(g, [[8.8, ay - 11], [10, ay - 8], [11.2, ay - 11.4], [12.2, ay - 8], [13.6, ay - 11], [13, ay - 5.4], [9.4, ay - 5.4]], "#e8eef8", 0.9);
   blob(g, 10, ay + 3, 1.9, 1.9, skin, 1);
 
@@ -403,10 +448,58 @@ function drawGuest(g: Ctx, o: Look) {
   }
   g.restore();
   if (cold) {
-    const y = -47 * size;
+    const y = (coat === "umbrella" ? -56 : -47) * size;
     snowflake(g, 0, y, 5.5, o.t * 1.5, INK, 3.6);
     snowflake(g, 0, y, 5.5, o.t * 1.5, "#d6f8ff", 1.8);
   }
+}
+
+/** A guest standing still, for the list of who comes next. */
+export const drawPortrait = (g: Ctx, kind: GuestKind, coat: Coat | null) => drawGuest(g, { kind, coat, id: 4, walk: 0.6, left: false, cold: false, hurt: false, wet: false, cream: 0, t: 0 });
+
+/** The two powers: the punch bowl and the bell, around (0, 0). */
+export function drawPower(g: Ctx, power: Power) {
+  shadow(g, 0, 13, 14, 4);
+  if (power === "punch") {
+    g.beginPath();
+    g.arc(0, -2, 14, 0, Math.PI);
+    g.closePath();
+    finish(g, "#d9f1ff", 1.5);
+    g.beginPath();
+    g.arc(0, 0, 11, 0.1, Math.PI - 0.1);
+    g.closePath();
+    finish(g, "#ff5c7a", 0);
+    blob(g, 0, -2, 14, 4.4, "#ff7a90", 1.5);
+    blob(g, -5, -2.6, 3.6, 1.8, "#ffb03d", 0.9);
+    blob(g, 4, -1.4, 3.4, 1.7, "#b9e34d", 0.9);
+    stick(g, 6, -4, 13, -14, 1.8, "#cfd8e6");
+  } else {
+    blob(g, 0, 10, 3.2, 3.2, "#c9803f");
+    g.beginPath();
+    g.moveTo(-13, 8);
+    g.quadraticCurveTo(-8, 3, -8, -4);
+    g.arc(0, -4, 8, Math.PI, 0);
+    g.quadraticCurveTo(8, 3, 13, 8);
+    g.closePath();
+    finish(g, "#ffd34d", 1.5);
+    blob(g, -3.6, -3, 1.6, 5, "#fff3b8", 0);
+    blob(g, 0, -13.5, 2.4, 2.4, "#ffd34d", 1.2);
+  }
+}
+
+function drawPuddle(g: Ctx, p: Puddle) {
+  g.globalAlpha = Math.min(1, p.ttl) * 0.75;
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU;
+    blob(g, p.x + Math.cos(a) * PUNCH_RANGE * 0.74, p.y + 4 + Math.sin(a) * PUNCH_RANGE * 0.5, PUNCH_RANGE * (i % 2 ? 0.26 : 0.2), PUNCH_RANGE * 0.2, "#ff9a3d", 0);
+  }
+  blob(g, p.x, p.y + 4, PUNCH_RANGE * 0.8, PUNCH_RANGE * 0.55, "#ff9a3d", 0);
+  blob(g, p.x - 8, p.y - 4, PUNCH_RANGE * 0.4, PUNCH_RANGE * 0.16, "#ffd08a", 0);
+  for (const [x, y, c] of [[-20, 8, "#ffe14d"], [14, -6, "#b9e34d"], [8, 15, "#ffe14d"]] as const) {
+    blob(g, p.x + x, p.y + y, 5.5, 4, c, 1);
+    blob(g, p.x + x, p.y + y, 3.4, 2.3, "#fffbe0", 0);
+  }
+  g.globalAlpha = 1;
 }
 
 // ---------- effects ----------
@@ -441,6 +534,9 @@ interface Seen {
   x: number;
   y: number;
   kind: GuestKind;
+  coat: Coat | null;
+  /** Seconds before « Ploc ! » may show again over this guest. */
+  ploc: number;
   hp: number;
   left: boolean;
   hurt: number;
@@ -455,12 +551,14 @@ export interface Stage {
   /** The guests as last seen: one that vanishes was stopped, or reached the table. */
   seen: Map<number, Seen>;
   shots: WeakSet<object>;
+  puddles: WeakSet<object>;
+  freeze: number;
   shake: number;
   wave: number;
   banner: number;
   lives: number;
 }
-export const newStage = (): Stage => ({ t: 0, bits: [], flying: [], aim: new WeakMap(), seen: new Map(), shots: new WeakSet(), shake: 0, wave: 0, banner: 0, lives: START_LIVES });
+export const newStage = (): Stage => ({ t: 0, bits: [], flying: [], aim: new WeakMap(), seen: new Map(), shots: new WeakSet(), puddles: new WeakSet(), freeze: 0, shake: 0, wave: 0, banner: 0, lives: START_LIVES });
 
 const MAX_BITS = 220;
 const BANNER = 1.3;
@@ -478,6 +576,13 @@ function burst(st: Stage, kind: Bit["kind"], x: number, y: number, n: number, sp
 }
 const say = (st: Stage, text: string, x: number, y: number, color: string, size: number) => add(st, { kind: "text", text, x: Math.min(W - 26, Math.max(20, x)), y: Math.max(30, y), vy: -26, life: 0.95, size, color });
 
+/** The coat did its job: it shows, so the player knows to try another tower. */
+function shrug(st: Stage, w: Seen) {
+  if (w.ploc > 0) return;
+  w.ploc = 1.2;
+  say(st, w.coat === "puffer" ? "Même pas froid !" : "Ploc !", w.x, w.y - 34, "#e4dcf2", 10);
+}
+
 /** The shot lands: each tower leaves its own mark, on the carpet and on whoever was there. */
 function land(st: Stage, f: Flying) {
   const near = [...st.seen.values()].map((w) => ({ w, d: Math.hypot(w.x - f.x2, w.y - f.y2) })).sort((a, b) => a.d - b.d);
@@ -486,14 +591,22 @@ function land(st: Stage, f: Flying) {
     add(st, { kind: "ring", x: f.x2, y: f.y2, life: 0.4, size: reach, color: "#ff8fc0" });
     add(st, { kind: "splat", x: f.x2, y: f.y2 + 4, life: 1.2, size: 14 + Math.random() * 4, color: "#fff3e2" });
     burst(st, "cream", f.x2, f.y2 - 8, 14, 140, 0.42, 4.4, ["#fffaf0", "#ffd0e2", "#ff8fb5"]);
-    for (const n of near) if (n.d <= reach) n.w.cream = 1;
+    for (const n of near) {
+      if (n.d > reach) continue;
+      if (resists(n.w, "pie")) shrug(st, n.w);
+      else n.w.cream = 1;
+    }
   } else if (f.kind === "squirt") {
     burst(st, "drop", f.x2, f.y2 - 10, 5, 80, 0.32, 2.6, ["#8fdcff", "#3f9dff"]);
     add(st, { kind: "puddle", x: f.x2, y: f.y2 + 7, life: 0.9, size: 8, color: "#58b4ff" });
-    if (near[0] && near[0].d < 24) near[0].w.wet = 0.6;
+    if (near[0] && near[0].d < 24) {
+      if (resists(near[0].w, "squirt")) shrug(st, near[0].w);
+      else near[0].w.wet = 0.6;
+    }
   } else {
     burst(st, "flake", f.x2, f.y2 - 10, 6, 50, 0.65, 3.6, ["#ffffff", "#c8f4ff"]);
     add(st, { kind: "frost", x: f.x2, y: f.y2 + 6, life: 1.6, size: 15, color: "#cff5ff" });
+    if (near[0] && near[0].d < 24 && resists(near[0].w, "ice")) shrug(st, near[0].w);
   }
 }
 
@@ -506,6 +619,19 @@ export function play(st: Stage, s: Defense, dt: number) {
     st.wave = s.wave;
     st.banner = BANNER;
   }
+
+  for (const p of s.puddles) {
+    if (st.puddles.has(p)) continue;
+    st.puddles.add(p);
+    add(st, { kind: "ring", x: p.x, y: p.y, life: 0.45, size: PUNCH_RANGE, color: "#ffb45c" });
+    burst(st, "cream", p.x, p.y - 8, 22, 190, 0.6, 5, ["#ff9a3d", "#ffd08a", "#ffe14d", "#b9e34d"]);
+    say(st, "Splash !", p.x, p.y - 24, "#ffd08a", 17);
+  }
+  if (s.freeze > st.freeze) {
+    for (let i = 0; i < 3; i++) add(st, { kind: "ring", x: W / 2, y: H / 2, life: 0.6 + i * 0.25, size: 290, color: "#ffd34d" });
+    say(st, "Ding ! Ding !", W / 2, H / 2, "#ffe27a", 26);
+  }
+  st.freeze = s.freeze;
 
   for (const t of s.towers) {
     const a = st.aim.get(t);
@@ -531,9 +657,12 @@ export function play(st: Stage, s: Defense, dt: number) {
     const p = pointAt(u.dist);
     const was = st.seen.get(u.id);
     const cool = (v: number | undefined) => Math.max(0, (v ?? 0) - dt);
+    if (was && u.hp > was.hp) say(st, "+", p.x + 6, p.y - 24, "#6ff0ae", 15);
     st.seen.set(u.id, {
       ...p,
       kind: u.kind,
+      coat: u.coat,
+      ploc: cool(was?.ploc),
       hp: u.hp,
       left: was ? (Math.abs(p.x - was.x) > 0.05 ? p.x < was.x : was.left) : false,
       hurt: was && u.hp < was.hp ? 0.14 : cool(was?.hurt),
@@ -625,7 +754,7 @@ function drawBit(g: Ctx, b: Bit) {
     case "ring": {
       // As wide as the pie really splashes.
       const r = b.size * (1 - (1 - k) ** 3);
-      g.globalAlpha = (1 - k) * 0.4;
+      g.globalAlpha = (1 - k) * (b.size > 100 ? 0.1 : 0.4); // the bell rings through the whole room: hardly a veil
       blob(g, b.x, b.y, r, r, b.color, 0);
       g.globalAlpha = 1 - k;
       g.strokeStyle = "#fff0f6";
@@ -721,11 +850,12 @@ function ring(g: Ctx, x: number, y: number, range: number, color: string, t: num
 
 // ---------- the whole picture ----------
 
-export function drawScene(g: Ctx, s: Defense, st: Stage, sel: Cell | null, pick: TowerKind, hover: Cell | null) {
+export function drawScene(g: Ctx, s: Defense, st: Stage, sel: Cell | null, pick: TowerKind, hover: Cell | null, pour: { x: number; y: number } | null) {
   g.setTransform(DENSITY, 0, 0, DENSITY, 0, 0);
   g.lineJoin = "round";
   const bg = roomLayer();
   if (bg) g.drawImage(bg, 0, 0, W, H);
+  for (const p of s.puddles) drawPuddle(g, p);
   for (const b of st.bits) if (ON_FLOOR.has(b.kind)) drawBit(g, b);
 
   const chosen = sel ? towerAt(s, sel.c, sel.r) : null;
@@ -742,8 +872,9 @@ export function drawScene(g: Ctx, s: Defense, st: Stage, sel: Cell | null, pick:
     g.stroke();
   }
   // Under the mouse: the tower as it would stand there, its range in red when there isn't enough money.
-  if (hover && s.status === "playing" && canBuild(s, hover.c, hover.r)) {
-    const rich = s.money >= TOWERS[pick].cost;
+  if (pour) ring(g, pour.x, pour.y, PUNCH_RANGE, "#ffb45c", st.t);
+  else if (hover && s.status === "playing" && canBuild(s, hover.c, hover.r)) {
+    const rich = s.money >= costOf(s, pick);
     const x = hover.c * CELL + CELL / 2;
     const y = hover.r * CELL + CELL / 2;
     if (!chosen) ring(g, x, y, TOWERS[pick].range, rich ? TOWERS[pick].color : "#ff5a6e", st.t);
@@ -782,7 +913,7 @@ export function drawScene(g: Ctx, s: Defense, st: Stage, sel: Cell | null, pick:
       paint: () => {
         g.save();
         g.translate(p.x, y);
-        drawGuest(g, { kind: u.kind, id: u.id, walk: u.dist * (u.kind === "tank" ? 0.2 : 0.26) + u.id, left: w?.left ?? false, cold: u.slow > 0, hurt: (w?.hurt ?? 0) > 0, wet: (w?.wet ?? 0) > 0, cream: w?.cream ?? 0, t: st.t });
+        drawGuest(g, { kind: u.kind, coat: u.coat, id: u.id, walk: u.dist * (u.kind === "tank" ? 0.2 : 0.26) + u.id, left: w?.left ?? false, cold: u.slow > 0, hurt: (w?.hurt ?? 0) > 0, wet: (w?.wet ?? 0) > 0, cream: w?.cream ?? 0, t: st.t });
         g.restore();
       },
     });

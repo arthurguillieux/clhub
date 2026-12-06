@@ -8,6 +8,8 @@ export interface PendingScore {
   score: number;
   clientId: string;
   playedAt: number;
+  /** The version of the game's rules it was played with (see ArcadeGame.rules). */
+  rules?: number;
   /** How the game went, when the game says (level reached, seconds of play). */
   level?: number;
   seconds?: number;
