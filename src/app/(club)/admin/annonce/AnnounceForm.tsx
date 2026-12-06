@@ -23,7 +23,7 @@ const ARCADE: typeof BIBLIOTHEQUE = {
   subject: "La borne d'arcade du CLHUB : relève le défi 🕹️",
   heading: "La borne d'arcade est ouverte",
   body:
-    "Dix jeux, un seul but : le n°1. Serpent, démineur, casse-briques, Le Glouton (un gourmand qui mange les miettes du buffet pendant que des invités affamés lui courent après) Le Déménagement (des cartons à ranger dans le camion, rangée après rangée), le 2048 (à atteindre le plus vite possible), Saute-nuages (rebondir le plus haut) La Course du Dindon (courir, sauter, se baisser), Le Pigeon (passer entre les cheminées) et La Défense du Buffet (un tower defense : des tours pour arrêter les invités affamés).\n\n" +
+    "Dix jeux, un seul but : le n°1. Serpent, démineur, casse-briques, Le Glouton (un gourmand qui mange les miettes du buffet pendant que des invités affamés lui courent après) Le Déménagement (des cartons à ranger dans le camion, rangée après rangée), le 2048 (à atteindre le plus vite possible), Saute-nuages (rebondir le plus haut) La Course du Dindon (courir, sauter, se baisser), Le Pigeon (passer entre les cheminées) et Un service à l'Espiègle (un tower defense : dérider des clients grognons à coups de bons mots et de bons petits plats).\n\n" +
     "Chaque jeu a deux classements : les meilleurs scores de tous les temps, et celui de la semaine, remis à zéro chaque lundi. Ton propre record t'attend en haut de l'écran, à battre à chaque partie ; tu retrouves ceux des autres sur leur fiche de membre, de quoi se défier. Sur téléphone, la borne prend tout l'écran, avec de grosses flèches et un bouton pause.\n\n" +
     "Le défi, pour les motivés : voir son nom en tête des dix jeux de la semaine. Lundi, tout repart de zéro.",
   path: "/jeux/arcade",

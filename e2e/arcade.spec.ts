@@ -18,7 +18,7 @@ test("the arcade: boards and games", async ({ page }) => {
 
     // Hub: the five cartridges, with the club's record on Casse-briques.
     await page.goto("/jeux/arcade");
-    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton", "Le Déménagement", "2048", "Saute-nuages", "La Course du Dindon", "Le Pigeon", "La Défense du Buffet"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton", "Le Déménagement", "2048", "Saute-nuages", "La Course du Dindon", "Le Pigeon", "Un service à l'Espiègle"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(rival).first()).toBeVisible();
     await expect(page.getByText(/59\s000 pts/).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Les 10 meilleurs" })).toHaveCount(10);
@@ -73,13 +73,13 @@ test("the arcade: boards and games", async ({ page }) => {
     await page.getByRole("button", { name: "Rejouer" }).click();
     await expect(page.getByText("Chargeons le camion")).toBeVisible();
 
-    // La Défense du Buffet: a tower, a wave, the bell.
+    // Un service à l'Espiègle: opening, then « Chaud devant ! ».
     await page.goto("/jeux/arcade/buffet");
     await page.waitForTimeout(1000); // hydration
-    await expect(page.getByRole("button", { name: "Cloche" })).toBeDisabled();
-    await page.getByRole("button", { name: "Lancer la 1re vague" }).click();
-    await page.getByRole("button", { name: "Cloche" }).click();
-    await expect(page.getByRole("button", { name: /Cloche, prêt dans/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Chaud !" })).toBeDisabled();
+    await page.getByRole("button", { name: "Ouvrir le restaurant" }).click();
+    await page.getByRole("button", { name: "Chaud !" }).click();
+    await expect(page.getByRole("button", { name: /Chaud !, prêt dans/ })).toBeVisible();
     // Its rules changed: a score from a page still running the old ones is refused, a current one is kept.
     const post = (rules?: number) => page.request.post("/api/arcade/score", { data: { game: "buffet", score: 123, clientId: crypto.randomUUID(), rules } });
     expect((await post()).status()).toBe(400);

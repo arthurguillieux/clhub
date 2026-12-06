@@ -1,10 +1,10 @@
 /**
- * Plays La Défense du Buffet by itself in several ways, to judge its difficulty after a change of numbers:
- *   npx tsx scripts/buffet-curve.ts
+ * Plays Un service à l'Espiègle by itself in several ways, to judge its difficulty after a change of numbers:
+ *   npx tsx scripts/espiegle-curve.ts
  * What we want: one kind of tower, or towers and nothing else, doesn't make it; a varied and upgraded defence gets
- * far; the same with the two powers well timed saves the buffet, without many lives to spare.
+ * far; the same with the two powers well timed keeps the house its stars, without many to spare.
  */
-import { CELL, H, PATH_CELLS, PATH_LENGTH, PUNCH_RANGE, WAVES, advance, build, costOf, newDefense, pointAt, pourPunch, ringBell, scoreOf, upgrade, upgradeCost, type TowerKind } from "../src/modules/arcade/domain/defense";
+import { CELL, H, PATH_CELLS, PATH_LENGTH, TREAT_RANGE, WAVES, advance, build, costOf, newDefense, pointAt, offerTreat, shoutHot, scoreOf, upgrade, upgradeCost, type TowerKind } from "../src/modules/arcade/domain/defense";
 
 const spots: [number, number][] = [];
 for (const r of [4, 6, 2, 8, 10]) for (const c of [4, 3, 5, 2, 6]) if (!PATH_CELLS.has(`${c},${r}`) && r * CELL < H) spots.push([c, r]);
@@ -21,9 +21,9 @@ function playAlone(mix: TowerKind[], opts: { upgradeAfter?: number; powers?: boo
       const front = [...s.guests].sort((a, b) => b.dist - a.dist)[0];
       if (front && front.dist > PATH_LENGTH * 0.6) {
         const p = pointAt(front.dist - 25);
-        const hit = s.guests.filter((g) => Math.hypot(pointAt(g.dist).x - p.x, pointAt(g.dist).y - p.y) < PUNCH_RANGE).length;
-        if (hit >= 2) pourPunch(s, p.x, p.y);
-        if (front.dist > PATH_LENGTH * 0.75 && s.guests.length > 4) ringBell(s);
+        const hit = s.guests.filter((g) => Math.hypot(pointAt(g.dist).x - p.x, pointAt(g.dist).y - p.y) < TREAT_RANGE).length;
+        if (hit >= 2) offerTreat(s, p.x, p.y);
+        if (front.dist > PATH_LENGTH * 0.75 && s.guests.length > 4) shoutHot(s);
       }
     }
     advance(s, 1 / 30);
@@ -32,10 +32,10 @@ function playAlone(mix: TowerKind[], opts: { upgradeAfter?: number; powers?: boo
 }
 
 const mixes: [string, TowerKind[]][] = [
-  ["eau seule", ["squirt"]],
-  ["tartes seules", ["pie"]],
-  ["eau + tartes", ["squirt", "pie"]],
-  ["les trois", ["squirt", "pie", "squirt", "ice", "pie"]],
+  ["bons mots", ["joke"]],
+  ["plats seuls", ["dish"]],
+  ["mots + plats", ["joke", "dish"]],
+  ["les trois", ["joke", "dish", "joke", "drink", "dish"]],
 ];
 for (const [name, mix] of mixes)
   for (const [how, opts] of [["pose seule", {}], ["6 tours puis améliorations", { upgradeAfter: 6 }], ["+ pouvoirs", { upgradeAfter: 6, powers: true }]] as const) {
@@ -50,10 +50,10 @@ function playAtRandom(powers: boolean, upgrades: boolean) {
   const s = newDefense();
   const where = spots.filter(([, r]) => r < 10).map((p) => ({ p, k: rnd() })).sort((a, b) => a.k - b.k).map((x) => x.p);
   const water = 0.35 + rnd() * 0.35;
-  const ice = 0.05 + rnd() * 0.25;
+  const drink = 0.05 + rnd() * 0.25;
   const upgradeAfter = upgrades ? 3 + Math.floor(rnd() * 8) : Infinity;
   const bellAt = 0.35 + rnd() * 0.4;
-  let kind: TowerKind = "squirt";
+  let kind: TowerKind = "joke";
   let i = 0;
   for (let tick = 0; tick < 30 * 600 && s.status === "playing"; tick++) {
     const next = i >= upgradeAfter ? s.towers.filter((t) => t.level < 3).sort((a, b) => upgradeCost(a.kind, a.level) - upgradeCost(b.kind, b.level))[0] : undefined;
@@ -61,14 +61,14 @@ function playAtRandom(powers: boolean, upgrades: boolean) {
     else if (i < where.length && build(s, kind, ...where[i]!)) {
       i++;
       const x = rnd();
-      kind = x < water ? "squirt" : x < water + ice ? "ice" : "pie";
+      kind = x < water ? "joke" : x < water + drink ? "drink" : "dish";
     }
-    if (powers && (s.wait.punch <= 0 || s.wait.bell <= 0)) {
+    if (powers && (s.wait.treat <= 0 || s.wait.hot <= 0)) {
       const at = s.guests.map((g) => pointAt(g.dist));
-      const crowd = at.map((p) => ({ p, n: at.filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < PUNCH_RANGE).length })).sort((a, b) => b.n - a.n)[0];
+      const crowd = at.map((p) => ({ p, n: at.filter((o) => Math.hypot(o.x - p.x, o.y - p.y) < TREAT_RANGE).length })).sort((a, b) => b.n - a.n)[0];
       const front = s.guests.reduce((m, g) => Math.max(m, g.dist), 0);
-      if (crowd && (crowd.n >= 4 || front > PATH_LENGTH * 0.85)) pourPunch(s, crowd.p.x, crowd.p.y);
-      if (front > PATH_LENGTH * bellAt && at.length > 5) ringBell(s);
+      if (crowd && (crowd.n >= 4 || front > PATH_LENGTH * 0.85)) offerTreat(s, crowd.p.x, crowd.p.y);
+      if (front > PATH_LENGTH * bellAt && at.length > 5) shoutHot(s);
     }
     advance(s, 1 / 30);
   }

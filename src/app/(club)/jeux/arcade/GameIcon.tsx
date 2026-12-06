@@ -66,11 +66,11 @@ export function GameIcon({ id, color, size = 64 }: { id: ArcadeGameId; color: st
       )}
       {id === "buffet" && (
         <>
-          <path d="M4 34c8-6 14 6 22 0s12-4 18-8" {...stroke} strokeDasharray="3 4" opacity="0.6" />
-          <rect x="30" y="30" width="14" height="10" rx="2" fill={color} />
-          <circle cx="14" cy="20" r="8" {...stroke} />
-          <rect x="12" y="8" width="4" height="12" fill={color} />
-          <circle cx="40" cy="12" r="4" fill="#ff4d5e" />
+          <path d="M5 28h38" {...stroke} strokeWidth={3} />
+          <circle cx="20" cy="9" r="5" fill={color} />
+          <path d="M20 18l1 7" {...stroke} strokeWidth={8} />
+          <path d="M17 28l-2 13M22 27h9l-1 12" {...stroke} strokeWidth={4} />
+          <path d="M38 8l1.6 3.4 3.8.5-2.8 2.6.7 3.7-3.3-1.8-3.3 1.8.7-3.7-2.8-2.6 3.8-.5z" fill="#ffd34d" />
         </>
       )}
       {id === "dindon" && (

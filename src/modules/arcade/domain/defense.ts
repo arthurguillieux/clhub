@@ -1,9 +1,10 @@
 /**
- * La Défense du Buffet: hungry guests file along a winding path towards the buffet; the player puts squirt guns,
- * pie cannons and ice trays beside the path to stop them. Twelve short waves. Three things keep it from being « put
- * towers down and watch »: guests dressed against one tower (COATS), two powers to time (the punch, the bell), and a
- * tower that costs more each time the same kind is bought. Pure and mutable: every function changes the state it's
- * handed, which is what a game loop wants.
+ * Un service à l'Espiègle (a nod to the restaurant two members run): grumpy customers file through the room towards
+ * the door; jokes, dishes and drinks cheer them up on the way. One who is won over tips and sits down; one who
+ * leaves grumpy costs stars. Twelve short tables. Three things keep it from being « put towers down and watch »:
+ * customers one tower leaves cold (MOODS), two powers to time (the treat, « Chaud devant ! »), and a tower that costs
+ * more each time the same kind is bought. In the code `hp` is the grumpiness left, and a « tower » whoever serves.
+ * Pure and mutable: every function changes the state it's handed, which is what a game loop wants.
  */
 export const COLS = 9;
 export const ROWS = 12;
@@ -43,11 +44,11 @@ export function pointAt(dist: number): { x: number; y: number } {
   return POINTS[POINTS.length - 1]!;
 }
 
-export type TowerKind = "squirt" | "pie" | "ice";
+export type TowerKind = "joke" | "dish" | "drink";
 export const TOWERS: Record<TowerKind, { name: string; cost: number; range: number; dmg: number; every: number; color: string; splash?: number; slow?: number; blurb: string }> = {
-  squirt: { name: "Pistolet à eau", cost: 40, range: 95, dmg: 7, every: 0.35, color: "#29e0ff", blurb: "Tir rapide. Glisse sur les parapluies." },
-  pie: { name: "Canon à tartes", cost: 75, range: 105, dmg: 24, every: 1.2, color: "#ff3ec9", splash: 38, blurb: "Éclabousse tout autour. Glisse sur les cirés." },
-  ice: { name: "Bac à glaçons", cost: 55, range: 85, dmg: 3, every: 0.7, color: "#b8ffe4", slow: 0.5, blurb: "Ralentit les invités, sauf en doudoune." },
+  joke: { name: "Le bon mot", cost: 40, range: 95, dmg: 7, every: 0.35, color: "#ffe27a", blurb: "Des blagues en rafale. Les blasés n'y sourient pas." },
+  dish: { name: "La cuisine", cost: 75, range: 105, dmg: 24, every: 1.2, color: "#ff9a7a", splash: 38, blurb: "Un plat régale toute la tablée. Pas les difficiles." },
+  drink: { name: "Le bar", cost: 55, range: 85, dmg: 3, every: 0.7, color: "#9ff0c0", slow: 0.5, blurb: "Un verre, et on prend son temps. Sauf les pressés." },
 };
 export const MAX_LEVEL = 3;
 /** Each tower of a kind already standing makes the next one of that kind dearer by this share of its price. */
@@ -56,37 +57,37 @@ export const costOf = (s: Defense, kind: TowerKind) => Math.round(TOWERS[kind].c
 export const upgradeCost = (kind: TowerKind, level: number) => Math.round(TOWERS[kind].cost * 0.6 * level);
 const dmgMul = (level: number) => 1 + 0.7 * (level - 1);
 
-export type GuestKind = "walker" | "runner" | "tank" | "waiter";
+export type GuestKind = "walker" | "runner" | "tank" | "grump";
 export const GUESTS: Record<GuestKind, { hp: number; speed: number; reward: number; cost: number; color: string }> = {
   walker: { hp: 30, speed: 70, reward: 6, cost: 1, color: "#ff7a29" },
   runner: { hp: 18, speed: 125, reward: 5, cost: 1, color: "#c04dff" },
   tank: { hp: 150, speed: 48, reward: 18, cost: 3, color: "#ff4d5e" },
-  waiter: { hp: 48, speed: 62, reward: 12, cost: 1, color: "#39ffb0" },
+  grump: { hp: 48, speed: 62, reward: 12, cost: 1, color: "#39ffb0" },
 };
 
-/** What a guest wears against one tower. */
-export type Coat = "umbrella" | "raincoat" | "puffer";
-export const COATS: Record<Coat, TowerKind> = { umbrella: "squirt", raincoat: "pie", puffer: "ice" };
-/** The share of the damage that still gets through a coat. A puffer jacket stops the cold, not the knock. */
+/** What leaves a customer cold: the blasé the jokes, the picky the dishes, the hurried the drinks. */
+export type Mood = "blase" | "picky" | "hurried";
+export const MOODS: Record<Mood, TowerKind> = { blase: "joke", picky: "dish", hurried: "drink" };
+/** The share that still gets through. The hurried only refuse to slow down: the drink itself still pleases them. */
 const THROUGH = 0.15;
-export const resists = (g: { coat: Coat | null }, kind: TowerKind) => g.coat !== null && COATS[g.coat] === kind;
+export const resists = (g: { mood: Mood | null }, kind: TowerKind) => g.mood !== null && MOODS[g.mood] === kind;
 
-/** A waiter feeds the guests around him: every HEAL_EVERY seconds, a share of their full health. */
+/** A grump (« le râleur ») spoils the mood around him: every HEAL_EVERY seconds, a share of it is lost again. */
 const HEAL_EVERY = 1.5;
 const HEAL_RANGE = 62;
 const HEAL_SHARE = 0.08;
 
 /** The two powers the player sets off himself. */
-export type Power = "punch" | "bell";
+export type Power = "treat" | "hot";
 export const POWERS: Record<Power, { name: string; every: number; blurb: string }> = {
-  punch: { name: "Punch", every: 24, blurb: "Touche le tapis là où tu veux renverser le punch." },
-  bell: { name: "Cloche", every: 32, blurb: "Tout le monde s'arrête 2,5 secondes." },
+  treat: { name: "Tournée", every: 24, blurb: "Touche l'allée là où tu offres la tournée." },
+  hot: { name: "Chaud !", every: 32, blurb: "« Chaud devant ! » : tout le monde s'arrête 2,5 secondes." },
 };
-export const PUNCH_RANGE = 46;
-const PUNCH_SHARE = 0.25;
-const PUNCH_LASTS = 5;
-const PUNCH_SLOW = 0.5;
-const BELL_LASTS = 2.5;
+export const TREAT_RANGE = 46;
+const TREAT_SHARE = 0.25;
+const TREAT_LASTS = 5;
+const TREAT_SLOW = 0.5;
+const HOT_LASTS = 2.5;
 
 export interface Tower {
   kind: TowerKind;
@@ -99,8 +100,8 @@ export interface Tower {
 export interface Guest {
   id: number;
   kind: GuestKind;
-  coat: Coat | null;
-  /** A waiter's seconds before he feeds the others again. */
+  mood: Mood | null;
+  /** A grump's seconds before he complains again. */
   healIn: number;
   hp: number;
   maxHp: number;
@@ -121,9 +122,9 @@ export interface Shot {
 
 export interface Arrival {
   kind: GuestKind;
-  coat: Coat | null;
+  mood: Mood | null;
 }
-export interface Puddle {
+export interface Tray {
   x: number;
   y: number;
   ttl: number;
@@ -133,10 +134,10 @@ export interface Defense {
   towers: Tower[];
   guests: Guest[];
   shots: Shot[];
-  puddles: Puddle[];
+  trays: Tray[];
   /** Seconds before each power can be used again. */
   wait: Record<Power, number>;
-  /** Seconds the bell still holds everyone. */
+  /** Seconds the hot still holds everyone. */
   freeze: number;
   money: number;
   lives: number;
@@ -156,63 +157,63 @@ export interface Defense {
   paid: boolean;
 }
 
-export const newDefense = (): Defense => ({ towers: [], guests: [], shots: [], puddles: [], wait: { punch: 0, bell: 0 }, freeze: 0, money: START_MONEY, lives: START_LIVES, wave: 0, queue: [], spawnIn: 0, nextIn: 8, kills: 0, daring: 0, status: "playing", t: 0, nextId: 1, paid: true });
+export const newDefense = (): Defense => ({ towers: [], guests: [], shots: [], trays: [], wait: { treat: 0, hot: 0 }, freeze: 0, money: START_MONEY, lives: START_LIVES, wave: 0, queue: [], spawnIn: 0, nextIn: 8, kills: 0, daring: 0, status: "playing", t: 0, nextId: 1, paid: true });
 
-/** How the guests of each wave are dressed, in turn along the line. */
-const DRESS: Record<number, (Coat | null)[]> = {
-  4: ["umbrella", null],
-  5: ["umbrella", null, null],
-  6: ["raincoat", null],
-  7: ["raincoat", "umbrella", null],
-  8: ["puffer", "puffer", "umbrella"],
-  9: ["raincoat", "raincoat", "umbrella", null],
-  10: ["puffer", "umbrella", "umbrella", "raincoat"],
-  11: ["raincoat", "puffer", "raincoat", "umbrella"],
-  12: ["raincoat", "umbrella", "puffer"],
+/** The moods of each wave, in turn along the line. */
+const CROWD: Record<number, (Mood | null)[]> = {
+  4: ["blase", null],
+  5: ["blase", null, null],
+  6: ["picky", null],
+  7: ["picky", "blase", null],
+  8: ["hurried", "hurried", "blase"],
+  9: ["picky", "picky", "blase", null],
+  10: ["hurried", "blase", "blase", "picky"],
+  11: ["picky", "hurried", "picky", "blase"],
+  12: ["picky", "blase", "hurried"],
 };
 /** What a wave brings that is new, in one line. */
 const NEWS: Record<number, string> = {
-  1: "Des invités affamés",
-  2: "Encore des invités",
-  3: "Les enfants courent vite",
-  4: "Parapluies : l'eau glisse",
-  5: "Gros appétits : 3 vies chacun",
-  6: "Cirés : la crème glisse",
-  7: "Les serveurs soignent les autres",
-  8: "Doudounes : le froid ne fait rien",
-  9: "Cirés et serveurs",
-  10: "Parapluies et doudounes",
-  11: "Cirés, doudounes, gros appétits",
-  12: "Tout le monde à la fois",
+  1: "Les premiers grognons",
+  2: "Encore des grognons",
+  3: "Les enfants courent partout",
+  4: "Les blasés : rien ne les fait rire",
+  5: "Les critiques : 3 étoiles chacun",
+  6: "Les difficiles boudent les plats",
+  7: "Les râleurs plombent l'ambiance",
+  8: "Les pressés refusent de trinquer",
+  9: "Difficiles et râleurs",
+  10: "Blasés et pressés",
+  11: "Difficiles, pressés, critiques",
+  12: "Le coup de feu : tous à la fois",
 };
 export const waveNews = (n: number) => NEWS[n] ?? "";
 
-/** Who walks in wave `n` (1-based): runners from the 3rd, coats from the 4th, tanks from the 5th, waiters from the 7th. */
+/** Who walks in wave `n` (1-based): runners from the 3rd, moods from the 4th, tanks from the 5th, grumps from the 7th. */
 export function waveList(n: number): Arrival[] {
   const kinds: GuestKind[] = [];
   const walkers = 6 + Math.round(n * 1.8);
   const runners = n >= 3 ? Math.floor(n / 2) + 1 : 0;
   const tanks = n >= 5 ? Math.floor((n - 3) / 2) : 0;
-  const waiters = n >= 7 ? Math.floor((n - 5) / 2) : 0;
+  const grumps = n >= 7 ? Math.floor((n - 5) / 2) : 0;
   for (let i = 0; i < walkers; i++) kinds.push("walker");
   for (let i = 0; i < runners; i++) kinds.splice(2 + i * 3, 0, "runner");
   for (let i = 0; i < tanks; i++) kinds.splice(4 + i * 4, 0, "tank");
-  for (let i = 0; i < waiters; i++) kinds.splice(5 + i * 6, 0, "waiter");
-  const dress = DRESS[n] ?? [null];
-  return kinds.map((kind, i) => ({ kind, coat: kind === "waiter" ? null : dress[i % dress.length]! }));
+  for (let i = 0; i < grumps; i++) kinds.splice(5 + i * 6, 0, "grump");
+  const crowd = CROWD[n] ?? [null];
+  return kinds.map((kind, i) => ({ kind, mood: kind === "grump" ? null : crowd[i % crowd.length]! }));
 }
-/** The next wave at a glance: how many of each kind of threat (a coat says more than who wears it). */
+/** The next wave at a glance: how many of each kind of threat (a mood says more than who has it). */
 export function waveSummary(n: number): (Arrival & { count: number })[] {
   const out: (Arrival & { count: number })[] = [];
   for (const g of waveList(n)) {
-    const look: Arrival = g.kind === "tank" || g.kind === "waiter" ? { kind: g.kind, coat: null } : g.coat ? { kind: "walker", coat: g.coat } : g;
-    const same = out.find((o) => o.kind === look.kind && o.coat === look.coat);
+    const look: Arrival = g.kind === "tank" || g.kind === "grump" ? { kind: g.kind, mood: null } : g.mood ? { kind: "walker", mood: g.mood } : g;
+    const same = out.find((o) => o.kind === look.kind && o.mood === look.mood);
     if (same) same.count++;
     else out.push({ ...look, count: 1 });
   }
   return out;
 }
-/** Set with scripts/buffet-curve.ts, like RISE and the price of upgrades. */
+/** Set with scripts/espiegle-curve.ts, like RISE and the price of upgrades. */
 const hpMul = (n: number) => Math.pow(1.2, n - 1);
 
 export const canBuild = (s: Defense, c: number, r: number) => c >= 0 && r >= 0 && c < COLS && r < ROWS && !PATH_CELLS.has(`${c},${r}`) && !s.towers.some((t) => t.c === c && t.r === r);
@@ -240,24 +241,24 @@ export function sell(s: Defense, t: Tower): void {
 export const towerAt = (s: Defense, c: number, r: number) => s.towers.find((t) => t.c === c && t.r === r) ?? null;
 export const rangeOf = (t: Tower) => TOWERS[t.kind].range + (t.level - 1) * 8;
 
-/** Tips the punch bowl at a point: it hurts whoever is there, then the floor stays slippery for a while. */
-export function pourPunch(s: Defense, x: number, y: number): boolean {
-  if (s.status !== "playing" || s.wait.punch > 0) return false;
-  s.wait.punch = POWERS.punch.every;
-  s.puddles.push({ x, y, ttl: PUNCH_LASTS });
-  for (const g of s.guests) if (inPuddle({ x, y }, g)) g.hp -= g.maxHp * PUNCH_SHARE;
+/** « La tournée »: a tray of bites set down at a point. It cheers up whoever is there, then those who pass linger a while. */
+export function offerTreat(s: Defense, x: number, y: number): boolean {
+  if (s.status !== "playing" || s.wait.treat > 0) return false;
+  s.wait.treat = POWERS.treat.every;
+  s.trays.push({ x, y, ttl: TREAT_LASTS });
+  for (const g of s.guests) if (atTray({ x, y }, g)) g.hp -= g.maxHp * TREAT_SHARE;
   return true;
 }
-/** Rings the bell: everyone stops, whatever they wear. */
-export function ringBell(s: Defense): boolean {
-  if (s.status !== "playing" || s.wait.bell > 0) return false;
-  s.wait.bell = POWERS.bell.every;
-  s.freeze = BELL_LASTS;
+/** « Chaud devant ! »: everyone stops, whatever their mood. */
+export function shoutHot(s: Defense): boolean {
+  if (s.status !== "playing" || s.wait.hot > 0) return false;
+  s.wait.hot = POWERS.hot.every;
+  s.freeze = HOT_LASTS;
   return true;
 }
-function inPuddle(p: { x: number; y: number }, g: Guest) {
+function atTray(p: { x: number; y: number }, g: Guest) {
   const at = pointAt(g.dist);
-  return Math.hypot(at.x - p.x, at.y - p.y) <= PUNCH_RANGE;
+  return Math.hypot(at.x - p.x, at.y - p.y) <= TREAT_RANGE;
 }
 
 /** Sends the next wave now; the seconds saved become a few coins, and points (not for the first one, which costs nothing to call). */
@@ -276,7 +277,7 @@ function startWave(s: Defense) {
   s.nextIn = s.wave >= WAVES ? Infinity : 14;
 }
 
-/** Points: every guest stopped, every wave survived, every second saved by calling a wave early, and a bonus for holding the buffet to the end. */
+/** Points: every customer won over, every wave served, every second saved by calling a wave early, and a bonus for keeping a star to the end. */
 export const scoreOf = (s: Defense) => s.kills * 10 + s.daring + Math.max(0, s.wave - 1 + (s.status === "won" ? 1 : 0)) * 100 + (s.status === "won" ? 500 + s.lives * 100 : 0);
 
 export function advance(s: Defense, dt: number): void {
@@ -290,25 +291,25 @@ export function advance(s: Defense, dt: number): void {
   if (s.queue.length > 0) {
     s.spawnIn -= dt;
     if (s.spawnIn <= 0) {
-      const { kind, coat, wave } = s.queue.shift()!;
+      const { kind, mood, wave } = s.queue.shift()!;
       const hp = Math.round(GUESTS[kind].hp * hpMul(wave));
-      s.guests.push({ id: s.nextId++, kind, coat, healIn: HEAL_EVERY, hp, maxHp: hp, dist: 0, slow: 0, slowBy: 0 });
+      s.guests.push({ id: s.nextId++, kind, mood, healIn: HEAL_EVERY, hp, maxHp: hp, dist: 0, slow: 0, slowBy: 0 });
       s.spawnIn = kind === "runner" ? 0.5 : kind === "tank" ? 1.3 : 0.8;
     }
   }
   // The powers.
-  s.wait.punch = Math.max(0, s.wait.punch - dt);
-  s.wait.bell = Math.max(0, s.wait.bell - dt);
+  s.wait.treat = Math.max(0, s.wait.treat - dt);
+  s.wait.hot = Math.max(0, s.wait.hot - dt);
   s.freeze = Math.max(0, s.freeze - dt);
-  for (const p of s.puddles) p.ttl -= dt;
-  s.puddles = s.puddles.filter((p) => p.ttl > 0);
-  // The guests walk, unless the bell holds them; waiters feed those around them.
+  for (const p of s.trays) p.ttl -= dt;
+  s.trays = s.trays.filter((p) => p.ttl > 0);
+  // The customers walk, unless « Chaud devant ! » holds them; grumps spoil the mood around them.
   for (const g of s.guests) {
     g.slow = Math.max(0, g.slow - dt);
     if (s.freeze > 0) continue;
-    const slip = s.puddles.some((p) => inPuddle(p, g)) ? 1 - PUNCH_SLOW : 1;
-    g.dist += GUESTS[g.kind].speed * (g.slow > 0 ? 1 - g.slowBy : 1) * slip * dt;
-    if (g.kind !== "waiter") continue;
+    const linger = s.trays.some((p) => atTray(p, g)) ? 1 - TREAT_SLOW : 1;
+    g.dist += GUESTS[g.kind].speed * (g.slow > 0 ? 1 - g.slowBy : 1) * linger * dt;
+    if (g.kind !== "grump") continue;
     g.healIn -= dt;
     if (g.healIn > 0) continue;
     g.healIn = HEAL_EVERY;
@@ -328,7 +329,7 @@ export function advance(s: Defense, dt: number): void {
       return;
     }
   }
-  // The towers shoot the guest the furthest along the path inside their range.
+  // The towers serve the customer the furthest along the path inside their range.
   for (const t of s.towers) {
     t.cd -= dt;
     if (t.cd > 0) continue;

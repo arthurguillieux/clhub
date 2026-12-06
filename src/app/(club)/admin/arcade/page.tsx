@@ -11,7 +11,7 @@ import { TUNING } from "@/modules/arcade/domain/breakout";
 export const metadata: Metadata = { title: "La borne d'arcade en chiffres" };
 
 /** The games that report a level (or a wave) with each score: their difficulty curve can be read. */
-const CURVES: Record<string, string> = { "casse-briques": "Niveau", glouton: "Niveau", demenagement: "Niveau", buffet: "Vague" };
+const CURVES: Record<string, string> = { "casse-briques": "Niveau", glouton: "Niveau", demenagement: "Niveau", buffet: "Tablée" };
 const nf = new Intl.NumberFormat("fr-FR");
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { CELL, PATH_CELLS, PATH_LENGTH, POWERS, START_MONEY, TOWERS, WAVES, advance, build, callWave, canBuild, costOf, newDefense, pointAt, pourPunch, ringBell, scoreOf, sell, upgrade, waveList, waveNews, waveSummary, type Coat, type Defense, type GuestKind, type TowerKind } from "./defense";
+import { CELL, PATH_CELLS, PATH_LENGTH, POWERS, START_MONEY, TOWERS, WAVES, advance, build, callWave, canBuild, costOf, newDefense, pointAt, offerTreat, shoutHot, scoreOf, sell, upgrade, waveList, waveNews, waveSummary, type Mood, type Defense, type GuestKind, type TowerKind } from "./defense";
 
-const guest = (s: Defense, dist: number, coat: Coat | null = null, kind: GuestKind = "walker", hp = 1000) => {
-  const g = { id: s.nextId++, kind, coat, healIn: 0.01, hp, maxHp: 1000, dist, slow: 0, slowBy: 0 };
+const guest = (s: Defense, dist: number, mood: Mood | null = null, kind: GuestKind = "walker", hp = 1000) => {
+  const g = { id: s.nextId++, kind, mood, healIn: 0.01, hp, maxHp: 1000, dist, slow: 0, slowBy: 0 };
   s.guests.push(g);
   return g;
 };
 /** One tower at (3, 2), one guest in front of it, one shot. */
-const shootAt = (kind: TowerKind, coat: Coat | null) => {
+const shootAt = (kind: TowerKind, mood: Mood | null) => {
   const s = newDefense();
   build(s, kind, 3, 2);
-  const g = guest(s, 4 * CELL, coat);
+  const g = guest(s, 4 * CELL, mood);
   advance(s, 1 / 30);
   return { lost: 1000 - g.hp, slow: g.slow };
 };
 
-describe("La Défense du Buffet", () => {
+describe("Un service à l'Espiègle", () => {
   it("has a path no tower can be built on", () => {
     const s = newDefense();
     expect(PATH_CELLS.has("3,1")).toBe(true);
@@ -30,20 +30,20 @@ describe("La Défense du Buffet", () => {
   });
   it("builds for money, not twice on a square, and sells back part of it", () => {
     const s = newDefense();
-    expect(build(s, "squirt", 3, 2)).toBe(true);
-    expect(s.money).toBe(START_MONEY - TOWERS.squirt.cost);
-    expect(build(s, "squirt", 3, 2)).toBe(false);
+    expect(build(s, "joke", 3, 2)).toBe(true);
+    expect(s.money).toBe(START_MONEY - TOWERS.joke.cost);
+    expect(build(s, "joke", 3, 2)).toBe(false);
     s.money = 0;
-    expect(build(s, "pie", 4, 2)).toBe(false);
+    expect(build(s, "dish", 4, 2)).toBe(false);
     const t = s.towers[0]!;
     sell(s, t);
     expect(s.towers).toHaveLength(0);
-    expect(s.money).toBe(Math.round(TOWERS.squirt.cost * 0.6));
+    expect(s.money).toBe(Math.round(TOWERS.joke.cost * 0.6));
   });
   it("upgrades up to level 3", () => {
     const s = newDefense();
     s.money = 1000;
-    build(s, "pie", 3, 2);
+    build(s, "dish", 3, 2);
     const t = s.towers[0]!;
     expect(upgrade(s, t)).toBe(true);
     expect(upgrade(s, t)).toBe(true);
@@ -53,35 +53,35 @@ describe("La Défense du Buffet", () => {
   it("grows the waves", () => {
     expect(waveList(1).length).toBeLessThan(waveList(8).length);
     expect(waveList(5).some((g) => g.kind === "tank")).toBe(true);
-    expect(waveList(1).every((g) => g.kind === "walker" && !g.coat)).toBe(true);
+    expect(waveList(1).every((g) => g.kind === "walker" && !g.mood)).toBe(true);
   });
   it("announces each wave, everyone counted", () => {
     for (let n = 1; n <= WAVES; n++) {
       expect(waveNews(n)).not.toBe("");
       expect(waveSummary(n).reduce((a, g) => a + g.count, 0)).toBe(waveList(n).length);
     }
-    expect(waveSummary(4).some((g) => g.coat === "umbrella")).toBe(true);
+    expect(waveSummary(4).some((g) => g.mood === "blase")).toBe(true);
   });
-  it("each coat stops one tower and only that one", () => {
-    expect(shootAt("squirt", "umbrella").lost).toBeLessThan(shootAt("squirt", null).lost / 4);
-    expect(shootAt("pie", "raincoat").lost).toBeLessThan(shootAt("pie", null).lost / 4);
-    expect(shootAt("pie", "umbrella").lost).toBe(shootAt("pie", null).lost);
-    expect(shootAt("squirt", "raincoat").lost).toBe(shootAt("squirt", null).lost);
-    expect(shootAt("ice", null).slow).toBeGreaterThan(0);
-    expect(shootAt("ice", "puffer").slow).toBe(0);
+  it("each mood stops one tower and only that one", () => {
+    expect(shootAt("joke", "blase").lost).toBeLessThan(shootAt("joke", null).lost / 4);
+    expect(shootAt("dish", "picky").lost).toBeLessThan(shootAt("dish", null).lost / 4);
+    expect(shootAt("dish", "blase").lost).toBe(shootAt("dish", null).lost);
+    expect(shootAt("joke", "picky").lost).toBe(shootAt("joke", null).lost);
+    expect(shootAt("drink", null).slow).toBeGreaterThan(0);
+    expect(shootAt("drink", "hurried").slow).toBe(0);
   });
   it("makes the same tower dearer each time, and only that kind", () => {
     const s = newDefense();
     s.money = 1000;
-    build(s, "pie", 3, 2);
-    expect(costOf(s, "pie")).toBeGreaterThan(TOWERS.pie.cost);
-    expect(costOf(s, "squirt")).toBe(TOWERS.squirt.cost);
+    build(s, "dish", 3, 2);
+    expect(costOf(s, "dish")).toBeGreaterThan(TOWERS.dish.cost);
+    expect(costOf(s, "joke")).toBe(TOWERS.joke.cost);
     sell(s, s.towers[0]!);
-    expect(costOf(s, "pie")).toBe(TOWERS.pie.cost);
+    expect(costOf(s, "dish")).toBe(TOWERS.dish.cost);
   });
-  it("a waiter feeds the guests around him, not those far away, never past full health", () => {
+  it("a grump spoils the mood around, not far away, never past where it started", () => {
     const s = newDefense();
-    guest(s, 100, null, "waiter");
+    guest(s, 100, null, "grump");
     const near = guest(s, 120, null, "walker", 500);
     const far = guest(s, 900, null, "walker", 500);
     const full = guest(s, 110);
@@ -90,27 +90,27 @@ describe("La Défense du Buffet", () => {
     expect(far.hp).toBe(500);
     expect(full.hp).toBe(1000);
   });
-  it("the punch hurts and slows where it is poured, then must be refilled", () => {
+  it("the treat cheers up and slows where it is set down, then must be got ready again", () => {
     const s = newDefense();
     const wet = guest(s, 100);
     const dry = guest(s, 600);
     const p = pointAt(100);
-    expect(pourPunch(s, p.x, p.y)).toBe(true);
-    expect(pourPunch(s, p.x, p.y)).toBe(false);
+    expect(offerTreat(s, p.x, p.y)).toBe(true);
+    expect(offerTreat(s, p.x, p.y)).toBe(false);
     expect(wet.hp).toBeLessThan(1000);
     expect(dry.hp).toBe(1000);
     advance(s, 0.1);
     expect(wet.dist - 100).toBeLessThan(dry.dist - 600);
     s.nextIn = 1e6;
-    for (let i = 0; i < POWERS.punch.every * 30 + 5; i++) advance(s, 1 / 30);
-    expect(s.wait.punch).toBe(0);
-    expect(s.puddles).toHaveLength(0);
+    for (let i = 0; i < POWERS.treat.every * 30 + 5; i++) advance(s, 1 / 30);
+    expect(s.wait.treat).toBe(0);
+    expect(s.trays).toHaveLength(0);
   });
-  it("the bell stops everyone for a moment, puffer jackets too", () => {
+  it("« Chaud devant ! » stops everyone for a moment, the hurried too", () => {
     const s = newDefense();
-    const g = guest(s, 100, "puffer");
-    expect(ringBell(s)).toBe(true);
-    expect(ringBell(s)).toBe(false);
+    const g = guest(s, 100, "hurried");
+    expect(shoutHot(s)).toBe(true);
+    expect(shoutHot(s)).toBe(false);
     advance(s, 0.5);
     expect(g.dist).toBe(100);
     for (let i = 0; i < 90; i++) advance(s, 1 / 30);
@@ -130,7 +130,7 @@ describe("La Défense du Buffet", () => {
     expect(s.status).toBe("lost");
     expect(s.lives).toBe(0);
   });
-  // The whole point of the rules above: see scripts/buffet-curve.ts for the full table.
+  // The whole point of the rules above: see scripts/espiegle-curve.ts for the full table.
   const alone = (mix: TowerKind[], careful: boolean) => {
     const s = newDefense();
     const spots: [number, number][] = [4, 6, 2, 8, 10].flatMap((r) => [4, 3, 5, 2, 6].map((c): [number, number] => [c, r]));
@@ -142,18 +142,18 @@ describe("La Défense du Buffet", () => {
       const front = s.guests.reduce((m, g) => Math.max(m, g.dist), 0);
       if (careful && front > PATH_LENGTH * 0.6) {
         const p = pointAt(front - 25);
-        pourPunch(s, p.x, p.y);
-        if (front > PATH_LENGTH * 0.75) ringBell(s);
+        offerTreat(s, p.x, p.y);
+        if (front > PATH_LENGTH * 0.75) shoutHot(s);
       }
       advance(s, 1 / 30);
     }
     return s;
   };
   it("is lost with one kind of tower, or with towers and nothing else", () => {
-    for (const mix of [["squirt"], ["pie"], ["squirt", "pie", "squirt", "ice", "pie"]] as TowerKind[][]) expect(alone(mix, false).status).toBe("lost");
+    for (const mix of [["joke"], ["dish"], ["joke", "dish", "joke", "drink", "dish"]] as TowerKind[][]) expect(alone(mix, false).status).toBe("lost");
   });
   it("is saved by varied, upgraded towers and the two powers", () => {
-    const s = alone(["squirt", "pie", "squirt", "ice", "pie"], true);
+    const s = alone(["joke", "dish", "joke", "drink", "dish"], true);
     expect(s.status).toBe("won");
     expect(s.wave).toBe(WAVES);
     expect(scoreOf(s)).toBeGreaterThan(4000);
