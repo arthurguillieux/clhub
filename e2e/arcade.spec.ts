@@ -69,7 +69,7 @@ test("the arcade: boards and games", async ({ page }) => {
     for (let i = 0; i < 30; i++) await page.keyboard.press("Enter");
     await expect(page.getByText("Camion plein")).toBeVisible({ timeout: 15_000 });
     // The score went through the stable route and was recorded.
-    await expect(page.getByText(/Score enregistré|RECORD|N°1/i)).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText(/Score enregistré|RECORD|N°1/i).first()).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "Rejouer" }).click();
     await expect(page.getByText("Chargeons le camion")).toBeVisible();
 
