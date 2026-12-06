@@ -272,14 +272,14 @@ export function Glouton({ best }: { best: number | null }) {
         <span className="whitespace-nowrap">
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
         </span>
-        <span className="text-xl">
-          <HiLine best={best} score={hud.score} />
-        </span>
         <span aria-label={`${hud.lives} vies`}>{"●".repeat(Math.max(0, hud.lives))}</span>
         <span>
           Niv. <span className="text-[#e8e8f4]">{hud.level}</span>
         </span>
       </div>
+      <p className="bg-black px-4 text-center text-xl">
+        <HiLine best={best} score={hud.score} />
+      </p>
       <div
         className="relative"
         style={{ touchAction: "none" }}
