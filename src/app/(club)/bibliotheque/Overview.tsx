@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { BOOK_SHELF_IDS, SHELVES, type ShelfId } from "@/modules/recos/domain/shelves";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import { ShelfIcon } from "../recos/ShelfIcon";
@@ -14,6 +15,8 @@ const fr = (n: number) => n.toLocaleString("fr-FR");
  * opens those covers; touching a rayon keeps only it.
  */
 export function Overview({ items, mine, atHome, shelf, onView, onShelf }: { items: ShelfItem[]; mine: boolean; atHome: string; shelf: ShelfId | null; onView: (v: ShelfView) => void; onShelf: (s: ShelfId | null) => void }) {
+  // Folded to one line by default: the shelves come first; « Détails » opens the rayons.
+  const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
   // Only books: their own words (« 625 livres, 410 lus »); anything else: works, finished.
   const books = items.every((e) => BOOKS.includes(e.shelf));
@@ -32,25 +35,24 @@ export function Overview({ items, mine, atHome, shelf, onView, onShelf }: { item
   const most = rayons[0]?.n ?? 1;
 
   return (
-    <section aria-label="Vue d’ensemble" className="mt-6 rounded-card border border-line bg-surface p-4 sm:p-5">
-      <p className="font-display text-3xl font-extrabold tracking-tight text-ink tabular-nums">
-        {fr(items.length)} <span className="text-lg font-bold text-muted">{books ? (items.length > 1 ? "livres" : "livre") : items.length > 1 ? "œuvres" : "œuvre"}</span>
-      </p>
-      <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {figures.map((f) => (
-          <li key={f.view}>
-            <button
-              type="button"
-              disabled={f.n === 0}
-              onClick={() => onView(f.view)}
-              className="flex min-h-14 w-full flex-col items-start justify-center rounded-lg border border-line-soft bg-ground/40 px-3 py-2 text-left hover:border-cat-bricolage disabled:opacity-50 disabled:hover:border-line-soft"
-            >
-              <span className="text-xl font-extrabold text-ink tabular-nums">{fr(f.n)}</span>
-              <span className="text-xs text-muted">{f.label}</span>
+    <section aria-label="Vue d’ensemble" className="mt-4 rounded-card border border-line bg-surface px-3 py-2">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+        <span className="mr-1 font-display text-lg font-extrabold text-ink tabular-nums">
+          {fr(items.length)} <span className="text-sm font-bold text-muted">{books ? (items.length > 1 ? "livres" : "livre") : items.length > 1 ? "œuvres" : "œuvre"}</span>
+        </span>
+        {figures
+          .filter((f) => f.n > 0)
+          .map((f) => (
+            <button key={f.view} type="button" onClick={() => onView(f.view)} className="inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-sm text-muted hover:bg-ground/40 hover:text-ink">
+              <span className="font-bold text-ink tabular-nums">{fr(f.n)}</span> {f.label}
             </button>
-          </li>
-        ))}
-      </ul>
+          ))}
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-auto inline-flex min-h-9 items-center px-2 text-sm font-semibold text-primary">
+          {open ? "Replier" : "Détails"}
+        </button>
+      </div>
+      {open && (
+      <div className="pb-2">
       {lendable > 0 && (
         <p className="mt-2 text-xs text-muted">
           dont <b className="text-ink tabular-nums">{fr(lendable)}</b> {mine ? "que tu prêtes" : "à lui emprunter"} dans la Prêtothèque
@@ -83,6 +85,8 @@ export function Overview({ items, mine, atHome, shelf, onView, onShelf }: { item
             </li>
           ))}
         </ul>
+      )}
+      </div>
       )}
     </section>
   );

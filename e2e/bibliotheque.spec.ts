@@ -68,6 +68,7 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
 
   // At a glance, first: the figures, the rayons.
   const glance = page.getByRole("region", { name: "Vue d’ensemble" });
+  await glance.getByRole("button", { name: "Détails" }).click();
   await expect(glance.getByRole("button", { name: /^\d+ lus?$/ })).toBeVisible();
   await expect(glance.getByRole("button", { name: /Romans/ })).toBeVisible();
 

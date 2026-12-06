@@ -29,6 +29,7 @@ test("the Wrapped and a member's page tell the Bibliothèques", async ({ page })
   // Her Bibliothèque, at its own address (the old one sends there); a fiche opens over it.
   await page.goto(`/bibliotheque?de=${readers[0]!.memberId}`);
   await expect(page).toHaveURL(new RegExp(`/bibliotheque/de/${readers[0]!.memberId}$`));
+  await page.getByRole("button", { name: "Affichage" }).click();
   await page.getByRole("button", { name: "Couvertures" }).click();
   await page.getByRole("tab", { name: /^Tout/ }).click();
   await page.getByRole("link", { name: new RegExp(title) }).click();

@@ -127,6 +127,9 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
   const [view, setView] = useState<ShelfView>(initial.view ?? fallback);
   const [shelf, setShelf] = useState<ShelfId | null>(initial.shelf);
   const [genre, setGenre] = useState<GenreId | null>(null);
+  // The toolbar's folded parts: one open at a time.
+  const [panel, setPanel] = useState<"filtres" | "affichage" | null>(null);
+  const filters = (shelf ? 1 : 0) + (genre ? 1 : 0);
   const [q, setQ] = useState(initial.q);
   const [display, setDisplay] = useState<Display>(initial.display);
   const [topRayon, setTopRayon] = useState<ShelfId | null>(null);
@@ -298,100 +301,159 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
           setQ("");
         }}
       />
-      <div className="mt-6 mb-4 inline-flex rounded-full border border-line p-1" role="group" aria-label="L’affichage">
-        {(
-          [
-            ["etageres", "Étagères"],
-            ["couvertures", "Couvertures"],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={display === id} onClick={() => setDisplay(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${display === id ? "bg-ink text-ground" : "text-muted hover:text-ink"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {display === "etageres" && (
-        <div className="mb-4 ml-2 inline-flex rounded-full border border-line p-1" role="group" aria-label="Ranger les étagères">
-          {(
-            [
-              ["statut", "Par où j'en suis"],
-              ["rayon", "Par rayon"],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={arrange === id} onClick={() => saveArrange(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold transition-colors ${arrange === id ? "bg-ink text-ground" : "text-muted hover:text-ink"}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {display === "couvertures" && (
-      <div role="tablist" aria-label="Les étagères" className="flex flex-wrap gap-2">
-        {VIEWS.map((v) => {
-          const n = searched.filter((e) => inView(e, v.id)).length;
-          return (
-            <button
-              key={v.id}
-              type="button"
-              role="tab"
-              aria-selected={view === v.id}
-              onClick={() => setView(v.id)}
-              className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${view === v.id ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
-            >
-              {v.id === "chez-moi" ? atHome : mine ? v.label : v.owner}
-              <span className={`text-xs tabular-nums ${view === v.id ? "opacity-70" : ""}`}>{n}</span>
-            </button>
-          );
-        })}
-      </div>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {/* One toolbar: the search, then « Filtres » (rayons, genres) and « Affichage » (how it looks), folded. */}
+      <div className="mt-5 flex items-center gap-2">
         <input
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Un titre, un auteur…"
+          placeholder="Titre, auteur, genre…"
           aria-label="Chercher dans la bibliothèque"
-          className="min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink sm:w-72"
+          className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm text-ink sm:max-w-80"
         />
-        {shelvesHere.length > 1 && (
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" aria-pressed={!shelf} onClick={() => setShelf(null)} className={`min-h-10 rounded-full px-3 text-xs font-semibold ${!shelf ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}>
-              Tous les rayons
-            </button>
-            {shelvesHere.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                aria-pressed={shelf === s.id}
-                onClick={() => setShelf(shelf === s.id ? null : s.id)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${shelf === s.id ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}
-              >
-                <ShelfIcon shelf={s.id} size={14} />
-                {s.name}
-              </button>
-            ))}
-          </div>
+        {(shelvesHere.length > 1 || genresHere.length > 0 || filters > 0) && (
+          <button
+            type="button"
+            aria-expanded={panel === "filtres"}
+            onClick={() => setPanel(panel === "filtres" ? null : "filtres")}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-semibold ${filters > 0 ? "bg-cat-bricolage text-black" : "border border-line text-ink hover:bg-surface"}`}
+          >
+            Filtres{filters > 0 ? ` · ${filters}` : ""}
+          </button>
         )}
-        {genresHere.length > 0 && (
-          <div className="flex w-full flex-wrap gap-1.5" role="group" aria-label="Les genres">
-            {genresHere.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                aria-pressed={genre === g.id}
-                onClick={() => setGenre(genre === g.id ? null : g.id)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${genre === g.id ? "bg-ink text-ground" : "border border-line-soft text-muted hover:text-ink"}`}
-              >
-                {g.name}
-                <span className="tabular-nums opacity-70">{g.n}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <button
+          type="button"
+          aria-expanded={panel === "affichage"}
+          onClick={() => setPanel(panel === "affichage" ? null : "affichage")}
+          className="inline-flex min-h-11 shrink-0 items-center rounded-md border border-line px-3 text-sm font-semibold text-ink hover:bg-surface"
+        >
+          Affichage
+        </button>
       </div>
+
+      {panel === "filtres" && (
+        <div className="mt-3 flex flex-col gap-3 rounded-card border border-line bg-surface p-3">
+          {shelvesHere.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Les rayons">
+              <button type="button" aria-pressed={!shelf} onClick={() => setShelf(null)} className={`min-h-10 rounded-full px-3 text-xs font-semibold ${!shelf ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}>
+                Tous les rayons
+              </button>
+              {shelvesHere.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={shelf === s.id}
+                  onClick={() => setShelf(shelf === s.id ? null : s.id)}
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${shelf === s.id ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}
+                >
+                  <ShelfIcon shelf={s.id} size={14} />
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {genresHere.length > 0 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Les genres">
+              {genresHere.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  aria-pressed={genre === g.id}
+                  onClick={() => setGenre(genre === g.id ? null : g.id)}
+                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ${genre === g.id ? "bg-ink text-ground" : "border border-line-soft text-muted hover:text-ink"}`}
+                >
+                  {g.name}
+                  <span className="tabular-nums opacity-70">{g.n}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            {filters > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShelf(null);
+                  setGenre(null);
+                }}
+                className="min-h-10 px-2 text-sm font-semibold text-muted hover:text-ink"
+              >
+                Tout effacer
+              </button>
+            )}
+            <button type="button" onClick={() => setPanel(null)} className="min-h-10 px-2 text-sm font-semibold text-primary">
+              C&apos;est bon
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panel === "affichage" && (
+        <div className="mt-3 flex flex-col gap-3 rounded-card border border-line bg-surface p-3" role="group" aria-label="L’affichage">
+          <Choice
+            label="Voir"
+            value={display}
+            options={[
+              ["etageres", "Étagères"],
+              ["couvertures", "Couvertures"],
+            ]}
+            onChange={setDisplay}
+          />
+          {display === "etageres" ? (
+            <>
+              <Choice
+                label="Ranger"
+                group="Ranger les étagères"
+                value={arrange}
+                options={[
+                  ["statut", "Par où j'en suis"],
+                  ["rayon", "Par rayon"],
+                ]}
+                onChange={saveArrange}
+              />
+              <Choice label="Le bois" group="Le bois des étagères" value={wood} options={WOODS.map((w) => [w.id, w.label] as [Wood, string])} onChange={saveWood} />
+            </>
+          ) : (
+            <Choice
+              label="Trier"
+              group="Trier les couvertures"
+              value={coverSort}
+              options={[
+                ["ajout", "Derniers ajoutés"],
+                ["alpha", "De A à Z"],
+                ["auteur", "Par auteur"],
+              ]}
+              onChange={saveSort}
+            />
+          )}
+          <div className="flex justify-end">
+            <button type="button" onClick={() => setPanel(null)} className="min-h-10 px-2 text-sm font-semibold text-primary">
+              C&apos;est bon
+            </button>
+          </div>
+        </div>
+      )}
+
+      {display === "couvertures" && (
+        <div role="tablist" aria-label="Les étagères" className="mt-4 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {VIEWS.map((v) => {
+            const n = searched.filter((e) => inView(e, v.id)).length;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                role="tab"
+                aria-selected={view === v.id}
+                onClick={() => setView(v.id)}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${view === v.id ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
+              >
+                {v.id === "chez-moi" ? atHome : mine ? v.label : v.owner}
+                <span className={`text-xs tabular-nums ${view === v.id ? "opacity-70" : ""}`}>{n}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {display === "etageres" ? (
         bookcase.length === 0 ? (
@@ -407,14 +469,6 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
         ) : (
           <div className="mt-5">
             <Bookcase shelves={bookcase} wood={wood} ownerName={mine ? null : ownerName} />
-            <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Le bois des étagères">
-              <span className="mr-1 text-xs text-muted">Le bois :</span>
-              {WOODS.map((w) => (
-                <button key={w.id} type="button" aria-pressed={wood === w.id} onClick={() => saveWood(w.id)} className={`min-h-10 rounded-full px-3 text-xs font-semibold ${wood === w.id ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}>
-                  {w.label}
-                </button>
-              ))}
-            </div>
           </div>
         )
       ) : list.length === 0 ? (
@@ -440,20 +494,11 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
               </label>
             </div>
           )}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted">
-              {list.length} {list.length > 1 ? "œuvres" : "œuvre"}
-              {shelf ? ` en ${shelfOf(shelf).name}` : ""}
-            </p>
-            <label className="flex items-center gap-2 text-xs text-muted">
-              Trier
-              <select value={coverSort} onChange={(e) => saveSort(e.target.value as CoverSort)} className="min-h-9 rounded-md border border-line bg-surface px-2 text-xs font-semibold text-ink">
-                <option value="ajout">Les derniers ajoutés</option>
-                <option value="alpha">De A à Z</option>
-                <option value="auteur">Par auteur</option>
-              </select>
-            </label>
-          </div>
+          <p className="mt-4 text-xs text-muted">
+            {list.length} {list.length > 1 ? "œuvres" : "œuvre"}
+            {shelf ? ` en ${shelfOf(shelf).name}` : ""}
+            {` · ${coverSort === "alpha" ? "de A à Z" : coverSort === "auteur" ? "par auteur" : "les derniers ajoutés d'abord"}`}
+          </p>
           <ul className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
             {list.slice(0, shown).map((e) => (
               <li key={e.recoId}>
@@ -516,6 +561,22 @@ export function Shelves({ items, tops = [], mine, ownerId, ownerName, home = nul
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A small segmented choice in the « Affichage » panel: its label, then its options. */
+function Choice<T extends string>({ label, group, value, options, onChange }: { label: string; group?: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <span className="w-14 text-xs font-semibold text-muted">{label}</span>
+      <div className="inline-flex flex-wrap rounded-full border border-line p-1" role="group" aria-label={group ?? label}>
+        {options.map(([id, text]) => (
+          <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)} className={`min-h-9 rounded-full px-3 text-sm font-semibold transition-colors ${value === id ? "bg-ink text-ground" : "text-muted hover:text-ink"}`}>
+            {text}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

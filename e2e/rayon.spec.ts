@@ -37,6 +37,7 @@ test("a member moves someone else's fiche from novels to comics", async ({ page 
 
   // On one's shelves too: in the « BD » rayon now.
   await page.goto("/bibliotheque");
+  await page.getByRole("region", { name: "Vue d’ensemble" }).getByRole("button", { name: "Détails" }).click();
   await expect(page.getByRole("region", { name: "Vue d’ensemble" }).getByRole("button", { name: /\bBD \d/ })).toBeVisible();
 });
 
@@ -92,6 +93,7 @@ test("a member gives a book its genres and finds it by them", async ({ page }) =
 
   // On the shelves: a « Fantasy » filter, and « fantasy » typed finds it.
   await page.goto(`/bibliotheque#affichage=couvertures&vue=lu`);
+  await page.getByRole("button", { name: "Filtres" }).click();
   await page.getByRole("group", { name: "Les genres" }).getByRole("button", { name: /^Fantasy/ }).click();
   await expect(page.getByRole("link", { name: new RegExp(title) })).toBeVisible();
   await page.getByRole("group", { name: "Les genres" }).getByRole("button", { name: /^Fantasy/ }).click();
@@ -138,6 +140,7 @@ test("the bookcase arranged by rayon", async ({ page }) => {
   await page.goto("/bibliotheque");
   await page.getByLabel("Chercher dans la bibliothèque").fill(String(stamp));
   await expect(page.getByRole("region", { name: /^Finis, 3/ })).toBeVisible();
+  await page.getByRole("button", { name: "Affichage" }).click();
   await page.getByRole("group", { name: "Ranger les étagères" }).getByRole("button", { name: "Par rayon" }).click();
   const manga = page.getByRole("region", { name: /^Manga, 2/ });
   await expect(manga).toBeVisible();
@@ -146,6 +149,7 @@ test("the bookcase arranged by rayon", async ({ page }) => {
   await expect(manga.getByRole("button").nth(1)).toHaveAccessibleName(/tome 2/);
   // Kept on this device.
   await page.reload();
+  await page.getByRole("button", { name: "Affichage" }).click();
   await expect(page.getByRole("group", { name: "Ranger les étagères" }).getByRole("button", { name: "Par rayon", pressed: true })).toBeVisible();
 });
 
@@ -164,7 +168,8 @@ test("the covers sorted by addition or alphabetically", async ({ page }) => {
   await page.goto(`/bibliotheque#affichage=couvertures&vue=lu&q=${stamp}`);
   const titles = page.getByRole("listitem").getByRole("heading", { level: 3 });
   await expect(titles).toHaveText([`Zèbre ${stamp}`, `Mouette ${stamp}`, `Abeille ${stamp}`]);
-  await page.getByLabel("Trier").selectOption("alpha");
+  await page.getByRole("button", { name: "Affichage" }).click();
+  await page.getByRole("group", { name: "Trier les couvertures" }).getByRole("button", { name: "De A à Z" }).click();
   await expect(titles).toHaveText([`Abeille ${stamp}`, `Mouette ${stamp}`, `Zèbre ${stamp}`]);
   await page.reload();
   await expect(titles).toHaveText([`Abeille ${stamp}`, `Mouette ${stamp}`, `Zèbre ${stamp}`]);

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
-import { LinkButton } from "@/core/ui/components/Button";
 import { listShelves, membersWithShelves, type ShelfItem } from "@/modules/recos/data/library";
 import { memberTops } from "@/modules/recos/data/recos";
 import { SHELF_IDS } from "@/modules/recos/domain/shelves";
@@ -46,6 +45,7 @@ export async function LibraryView({ de }: { de: string | null }) {
   }
   for (const ids of new Set(households.values())) if (!ids.includes(me) && !groups.some((g) => g.ids.includes(ids[0]!))) groups.push({ ids, label: householdNames(ids.map(nameOf)) });
   groups.sort((x, y) => x.label.localeCompare(y.label, "fr"));
+  const libraries = [{ ids: myHome, label: myHome.length > 1 ? "La nôtre" : "La mienne", href: "/bibliotheque" }, ...groups.map((g) => ({ ...g, href: `/bibliotheque/de/${g.ids[0]}` }))];
   const partners = home ? home.members.filter((m) => m.id !== ownerId) : [];
   const [own, topWorks, ...theirs] = await Promise.all([listShelves(ownerId, me), memberTops(ownerId), ...partners.map((p) => listShelves(p.id, me))]);
   // « Chez nous »: what the others of the household have at home joins one's shelves; their reading doesn't.
@@ -87,49 +87,48 @@ export async function LibraryView({ de }: { de: string | null }) {
 
   return (
     <Container size="lg">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        {/* The title says whose it is; touched, it lists the club's other Bibliothèques. */}
+        {libraries.length > 1 ? (
+          <details className="group relative min-w-0">
+            <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden" aria-label="Changer de bibliothèque">
+              <PageTitle section="bibliotheque">{ours ? "Notre bibliothèque" : home ? `La bibliothèque de ${homeName}` : mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}`}</PageTitle>
+              <span aria-hidden="true" className="text-xl text-muted transition-transform group-open:rotate-180">
+                ▾
+              </span>
+            </summary>
+            <nav aria-label="Les bibliothèques du club" className="absolute top-full left-0 z-30 mt-2 flex max-h-80 w-64 flex-col overflow-y-auto rounded-card border border-line bg-surface-raised p-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.45)]">
+              {libraries.map((g) => {
+                const here = g.ids.includes(ownerId);
+                return (
+                  <Link key={g.href} href={g.href} aria-current={here ? "page" : undefined} className={`flex min-h-11 items-center rounded-md px-3 text-sm font-semibold ${here ? "bg-cat-bricolage text-black" : "text-ink hover:bg-surface"}`}>
+                    {g.label}
+                  </Link>
+                );
+              })}
+            </nav>
+          </details>
+        ) : (
           <PageTitle section="bibliotheque">{ours ? "Notre bibliothèque" : home ? `La bibliothèque de ${homeName}` : mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}`}</PageTitle>
-          <p className="mt-1 text-sm text-muted">
-            {home
-              ? `Ce que ${ours ? "vous avez" : "ils ont"} à la maison est commun ; ce que chacun lit, regarde, écoute et joue reste à lui.`
-              : mine
-                ? "Ce que tu lis, regardes, écoutes et joues, ce qui te tente, ce que tu as chez toi."
-                : "Ce qu'elle ou il lit, regarde, écoute et joue — et ce qu'on peut lui emprunter."}
-          </p>
-        </div>
+        )}
         {mine && (
-          <div className="flex flex-wrap gap-2">
-            <LinkButton href="/bibliotheque/ajouter" variant="accent">
-              + Ajouter
-            </LinkButton>
-            <LinkButton href="/bibliotheque/en-librairie" variant="ghost">
-              En librairie
-            </LinkButton>
-            <LinkButton href="/bibliotheque/importer" variant="ghost">
-              Importer de Babelio
-            </LinkButton>
-          </div>
+          <details className="relative shrink-0">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink glow-box-accent [&::-webkit-details-marker]:hidden">+ Ajouter</summary>
+            <div className="absolute top-full right-0 z-30 mt-2 flex w-60 flex-col rounded-card border border-line bg-surface-raised p-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.45)]">
+              <Link href="/bibliotheque/ajouter" className="flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-ink hover:bg-surface">
+                Ajouter un livre, un film…
+              </Link>
+              <Link href="/bibliotheque/en-librairie" className="flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-ink hover:bg-surface">
+                En librairie : scanner un livre
+              </Link>
+              <Link href="/bibliotheque/importer" className="flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-ink hover:bg-surface">
+                Importer de Babelio
+              </Link>
+            </div>
+          </details>
         )}
       </div>
-
-      {groups.length > 0 && (
-        <nav aria-label="Les bibliothèques du club" className="mt-5 flex gap-2 overflow-x-auto pb-1">
-          {[{ ids: myHome, label: myHome.length > 1 ? "La nôtre" : "La mienne", href: "/bibliotheque" }, ...groups.map((g) => ({ ...g, href: `/bibliotheque/de/${g.ids[0]}` }))].map((g) => {
-            const here = g.ids.includes(ownerId);
-            return (
-              <Link
-                key={g.href}
-                href={g.href}
-                aria-current={here ? "page" : undefined}
-                className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold ${here ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}
-              >
-                {g.label}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+      {home && <p className="mt-1 text-sm text-muted">Ce que {ours ? "vous avez" : "ils ont"} à la maison est commun ; ce que chacun lit reste à lui.</p>}
 
       {home && (
         <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Les lectures de">

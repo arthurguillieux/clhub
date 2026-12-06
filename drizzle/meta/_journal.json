@@ -820,6 +820,13 @@
       "when": 1796479749713,
       "tag": "0116_nouveautes_tri_couvertures",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796540837866,
+      "tag": "0117_nouveautes_menu_bibliotheque",
+      "breakpoints": true
     }
   ]
 }
