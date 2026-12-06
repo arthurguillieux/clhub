@@ -13,6 +13,7 @@ import { Breakout } from "../games/Breakout";
 import { Glouton } from "../games/Glouton";
 import { Demenagement } from "../games/Demenagement";
 import { MyScores } from "../MyScores";
+import { HashScroll } from "../HashScroll";
 
 export async function generateMetadata({ params }: { params: Promise<{ jeu: string }> }): Promise<Metadata> {
   const game = gameById((await params).jeu);
@@ -46,6 +47,12 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
         </Cabinet>
       </div>
       <p className="mx-auto mt-4 max-w-[540px] text-sm text-muted [text-align:justify]">{game.how}</p>
+      <p className="mx-auto mt-3 max-w-[540px] text-center">
+        <a href="#classements" className="inline-block py-2 text-sm font-medium text-primary hover:underline">
+          Voir les 10 meilleurs scores ↓
+        </a>
+      </p>
+      <HashScroll />
       <MyScores game={game} stats={stats} />
       <Leaderboards game={game} viewerId={session.member.id} />
     </Container>

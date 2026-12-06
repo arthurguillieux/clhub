@@ -32,7 +32,7 @@ function Table({ title, rows, game, me }: { title: string; rows: BoardRow[]; gam
 export async function Leaderboards({ game, viewerId }: { game: ArcadeGame; viewerId: string }) {
   const b = await boardsFor(game, viewerId);
   return (
-    <div className="mx-auto mt-6 grid w-full max-w-[540px] gap-4 md:max-w-3xl md:grid-cols-2">
+    <div id="classements" className="mx-auto mt-6 grid w-full max-w-[540px] scroll-mt-4 gap-4 md:max-w-3xl md:grid-cols-2">
       <Table title="Meilleurs scores" rows={b.allTime} game={game} me={viewerId} />
       <Table title="Cette semaine" rows={b.week} game={game} me={viewerId} />
     </div>
