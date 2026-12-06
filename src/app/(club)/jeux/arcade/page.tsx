@@ -15,8 +15,8 @@ export default async function ArcadeHubPage() {
 
   return (
     <Container size="lg">
-      <Link href="/jouer" className="text-sm font-medium text-muted hover:text-ink">
-        ← Jouer
+      <Link href="/jouer" className="inline-block py-2 text-sm font-medium text-muted hover:text-ink">
+        ← Quitter la borne
       </Link>
       <div data-own-theme="" className="mt-3 rounded-[2rem] border-[5px] border-[#23233d] bg-gradient-to-b from-[#16162e] via-[#0d0d1c] to-[#08080f] p-5 font-[family-name:var(--arcade-font)] text-[#e8e8f4]">
         <h1 className="text-center text-6xl uppercase leading-none tracking-[0.2em] text-[#ff3ec9]" style={{ textShadow: "0 0 8px #ff3ec9, 0 0 24px #ff3ec9, 0 0 50px #ff3ec9" }}>

@@ -37,7 +37,7 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
 
   return (
     <Container size="lg">
-      <Link href="/jeux/arcade" className="text-sm font-medium text-muted hover:text-ink">
+      <Link href="/jeux/arcade" className="inline-block py-2 text-sm font-medium text-muted hover:text-ink">
         ← La borne d&apos;arcade
       </Link>
       <div className="mt-3">

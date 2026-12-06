@@ -2186,12 +2186,24 @@ html[data-arcade-playing] [data-arcade-cabinet] {
   -webkit-touch-callout: none;
 }
 
-/* Sur téléphone, un jeu de la borne prend (presque) tout l'écran : plus de barre des sections en bas. */
+/* La salle d'arcade : on a l'impression de quitter le CLHUB (plus de barre des sections, ni de retour en haut ;
+   sur téléphone, plus d'en-tête non plus : la borne prend tout l'écran), dans la lueur de la borne. */
+html:has([data-arcade-room]) [data-bottom-nav],
+html:has([data-arcade-room]) [data-back-to-top] {
+  display: none;
+}
+html:has([data-arcade-room]) #contenu {
+  padding-bottom: 1.5rem;
+}
+html:has([data-arcade-room]) body {
+  background:
+    radial-gradient(60rem 28rem at 50% -8rem, rgba(255, 62, 201, 0.16), transparent 70%),
+    radial-gradient(50rem 24rem at 50% 105%, rgba(41, 224, 255, 0.12), transparent 70%),
+    #05050a;
+  background-attachment: fixed;
+}
 @media (max-width: 767px) {
-  html:has([data-arcade-cabinet]) [data-bottom-nav] {
+  html:has([data-arcade-room]) [data-site-header] {
     display: none;
-  }
-  html:has([data-arcade-cabinet]) #contenu {
-    padding-bottom: 1rem;
   }
 }

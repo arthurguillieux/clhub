@@ -21,6 +21,7 @@ export function BackToTop() {
 
   return (
     <button
+      data-back-to-top=""
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Haut de page"

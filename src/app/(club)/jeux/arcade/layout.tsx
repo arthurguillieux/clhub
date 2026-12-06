@@ -4,5 +4,10 @@ import localFont from "next/font/local";
 const vt323 = localFont({ src: "../../../fonts/vt323-latin-400-normal.woff2", variable: "--arcade-font", display: "swap" });
 
 export default function ArcadeLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${vt323.variable} contents`}>{children}</div>;
+  // data-arcade-room: the whole arcade is a place of its own — the club's chrome steps aside (see globals.css).
+  return (
+    <div data-arcade-room="" className={`${vt323.variable} contents`}>
+      {children}
+    </div>
+  );
 }
