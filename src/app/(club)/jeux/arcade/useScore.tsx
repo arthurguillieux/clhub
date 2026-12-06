@@ -82,13 +82,28 @@ export function usePause(active: boolean) {
   const ref = useRef(false);
   const activeRef = useRef(active);
   const [paused, setPaused] = useState(false);
+  // How long the game has really been played (the time spent paused is left out), for the admin's figures.
+  const clock = useRef<{ since: number | null; pausedAt: number | null; pausedMs: number }>({ since: null, pausedAt: null, pausedMs: 0 });
   const set = useCallback((v: boolean) => {
+    const c = clock.current;
+    if (v && !ref.current) c.pausedAt = Date.now();
+    else if (!v && c.pausedAt !== null) {
+      c.pausedMs += Date.now() - c.pausedAt;
+      c.pausedAt = null;
+    }
     ref.current = v;
     setPaused(v);
   }, []);
   useEffect(() => {
     activeRef.current = active;
+    if (active && clock.current.since === null) clock.current = { since: Date.now(), pausedAt: null, pausedMs: 0 };
   }, [active]);
+  const seconds = useCallback(() => {
+    const c = clock.current;
+    if (c.since === null) return 0;
+    const now = c.pausedAt ?? Date.now();
+    return Math.max(0, Math.round((now - c.since - c.pausedMs) / 1000));
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.key === " " || e.key === "p" || e.key === "P" || e.key === "Escape") && activeRef.current) {
@@ -106,7 +121,17 @@ export function usePause(active: boolean) {
       document.removeEventListener("visibilitychange", onHide);
     };
   }, [set]);
-  return { paused: paused && active, pausedRef: ref, toggle: () => activeRef.current && set(!ref.current), resume: () => set(false) };
+  return {
+    paused: paused && active,
+    pausedRef: ref,
+    seconds,
+    toggle: () => activeRef.current && set(!ref.current),
+    resume: () => {
+      set(false);
+      // A new game starts a new clock (its `active` turns false between two games, so it restarts by itself).
+      if (!activeRef.current) clock.current = { since: null, pausedAt: null, pausedMs: 0 };
+    },
+  };
 }
 
 /** The pause key, always at the bottom left of the controls (the icon turns to ▶ while paused). */

@@ -170,7 +170,7 @@ export function Glouton({ best }: { best: number | null }) {
   // Smoothness: the logic moves by whole tiles; the screen glides between them.
   const glide = useRef<{ level: number; guests: { px: number; py: number; x: number; y: number; at: number }[] }>({ level: 0, guests: [] });
   useGameLock(started && !hud.over);
-  const { paused, pausedRef, toggle, resume } = usePause(started && !hud.over);
+  const { paused, pausedRef, seconds, toggle, resume } = usePause(started && !hud.over);
 
   const dir = useCallback((d: Dir) => {
     if (pausedRef.current) return;
@@ -221,7 +221,7 @@ export function Glouton({ best }: { best: number | null }) {
       const next = { score: s.score, lives: s.lives, level: s.level, tables: s.tablesLeft, over: s.status === "over" };
       const c = shown.current;
       if (next.score !== c.score || next.lives !== c.lives || next.level !== c.level || next.tables !== c.tables || next.over !== c.over) {
-        if (next.over && !c.over && next.score > 0) void submit(next.score);
+        if (next.over && !c.over && next.score > 0) void submit(next.score, { level: next.level, seconds: seconds() });
         shown.current = next;
         setHud(next);
       }
@@ -252,7 +252,7 @@ export function Glouton({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [submit, pausedRef]);
+  }, [submit, pausedRef, seconds]);
 
   const touch = useRef<{ x: number; y: number } | null>(null);
 

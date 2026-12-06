@@ -116,7 +116,7 @@ export function Demenagement({ best }: { best: number | null }) {
   const [hud, setHud] = useState({ score: 0, lines: 0, next: first.next });
   const { result, submit, reset } = useScore("demenagement");
   useGameLock(phase === "playing");
-  const { paused, pausedRef, toggle, resume } = usePause(phase === "playing");
+  const { paused, pausedRef, seconds, toggle, resume } = usePause(phase === "playing");
 
   const act = useCallback((fn: (s: TruckState) => TruckState) => {
     if (running.current && !pausedRef.current) state.current = fn(state.current);
@@ -207,7 +207,7 @@ export function Demenagement({ best }: { best: number | null }) {
         if (!s.alive) {
           running.current = false;
           setPhase("over");
-          if (s.score > 0) void submit(s.score);
+          if (s.score > 0) void submit(s.score, { level: levelOf(s.lines), seconds: seconds() });
         }
       } else acc = 0;
       const ctx = board.current?.getContext("2d");
@@ -216,7 +216,7 @@ export function Demenagement({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [submit, pausedRef]);
+  }, [submit, pausedRef, seconds]);
 
   useEffect(() => {
     const ctx = nextCanvas.current?.getContext("2d");

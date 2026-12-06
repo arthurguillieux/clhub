@@ -47,7 +47,7 @@ export function Snake({ best }: { best: number | null }) {
   const [score, setScore] = useState(0);
   const { result, submit, reset } = useScore("serpent");
   useGameLock(phase === "playing");
-  const { paused, pausedRef, toggle, resume } = usePause(phase === "playing");
+  const { paused, pausedRef, seconds, toggle, resume } = usePause(phase === "playing");
 
   const redraw = useCallback(() => {
     const ctx = canvas.current?.getContext("2d");
@@ -98,7 +98,7 @@ export function Snake({ best }: { best: number | null }) {
           if (!state.current.alive) {
             running.current = false;
             setPhase("over");
-            if (state.current.score > 0) void submit(state.current.score);
+            if (state.current.score > 0) void submit(state.current.score, { seconds: seconds() });
             break;
           }
         }
@@ -108,7 +108,7 @@ export function Snake({ best }: { best: number | null }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [redraw, submit, pausedRef]);
+  }, [redraw, submit, pausedRef, seconds]);
 
   // Swipes on the screen.
   const touch = useRef<{ x: number; y: number } | null>(null);

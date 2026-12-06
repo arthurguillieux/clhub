@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { arcadeScore } from "@/core/db/schema";
-import { beats, type ArcadeGame } from "./domain/games";
+import { beats, gameById, type ArcadeGame } from "./domain/games";
 
 /** One line of a board: a score (a member may hold several lines), with the day it was played. */
 export interface BoardRow {
@@ -133,6 +133,51 @@ export async function recordsOf(memberId: string): Promise<{ gameId: string; bes
     select game, case when game = 'demineur' then min(score) else max(score) end::int as best
     from arcade_score where member_id = ${memberId} group by game`);
   return r.rows.map((x) => ({ gameId: x.game as string, best: Number(x.best) }));
+}
+
+export interface GameStats {
+  gameId: string;
+  /** Finished games recorded (one that was abandoned leaves no trace). */
+  plays: number;
+  players: number;
+  last7: number;
+  avgScore: number;
+  p25: number;
+  median: number;
+  p75: number;
+  /** The best score ever (the lowest for a game where lower wins). */
+  record: number;
+  /** Games that came with a duration, and their average length in seconds. */
+  timed: number;
+  avgSeconds: number | null;
+}
+
+/** For every game with scores: how much it is played, by how many, and what an ordinary game looks like next to the record. */
+export async function statsByGame(): Promise<GameStats[]> {
+  const r = await db.execute(sql`
+    select game as "gameId", count(*)::int as plays, count(distinct member_id)::int as players,
+           count(*) filter (where created_at > now() - interval '7 days')::int as last7,
+           avg(score) as avg, percentile_cont(0.25) within group (order by score) as p25,
+           percentile_cont(0.5) within group (order by score) as median, percentile_cont(0.75) within group (order by score) as p75,
+           max(score)::int as max, min(score)::int as min,
+           count(duration_s)::int as timed, avg(duration_s) as avgsec
+    from arcade_score group by game`);
+  return r.rows.map((x) => {
+    const lowWins = gameById(String(x.gameId))?.better === "low";
+    return {
+      gameId: String(x.gameId),
+      plays: Number(x.plays),
+      players: Number(x.players),
+      last7: Number(x.last7),
+      avgScore: Math.round(Number(x.avg)),
+      p25: Math.round(Number(x.p25)),
+      median: Math.round(Number(x.median)),
+      p75: Math.round(Number(x.p75)),
+      record: lowWins ? Number(x.min) : Number(x.max),
+      timed: Number(x.timed),
+      avgSeconds: x.avgsec === null ? null : Math.round(Number(x.avgsec)),
+    };
+  });
 }
 
 export interface CurveStats {

@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { arcadeScore, member, notification, user } from "@/core/db/schema";
-import { boardsFor, curveOf, myStats, recordsOf, saveScore } from "./data";
+import { boardsFor, curveOf, myStats, recordsOf, saveScore, statsByGame } from "./data";
 import { gameById } from "./domain/games";
 
 describe("arcade boards", () => {
@@ -62,6 +62,23 @@ describe("arcade boards", () => {
     const taken = await saveScore(game, sam, 200);
     expect(taken.dethroned).toEqual({ memberId: lea, score: 150 });
     expect((await saveScore(game, lea, 190)).dethroned).toBeNull(); // not a record
+    await db.delete(arcadeScore).where(eq(arcadeScore.game, game.id));
+  });
+
+  it("sums up a game: plays, players, average and median next to the record, average duration", async () => {
+    const game = { ...snake, id: `test-${randomUUID()}` } as unknown as typeof snake;
+    await saveScore(game, lea, 100, { durationSeconds: 60 });
+    await saveScore(game, lea, 200, { durationSeconds: 120 });
+    await saveScore(game, sam, 600);
+    const g = (await statsByGame()).find((x) => x.gameId === game.id)!;
+    expect(g.plays).toBe(3);
+    expect(g.players).toBe(2);
+    expect(g.last7).toBe(3);
+    expect(g.avgScore).toBe(300);
+    expect(g.median).toBe(200);
+    expect(g.record).toBe(600);
+    expect(g.timed).toBe(2);
+    expect(g.avgSeconds).toBe(90);
     await db.delete(arcadeScore).where(eq(arcadeScore.game, game.id));
   });
 

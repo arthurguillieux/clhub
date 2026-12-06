@@ -50,8 +50,8 @@ export default async function AdminPage() {
         </a>
         <Link href="/admin/arcade">
           <Card className="h-full p-5 transition-colors hover:border-primary">
-            <h2 className="font-display text-base font-extrabold text-ink">La courbe du casse-briques</h2>
-            <p className="mt-1 text-sm text-muted">Durée des parties, niveau atteint, où l&apos;on s&apos;arrête : pour régler la difficulté ensemble.</p>
+            <h2 className="font-display text-base font-extrabold text-ink">La borne d&apos;arcade en chiffres</h2>
+            <p className="mt-1 text-sm text-muted">Parties jouées, score moyen face au record, durée, courbe de difficulté : pour régler les jeux ensemble.</p>
           </Card>
         </Link>
         <Link href="/admin/dons">

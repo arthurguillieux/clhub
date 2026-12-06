@@ -57,6 +57,13 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await expect(page.getByText("🛡️ Mode admin actif")).toBeVisible();
   await page.goto("/admin/bugs");
   await expect(page.getByRole("heading", { name: "Signalements", exact: true })).toBeVisible();
+  // The arcade's figures render, for every game and for the difficulty curves.
+  await page.goto("/admin/arcade");
+  await expect(page.getByRole("heading", { name: "La borne d'arcade en chiffres" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "La Défense du Buffet" })).toBeVisible();
+  await page.goto("/admin/arcade?jeu=buffet");
+  await expect(page.getByRole("heading", { name: /La courbe de difficulté : La Défense du Buffet/ })).toBeVisible();
+  await page.goto("/admin/bugs");
   // The admin hears of it on the home page too.
   await page.goto("/");
   await expect(page.getByText(/🐞 .* signale un bug sur \/jeux\/loups/).first()).toBeVisible();
