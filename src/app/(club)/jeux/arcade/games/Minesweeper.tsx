@@ -70,11 +70,9 @@ export function Minesweeper({ best }: { best: number | null }) {
           {String(seconds).padStart(3, "0")} s
         </span>
       </div>
-      <div className="flex items-center justify-between gap-2 pb-2 text-xl">
-        <span aria-hidden className="w-10" />
+      <p className="pb-2 text-center text-xl">
         <HiLine best={best} score={0} better="low" unit="s" />
-        {board.laid && board.status === "playing" ? <PauseButton show onToggle={toggle} inline /> : <span aria-hidden className="w-10" />}
-      </div>
+      </p>
       <PauseCurtain paused={paused} onResume={resume} />
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }} role="grid" aria-label="Champ de mines" onContextMenu={(e) => e.preventDefault()}>
         {board.cells.map((c, i) => {
@@ -103,7 +101,11 @@ export function Minesweeper({ best }: { best: number | null }) {
           {board.status === "won" && <Banner result={result} />}
         </Curtain>
       )}
-      <p className="pt-2 text-center text-lg text-[#8a8aa8]">{H * W - 10} cases sûres · 10 mines</p>
+      <div className="flex items-center gap-3 pt-3">
+        <PauseButton show={board.laid && board.status === "playing"} paused={paused} onToggle={toggle} />
+        <p className="flex-1 text-center text-lg text-[#8a8aa8]">{H * W - 10} cases sûres · 10 mines</p>
+        <span aria-hidden className="w-16" />
+      </div>
     </div>
   );
 }

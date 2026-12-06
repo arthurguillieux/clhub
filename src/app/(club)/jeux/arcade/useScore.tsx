@@ -83,22 +83,29 @@ export function usePause(active: boolean) {
   return { paused: paused && active, pausedRef: ref, toggle: () => activeRef.current && set(!ref.current), resume: () => set(false) };
 }
 
-/** The pause key: floating on the screen's corner, or `inline` in a panel. Taps on it never reach the game's own gestures. */
-export function PauseButton({ show, onToggle, inline }: { show: boolean; onToggle: () => void; inline?: boolean }) {
+/** The pause key, always at the bottom left of the controls (the icon turns to ▶ while paused). */
+export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?: boolean; onToggle: () => void }) {
   if (!show) return null;
-  const stop = (e: React.TouchEvent) => e.stopPropagation();
   return (
     <button
       type="button"
       aria-label="Pause"
       onClick={onToggle}
-      onTouchStart={stop}
-      onTouchMove={stop}
-      onTouchEnd={stop}
-      className={`${inline ? "" : "absolute right-2 top-2 z-10 opacity-60"} grid h-10 w-10 select-none place-items-center rounded-md border border-[#2d2d52] bg-black/50 text-xl text-[#e8e8f4] hover:opacity-100 [touch-action:none]`}
+      className="grid h-16 w-16 select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-xl text-[#29e0ff] active:bg-[#2d2d52] [touch-action:none]"
     >
-      ❚❚
+      {paused ? "▶" : "❚❚"}
     </button>
+  );
+}
+
+/** Under the screen: pause at the left, the arrows in the middle, an extra action at the right (when a game has one). */
+export function PadRow({ left, right, children }: { left?: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="grid min-h-16 grid-cols-[1fr_auto_1fr] items-end gap-2 bg-black px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
+      <div className="flex justify-start">{left}</div>
+      <div>{children}</div>
+      <div className="flex justify-end">{right}</div>
+    </div>
   );
 }
 
@@ -158,13 +165,11 @@ export function Curtain({ title, lines, onAgain, children }: { title: string; li
   );
 }
 
-/** Four arrows for a thumb: the arcade's touch controls. */
-export function DPad({ onDir, overlay }: { onDir: (d: "up" | "down" | "left" | "right") => void; overlay?: boolean }) {
-  const b = `grid ${overlay ? "h-20 w-20 text-3xl" : "h-16 w-16 text-2xl"} place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-[#e8e8f4] active:bg-[#2d2d52] select-none [touch-action:none]`;
-  // Overlay: the cross floats, see-through, over the screen itself (the thumb stays on the game).
-  const cls = overlay ? "absolute inset-x-0 bottom-3 mx-auto grid w-fit grid-cols-3 gap-1 opacity-45 md:hidden" : "mx-auto mt-3 grid w-fit grid-cols-3 gap-1 md:hidden";
+/** Four big arrows for a thumb: the arcade's touch controls (phones only). */
+export function DPad({ onDir }: { onDir: (d: "up" | "down" | "left" | "right") => void }) {
+  const b = "grid h-20 w-20 place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-3xl text-[#e8e8f4] active:bg-[#2d2d52] select-none [touch-action:none]";
   return (
-    <div className={cls} onTouchStart={overlay ? (e) => e.stopPropagation() : undefined} onTouchMove={overlay ? (e) => e.stopPropagation() : undefined} aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
+    <div className="grid w-fit grid-cols-3 gap-1 max-md:mx-auto md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
       <span />
       <button type="button" className={b} onPointerDown={() => onDir("up")} aria-label="Haut">
         ▲

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SIZE, advance, dropTable, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
-import { Banner, Curtain, DPad, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const T = 22;
 const GUEST_COLORS = { chaser: "#ff4d5e", ambusher: "#ff7a29", wanderer: "#c04dff" } as const;
@@ -256,20 +256,24 @@ export function Glouton({ best }: { best: number | null }) {
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
-        <PauseButton show={started && !hud.over} onToggle={toggle} />
         <PauseCurtain paused={paused} onResume={resume} />
-        {!hud.over && <DPad onDir={dir} overlay />}
         {hud.over && (
           <Curtain title="Game over" lines={[`${hud.score} points`, `niveau ${hud.level}`]} onAgain={again}>
             <Banner result={result} />
           </Curtain>
         )}
       </div>
-      <div className="flex items-center justify-center gap-4 bg-black pb-3">
-        <button type="button" onClick={table} disabled={hud.tables <= 0} className="mt-3 min-h-12 rounded-md border-2 border-[#b9722e] px-4 text-xl uppercase tracking-widest text-[#e8c488] disabled:opacity-40 md:mt-2">
-          Renverser une table ({hud.tables})
-        </button>
-      </div>
+      <PadRow
+        left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}
+        right={
+          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Renverser une table" className="grid h-16 min-w-16 place-items-center rounded-lg border-2 border-[#b9722e] px-2 text-lg uppercase leading-tight tracking-widest text-[#e8c488] disabled:opacity-40">
+            Table
+            <span className="text-2xl">{hud.tables}</span>
+          </button>
+        }
+      >
+        <DPad onDir={dir} />
+      </PadRow>
     </div>
   );
 }

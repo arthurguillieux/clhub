@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BALL_R, H, PADDLE_H, PADDLE_W, PADDLE_Y, W, advance, launch, movePaddle, newGame, type BreakoutState } from "@/modules/arcade/domain/breakout";
-import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const BRICK_W = W / 9;
 const BRICK_H = 16;
@@ -145,7 +145,6 @@ export function Breakout({ best }: { best: number | null }) {
           }}
           onClick={fire}
         />
-        <PauseButton show={launched && !hud.over} onToggle={toggle} />
         <PauseCurtain paused={paused} onResume={resume} />
         {!hud.over && hud.stuck && <p className="pointer-events-none absolute inset-x-0 bottom-16 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou espace pour lancer</p>}
         {hud.over && (
@@ -154,6 +153,7 @@ export function Breakout({ best }: { best: number | null }) {
           </Curtain>
         )}
       </div>
+      <PadRow left={<PauseButton show={launched && !hud.over} paused={paused} onToggle={toggle} />} />
     </div>
   );
 }

@@ -87,7 +87,7 @@ function Hold({ onHold, label, children, wide }: { onHold: () => void; label: st
     <button
       type="button"
       aria-label={label}
-      className={`grid h-16 ${wide ? "w-24 text-xl uppercase tracking-widest" : "w-16 text-2xl"} select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]`}
+      className={`grid h-16 ${wide ? "w-full text-xl uppercase tracking-widest" : "min-w-0 flex-1 text-2xl"} select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         onHold();
@@ -244,7 +244,7 @@ export function Demenagement({ best }: { best: number | null }) {
       <div className="mt-2 flex items-start justify-center gap-3 px-3">
         <div
           className="relative"
-          style={{ height: "min(46vh, 560px)", aspectRatio: "1 / 2", touchAction: "none" }}
+          style={{ height: "min(40vh, 560px)", aspectRatio: "1 / 2", touchAction: "none" }}
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
@@ -281,25 +281,31 @@ export function Demenagement({ best }: { best: number | null }) {
             Niveau
             <span className="block text-3xl tabular-nums text-[#e8e8f4]">{level}</span>
           </p>
-          <PauseButton show={phase === "playing"} onToggle={toggle} inline />
         </div>
       </div>
-      <div className="mx-auto mt-3 flex items-center justify-center gap-2 md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
-        <Hold onHold={left} label="Gauche">
-          ◀
-        </Hold>
-        <Hold onHold={down} label="Descendre">
-          ▼
-        </Hold>
-        <Hold onHold={right} label="Droite">
-          ▶
-        </Hold>
-        <Hold onHold={turn} label="Tourner">
-          ⟳
-        </Hold>
-        <Hold onHold={drop} label="Lâcher" wide>
-          Lâcher
-        </Hold>
+      <div className="mt-3 flex flex-col gap-2 px-3" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
+        <div className="flex gap-2 md:hidden">
+          <Hold onHold={left} label="Gauche">
+            ◀
+          </Hold>
+          <Hold onHold={down} label="Descendre">
+            ▼
+          </Hold>
+          <Hold onHold={right} label="Droite">
+            ▶
+          </Hold>
+          <Hold onHold={turn} label="Tourner">
+            ⟳
+          </Hold>
+        </div>
+        <div className="flex items-center gap-2">
+          <PauseButton show={phase === "playing"} paused={paused} onToggle={toggle} />
+          <div className="flex-1 md:hidden">
+            <Hold onHold={drop} label="Lâcher" wide>
+              Lâcher
+            </Hold>
+          </div>
+        </div>
       </div>
     </div>
   );

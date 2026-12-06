@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, ROWS, newSnake, step, stepDelay, turn, type Dir, type SnakeState } from "@/modules/arcade/domain/snake";
-import { Banner, Curtain, DPad, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const CELL = 24;
 const GREEN = "#39ffb0";
@@ -152,15 +152,16 @@ export function Snake({ best }: { best: number | null }) {
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
-        <PauseButton show={phase === "playing"} onToggle={toggle} />
         <PauseCurtain paused={paused} onResume={resume} />
-        {phase !== "over" && <DPad onDir={press} overlay />}
         {phase === "over" && (
           <Curtain title="Game over" lines={[`${score} points`]} onAgain={again}>
             <Banner result={result} />
           </Curtain>
         )}
       </div>
+      <PadRow left={<PauseButton show={phase === "playing"} paused={paused} onToggle={toggle} />}>
+        <DPad onDir={press} />
+      </PadRow>
     </div>
   );
 }
