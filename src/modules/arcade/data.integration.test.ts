@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { arcadeScore, member, notification, user } from "@/core/db/schema";
-import { boardsFor, myStats, recordsOf, saveScore } from "./data";
+import { boardsFor, curveOf, myStats, recordsOf, saveScore } from "./data";
 import { gameById } from "./domain/games";
 
 describe("arcade boards", () => {
@@ -111,5 +111,31 @@ describe("arcade boards", () => {
     const rows = await db.select().from(arcadeScore).where(eq(arcadeScore.clientId, id));
     expect(rows).toHaveLength(1);
     expect(Math.abs(rows[0]!.createdAt.getTime() - when.getTime())).toBeLessThan(1000);
+  });
+  it("reads the difficulty curve from the games that report their level and duration", async () => {
+    const g = `curve-${randomUUID()}`; // a game of its own: the club's real games don't mix in
+    await db.insert(arcadeScore).values([
+      { game: g, memberId: lea, score: 900, level: 2, durationSeconds: 100 },
+      { game: g, memberId: lea, score: 2500, level: 4, durationSeconds: 200 },
+      { game: g, memberId: sam, score: 4000, level: 6, durationSeconds: 300 },
+      { game: g, memberId: sam, score: 10, level: null, durationSeconds: null }, // an old game without the data: left out
+    ]);
+    const c = await curveOf(g);
+    expect(c.games).toBe(3);
+    expect(c.medianLevel).toBe(4);
+    expect(c.medianSeconds).toBe(200);
+    expect(c.reached.find((r) => r.level === 1)?.games).toBe(3);
+    expect(c.reached.find((r) => r.level === 4)?.games).toBe(2);
+    expect(c.reached.find((r) => r.level === 6)?.games).toBe(1);
+    expect(c.reached.find((r) => r.level === 7)).toBeUndefined();
+    expect(c.latest).toHaveLength(3);
+    expect((await curveOf(`curve-${randomUUID()}`)).games).toBe(0);
+  });
+
+  it("keeps a game's level and duration with its score", async () => {
+    const id = randomUUID();
+    await saveScore(gameById("casse-briques")!, lea, 777, { clientId: id, level: 3, durationSeconds: 95 });
+    const [row] = await db.select().from(arcadeScore).where(eq(arcadeScore.clientId, id));
+    expect(row).toMatchObject({ level: 3, durationSeconds: 95, score: 777 });
   });
 });

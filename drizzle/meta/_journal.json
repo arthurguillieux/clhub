@@ -911,6 +911,20 @@
       "when": 1796560648130,
       "tag": "0129_arcade_score_client_id",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1796568494441,
+      "tag": "0130_arcade_score_level_duration",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1796568509368,
+      "tag": "0131_casse_briques_reboot",
+      "breakpoints": true
     }
   ]
 }

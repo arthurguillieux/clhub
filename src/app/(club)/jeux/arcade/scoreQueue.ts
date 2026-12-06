@@ -8,6 +8,9 @@ export interface PendingScore {
   score: number;
   clientId: string;
   playedAt: number;
+  /** How the game went, when the game says (level reached, seconds of play). */
+  level?: number;
+  seconds?: number;
 }
 
 export interface ScoreOutcome {

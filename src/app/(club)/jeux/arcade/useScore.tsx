@@ -21,8 +21,8 @@ export function useScore(gameId: string) {
   }, []);
 
   const submit = useCallback(
-    async (score: number) => {
-      const pending: PendingScore = { game: gameId, score, clientId: newClientId(), playedAt: Date.now() };
+    async (score: number, how: { level?: number; seconds?: number } = {}) => {
+      const pending: PendingScore = { game: gameId, score, clientId: newClientId(), playedAt: Date.now(), ...how };
       enqueue(pending);
       setResult(null);
       for (const wait of [0, 2500, 7000, 20000]) {
@@ -75,7 +75,7 @@ export function useGameLock(active: boolean) {
 }
 
 /**
- * Pause: the button, P or Échap, and an automatic pause when the page is hidden (a call, another app).
+ * Pause: the button, Espace (or P, Échap), and an automatic pause when the page is hidden (a call, another app).
  * `pausedRef` is for the game loops (they read it every frame); `paused` is for drawing the curtain.
  */
 export function usePause(active: boolean) {
@@ -91,7 +91,7 @@ export function usePause(active: boolean) {
   }, [active]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === "p" || e.key === "P" || e.key === "Escape") && activeRef.current) {
+      if ((e.key === " " || e.key === "p" || e.key === "P" || e.key === "Escape") && activeRef.current) {
         e.preventDefault();
         set(!ref.current);
       }
@@ -146,7 +146,7 @@ export function PauseCurtain({ paused, onResume }: { paused: boolean; onResume: 
       <button type="button" onClick={onResume} className="min-h-12 rounded-md border-2 border-[#29e0ff] px-6 text-2xl uppercase tracking-widest text-[#29e0ff] hover:bg-[#29e0ff]/15" style={{ textShadow: "0 0 8px #29e0ff" }}>
         Reprendre
       </button>
-      <p className="text-lg text-[#8a8aa8]">ou P / Échap</p>
+      <p className="text-lg text-[#8a8aa8]">ou Espace</p>
     </div>
   );
 }

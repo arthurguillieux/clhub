@@ -11,7 +11,7 @@ import { checkScore, gameById } from "@/modules/arcade/domain/games";
  */
 export const dynamic = "force-dynamic";
 
-const body = z.object({ game: z.string().max(40), score: z.unknown(), clientId: z.string().uuid(), playedAt: z.number().optional() });
+const body = z.object({ game: z.string().max(40), score: z.unknown(), clientId: z.string().uuid(), playedAt: z.number().optional(), level: z.number().int().min(1).max(200).optional(), seconds: z.number().int().min(0).max(36_000).optional() });
 const WEEK_MS = 7 * 86_400_000;
 
 export async function POST(request: Request) {
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const now = Date.now();
   const at = parsed.data.playedAt;
   const playedAt = at !== undefined && at <= now && now - at <= WEEK_MS ? new Date(at) : undefined;
-  const outcome = await saveScore(game, session.member.id, checked.score, { clientId: parsed.data.clientId, playedAt });
+  const outcome = await saveScore(game, session.member.id, checked.score, { clientId: parsed.data.clientId, playedAt, level: parsed.data.level, durationSeconds: parsed.data.seconds });
   if (outcome.club) {
     await logActivity({ section: "jeux", kind: "arcade.record", actorId: session.member.id, subjectRef: `arcade:${game.id}`, payload: { game: game.name, gameId: game.id, score: checked.score, unit: game.unit } });
   }

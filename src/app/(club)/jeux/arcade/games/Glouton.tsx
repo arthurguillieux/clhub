@@ -160,7 +160,7 @@ export function Glouton({ best }: { best: number | null }) {
   useEffect(() => {
     const map: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", z: "up", q: "left" };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === " ") {
+      if (e.key === "t" || e.key === "T" || e.key === "Enter") {
         e.preventDefault();
         table();
         return;

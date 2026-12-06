@@ -147,7 +147,7 @@ export function Demenagement({ best }: { best: number | null }) {
       else if (e.key === "ArrowUp" || e.key === "w" || e.key === "x") turn();
       else if (e.key === "z") turnBack();
       else if (e.key === "ArrowDown" || e.key === "s") down();
-      else if (e.key === " ") drop();
+      else if (e.key === "Enter") drop();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

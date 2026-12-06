@@ -63,11 +63,11 @@ export interface SubmitOutcome {
  * Records a finished game and says what it changed on the boards. `clientId` makes it safe to send twice;
  * `playedAt` is for a score that waited for a connection (it still counts for the week it was played in).
  */
-export async function saveScore(game: ArcadeGame, memberId: string, score: number, opts: { clientId?: string; playedAt?: Date } = {}): Promise<SubmitOutcome> {
+export async function saveScore(game: ArcadeGame, memberId: string, score: number, opts: { clientId?: string; playedAt?: Date; level?: number; durationSeconds?: number } = {}): Promise<SubmitOutcome> {
   const before = await boardsFor(game, memberId, 1);
   const inserted = await db
     .insert(arcadeScore)
-    .values({ game: game.id, memberId, score, clientId: opts.clientId ?? null, ...(opts.playedAt ? { createdAt: opts.playedAt } : {}) })
+    .values({ game: game.id, memberId, score, clientId: opts.clientId ?? null, level: opts.level ?? null, durationSeconds: opts.durationSeconds ?? null, ...(opts.playedAt ? { createdAt: opts.playedAt } : {}) })
     .onConflictDoNothing({ target: arcadeScore.clientId })
     .returning({ id: arcadeScore.id });
   if (inserted.length === 0) return { personalBest: false, club: false, weekLeader: false, duplicate: true };
@@ -128,4 +128,32 @@ export async function recordsOf(memberId: string): Promise<{ gameId: string; bes
     select game, case when game = 'demineur' then min(score) else max(score) end::int as best
     from arcade_score where member_id = ${memberId} group by game`);
   return r.rows.map((x) => ({ gameId: x.game as string, best: Number(x.best) }));
+}
+
+export interface CurveStats {
+  games: number;
+  medianSeconds: number | null;
+  medianLevel: number | null;
+  /** For each level: how many games got that far. */
+  reached: { level: number; games: number }[];
+  latest: { name: string; score: number; level: number; seconds: number; playedAt: string }[];
+}
+
+/** The real games of a game that reports its level and duration (casse-briques): the data its difficulty curve is judged on. */
+export async function curveOf(gameId: string): Promise<CurveStats> {
+  const base = sql`from arcade_score where game = ${gameId} and level is not null and duration_s is not null`;
+  const sum = await db.execute(sql`select count(*)::int as n, percentile_cont(0.5) within group (order by duration_s) as sec, percentile_cont(0.5) within group (order by level) as lvl ${base}`);
+  const row = sum.rows[0] as { n: number; sec: number | null; lvl: number | null };
+  const per = await db.execute(sql`select g.l::int as level, count(*)::int as games from generate_series(1, 20) g(l) join arcade_score s on s.game = ${gameId} and s.level >= g.l and s.duration_s is not null group by g.l order by g.l`);
+  const last = await db.execute(sql`
+    select u.name as name, s.score as score, s.level as level, s.duration_s as seconds, s.created_at as "playedAt"
+    from arcade_score s join member m on m.id = s.member_id join "user" u on u.id = m.user_id
+    where s.game = ${gameId} and s.level is not null and s.duration_s is not null order by s.created_at desc limit 15`);
+  return {
+    games: Number(row.n),
+    medianSeconds: row.sec === null ? null : Math.round(Number(row.sec)),
+    medianLevel: row.lvl === null ? null : Math.round(Number(row.lvl)),
+    reached: per.rows.map((x) => ({ level: Number(x.level), games: Number(x.games) })),
+    latest: last.rows.map((x) => ({ name: x.name as string, score: Number(x.score), level: Number(x.level), seconds: Number(x.seconds), playedAt: new Date(x.playedAt as string | Date).toISOString() })),
+  };
 }

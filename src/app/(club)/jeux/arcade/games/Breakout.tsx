@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BALL_R, H, PADDLE_H, PADDLE_W, PADDLE_Y, W, advance, launch, movePaddle, newGame, type BreakoutState } from "@/modules/arcade/domain/breakout";
+import { BALL_R, H, PADDLE_H, PADDLE_Y, POWERS, W, advance, launch, movePaddle, newGame, paddleWidth, type BreakoutState } from "@/modules/arcade/domain/breakout";
 import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const BRICK_W = W / 9;
+const rnd = () => Math.random();
 const BRICK_H = 16;
 
 function draw(ctx: CanvasRenderingContext2D, s: BreakoutState) {
@@ -20,29 +21,65 @@ function draw(ctx: CanvasRenderingContext2D, s: BreakoutState) {
       ctx.fillRect(b.x + 4, b.y + 4, BRICK_W - 8, BRICK_H - 8);
     }
   }
-  ctx.shadowColor = "#29e0ff";
+  // The capsules falling from broken bricks.
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 13px monospace";
+  for (const d of s.drops) {
+    const pw = POWERS[d.kind];
+    ctx.shadowColor = pw.color;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#0b0b18";
+    ctx.beginPath();
+    ctx.roundRect(d.x - 17, d.y - 9, 34, 18, 9);
+    ctx.fill();
+    ctx.strokeStyle = pw.color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = pw.color;
+    ctx.fillText(pw.symbol, d.x, d.y + 1);
+  }
+  const pw = paddleWidth(s);
+  const wide = s.effects.wide > 0;
+  ctx.shadowColor = wide ? "#39ffb0" : "#29e0ff";
   ctx.shadowBlur = 14;
-  ctx.fillStyle = "#29e0ff";
-  ctx.fillRect(s.paddleX - PADDLE_W / 2, PADDLE_Y, PADDLE_W, PADDLE_H);
-  ctx.shadowColor = "#fff";
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = "#fff";
-  ctx.beginPath();
-  ctx.arc(s.ball.x, s.ball.y, BALL_R, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = wide ? "#39ffb0" : "#29e0ff";
+  ctx.fillRect(s.paddleX - pw / 2, PADDLE_Y, pw, PADDLE_H);
+  const fire = s.effects.mega > 0;
+  for (const ball of s.balls) {
+    ctx.shadowColor = fire ? "#ff7a29" : "#fff";
+    ctx.shadowBlur = fire ? 22 : 16;
+    ctx.fillStyle = fire ? "#ffcc29" : s.effects.slow > 0 ? "#d7a8ff" : "#fff";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.shadowBlur = 0;
+  // Capsules still running, in the screen's corner.
+  ctx.textAlign = "left";
+  ctx.font = "bold 12px monospace";
+  let tagX = 6;
+  for (const k of ["wide", "slow", "mega"] as const) {
+    if (s.effects[k] <= 0) continue;
+    const kind = POWERS[k === "wide" ? "wide" : k === "slow" ? "slow" : "mega"];
+    ctx.fillStyle = kind.color;
+    const label = `${kind.symbol} ${Math.ceil(s.effects[k])}s`;
+    ctx.fillText(label, tagX, 14);
+    tagX += ctx.measureText(label).width + 12;
+  }
 }
 
 export function Breakout({ best }: { best: number | null }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const state = useRef<BreakoutState>(newGame());
   const keys = useRef({ left: false, right: false });
-  const shown = useRef({ score: 0, lives: 3, level: 1, stuck: true, over: false });
-  const [hud, setHud] = useState({ score: 0, lives: 3, level: 1, stuck: true, over: false });
+  const shown = useRef({ score: 0, lives: 3, level: 1, stuck: true, over: false, seconds: 0 });
+  const [hud, setHud] = useState({ score: 0, lives: 3, level: 1, stuck: true, over: false, seconds: 0 });
   const { result, submit, reset } = useScore("casse-briques");
   const [launched, setLaunched] = useState(false);
   useGameLock(launched && !hud.over);
-  const { paused, pausedRef, toggle, resume } = usePause(launched && !hud.over);
+  const { paused, pausedRef, toggle, resume } = usePause(launched && !hud.over && !hud.stuck);
 
   useEffect(() => {
     let raf = 0;
@@ -54,14 +91,14 @@ export function Breakout({ best }: { best: number | null }) {
       const k = keys.current;
       if (!pausedRef.current) {
         if (k.left !== k.right) s = movePaddle(s, s.paddleX + (k.right ? 420 : -420) * dt);
-        s = advance(s, dt);
+        s = advance(s, dt, rnd);
         state.current = s;
       }
       // The page's own numbers change rarely: only then do we re-render.
-      const next = { score: s.score, lives: s.lives, level: s.level, stuck: s.ball.stuck, over: s.status === "over" };
+      const next = { score: s.score, lives: s.lives, level: s.level, stuck: s.stuck, over: s.status === "over", seconds: s.status === "over" ? Math.round(s.seconds) : 0 };
       const cur = shown.current;
       if (next.score !== cur.score || next.lives !== cur.lives || next.level !== cur.level || next.stuck !== cur.stuck || next.over !== cur.over) {
-        if (next.over && !cur.over && next.score > 0) void submit(next.score);
+        if (next.over && !cur.over && next.score > 0) void submit(next.score, { level: next.level, seconds: next.seconds });
         shown.current = next;
         setHud(next);
       }
@@ -76,7 +113,7 @@ export function Breakout({ best }: { best: number | null }) {
       else if (e.key === "ArrowRight" || e.key === "d") keys.current.right = true;
       else if (e.key === " " || e.key === "ArrowUp") {
         setLaunched(true);
-        state.current = launch(state.current, Math.random);
+        state.current = launch(state.current, rnd);
       }
       else return;
       e.preventDefault();
@@ -104,14 +141,14 @@ export function Breakout({ best }: { best: number | null }) {
   const fire = () => {
     if (pausedRef.current) return;
     setLaunched(true);
-    state.current = launch(state.current, Math.random);
+    state.current = launch(state.current, rnd);
   };
 
   function again() {
     setLaunched(false);
     resume();
     state.current = newGame();
-    shown.current = { score: 0, lives: 3, level: 1, stuck: true, over: false };
+    shown.current = { score: 0, lives: 3, level: 1, stuck: true, over: false, seconds: 0 };
     setHud(shown.current);
     reset();
   }
@@ -146,14 +183,14 @@ export function Breakout({ best }: { best: number | null }) {
           onClick={fire}
         />
         <PauseCurtain paused={paused} onResume={resume} />
-        {!hud.over && hud.stuck && <p className="pointer-events-none absolute inset-x-0 bottom-16 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou espace pour lancer</p>}
+        {!hud.over && hud.stuck && <p className="pointer-events-none absolute inset-x-0 bottom-16 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou Espace pour lancer</p>}
         {hud.over && (
-          <Curtain title="Game over" lines={[`${hud.score} points`]} onAgain={again}>
+          <Curtain title="Game over" lines={[`${hud.score} points`, `niveau ${hud.level} · ${Math.floor(hud.seconds / 60)}:${String(hud.seconds % 60).padStart(2, "0")}`]} onAgain={again}>
             <Banner result={result} />
           </Curtain>
         )}
       </div>
-      <PadRow left={<PauseButton show={launched && !hud.over} paused={paused} onToggle={toggle} />} />
+      <PadRow left={<PauseButton show={launched && !hud.over && !hud.stuck} paused={paused} onToggle={toggle} />} />
     </div>
   );
 }

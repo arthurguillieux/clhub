@@ -18,6 +18,9 @@ export const arcadeScore = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     /** Made by the browser for each finished game: a score sent twice (a retry after a lost answer) counts once. */
     clientId: text("client_id"),
+    /** What the game says about how it went (casse-briques: the level reached and the seconds of play) — for judging its difficulty. */
+    level: integer("level"),
+    durationSeconds: integer("duration_s"),
   },
   (t) => [index("arcade_score_game_idx").on(t.game, t.createdAt), index("arcade_score_member_idx").on(t.memberId), uniqueIndex("arcade_score_client_id_idx").on(t.clientId)],
 );
