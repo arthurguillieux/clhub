@@ -93,8 +93,8 @@ function Hold({ onHold, label, children, wide }: { onHold: () => void; label: st
         onHold();
         stop();
         timers.current.t = setTimeout(() => {
-          timers.current.i = setInterval(onHold, 55);
-        }, 180);
+          timers.current.i = setInterval(onHold, 45);
+        }, 140);
       }}
       onPointerUp={stop}
       onPointerCancel={stop}
@@ -133,24 +133,59 @@ export function Demenagement({ best }: { best: number | null }) {
     setPhase("playing");
   }, []);
 
+  // Keys. A held ◀ ▶ ▼ slides the box again and again on its own (after a short beat, then fast): the keyboard's own
+  // repeat is too slow to follow when the game speeds up, so the game does the repeating.
   useEffect(() => {
+    const held = new Map<string, { t?: ReturnType<typeof setTimeout>; i?: ReturnType<typeof setInterval> }>();
+    const REPEAT: Record<string, { fn: () => void; every: number }> = {
+      ArrowLeft: { fn: left, every: 45 },
+      a: { fn: left, every: 45 },
+      q: { fn: left, every: 45 },
+      ArrowRight: { fn: right, every: 45 },
+      d: { fn: right, every: 45 },
+      ArrowDown: { fn: down, every: 40 },
+      s: { fn: down, every: 40 },
+    };
+    const release = (key: string) => {
+      const h = held.get(key);
+      if (!h) return;
+      clearTimeout(h.t);
+      clearInterval(h.i);
+      held.delete(key);
+    };
+    const releaseAll = () => [...held.keys()].forEach(release);
     const onKey = (e: KeyboardEvent) => {
       const handled = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", " ", "Enter", "a", "d", "q", "w", "s", "z", "x"].includes(e.key);
       if (!handled) return;
       e.preventDefault();
       if (!running.current) {
-        if (phase === "ready" && (e.key === " " || e.key === "Enter")) start();
+        if (phase === "ready" && (e.key === " " || e.key === "Enter") && !e.repeat) start();
         return;
       }
-      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "q") left();
-      else if (e.key === "ArrowRight" || e.key === "d") right();
+      const rep = REPEAT[e.key];
+      if (rep) {
+        if (e.repeat || held.has(e.key)) return; // our own repeat is running
+        rep.fn();
+        const h: { t?: ReturnType<typeof setTimeout>; i?: ReturnType<typeof setInterval> } = {};
+        h.t = setTimeout(() => {
+          h.i = setInterval(rep.fn, rep.every);
+        }, 140);
+        held.set(e.key, h);
+      } else if (e.repeat) return;
       else if (e.key === "ArrowUp" || e.key === "w" || e.key === "x") turn();
       else if (e.key === "z") turnBack();
-      else if (e.key === "ArrowDown" || e.key === "s") down();
       else if (e.key === "Enter") drop();
     };
+    const onUp = (e: KeyboardEvent) => release(e.key);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keyup", onUp);
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      releaseAll();
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onUp);
+      window.removeEventListener("blur", releaseAll);
+    };
   }, [phase, start, left, right, turn, turnBack, down, drop]);
 
   // Gravity at the level's pace; every frame is drawn.
