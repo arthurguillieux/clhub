@@ -10,6 +10,7 @@ import { Container } from "@/core/ui/components/Container";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import { recordsOf } from "@/modules/arcade/data";
 import { GAMES, scoreLabel } from "@/modules/arcade/domain/games";
+import { GameIcon } from "../../jeux/arcade/GameIcon";
 import { Card } from "@/core/ui/components/Card";
 import { MemberCard } from "@/core/ui/components/MemberCard";
 import { AdminProfileEditor } from "./AdminProfileEditor";
@@ -148,8 +149,9 @@ export default async function MemberProfilePage({
               {GAMES.map((g) => ({ g, r: records.find((x) => x.gameId === g.id) }))
                 .filter((x) => x.r)
                 .map(({ g, r }) => (
-                  <li key={g.id} className="flex items-baseline justify-between gap-3">
-                    <Link href={`/jeux/arcade/${g.id}`} className="font-medium text-ink hover:underline">
+                  <li key={g.id} className="flex items-center justify-between gap-3">
+                    <Link href={`/jeux/arcade/${g.id}`} className="flex items-center gap-2 font-medium text-ink hover:underline">
+                      <GameIcon id={g.id} color={g.color} size={22} />
                       {g.name}
                     </Link>
                     <span className="tabular-nums text-muted">{scoreLabel(g, r!.best)}</span>

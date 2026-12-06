@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { boardsFor } from "@/modules/arcade/data";
+import { GameIcon } from "./GameIcon";
 import { GAMES, scoreLabel } from "@/modules/arcade/domain/games";
 
 const MEDALS = ["🥇", "🥈", "🥉"];
@@ -30,11 +31,14 @@ export default async function ArcadeHubPage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-2">
           {boards.map(({ g, b }) => (
             <div key={g.id} className="flex flex-col rounded-2xl border-2 bg-[#05050b] p-4" style={{ borderColor: g.color, boxShadow: `0 0 18px -4px ${g.color}` }}>
-              <Link href={`/jeux/arcade/${g.id}`} className="group block">
-                <p className="text-4xl uppercase tracking-[0.12em] transition-transform group-hover:translate-x-0.5" style={{ color: g.color, textShadow: `0 0 12px ${g.color}` }}>
-                  {g.name}
-                </p>
-                <p className="mt-1 text-xl text-[#bdbdd6]">{g.tagline}</p>
+              <Link href={`/jeux/arcade/${g.id}`} className="group flex items-center justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block text-4xl uppercase tracking-[0.12em] transition-transform group-hover:translate-x-0.5" style={{ color: g.color, textShadow: `0 0 12px ${g.color}` }}>
+                    {g.name}
+                  </span>
+                  <span className="mt-1 block text-xl text-[#bdbdd6]">{g.tagline}</span>
+                </span>
+                <GameIcon id={g.id} color={g.color} size={64} />
               </Link>
               {b.allTime.length === 0 ? (
                 <p className="mt-3 text-xl text-[#8a8aa8]">Aucun record : à toi !</p>

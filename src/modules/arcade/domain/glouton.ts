@@ -152,7 +152,7 @@ export function want(state: GloutonState, dir: Dir): GloutonState {
 }
 
 const tableAt = (s: GloutonState, x: number, y: number) => s.tables.some((t) => t.x === x && t.y === y);
-const open = (s: GloutonState, x: number, y: number) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && !s.walls[y]![x] && !tableAt(s, x, y);
+export const open = (s: GloutonState, x: number, y: number) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && !s.walls[y]![x] && !tableAt(s, x, y);
 
 /** Knocks a table over behind the glutton, if there's a corridor there and a table left. */
 export function dropTable(state: GloutonState): GloutonState {
@@ -250,6 +250,13 @@ export function respawn(state: GloutonState): GloutonState {
 }
 
 /** Moves the game on by `dt` ms. */
+/** The tile step the glutton will take at his next move ({0,0} when a wall stops him): lets the screen glide him there. */
+export function stepAhead(s: GloutonState): Pt {
+  const p = s.player;
+  const dir = open(s, p.x + D[p.want].x, p.y + D[p.want].y) ? p.want : p.dir;
+  return open(s, p.x + D[dir].x, p.y + D[dir].y) ? D[dir] : { x: 0, y: 0 };
+}
+
 export function advance(state: GloutonState, dt: number, rand: () => number): GloutonState {
   if (state.status !== "playing") return state;
   let s: GloutonState = {

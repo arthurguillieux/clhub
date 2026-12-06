@@ -1,28 +1,51 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SIZE, advance, dropTable, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
+import { PLAYER_MS, SIZE, advance, dropTable, guestMs, newGame, respawn, stepAhead, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
 import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const T = 22;
 const GUEST_COLORS = { chaser: "#ff4d5e", ambusher: "#ff7a29", wanderer: "#c04dff" } as const;
 
-function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number) {
-  ctx.fillStyle = "#05050a";
-  ctx.fillRect(0, 0, SIZE * T, SIZE * T);
-  // walls
-  ctx.shadowColor = "#29e0ff";
-  ctx.shadowBlur = 6;
-  ctx.fillStyle = "#14325a";
-  ctx.strokeStyle = "#29e0ff";
-  ctx.lineWidth = 1;
+/** Where things are drawn, in tiles: between two tiles while they move, so the motion is smooth. */
+interface Anim {
+  player: { x: number; y: number };
+  guests: { x: number; y: number }[];
+}
+
+/** The walls, glow included, drawn once per maze into a layer of their own: a blur on every wall tile at every
+ * frame is what made the game stutter. */
+const wallLayer: { walls: boolean[][] | null; canvas: HTMLCanvasElement | null } = { walls: null, canvas: null };
+function wallsLayer(walls: boolean[][]): HTMLCanvasElement | null {
+  if (wallLayer.canvas && wallLayer.walls === walls) return wallLayer.canvas;
+  const c = wallLayer.canvas ?? document.createElement("canvas");
+  c.width = SIZE * T;
+  c.height = SIZE * T;
+  const g = c.getContext("2d");
+  if (!g) return null;
+  g.clearRect(0, 0, c.width, c.height);
+  g.shadowColor = "#29e0ff";
+  g.shadowBlur = 6;
+  g.fillStyle = "#14325a";
+  g.strokeStyle = "#29e0ff";
+  g.lineWidth = 1;
   for (let y = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++)
-      if (s.walls[y]![x]) {
-        ctx.fillRect(x * T + 1, y * T + 1, T - 2, T - 2);
-        ctx.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
+      if (walls[y]![x]) {
+        g.fillRect(x * T + 1, y * T + 1, T - 2, T - 2);
+        g.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
       }
+  wallLayer.walls = walls;
+  wallLayer.canvas = c;
+  return c;
+}
+
+function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim: Anim) {
   ctx.shadowBlur = 0;
+  ctx.fillStyle = "#05050a";
+  ctx.fillRect(0, 0, SIZE * T, SIZE * T);
+  const layer = wallsLayer(s.walls);
+  if (layer) ctx.drawImage(layer, 0, 0);
   // crumbs (a few beige specks, never two tiles alike) and pies
   ctx.fillStyle = "#e8cf9a";
   for (const k of s.crumbs) {
@@ -68,13 +91,14 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number) {
     ctx.fillRect(t.x * T + 4, t.y * T + 4, T - 8, 3);
   }
   // hungry guests: a head, a shirt, a fork held up (and a drop of drool). Stunned: pale, dizzy, standing still.
-  for (const g of s.guests) {
+  for (const [gi, g] of s.guests.entries()) {
     if (g.away > 0) continue;
+    const gp = anim.guests[gi] ?? g;
     const stunned = g.stun > 0;
     const blink = stunned && g.stun < 1500 && Math.floor(now / 140) % 2;
     const shirt = stunned ? (blink ? "#e8e8f4" : "#3a5cff") : GUEST_COLORS[g.kind];
-    const cx = g.x * T + T / 2;
-    const cy = g.y * T + T / 2;
+    const cx = gp.x * T + T / 2;
+    const cy = gp.y * T + T / 2;
     ctx.shadowColor = shirt;
     ctx.shadowBlur = 10;
     ctx.fillStyle = shirt;
@@ -108,8 +132,8 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number) {
   }
   // the glutton: round and plump, a chef's toque, a wide mouth that chews as he runs
   const p = s.player;
-  const cx = p.x * T + T / 2;
-  const cy = p.y * T + T / 2 + 2;
+  const cx = anim.player.x * T + T / 2;
+  const cy = anim.player.y * T + T / 2 + 2;
   const r = T * 0.36;
   const look = { right: [2, 0], left: [-2, 0], up: [0, -2], down: [0, 2] }[p.dir] as [number, number];
   ctx.shadowColor = "#ff9f43";
@@ -143,6 +167,8 @@ export function Glouton({ best }: { best: number | null }) {
   const [started, setStarted] = useState(false);
   const startedRef = useRef(false);
   const { result, submit, reset } = useScore("glouton");
+  // Smoothness: the logic moves by whole tiles; the screen glides between them.
+  const glide = useRef<{ level: number; guests: { px: number; py: number; x: number; y: number; at: number }[] }>({ level: 0, guests: [] });
   useGameLock(started && !hud.over);
   const { paused, pausedRef, toggle, resume } = usePause(started && !hud.over);
 
@@ -199,8 +225,29 @@ export function Glouton({ best }: { best: number | null }) {
         shown.current = next;
         setHud(next);
       }
+      // The glutton glides towards the tile he is about to take; the guests, whose next step isn't known, glide from the last one.
+      const ahead = s.status === "playing" && startedRef.current && s.freeze <= 0 ? stepAhead(s) : { x: 0, y: 0 };
+      const pk = Math.min(1, s.playerAcc / PLAYER_MS);
+      const gms = guestMs(s.level);
+      const g = glide.current;
+      if (g.level !== s.level || g.guests.length !== s.guests.length) g.guests = s.guests.map((u) => ({ px: u.x, py: u.y, x: u.x, y: u.y, at: 0 }));
+      g.level = s.level;
+      const guests = s.guests.map((u, i) => {
+        const a = g.guests[i]!;
+        if (u.x !== a.x || u.y !== a.y) {
+          const jump = Math.abs(u.x - a.x) + Math.abs(u.y - a.y) > 1;
+          a.px = jump ? u.x : a.x;
+          a.py = jump ? u.y : a.y;
+          a.x = u.x;
+          a.y = u.y;
+          a.at = now;
+        }
+        const gk = Math.min(1, (now - a.at) / gms);
+        return { x: a.px + (a.x - a.px) * gk, y: a.py + (a.y - a.py) * gk };
+      });
+      const anim = { player: { x: s.player.x + ahead.x * pk, y: s.player.y + ahead.y * pk }, guests };
       const ctx = canvas.current?.getContext("2d");
-      if (ctx) draw(ctx, s, now);
+      if (ctx) draw(ctx, s, now, anim);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
