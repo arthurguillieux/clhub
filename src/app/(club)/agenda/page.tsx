@@ -123,6 +123,7 @@ export default async function AgendaPage({
             <Link
               key={m.id}
               href={href({ moment: m.id })}
+              prefetch={false}
               aria-current={moment === m.id ? "true" : undefined}
               className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${moment === m.id ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
             >
@@ -155,6 +156,8 @@ export default async function AgendaPage({
                 key={day}
                 href={href({ jour: isSelected ? null : day })}
                 scroll={false}
+                // Forty-two days on screen: fetched when one is touched, not all in advance.
+                prefetch={false}
                 aria-label={`${Number(day.slice(8, 10))}${shown && counted > 0 ? ` : ${shown.freeCount} sur ${counted} libres` : ""}${dayEvents.length ? ` — ${dayEvents.map((e) => e.title).join(", ")}` : ""}`}
                 className={[
                   "flex h-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-md border p-1 text-center",

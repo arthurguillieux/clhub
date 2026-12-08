@@ -94,14 +94,21 @@ export function formatFrench(date: CalendarDate): string {
   return `${Number(d)} ${SHORT_MONTHS[Number(m) - 1] ?? m} ${y}`;
 }
 
+/** One formatter per zone, kept: making one costs a hundred times more than using it. */
+const civilFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** The civil date a given instant falls on, in the given IANA time zone. */
 export function fromTimestamp(instant: Date, timeZone: string = "Europe/Paris"): CalendarDate {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+  let formatter = civilFormatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    civilFormatters.set(timeZone, formatter);
+  }
   // en-CA formats as YYYY-MM-DD.
   return parse(formatter.format(instant));
 }

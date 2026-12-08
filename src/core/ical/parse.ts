@@ -5,21 +5,29 @@
  * guarantee behind "L'agenda en commun" (docs/03-roadmap.md): members
  * connect a personal calendar and only ever see busy/free, never content.
  */
-import { RRule, RRuleSet } from "rrule";
+import { RRule, RRuleSet, type Options } from "rrule";
 import { addDays, compare, fromTimestamp, type CalendarDate } from "@/core/date";
 
-/** Unfolds RFC 5545 continuation lines (a line starting with a space or tab extends the previous one). */
-function unfoldLines(raw: string): string[] {
-  const rawLines = raw.split(/\r\n|\n|\r/);
-  const lines: string[] = [];
-  for (const line of rawLines) {
-    if ((line.startsWith(" ") || line.startsWith("\t")) && lines.length > 0) {
-      lines[lines.length - 1] += line.slice(1);
-    } else if (line.length > 0) {
-      lines.push(line);
+/**
+ * Unfolds RFC 5545 continuation lines (a line starting with a space or tab extends the previous one),
+ * one line at a time: a calendar of several years is tens of thousands of lines, and the NAS gives
+ * the whole club 400 MB.
+ */
+function* unfoldLines(raw: string): Generator<string> {
+  const end = /\r\n|\n|\r/g;
+  let current = "";
+  for (let at = 0; at <= raw.length; ) {
+    end.lastIndex = at;
+    const stop = end.exec(raw);
+    const line = raw.slice(at, stop ? stop.index : raw.length);
+    at = stop ? end.lastIndex : raw.length + 1;
+    if (line.startsWith(" ") || line.startsWith("\t")) current += line.slice(1);
+    else if (line.length > 0) {
+      if (current) yield current;
+      current = line;
     }
   }
-  return lines;
+  if (current) yield current;
 }
 
 interface Property {
@@ -63,6 +71,31 @@ interface IcsDateTime {
 
 const DEFAULT_TIME_ZONE = "Europe/Paris";
 
+/**
+ * One formatter per zone, kept: making one costs a hundred times more than using it (a calendar of
+ * 5 000 events used to take 500 MB that way). A name we don't know (Outlook writes « Romance Standard
+ * Time ») reads as the club's own zone.
+ */
+const zones = new Map<string, Intl.DateTimeFormat>();
+function zoneFormatter(timeZone: string): Intl.DateTimeFormat {
+  const kept = zones.get(timeZone);
+  if (kept) return kept;
+  const make = (tz: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    });
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = make(timeZone);
+  } catch {
+    formatter = make(DEFAULT_TIME_ZONE);
+  }
+  if (zones.size < 100) zones.set(timeZone, formatter);
+  return formatter;
+}
+
 function parseIcsDateTime(prop: Property): IcsDateTime | null {
   const isDateOnly = prop.params.VALUE === "DATE" || /^\d{8}$/.test(prop.value);
   const match = isDateOnly
@@ -100,12 +133,7 @@ function zonedWallClockToUtc(dt: IcsDateTime, timeZone: string): Date {
   const guess = Date.UTC(dt.year, dt.month - 1, dt.day, dt.hour, dt.minute, dt.second);
   if (timeZone === "UTC") return new Date(guess);
 
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  });
-  const parts = Object.fromEntries(formatter.formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(zoneFormatter(timeZone).formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
   const readsAs = Date.UTC(
     Number(parts.year), Number(parts.month) - 1, Number(parts.day),
     Number(parts.hour), Number(parts.minute), Number(parts.second),
@@ -146,7 +174,7 @@ interface RawVEvent {
   isRecurrenceOverride: boolean;
 }
 
-function parseVEvents(lines: string[]): RawVEvent[] {
+function parseVEvents(lines: Iterable<string>): RawVEvent[] {
   const events: RawVEvent[] = [];
   let current: {
     uid: string | null;
@@ -278,16 +306,38 @@ function slotsCoveredByInstant(startInstant: Date, durationMs: number, windowSta
   return out;
 }
 
+const DAY = 24 * HOUR;
+
+/**
+ * Where a rule that has run for years can start from instead, without changing what it gives in the
+ * window: a whole number of its own steps later. Only for the rules counted in hours, days or weeks
+ * (by month or year there are few to go through), and never with COUNT, which counts from the start.
+ */
+function laterStart(options: Partial<Options>, dtstart: Date, from: Date): Date {
+  const unit = options.freq === RRule.HOURLY ? HOUR : options.freq === RRule.DAILY ? DAY : options.freq === RRule.WEEKLY ? 7 * DAY : null;
+  if (unit === null || options.count) return dtstart;
+  const step = unit * Math.max(1, options.interval ?? 1);
+  // One step of margin: the first week of a rule may be cut.
+  const steps = Math.floor((from.getTime() - dtstart.getTime()) / step) - 1;
+  return steps > 0 ? new Date(dtstart.getTime() + steps * step) : dtstart;
+}
+
 /** Every (day, moment) an event's occurrences keep its owner busy, within the window. All-day: the whole day. */
 function expandEventBusySlots(event: RawVEvent, windowStart: CalendarDate, windowEnd: CalendarDate): { day: CalendarDate; slot: DaySlot }[] {
   const allDay = event.start.allDay;
+  const windowStartMs = new Date(`${windowStart}T00:00:00Z`).getTime();
+  const windowEndMs = new Date(`${windowEnd}T23:59:59Z`).getTime();
+  // Most of a calendar is years of past events: set aside on their plain dates (two days of margin
+  // for the zones), before any conversion.
+  const roughStart = toRRuleUtc(event.start).getTime();
+  if (roughStart > windowEndMs + 2 * DAY) return [];
+  if (!event.rrule && (event.end ? toRRuleUtc(event.end).getTime() : roughStart) < windowStartMs - 2 * DAY) return [];
+
   const durationMs = event.end
     ? toUtcInstant(event.end).getTime() - toUtcInstant(event.start).getTime()
     : allDay
       ? 24 * 60 * 60 * 1000
       : 0;
-  const windowStartMs = new Date(`${windowStart}T00:00:00Z`).getTime();
-  const windowEndMs = new Date(`${windowEnd}T23:59:59Z`).getTime();
 
   const occurrenceStarts: Date[] = [];
 
@@ -295,14 +345,15 @@ function expandEventBusySlots(event: RawVEvent, windowStart: CalendarDate, windo
     try {
       const dtstart = toRRuleUtc(event.start);
       const options = RRule.parseString(event.rrule);
-      const set = new RRuleSet();
-      set.rrule(new RRule({ ...options, dtstart }));
-      for (const exdate of event.exdates) {
-        set.exdate(toRRuleUtc(exdate));
-      }
+      // Every minute or second: not something anyone is busy with, and endless to go through.
+      if (options.freq === RRule.MINUTELY || options.freq === RRule.SECONDLY) return [];
       // Pad the search start by the event's own duration so an occurrence
       // that starts before the window but runs into it is still counted.
       const padStart = new Date(windowStartMs - Math.max(durationMs, 0) - 24 * 60 * 60 * 1000);
+      if (options.until && options.until.getTime() < padStart.getTime() - 2 * DAY) return [];
+      const set = new RRuleSet(true);
+      set.rrule(new RRule({ ...options, dtstart: laterStart(options, dtstart, padStart) }, true));
+      for (const exdate of event.exdates) set.exdate(toRRuleUtc(exdate));
       for (const occurrence of set.between(padStart, new Date(windowEndMs), true)) {
         occurrenceStarts.push(occurrence);
       }

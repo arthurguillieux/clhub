@@ -171,3 +171,28 @@ describe("parseBusySlots", () => {
     expect(parseBusyDays(text, window.start, window.end)).toEqual(new Set());
   });
 });
+
+describe("calendars of many years", () => {
+  const window = ["2026-11-30" as CalendarDate, "2027-01-10" as CalendarDate] as const;
+  const event = (i: number, lines: string) => `BEGIN:VEVENT\r\nUID:${i}\r\n${lines}\r\nEND:VEVENT\r\n`;
+
+  it("goes through thousands of past events without stalling the club", () => {
+    let ics = "";
+    for (let i = 0; i < 5000; i++) ics += event(i, `DTSTART;TZID=Europe/Paris:20${10 + (i % 15)}0${1 + (i % 9)}15T090000\r\nDTEND;TZID=Europe/Paris:20${10 + (i % 15)}0${1 + (i % 9)}15T100000`);
+    ics += event(5000, "DTSTART;TZID=Europe/Paris:20261210T090000\r\nDTEND;TZID=Europe/Paris:20261210T100000");
+    const start = performance.now();
+    expect([...parseBusySlots(ics, ...window).keys()]).toEqual(["2026-12-10"]);
+    expect(performance.now() - start).toBeLessThan(1000); // some 30 ms; it was 1 800, and 500 MB
+  });
+
+  it("an old rule keeps its rhythm: every other week since 2015, and COUNT from its first time", () => {
+    const every2 = parseBusySlots(event(1, "DTSTART;TZID=Europe/Paris:20150105T090000\r\nDTEND;TZID=Europe/Paris:20150105T100000\r\nRRULE:FREQ=WEEKLY;INTERVAL=2"), ...window);
+    expect([...every2.keys()]).toEqual(["2026-12-07", "2026-12-21", "2027-01-04"]);
+    expect(parseBusySlots(event(1, "DTSTART:20150105T090000Z\r\nDTEND:20150105T100000Z\r\nRRULE:FREQ=DAILY;COUNT=10"), ...window).size).toBe(0);
+  });
+
+  it("reads Outlook's own zone names as the club's zone", () => {
+    const busy = parseBusySlots(event(1, "DTSTART;TZID=Romance Standard Time:20261210T090000\r\nDTEND;TZID=Romance Standard Time:20261210T100000"), ...window);
+    expect([...busy.get("2026-12-10" as CalendarDate)!]).toEqual(["matin"]);
+  });
+});
