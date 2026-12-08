@@ -38,6 +38,8 @@ export const member = pgTable("member", {
   // ever reduced to busy/free days (see core/ical/parse.ts). Never shown to
   // other members, never re-exposed through any API.
   personalCalendarUrl: text("personal_calendar_url"),
+  // How they last left « L'agenda en commun »: the calendars unticked, the view (modules/agenda/domain.ts).
+  agendaPrefs: jsonb("agenda_prefs").notNull().default({}),
   // Flags for the three trigger-based secret achievements (src/core/achievements/catalog.ts)
   // that can't be computed from existing activity data — set once by the
   // easter-egg record actions in src/core/easterEggs/actions.ts, never reset.

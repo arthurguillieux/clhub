@@ -1,6 +1,7 @@
 import { readLimited, safeFetch } from "@/core/net/urlSafety";
 import { addDays, startOfMonth, today, type CalendarDate } from "@/core/date";
-import { parseBusyDays, parseBusySlots, type DaySlot } from "./parse";
+import { parseBusyTimes } from "./parse";
+import type { Span } from "./times";
 
 async function readFeed(rawUrl: string): Promise<string | null> {
   try {
@@ -15,7 +16,7 @@ async function readFeed(rawUrl: string): Promise<string | null> {
 
 /**
  * `null` means "couldn't read this feed" (bad URL, unreachable, not an
- * ICS file, malformed) — distinct from an empty `Set`, which genuinely
+ * ICS file, malformed) — distinct from an empty result, which genuinely
  * means "no events in this window". Callers treat `null` as "exclude this
  * member from the count", not as "they're free".
  */
@@ -23,13 +24,13 @@ export async function fetchBusyDays(rawUrl: string, windowStart: CalendarDate, w
   const text = await readFeed(rawUrl);
   if (text === null) return null;
   try {
-    return parseBusyDays(text, windowStart, windowEnd);
+    return new Set(parseBusyTimes(text, windowStart, windowEnd).keys());
   } catch {
     return null;
   }
 }
 
-type Busy = Map<CalendarDate, Set<DaySlot>>;
+type Busy = Map<CalendarDate, Span[]>;
 interface Kept {
   /** When it was last read (or tried). */
   at: number;
@@ -38,7 +39,7 @@ interface Kept {
 }
 
 /**
- * What each calendar says, kept: the busy moments only (a few kilobytes), never the calendar's text,
+ * What each calendar says, kept: the busy hours only (a few kilobytes), never the calendar's text,
  * from three months ago to a year and a half ahead. Going from day to day or month to month then reads nothing
  * again. Past ten minutes, the page still answers at once with what is known while the calendar is
  * read again behind it. An unreadable one is tried again after two minutes: a dead address doesn't
@@ -52,14 +53,14 @@ interface Store {
   /** The calendars are read one after the other: several large ones at once don't fit in the NAS's memory. */
   queue: Promise<unknown>;
 }
-const store = ((globalThis as typeof globalThis & { __clhubIcalBusy?: Store }).__clhubIcalBusy ??= { kept: new Map(), queue: Promise.resolve() });
+const store = ((globalThis as typeof globalThis & { __clhubIcalTimes?: Store }).__clhubIcalTimes ??= { kept: new Map(), queue: Promise.resolve() });
 
 function read(rawUrl: string, from: CalendarDate, to: CalendarDate): Promise<Busy | null> {
   const turn = store.queue.then(async () => {
     const text = await readFeed(rawUrl);
     if (text === null) return null;
     try {
-      return parseBusySlots(text, from, to);
+      return parseBusyTimes(text, from, to);
     } catch {
       return null;
     }
@@ -68,8 +69,8 @@ function read(rawUrl: string, from: CalendarDate, to: CalendarDate): Promise<Bus
   return turn;
 }
 
-/** The same feed, read moment by moment (morning, afternoon, evening) for « l'agenda en commun ». Null: unreadable. */
-export async function fetchBusySlots(rawUrl: string, windowStart: CalendarDate, windowEnd: CalendarDate): Promise<Busy | null> {
+/** The same feed, with the hours, for « l'agenda en commun ». Null: unreadable. */
+export async function fetchBusyTimes(rawUrl: string, windowStart: CalendarDate, windowEnd: CalendarDate): Promise<Busy | null> {
   const now = Date.now();
   // From the first of a month: the same key all month long.
   const month = startOfMonth(today());

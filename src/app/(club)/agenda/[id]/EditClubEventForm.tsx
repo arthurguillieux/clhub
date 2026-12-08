@@ -4,12 +4,15 @@ import { useActionState } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { FormField, Input, Textarea } from "@/core/ui/components/Field";
 import { updateClubEventAction, type UpdateClubEventState } from "../actions";
+import { EventHours } from "../EventHours";
 
 const initialState: UpdateClubEventState = { status: "idle" };
 
 export interface EditableClubEvent {
   title: string;
   eventDate: string;
+  startTime: string | null;
+  endTime: string | null;
   description: string | null;
 }
 
@@ -22,9 +25,12 @@ export function EditClubEventForm({ eventId, event }: { eventId: string; event: 
       <FormField label="Quoi *" htmlFor="title">
         <Input id="title" name="title" defaultValue={event.title} required />
       </FormField>
-      <FormField label="Quand *" htmlFor="eventDate">
-        <Input id="eventDate" name="eventDate" type="date" defaultValue={event.eventDate} required />
-      </FormField>
+      <div className="flex flex-wrap gap-4">
+        <FormField label="Quand *" htmlFor="eventDate">
+          <Input id="eventDate" name="eventDate" type="date" defaultValue={event.eventDate} required />
+        </FormField>
+        <EventHours start={event.startTime} end={event.endTime} />
+      </div>
       <FormField label="Détails (optionnel)" htmlFor="description">
         <Textarea id="description" name="description" rows={3} defaultValue={event.description ?? ""} />
       </FormField>

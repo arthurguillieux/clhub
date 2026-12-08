@@ -6,7 +6,8 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Nouvel évènement" };
 
-export default function NewClubEventPage() {
+export default async function NewClubEventPage({ searchParams }: { searchParams: Promise<{ jour?: string }> }) {
+  const { jour } = await searchParams;
   return (
     <Container>
       <PageTitle section="agenda">Ajouter un évènement</PageTitle>
@@ -16,7 +17,7 @@ export default function NewClubEventPage() {
       </p>
 
       <Card className="mt-6 p-5">
-        <NewClubEventForm />
+        <NewClubEventForm day={typeof jour === "string" && /^\d{4}-\d{2}-\d{2}$/.test(jour) ? jour : undefined} />
       </Card>
     </Container>
   );

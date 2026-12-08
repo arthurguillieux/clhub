@@ -1,12 +1,13 @@
 /**
- * Read-only RFC 5545 parsing, just enough to answer "which days is this
- * calendar busy on" — never event titles, descriptions, or locations,
+ * Read-only RFC 5545 parsing, just enough to answer "when is this
+ * calendar busy" — never event titles, descriptions, or locations,
  * which this parser doesn't even extract. That's the whole privacy
  * guarantee behind "L'agenda en commun" (docs/03-roadmap.md): members
  * connect a personal calendar and only ever see busy/free, never content.
  */
 import { RRule, RRuleSet, type Options } from "rrule";
 import { addDays, compare, fromTimestamp, type CalendarDate } from "@/core/date";
+import { mergeSpans, WHOLE_DAY, type Span } from "./times";
 
 /**
  * Unfolds RFC 5545 continuation lines (a line starting with a space or tab extends the previous one),
@@ -171,7 +172,10 @@ interface RawVEvent {
   end: IcsDateTime | null;
   rrule: string | null;
   exdates: IcsDateTime[];
-  isRecurrenceOverride: boolean;
+  /** One time of a series, moved or changed: which one it stands for. */
+  replaces: IcsDateTime | null;
+  /** False: « disponible », or cancelled. Still read when it replaces one time of a series. */
+  blocking: boolean;
 }
 
 function parseVEvents(lines: Iterable<string>): RawVEvent[] {
@@ -182,24 +186,25 @@ function parseVEvents(lines: Iterable<string>): RawVEvent[] {
     end: IcsDateTime | null;
     rrule: string | null;
     exdates: IcsDateTime[];
-    isRecurrenceOverride: boolean;
-    transparent: boolean;
+    replaces: IcsDateTime | null;
+    blocking: boolean;
   } | null = null;
 
   for (const line of lines) {
     if (line === "BEGIN:VEVENT") {
-      current = { uid: null, start: null, end: null, rrule: null, exdates: [], isRecurrenceOverride: false, transparent: false };
+      current = { uid: null, start: null, end: null, rrule: null, exdates: [], replaces: null, blocking: true };
       continue;
     }
     if (line === "END:VEVENT") {
-      if (current?.uid && current.start && !current.transparent) {
+      if (current?.uid && current.start && (current.blocking || current.replaces)) {
         events.push({
           uid: current.uid,
           start: current.start,
           end: current.end,
           rrule: current.rrule,
           exdates: current.exdates,
-          isRecurrenceOverride: current.isRecurrenceOverride,
+          replaces: current.replaces,
+          blocking: current.blocking,
         });
       }
       current = null;
@@ -231,11 +236,14 @@ function parseVEvents(lines: Iterable<string>): RawVEvent[] {
         }
         break;
       case "RECURRENCE-ID":
-        current.isRecurrenceOverride = true;
+        current.replaces = parseIcsDateTime(prop);
         break;
       case "TRANSP":
         // « Disponible » in Google / Apple / Outlook: shown, but not blocking.
-        current.transparent = prop.value.trim().toUpperCase() === "TRANSPARENT";
+        if (prop.value.trim().toUpperCase() === "TRANSPARENT") current.blocking = false;
+        break;
+      case "STATUS":
+        if (prop.value.trim().toUpperCase() === "CANCELLED") current.blocking = false;
         break;
     }
   }
@@ -270,39 +278,31 @@ function daysCoveredAllDay(
   return days;
 }
 
-/**
- * Every occurrence of `event` (expanding RRULE if present) that overlaps
- * `[windowStart, windowEnd]`, expressed as the Europe/Paris calendar days it
- * covers — the only thing "l'agenda en commun" ever needs to know.
- */
-function expandEventBusyDays(event: RawVEvent, windowStart: CalendarDate, windowEnd: CalendarDate): CalendarDate[] {
-  return [...new Set(expandEventBusySlots(event, windowStart, windowEnd).map((s) => s.day))];
+interface Busy {
+  day: CalendarDate;
+  span: Span;
 }
 
-/** The three moments of a day the club plans around: before noon, noon to 6 pm, after 6 pm (Paris time). */
-export type DaySlot = "matin" | "aprem" | "soir";
-export const DAY_SLOTS: DaySlot[] = ["matin", "aprem", "soir"];
-
-const parisHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" });
-const slotOfHour = (hour: number): DaySlot => (hour < 12 ? "matin" : hour < 18 ? "aprem" : "soir");
 const HOUR = 60 * 60 * 1000;
+const parisClock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const parisMinutes = (at: Date) => {
+  const [h, m] = parisClock.format(at).split(":");
+  return Number(h) * 60 + Number(m);
+};
 
-/**
- * The moments a timed occurrence touches: its start, then every hour boundary before its end
- * (Paris' offset is a whole number of hours, so UTC hours are Paris hours). 11:30–12:15 touches the
- * morning and the afternoon; 9:00–10:00, the morning only.
- */
-function slotsCoveredByInstant(startInstant: Date, durationMs: number, windowStart: CalendarDate, windowEnd: CalendarDate): { day: CalendarDate; slot: DaySlot }[] {
-  const endMs = startInstant.getTime() + Math.max(durationMs, 0);
-  const out: { day: CalendarDate; slot: DaySlot }[] = [];
-  const add = (t: number) => {
-    const at = new Date(t);
-    const day = fromTimestamp(at);
-    if (compare(day, windowStart) >= 0 && compare(day, windowEnd) <= 0) out.push({ day, slot: slotOfHour(Number(parisHour.format(at))) });
-  };
-  add(startInstant.getTime());
-  // At most 60 days of hours: a runaway event can't stall the page.
-  for (let t = Math.ceil((startInstant.getTime() + 1) / HOUR) * HOUR, n = 0; t < endMs && n < 24 * 60; t += HOUR, n++) add(t);
+/** What a timed occurrence takes of each day it runs through, on Paris' clock. */
+function spansOfInstant(start: Date, durationMs: number, windowStart: CalendarDate, windowEnd: CalendarDate): Busy[] {
+  const end = new Date(start.getTime() + Math.max(durationMs, 0));
+  const lastDay = fromTimestamp(end);
+  const out: Busy[] = [];
+  let from = parisMinutes(start);
+  // At most 60 days: a runaway event can't stall the page.
+  for (let day = fromTimestamp(start), n = 0; compare(day, lastDay) <= 0 && n < 60; day = addDays(day, 1), n++) {
+    // An appointment without a duration still shows, for a minute. On the night the clocks go back, an end can read earlier than its start.
+    const to = day !== lastDay ? WHOLE_DAY : n === 0 ? Math.max(parisMinutes(end), from + 1) : parisMinutes(end);
+    if (to > from && compare(day, windowStart) >= 0 && compare(day, windowEnd) <= 0) out.push({ day, span: [from, to] });
+    from = 0;
+  }
   return out;
 }
 
@@ -322,8 +322,11 @@ function laterStart(options: Partial<Options>, dtstart: Date, from: Date): Date 
   return steps > 0 ? new Date(dtstart.getTime() + steps * step) : dtstart;
 }
 
-/** Every (day, moment) an event's occurrences keep its owner busy, within the window. All-day: the whole day. */
-function expandEventBusySlots(event: RawVEvent, windowStart: CalendarDate, windowEnd: CalendarDate): { day: CalendarDate; slot: DaySlot }[] {
+/**
+ * When an event's occurrences keep its owner busy, within the window. All-day: the whole day.
+ * `replaced`: the times of this series that another block tells differently.
+ */
+function expandEvent(event: RawVEvent, replaced: Set<number> | undefined, windowStart: CalendarDate, windowEnd: CalendarDate): Busy[] {
   const allDay = event.start.allDay;
   const windowStartMs = new Date(`${windowStart}T00:00:00Z`).getTime();
   const windowEndMs = new Date(`${windowEnd}T23:59:59Z`).getTime();
@@ -364,49 +367,39 @@ function expandEventBusySlots(event: RawVEvent, windowStart: CalendarDate, windo
     occurrenceStarts.push(toRRuleUtc(event.start));
   }
 
-  const slots: { day: CalendarDate; slot: DaySlot }[] = [];
+  const out: Busy[] = [];
   for (const occurrenceStart of occurrenceStarts) {
+    const start = allDay ? occurrenceStart : toUtcInstant(fromRRuleUtc(occurrenceStart, false, event.start.timeZone));
+    if (!event.replaces && replaced?.has(start.getTime())) continue;
     if (allDay) {
       const durationDays = Math.round(durationMs / (24 * 60 * 60 * 1000));
-      for (const day of daysCoveredAllDay(occurrenceStart, durationDays, windowStart, windowEnd)) {
-        for (const slot of DAY_SLOTS) slots.push({ day, slot });
-      }
+      for (const day of daysCoveredAllDay(occurrenceStart, durationDays, windowStart, windowEnd)) out.push({ day, span: [0, WHOLE_DAY] });
     } else {
-      const wallClock = fromRRuleUtc(occurrenceStart, false, event.start.timeZone);
-      const startInstant = toUtcInstant(wallClock);
-      slots.push(...slotsCoveredByInstant(startInstant, durationMs, windowStart, windowEnd));
+      out.push(...spansOfInstant(start, durationMs, windowStart, windowEnd));
     }
   }
-
-  return slots;
+  return out;
 }
 
-/**
- * Every calendar day within `[windowStart, windowEnd]` on which this feed
- * has at least one event. Skips RECURRENCE-ID override blocks (a single
- * occurrence of a recurring series moved or renamed) — a rare edge case not
- * worth the complexity for a busy/free overview.
- */
-export function parseBusySlots(icsText: string, windowStart: CalendarDate, windowEnd: CalendarDate): Map<CalendarDate, Set<DaySlot>> {
-  const events = parseVEvents(unfoldLines(icsText)).filter((e) => !e.isRecurrenceOverride);
-  const busy = new Map<CalendarDate, Set<DaySlot>>();
+/** Day by day within `[windowStart, windowEnd]`, the hours this feed is busy. A day with nothing isn't there. */
+export function parseBusyTimes(icsText: string, windowStart: CalendarDate, windowEnd: CalendarDate): Map<CalendarDate, Span[]> {
+  const events = parseVEvents(unfoldLines(icsText));
+  const replaced = new Map<string, Set<number>>();
+  for (const { uid, replaces } of events) {
+    if (!replaces) continue;
+    const times = replaced.get(uid) ?? new Set<number>();
+    times.add(toUtcInstant(replaces).getTime());
+    replaced.set(uid, times);
+  }
+  const busy = new Map<CalendarDate, Span[]>();
   for (const event of events) {
-    for (const { day, slot } of expandEventBusySlots(event, windowStart, windowEnd)) {
-      const set = busy.get(day) ?? new Set<DaySlot>();
-      set.add(slot);
-      busy.set(day, set);
+    if (!event.blocking) continue;
+    for (const { day, span } of expandEvent(event, replaced.get(event.uid), windowStart, windowEnd)) {
+      const spans = busy.get(day);
+      if (spans) spans.push(span);
+      else busy.set(day, [span]);
     }
   }
-  return busy;
-}
-
-export function parseBusyDays(icsText: string, windowStart: CalendarDate, windowEnd: CalendarDate): Set<CalendarDate> {
-  const events = parseVEvents(unfoldLines(icsText)).filter((e) => !e.isRecurrenceOverride);
-  const busy = new Set<CalendarDate>();
-  for (const event of events) {
-    for (const day of expandEventBusyDays(event, windowStart, windowEnd)) {
-      busy.add(day);
-    }
-  }
+  for (const [day, spans] of busy) busy.set(day, mergeSpans(spans));
   return busy;
 }

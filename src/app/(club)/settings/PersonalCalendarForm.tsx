@@ -14,7 +14,7 @@ export function PersonalCalendarForm({ currentUrl }: { currentUrl: string | null
     <form action={formAction} className="flex flex-col gap-3">
       <p className="text-sm text-muted">
         Colle l&apos;adresse secrète au format iCal de ton agenda (Google, Outlook, Apple
-        Calendar...). Le club ne voit que tes créneaux occupés — jamais le titre, le lieu
+        Calendar...). Le club ne voit que les heures où tu n&apos;es pas libre — jamais le titre, le lieu
         ou le contenu de tes événements.
       </p>
       <Input

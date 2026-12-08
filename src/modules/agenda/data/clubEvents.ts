@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { clubEvent, member, user, type ClubEvent } from "@/core/db/schema";
 import type { CalendarDate } from "@/core/date";
@@ -6,6 +6,9 @@ import type { CalendarDate } from "@/core/date";
 export interface CreateClubEventInput {
   title: string;
   eventDate: string;
+  /** « 19:30 ». Left out: the whole day. */
+  startTime?: string | null;
+  endTime?: string | null;
   description: string | null;
 }
 
@@ -33,7 +36,7 @@ export async function listClubEventsInRange(
     .innerJoin(member, eq(member.id, clubEvent.createdById))
     .innerJoin(user, eq(user.id, member.userId))
     .where(and(gte(clubEvent.eventDate, start), lte(clubEvent.eventDate, end)))
-    .orderBy(asc(clubEvent.eventDate));
+    .orderBy(asc(clubEvent.eventDate), sql`${clubEvent.startTime} asc nulls first`);
 
   return rows.map((r) => ({ ...r.clubEvent, authorName: r.authorName }));
 }
@@ -51,6 +54,9 @@ export async function getClubEventById(id: string): Promise<ClubEvent | null> {
 export interface UpdateClubEventInput {
   title: string;
   eventDate: string;
+  /** « 19:30 ». Left out: the whole day. */
+  startTime?: string | null;
+  endTime?: string | null;
   description: string | null;
 }
 

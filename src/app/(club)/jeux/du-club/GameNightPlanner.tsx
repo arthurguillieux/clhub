@@ -14,6 +14,7 @@ export function GameNightPlanner({ games, today }: { games: ClubGame[]; today: s
   // Chosen games → who brings them (oneself first when one has it).
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [date, setDate] = useState(today);
+  const [time, setTime] = useState("");
   const [title, setTitle] = useState("Soirée jeux");
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -83,6 +84,7 @@ export function GameNightPlanner({ games, today }: { games: ClubGame[]; today: s
           <div className="flex flex-wrap gap-2">
             <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Le nom de la soirée" maxLength={150} className="min-h-11 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-sm text-ink" />
             <input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} aria-label="La date" className="min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink" />
+            <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="L'heure (optionnel)" className="min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink" />
           </div>
           {problem && (
             <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -95,7 +97,7 @@ export function GameNightPlanner({ games, today }: { games: ClubGame[]; today: s
             disabled={pending || !date || !title.trim()}
             onClick={() =>
               start(async () => {
-                const r = await planGameNightAction({ title, eventDate: date, games: Object.entries(chosen).map(([recoId, bringerId]) => ({ recoId, bringerId })) });
+                const r = await planGameNightAction({ title, eventDate: date, startTime: time, games: Object.entries(chosen).map(([recoId, bringerId]) => ({ recoId, bringerId })) });
                 if (r?.status === "error") setProblem(r.message);
               })
             }

@@ -4,10 +4,11 @@ import { useActionState } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { FormField, Input, Textarea } from "@/core/ui/components/Field";
 import { createClubEventAction, type CreateClubEventState } from "../actions";
+import { EventHours } from "../EventHours";
 
 const initialState: CreateClubEventState = { status: "idle" };
 
-export function NewClubEventForm() {
+export function NewClubEventForm({ day }: { day?: string }) {
   const [state, formAction, pending] = useActionState(createClubEventAction, initialState);
 
   return (
@@ -15,11 +16,14 @@ export function NewClubEventForm() {
       <FormField label="Quoi *" htmlFor="title">
         <Input id="title" name="title" placeholder="10 ans de mariage de Marine et Arthur" required />
       </FormField>
-      <FormField label="Quand *" htmlFor="eventDate">
-        <Input id="eventDate" name="eventDate" type="date" required />
-      </FormField>
+      <div className="flex flex-wrap gap-4">
+        <FormField label="Quand *" htmlFor="eventDate">
+          <Input id="eventDate" name="eventDate" type="date" defaultValue={day} required />
+        </FormField>
+        <EventHours />
+      </div>
       <FormField label="Détails (optionnel)" htmlFor="description">
-        <Textarea id="description" name="description" rows={3} placeholder="Où, à quelle heure..." />
+        <Textarea id="description" name="description" rows={3} placeholder="Où, qui apporte quoi…" />
       </FormField>
 
       <p className="text-xs text-muted">

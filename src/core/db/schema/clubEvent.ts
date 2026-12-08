@@ -16,6 +16,9 @@ export const clubEvent = pgTable("club_event", {
     .references(() => member.id),
   title: text("title").notNull(),
   eventDate: date("event_date", { mode: "string" }).notNull(),
+  // « 19:30 », Paris time. Null: the whole day. An end before the start is the next morning.
+  startTime: text("start_time"),
+  endTime: text("end_time"),
   description: text("description"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

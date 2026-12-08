@@ -14,6 +14,7 @@ import { clubGames } from "@/modules/recos/data/club";
 const plan = z.object({
   title: z.string().trim().min(1).max(150),
   eventDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startTime: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/).optional(),
   games: z.array(z.object({ recoId: z.string().uuid(), bringerId: z.string().uuid() })).min(1).max(20),
 });
 
@@ -41,7 +42,7 @@ export async function planGameNightAction(input: unknown): Promise<PlanState> {
   if (!chosen.length) return { status: "error", message: "Ces jeux ne sont plus chez personne." };
 
   const programme = chosen.map((c) => `${c.title} (${c.bringer.me ? "je l'apporte" : `${c.bringer.name} l'apporte`})`).join(", ");
-  const created = await createClubEvent(me, { title: parsed.data.title, eventDate: parsed.data.eventDate, description: `Au programme : ${programme}.` });
+  const created = await createClubEvent(me, { title: parsed.data.title, eventDate: parsed.data.eventDate, startTime: parsed.data.startTime || null, description: `Au programme : ${programme}.` });
   await logActivity({ section: "agenda", kind: "club-event.added", actorId: me, subjectRef: `club-event:${created.id}`, payload: { title: created.title, eventDate: created.eventDate } });
 
   const byBringer = new Map<string, string[]>();

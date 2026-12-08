@@ -17,6 +17,7 @@ import { listBookingsByBorrower, listPendingRequestsForOwner } from "@/modules/p
 import { listMealsFor } from "@/modules/repas/data/meals";
 import { addDays, formatFrench, today as todayDate, type CalendarDate } from "@/core/date";
 import { listClubEventsInRange } from "@/modules/agenda/data/clubEvents";
+import { eventHours } from "@/modules/agenda/domain";
 import { listForMember as birthdaysFor } from "@/modules/anniversaire/data";
 import { listForMember as newYearsFor } from "@/modules/nouvel-an/data";
 import { getLatestChangelogDay } from "@/modules/changelog/data/entries";
@@ -206,7 +207,7 @@ export default async function HomePage() {
   const horizon = addDays(now, SOON_DAYS);
   // « Bientôt » : what's coming for the club and for you, in date order (the next few only).
   const soon: Soon[] = [
-    ...clubEvents.map((e) => ({ key: `e-${e.id}`, date: e.eventDate, section: "agenda" as const, href: "/agenda", title: e.title, detail: null })),
+    ...clubEvents.map((e) => ({ key: `e-${e.id}`, date: e.eventDate, section: "agenda" as const, href: `/agenda?month=${e.eventDate}`, title: e.title, detail: eventHours(e) })),
     ...meals
       .filter((m) => m.upcoming && m.date <= horizon && (m.invited || m.organizer || m.mine))
       .map((m) => ({ key: `m-${m.id}`, date: m.date, section: "repas" as const, href: `/repas/${m.id}`, title: m.title, detail: m.place })),
