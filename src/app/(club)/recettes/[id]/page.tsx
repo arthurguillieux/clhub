@@ -85,8 +85,9 @@ export default async function RecipeDetailPage({
             {r.equipment ? `Matériel : ${r.equipment}` : ""}
           </p>
         )}
-        {dietaryTags.length > 0 && (
+        {(dietaryTags.length > 0 || r.newYear) && (
           <div className="mt-2 flex flex-wrap gap-1.5">
+            {r.newYear && <Badge>🥂 {r.newYear}</Badge>}
             {dietaryTags.map((tag) => (
               <Badge key={tag}>{dietaryTagLabel(tag)}</Badge>
             ))}

@@ -11,6 +11,7 @@ import {
   LIMITS,
   addEmailGuest,
   addExpense,
+  addGuests,
   addMemberGuest,
   linkGuestToMember,
   renameGuest,
@@ -23,21 +24,29 @@ import {
   mayDeleteEdition,
   editionPath,
   expenseOwner,
+  expenseSpent,
   findByToken,
   getEditionByCode,
   guestOfMember,
   isOnTask,
   isOrganizer,
   itemCarer,
+  keepRecipes,
+  markLinkCopied,
+  mayDoMenus,
   removeCost,
+  removeDish,
   removeExpense,
   removeGuest,
+  removeIngredient,
   removeItem,
   removeList,
   removeMeal,
   removeOption,
   removeTask,
   saveCost,
+  saveDish,
+  saveIngredient,
   saveItem,
   saveList,
   saveMeal,
@@ -47,6 +56,8 @@ import {
   sendPaymentMails,
   setCohost,
   setItemCare,
+  setMoreToBuy,
+  setPlaceByNights,
   setReceived,
   setTaskStatus,
   updateAnswer,
@@ -75,7 +86,9 @@ const answer = z.enum(["pending", "yes", "maybe", "no"]);
 const status = z.enum(["todo", "doing", "done"]);
 const rule = z.enum(["fixed", "person", "person_day", "person_meal"]);
 const split = z.enum(["presence", "equal", "options"]);
-const lineKey = z.string().regex(/^(cost|list):[0-9a-f-]{36}$/).nullable();
+const lineKey = z.string().regex(/^(cost|list):[0-9a-f-]{36}$/);
+const email = z.string().trim().toLowerCase().email("Une adresse ne ressemble pas à une adresse mail.").max(200);
+const paid = cents.refine((c) => c > 0, "Écris le montant.");
 
 // What a guest may do on their own page (and an organizer for them).
 const guestMoves = [
@@ -84,9 +97,17 @@ const guestMoves = [
   z.object({ type: z.literal("taskStatus"), taskId: uuid, status }),
   z.object({ type: z.literal("takeItem"), itemId: uuid, guestId: uuid.nullable().optional(), on: z.boolean() }),
   z.object({ type: z.literal("itemBought"), itemId: uuid, bought: z.boolean() }),
-  z.object({ type: z.literal("addExpense"), guestId: uuid.optional(), label: z.string().trim().min(1, "Dis ce que c'était.").max(LIMITS.short), cents: cents.refine((c) => c > 0, "Écris le montant payé."), lineKey }),
+  z.object({ type: z.literal("addExpense"), guestId: uuid.optional(), label: z.string().trim().min(1, "Dis ce que c'était.").max(LIMITS.short), cents: paid, lineKey: lineKey.nullable(), planned: z.boolean() }),
+  z.object({ type: z.literal("expenseSpent"), id: uuid, cents: paid }),
   z.object({ type: z.literal("removeExpense"), id: uuid }),
   z.object({ type: z.literal("declarePaid"), guestId: uuid.optional(), paid: z.boolean() }),
+  // One line of the dishes' shopping: the same thing in several dishes.
+  z.object({ type: z.literal("shop"), itemIds: z.array(uuid).min(1).max(60), guestId: uuid.nullable().optional(), on: z.boolean().optional(), bought: z.boolean().optional() }),
+  // The menus: the organizers, and whoever took on that mission.
+  z.object({ type: z.literal("dish"), id: uuid.nullable(), mealId: uuid, name, pricing: z.enum(["ingredient", "dish"]), priceCents: optionalCents, pricePerPerson: z.boolean() }),
+  z.object({ type: z.literal("removeDish"), id: uuid }),
+  z.object({ type: z.literal("ingredient"), id: uuid.nullable(), dishId: uuid, name, rule: z.enum(["fixed", "person"]), ratio: number(100000), unit: text(60), priceCents: optionalCents, priceFor: z.enum(["unit", "total"]) }),
+  z.object({ type: z.literal("removeIngredient"), id: uuid }),
 ] as const;
 
 const orgSchema = z.discriminatedUnion("type", [
@@ -104,6 +125,11 @@ const orgSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("cohost"), memberId: uuid, on: z.boolean() }),
   z.object({ type: z.literal("addMember"), memberId: uuid, name: z.string().trim().max(60).nullish() }),
+  z.object({ type: z.literal("addPeople"), people: z.array(z.object({ name, email: email.nullable(), memberId: uuid.nullable() })).min(1).max(LIMITS.guests) }),
+  z.object({ type: z.literal("linkCopied"), guestId: uuid }),
+  z.object({ type: z.literal("placeByNights"), on: z.boolean() }),
+  z.object({ type: z.literal("moreToBuy"), lineKey, on: z.boolean() }),
+  z.object({ type: z.literal("keepRecipes") }),
   z.object({ type: z.literal("renameGuest"), guestId: uuid, name }),
   z.object({ type: z.literal("linkMember"), guestId: uuid, memberId: uuid }),
   z.object({ type: z.literal("unlinkMember"), guestId: uuid }),
@@ -117,7 +143,7 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("removeOption"), id: uuid }),
   z.object({ type: z.literal("meal"), id: uuid.nullable(), day, label: name, menu: text(LIMITS.text) }),
   z.object({ type: z.literal("removeMeal"), id: uuid }),
-  z.object({ type: z.literal("task"), id: uuid.nullable(), pole: name, title: z.string().trim().min(1, "Dis ce qu'il y a à faire.").max(LIMITS.short), due: text(60), status, note: text(LIMITS.short) }),
+  z.object({ type: z.literal("task"), id: uuid.nullable(), pole: name, title: z.string().trim().min(1, "Dis ce qu'il y a à faire.").max(LIMITS.short), due: text(60), status, note: text(LIMITS.short), menus: z.boolean().optional() }),
   z.object({ type: z.literal("removeTask"), id: uuid }),
   z.object({ type: z.literal("list"), id: uuid.nullable(), name, split: z.enum(["presence", "equal"]) }),
   z.object({ type: z.literal("removeList"), id: uuid }),
@@ -172,12 +198,37 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
       return setItemCare(e, a.itemId, { bought: a.bought });
     }
     case "addExpense":
-      return addExpense(e, { guestId: who, label: a.label, cents: a.cents, lineKey: a.lineKey });
+      return addExpense(e, { guestId: who, label: a.label, cents: a.cents, lineKey: a.lineKey, planned: a.planned });
+    case "expenseSpent":
+      if (!organizer && (await expenseOwner(e, a.id)) !== self) return { ok: false, error: "Ce n'est pas ta dépense." };
+      return expenseSpent(e, a.id, a.cents);
     case "removeExpense":
       if (!organizer && (await expenseOwner(e, a.id)) !== self) return { ok: false, error: "Ce n'est pas ta dépense." };
       return removeExpense(e, a.id);
     case "declarePaid":
       return declarePaid(e, who, a.paid);
+    case "shop": {
+      const carers: (string | null | undefined)[] = [];
+      for (const id of a.itemIds) carers.push(await itemCarer(e, id));
+      if (carers.includes(undefined)) return { ok: false, error: "Cette liste vient de changer : recharge la page." };
+      if (!organizer && carers.some((c) => c && c !== self)) return { ok: false, error: "Quelqu'un s'en occupe déjà." };
+      if (!organizer && a.bought !== undefined && !carers.includes(self)) return { ok: false, error: "Seul celui qui s'en occupe le coche." };
+      const carer = a.on === undefined ? (organizer ? undefined : self) : a.on ? (organizer && a.guestId !== undefined ? a.guestId : self) : null;
+      for (const id of a.itemIds) {
+        const r = await setItemCare(e, id, { ...(carer === undefined ? {} : { guestId: carer }), ...(a.bought === undefined ? {} : { bought: a.bought }) });
+        if (!r.ok) return r;
+      }
+      return { ok: true };
+    }
+    case "dish":
+    case "removeDish":
+    case "ingredient":
+    case "removeIngredient":
+      if (!organizer && !(await mayDoMenus(e, self))) return { ok: false, error: "Les menus sont à ceux qui ont pris cette mission." };
+      if (a.type === "dish") return saveDish(e, a);
+      if (a.type === "removeDish") return removeDish(e, a.id);
+      if (a.type === "ingredient") return saveIngredient(e, a);
+      return removeIngredient(e, a.id);
   }
 }
 
@@ -202,6 +253,25 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return setCohost(e, a.memberId, a.on);
       case "addMember":
         return addMemberGuest(e, a.memberId, a.name);
+      case "addPeople": {
+        const res = await addGuests(e, a.people);
+        info = [`${res.added} ajouté${res.added > 1 ? "s" : ""}`, ...(res.full ? [`la liste est pleine (${LIMITS.guests} invités au plus)`] : res.already ? [`${res.already} déjà sur la liste`] : [])].join(", ");
+        return { ok: true };
+      }
+      case "linkCopied":
+        return markLinkCopied(e, a.guestId);
+      case "placeByNights":
+        return setPlaceByNights(e, a.on);
+      case "moreToBuy":
+        return setMoreToBuy(e, a.lineKey, a.on);
+      case "keepRecipes": {
+        const res = await keepRecipes(e, m.id);
+        if (res.ok) {
+          info = `${res.kept} plat${res.kept > 1 ? "s" : ""} dans les recettes du club`;
+          revalidatePath("/recettes");
+        }
+        return res.ok ? { ok: true } : res;
+      }
       case "renameGuest":
         return renameGuest(e, a.guestId, a.name);
       case "linkMember":

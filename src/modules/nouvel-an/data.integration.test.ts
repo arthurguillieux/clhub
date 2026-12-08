@@ -1,0 +1,129 @@
+/**
+ * Integration test — needs a live Postgres with migrations applied (DATABASE_URL).
+ * Many guests at once, the menus and who may fill them in, the money announced then spent, next year.
+ */
+import { randomUUID } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db } from "@/core/db/client";
+import { activity, member, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
+import { addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+
+describe("a nouvel an with its menus", () => {
+  const users: string[] = [];
+  const members: string[] = [];
+  let code: string;
+
+  async function someone(name: string) {
+    const id = randomUUID();
+    await db.insert(user).values({ id, email: `nye-${id}@example.com`, name, emailVerified: true });
+    const [m] = await db.insert(member).values({ userId: id }).returning();
+    users.push(id);
+    members.push(m!.id);
+    return { memberId: m!.id, email: `nye-${id}@example.com` };
+  }
+  const edition = async () => (await getEditionByCode(code))!;
+  const look = async () => buildView(await edition(), { organizer: true, memberId: members[0]!, guest: null });
+  const guestId = async (name: string) => (await look()).guests.find((g) => g.name === name)!.id;
+
+  beforeAll(async () => {
+    const lea = await someone("Léa");
+    const made = await createEdition({ hostId: lea.memberId, title: "Nouvel an d'essai", startsOn: "2026-12-31", endsOn: "2027-01-02", fromCode: null });
+    if (!made.ok) throw new Error(made.error);
+    code = made.code;
+  });
+  afterAll(async () => {
+    await db.delete(nyeEdition).where(inArray(nyeEdition.hostMemberId, members));
+    await db.delete(recipe).where(inArray(recipe.createdById, members));
+    await db.delete(activity).where(inArray(activity.actorId, members));
+    await db.delete(member).where(inArray(member.id, members));
+    await db.delete(user).where(inArray(user.id, users));
+  });
+
+  it("adds a whole list: by account, by a member's address, by mail, without any; doubles once", async () => {
+    const sam = await someone("Sam");
+    const ines = await someone("Inès");
+    const list = [
+      { name: "Sam", email: null, memberId: sam.memberId },
+      { name: "Nès", email: ines.email, memberId: null },
+      { name: "Camille", email: "nye-camille@example.com", memberId: null },
+      { name: "Noé", email: null, memberId: null },
+    ];
+    expect(await addGuests(await edition(), list)).toEqual({ added: 4, already: 0, full: false });
+    expect(await addGuests(await edition(), list)).toEqual({ added: 0, already: 4, full: false });
+    const v = await look();
+    expect(v.guests.find((g) => g.name === "Nès")).toMatchObject({ isMember: true });
+    expect(v.guests.find((g) => g.name === "Noé")).toMatchObject({ isMember: false, email: null, invited: false });
+    await markLinkCopied(await edition(), await guestId("Noé"));
+    await markLinkCopied(await edition(), await guestId("Camille"));
+    const after = await look();
+    expect(["Noé", "Camille"].map((n) => after.guests.find((g) => g.name === n)!.invitedBy)).toEqual(["link", null]);
+  });
+
+  it("the menus: for whoever took on the mission; they fill the shopping and the budget", async () => {
+    const e = await edition();
+    const camille = await guestId("Camille");
+    await updateAnswer(e, camille, { answer: "yes" });
+    expect(await mayDoMenus(e, camille)).toBe(false);
+    const [task] = (await db.select().from(nyeTask).where(eq(nyeTask.editionId, e.id))).filter((t) => t.menus);
+    await assignTask(e, task!.id, camille, true);
+    expect(await mayDoMenus(e, camille)).toBe(true);
+
+    const before = await look();
+    expect(before.lists.some((l) => l.kind === "menus")).toBe(false);
+    const meal = before.meals[0]!;
+    await saveDish(e, { id: null, mealId: meal.id, name: "Raclette", pricing: "ingredient", priceCents: null, pricePerPerson: false });
+    const dish = (await look()).dishes[0]!;
+    await saveIngredient(e, { id: null, dishId: dish.id, name: "Fromage", rule: "person", ratio: 0.2, unit: "kg", priceCents: 1500, priceFor: "unit" });
+    const v = await look();
+    const list = v.lists.find((l) => l.kind === "menus")!;
+    expect([v.meals[0]!.diners, v.dishes[0]!.costCents, list.totalCents, v.budget.totalCents - before.budget.totalCents]).toEqual([2, 600, 600, 600]);
+
+    // The shopping goes with its dishes, not on its own.
+    await removeList(e, list.id);
+    expect((await look()).dishes).toHaveLength(1);
+
+    // Another edition's dish is out of reach.
+    const other = await createEdition({ hostId: members[0]!, title: "Un autre", startsOn: "2027-12-31", endsOn: "2028-01-01", fromCode: null });
+    if (!other.ok) throw new Error(other.error);
+    const o = (await getEditionByCode(other.code))!;
+    expect((await removeDish(o, dish.id)).ok).toBe(false);
+    expect((await saveIngredient(o, { id: null, dishId: dish.id, name: "x", rule: "fixed", ratio: 1, unit: "", priceCents: null, priceFor: "total" })).ok).toBe(false);
+  });
+
+  it("money announced, then spent for its real amount", async () => {
+    const e = await edition();
+    const camille = await guestId("Camille");
+    const list = (await look()).lists.find((l) => l.name === "Boissons")!;
+    const key = `list:${list.id}`;
+    const acc = async () => (await look()).budget.accounts.find((a) => a.guestId === camille)!;
+    const start = await acc();
+    await addExpense(e, { guestId: camille, label: "Les bières", cents: 1000, lineKey: key, planned: true });
+    const planned = await acc();
+    expect([planned.dueCents, planned.balanceCents]).toEqual([start.dueCents, start.balanceCents - 1000]);
+    const x = (await look()).expenses[0]!;
+    await expenseSpent(e, x.id, 1200);
+    const spent = await acc();
+    expect([spent.dueCents, spent.plannedCents, spent.advancedCents, spent.balanceCents]).toEqual([start.dueCents, 0, 1200, start.balanceCents - 1200]);
+    await removeExpense(e, x.id);
+    expect((await look()).lists.find((l) => l.id === list.id)!.moreToBuy).toBe(false);
+    expect((await acc()).balanceCents).toBe(start.balanceCents);
+  });
+
+  it("next year takes the dishes over; after the party they join the recipes, once", async () => {
+    const next = await createEdition({ hostId: members[0]!, title: "L'an d'après", startsOn: "2027-12-31", endsOn: "2028-01-02", fromCode: code });
+    if (!next.ok) throw new Error(next.error);
+    const copy = await buildView((await getEditionByCode(next.code))!, { organizer: true, memberId: members[0]!, guest: null });
+    expect(copy.dishes.map((d) => d.name)).toEqual(["Raclette"]);
+    expect(copy.lists.find((l) => l.kind === "menus")!.items).toMatchObject([{ name: "Fromage", dishId: copy.dishes[0]!.id }]);
+
+    const s = { title: "Nouvel an d'essai", place: "", message: "", paymentInfo: "", headcountOverride: null };
+    await updateSettings(await edition(), { ...s, startsOn: "2027-12-31", endsOn: "2028-01-02" });
+    expect((await keepRecipes(await edition(), members[0]!)).ok).toBe(false);
+    await updateSettings(await edition(), { ...s, startsOn: "2024-12-31", endsOn: "2025-01-02" });
+    expect(await keepRecipes(await edition(), members[0]!)).toEqual({ ok: true, kept: 1 });
+    expect(await keepRecipes(await edition(), members[0]!)).toEqual({ ok: true, kept: 0 });
+    expect(await db.select({ title: recipe.title, newYear: recipe.newYear }).from(recipe).where(eq(recipe.createdById, members[0]!))).toEqual([{ title: "Raclette", newYear: "Nouvel an d'essai" }]);
+    expect(await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, (await edition()).id))).toHaveLength(5);
+  });
+});

@@ -5,6 +5,7 @@ import {
   member,
   nyeCohost,
   nyeCost,
+  nyeDish,
   nyeEdition,
   nyeExpense,
   nyeGuest,
@@ -25,7 +26,10 @@ import { createNotification } from "@/core/notifications";
 import { afterRemoval } from "@/core/notifications/removed";
 import { today } from "@/core/date";
 import { wantsEmail } from "@/core/notifications/preferences";
-import { budget, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type Rule, type Split } from "./domain/plan";
+import { createRecipe } from "@/modules/recipes/data/recipes";
+import { dishAsRecipe, dishCost } from "./domain/menus";
+import { plain } from "./domain/people";
+import { budget, dinersOf, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
 import { TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
 
 /*
@@ -124,7 +128,7 @@ export async function createEdition(input: { hostId: string; title: string; star
   const code = await newCode();
   const [e] = await db
     .insert(nyeEdition)
-    .values({ code, hostMemberId: input.hostId, title: input.title, startsOn: input.startsOn, endsOn: input.endsOn, place: from?.place ?? "", message: from?.message ?? "", paymentInfo: from?.paymentInfo ?? "", previousEditionId: from?.id ?? null })
+    .values({ code, hostMemberId: input.hostId, title: input.title, startsOn: input.startsOn, endsOn: input.endsOn, place: from?.place ?? "", message: from?.message ?? "", paymentInfo: from?.paymentInfo ?? "", placeByNights: from?.placeByNights ?? false, previousEditionId: from?.id ?? null })
     .returning();
   if (!e) return fail("L'édition n'a pas pu être créée.");
 
@@ -132,7 +136,7 @@ export async function createEdition(input: { hostId: string; title: string; star
     await db.insert(nyeGuest).values({ editionId: e.id, memberId: input.hostId, name: host?.name ?? "Moi", token: newToken(), answer: "yes" });
     const meals = templateMeals(e.startsOn, e.endsOn);
     if (meals.length) await db.insert(nyeMeal).values(meals.map((m, n) => ({ editionId: e.id, day: m.day, label: m.label, sort: n })));
-    await db.insert(nyeTask).values(TEMPLATE_TASKS.map((t, n) => ({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, sort: n })));
+    await db.insert(nyeTask).values(TEMPLATE_TASKS.map((t, n) => ({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, menus: t.menus ?? false, sort: n })));
     await db.insert(nyeCost).values(TEMPLATE_COSTS.map((c, n) => ({ editionId: e.id, label: c.label, split: c.split, sort: n })));
     for (const [n, l] of TEMPLATE_LISTS.entries()) {
       const [list] = await db.insert(nyeList).values({ editionId: e.id, name: l.name, split: l.split, sort: n }).returning();
@@ -166,17 +170,28 @@ export async function createEdition(input: { hostId: string; title: string; star
   const meals = await db.select().from(nyeMeal).where(eq(nyeMeal.editionId, from.id)).orderBy(asc(nyeMeal.sort));
   const days = eventDays(e.startsOn, e.endsOn);
   const kept = meals.map((m) => ({ ...m, day: shiftDay(m.day, shift) })).filter((m) => days.includes(m.day));
-  const newMeals = kept.length ? kept : templateMeals(e.startsOn, e.endsOn).map((m, n) => ({ ...m, menu: "", sort: n }));
-  if (newMeals.length) await db.insert(nyeMeal).values(newMeals.map((m) => ({ editionId: e.id, day: m.day, label: m.label, menu: m.menu, sort: m.sort })));
+  const newMeals = kept.length ? kept : templateMeals(e.startsOn, e.endsOn).map((m, n) => ({ ...m, id: null, menu: "", sort: n }));
+  const mealIds = new Map<string, string>();
+  for (const m of newMeals) {
+    const [copy] = await db.insert(nyeMeal).values({ editionId: e.id, day: m.day, label: m.label, menu: m.menu, sort: m.sort }).returning({ id: nyeMeal.id });
+    if (copy && m.id) mealIds.set(m.id, copy.id);
+  }
+  const dishIds = new Map<string, string>();
+  const dishes = mealIds.size ? await db.select().from(nyeDish).where(inArray(nyeDish.mealId, [...mealIds.keys()])).orderBy(asc(nyeDish.sort), asc(nyeDish.createdAt)) : [];
+  for (const d of dishes) {
+    const [copy] = await db.insert(nyeDish).values({ mealId: mealIds.get(d.mealId)!, name: d.name, pricing: d.pricing, priceCents: d.priceCents, pricePerPerson: d.pricePerPerson, recipeId: d.recipeId, sort: d.sort }).returning({ id: nyeDish.id });
+    if (copy) dishIds.set(d.id, copy.id);
+  }
   const tasks = await db.select().from(nyeTask).where(eq(nyeTask.editionId, from.id)).orderBy(asc(nyeTask.sort));
-  if (tasks.length) await db.insert(nyeTask).values(tasks.map((t) => ({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, note: t.note, sort: t.sort })));
+  if (tasks.length) await db.insert(nyeTask).values(tasks.map((t) => ({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, note: t.note, menus: t.menus, sort: t.sort })));
   const costs = await db.select().from(nyeCost).where(eq(nyeCost.editionId, from.id)).orderBy(asc(nyeCost.sort));
   if (costs.length) await db.insert(nyeCost).values(costs.map((c) => ({ editionId: e.id, label: c.label, cents: c.cents, split: c.split, sort: c.sort })));
   for (const l of await db.select().from(nyeList).where(eq(nyeList.editionId, from.id)).orderBy(asc(nyeList.sort))) {
-    const [list] = await db.insert(nyeList).values({ editionId: e.id, name: l.name, split: l.split, sort: l.sort }).returning();
-    const items = await db.select().from(nyeItem).where(eq(nyeItem.listId, l.id)).orderBy(asc(nyeItem.sort));
+    const [list] = await db.insert(nyeList).values({ editionId: e.id, name: l.name, split: l.split, kind: l.kind, sort: l.sort }).returning();
+    // An ingredient follows its dish; a dish of a meal that isn't there this year stays behind.
+    const items = (await db.select().from(nyeItem).where(eq(nyeItem.listId, l.id)).orderBy(asc(nyeItem.sort))).filter((it) => !it.dishId || dishIds.has(it.dishId));
     if (list && items.length)
-      await db.insert(nyeItem).values(items.map((it) => ({ listId: list.id, name: it.name, rule: it.rule, ratio: it.ratio, unit: it.unit, perPack: it.perPack, packPriceCents: it.packPriceCents, sort: it.sort })));
+      await db.insert(nyeItem).values(items.map((it) => ({ listId: list.id, name: it.name, rule: it.rule, ratio: it.ratio, unit: it.unit, perPack: it.perPack, packPriceCents: it.packPriceCents, priceFor: it.priceFor, dishId: it.dishId ? dishIds.get(it.dishId)! : null, sort: it.sort })));
   }
   const team = (await db.select({ id: nyeCohost.memberId }).from(nyeCohost).where(eq(nyeCohost.editionId, from.id))).map((c) => c.id);
   for (const id of [...team, from.hostMemberId].filter((id) => id !== input.hostId)) await db.insert(nyeCohost).values({ editionId: e.id, memberId: id }).onConflictDoNothing();
@@ -243,6 +258,10 @@ export interface GuestRow {
   email: string | null;
   token: string | null;
   invited: boolean;
+  invitedAt: string | null;
+  invitedBy: "mail" | "notif" | "link" | null;
+  /** A member who turned off the New Year's mails: they only get the notification. */
+  mailsOff: boolean;
   mailError: string | null;
   paidDeclared: boolean;
   receivedCents: number;
@@ -261,7 +280,20 @@ export interface ItemRow {
   overridePacks: number | null;
   guestId: string | null;
   bought: boolean;
+  priceFor: PriceFor;
+  dishId: string | null;
   need: ItemNeed;
+}
+
+export interface DishRow {
+  id: string;
+  mealId: string;
+  name: string;
+  pricing: "ingredient" | "dish";
+  priceCents: number | null;
+  pricePerPerson: boolean;
+  costCents: number;
+  recipeId: string | null;
 }
 
 export interface EditionView {
@@ -275,6 +307,11 @@ export interface EditionView {
   message: string;
   paymentInfo: string;
   headcountOverride: number | null;
+  placeByNights: boolean;
+  /** May fill in the menus: the organizers, and whoever took on that mission. */
+  canMenus: boolean;
+  /** The party is behind: its dishes can go to the recipes. */
+  over: boolean;
   requestSentAt: string | null;
   organizer: boolean;
   isHost: boolean;
@@ -282,11 +319,13 @@ export interface EditionView {
   cohosts: { memberId: string; name: string }[];
   options: { id: string; label: string; priceCents: number }[];
   guests: GuestRow[];
-  meals: { id: string; day: string; label: string; menu: string }[];
-  tasks: { id: string; pole: string; title: string; due: string; status: "todo" | "doing" | "done"; note: string; guestIds: string[] }[];
-  lists: { id: string; name: string; split: Split; items: ItemRow[]; totalCents: number }[];
-  costs: { id: string; label: string; cents: number; split: Split }[];
-  expenses: { id: string; guestId: string; label: string; cents: number; lineKey: string | null; at: string }[];
+  /** `diets`: what some at that table don't eat, without their names (for whoever does the menus). */
+  meals: { id: string; day: string; label: string; menu: string; diners: number; diets: string[] }[];
+  dishes: DishRow[];
+  tasks: { id: string; pole: string; title: string; due: string; status: "todo" | "doing" | "done"; note: string; menus: boolean; guestIds: string[] }[];
+  lists: { id: string; name: string; kind: "list" | "menus"; split: Split; moreToBuy: boolean; items: ItemRow[]; totalCents: number }[];
+  costs: { id: string; label: string; cents: number; split: Split; moreToBuy: boolean }[];
+  expenses: { id: string; guestId: string; label: string; cents: number; planned: boolean; lineKey: string | null; at: string }[];
   headcount: Headcount;
   budget: Budget;
   /** The guest whose page this is (for a guest), with their token for their own actions. */
@@ -304,10 +343,13 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const meals = await db.select().from(nyeMeal).where(eq(nyeMeal.editionId, e.id)).orderBy(asc(nyeMeal.day), asc(nyeMeal.sort));
   const tasks = await db.select().from(nyeTask).where(eq(nyeTask.editionId, e.id)).orderBy(asc(nyeTask.sort), asc(nyeTask.createdAt));
   const assigned = tasks.length ? await db.select().from(nyeTaskGuest).where(inArray(nyeTaskGuest.taskId, tasks.map((t) => t.id))) : [];
-  const lists = await db.select().from(nyeList).where(eq(nyeList.editionId, e.id)).orderBy(asc(nyeList.sort));
-  const items = lists.length ? await db.select().from(nyeItem).where(inArray(nyeItem.listId, lists.map((l) => l.id))).orderBy(asc(nyeItem.sort)) : [];
+  const allLists = await db.select().from(nyeList).where(eq(nyeList.editionId, e.id)).orderBy(asc(nyeList.sort));
+  const items = allLists.length ? await db.select().from(nyeItem).where(inArray(nyeItem.listId, allLists.map((l) => l.id))).orderBy(asc(nyeItem.sort)) : [];
+  const dishes = meals.length ? await db.select().from(nyeDish).where(inArray(nyeDish.mealId, meals.map((m) => m.id))).orderBy(asc(nyeDish.sort), asc(nyeDish.createdAt)) : [];
   const costs = await db.select().from(nyeCost).where(eq(nyeCost.editionId, e.id)).orderBy(asc(nyeCost.sort));
   const expenses = await db.select().from(nyeExpense).where(eq(nyeExpense.editionId, e.id)).orderBy(asc(nyeExpense.createdAt));
+  // The dishes' shopping is there as long as there are dishes, or money spent on it.
+  const lists = allLists.filter((l) => l.kind !== "menus" || dishes.length > 0 || expenses.some((x) => x.listId === l.id));
 
   const days = eventDays(e.startsOn, e.endsOn);
   const hc = headcount(
@@ -316,23 +358,39 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     meals,
     e.headcountOverride,
   );
+  const presence = guests.map((g) => ({ answer: g.answer as Answer, days: g.days }));
+  const diners = new Map(meals.map((m) => [m.id, dinersOf(presence, days, m.day, e.headcountOverride)]));
+  const mealOfDish = new Map(dishes.map((d) => [d.id, d.mealId]));
+  const atDish = (id: string | null) => (id ? (diners.get(mealOfDish.get(id) ?? "") ?? 0) : undefined);
   const listRows = lists.map((l) => {
     const rows: ItemRow[] = items
       .filter((it) => it.listId === l.id)
-      .map((it) => ({ id: it.id, name: it.name, rule: it.rule as Rule, ratio: it.ratio, unit: it.unit, perPack: it.perPack, packPriceCents: it.packPriceCents, stock: it.stock, overridePacks: it.overridePacks, guestId: it.guestId, bought: it.bought, need: itemNeed({ rule: it.rule as Rule, ratio: it.ratio, perPack: it.perPack, packPriceCents: it.packPriceCents, stock: it.stock, overridePacks: it.overridePacks }, hc) }));
-    return { id: l.id, name: l.name, split: l.split as Split, items: rows, totalCents: rows.reduce((a, r) => a + (r.need.costCents ?? 0), 0) };
+      .map((it) => ({ id: it.id, name: it.name, rule: it.rule as Rule, ratio: it.ratio, unit: it.unit, perPack: it.perPack, packPriceCents: it.packPriceCents, stock: it.stock, overridePacks: it.overridePacks, guestId: it.guestId, bought: it.bought, priceFor: it.priceFor as PriceFor, dishId: it.dishId, need: itemNeed({ rule: it.rule as Rule, ratio: it.ratio, perPack: it.perPack, packPriceCents: it.packPriceCents, stock: it.stock, overridePacks: it.overridePacks, priceFor: it.priceFor as PriceFor, diners: atDish(it.dishId) }, hc) }));
+    return { id: l.id, name: l.name, kind: l.kind as "list" | "menus", split: l.split as Split, moreToBuy: l.moreToBuy, items: rows, totalCents: rows.reduce((a, r) => a + (r.dishId ? 0 : (r.need.costCents ?? 0)), 0) };
   });
+  // The ingredients count through their dish: its own price, when it has one, replaces theirs.
+  const ingredients = listRows.flatMap((l) => l.items).filter((it) => it.dishId);
+  const dishRows: DishRow[] = dishes.map((d) => {
+    const price = { pricing: d.pricing as "ingredient" | "dish", priceCents: d.priceCents, pricePerPerson: d.pricePerPerson };
+    return { id: d.id, mealId: d.mealId, name: d.name, ...price, costCents: dishCost(price, ingredients.filter((i) => i.dishId === d.id), diners.get(d.mealId) ?? 0), recipeId: d.recipeId };
+  });
+  const menusList = listRows.find((l) => l.kind === "menus");
+  if (menusList) menusList.totalCents += dishRows.reduce((a, d) => a + d.costCents, 0);
   const lineKey = (x: { costId: string | null; listId: string | null }) => (x.costId ? `cost:${x.costId}` : x.listId ? `list:${x.listId}` : null);
   const b = budget({
     days,
     guests: guests.map((g) => ({ id: g.id, answer: g.answer as Answer, days: g.days, optionId: g.optionId, receivedCents: g.receivedCents })),
     options: options.map((o) => ({ id: o.id, priceCents: o.priceCents })),
-    lines: [...costs.map((c) => ({ key: `cost:${c.id}`, label: c.label, estimateCents: c.cents, split: c.split as Split })), ...listRows.map((l) => ({ key: `list:${l.id}`, label: l.name, estimateCents: l.totalCents, split: l.split }))],
-    expenses: expenses.map((x) => ({ guestId: x.guestId, cents: x.cents, lineKey: lineKey(x) })),
+    lines: [...costs.map((c) => ({ key: `cost:${c.id}`, label: c.label, estimateCents: c.cents, split: c.split as Split, moreToBuy: c.moreToBuy })), ...listRows.map((l) => ({ key: `list:${l.id}`, label: l.name, estimateCents: l.totalCents, split: l.split, moreToBuy: l.moreToBuy }))],
+    expenses: expenses.map((x) => ({ guestId: x.guestId, cents: x.cents, lineKey: lineKey(x), planned: x.planned })),
+    placeByNights: e.placeByNights,
   });
   const org = viewer.organizer;
   const mine = viewer.guest?.id ?? null;
   const invitedMembers = new Set(guests.map((g) => g.memberId).filter(Boolean));
+  const canMenus = org || (!!mine && tasks.some((t) => t.menus && assigned.some((a) => a.taskId === t.id && a.guestId === mine)));
+  const prefs = org && invitedMembers.size ? await db.select({ id: member.id, prefs: member.notifPrefs }).from(member).where(inArray(member.id, [...invitedMembers] as string[])) : [];
+  const mailsOff = new Set(prefs.filter((p) => !wantsEmail(p.prefs, "nouvelan")).map((p) => p.id));
   const clubMembers = org ? await listClubMembers() : [];
   const accountOf = new Map(clubMembers.map((m) => [m.id, m.name]));
   return {
@@ -346,6 +404,9 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     message: e.message,
     paymentInfo: e.paymentInfo,
     headcountOverride: e.headcountOverride,
+    placeByNights: e.placeByNights,
+    canMenus,
+    over: e.endsOn < today(),
     requestSentAt: e.requestSentAt?.toISOString() ?? null,
     organizer: org,
     isHost: viewer.memberId === e.hostMemberId,
@@ -365,17 +426,28 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       email: org ? g.email : null,
       token: org ? g.token : null,
       invited: !!g.invitedAt,
+      invitedAt: org ? (g.invitedAt?.toISOString() ?? null) : null,
+      invitedBy: org ? (g.invitedBy as GuestRow["invitedBy"]) : null,
+      mailsOff: !!g.memberId && mailsOff.has(g.memberId),
       mailError: org ? g.mailError : null,
       paidDeclared: !!g.paidDeclaredAt,
       receivedCents: org || g.id === mine ? g.receivedCents : 0,
       reminded: org ? (g.remindedAt?.toISOString() ?? null) : null,
     })),
-    meals: meals.map((m) => ({ id: m.id, day: m.day, label: m.label, menu: m.menu })),
-    tasks: tasks.map((t) => ({ id: t.id, pole: t.pole, title: t.title, due: t.due, status: t.status as "todo" | "doing" | "done", note: t.note, guestIds: assigned.filter((a) => a.taskId === t.id).map((a) => a.guestId) })),
+    meals: meals.map((m) => ({
+      id: m.id,
+      day: m.day,
+      label: m.label,
+      menu: m.menu,
+      diners: diners.get(m.id) ?? 0,
+      diets: canMenus ? guests.filter((g) => g.answer === "yes" && g.diet.trim() && (!g.days || g.days.includes(m.day))).map((g) => g.diet.trim()) : [],
+    })),
+    dishes: dishRows,
+    tasks: tasks.map((t) => ({ id: t.id, pole: t.pole, title: t.title, due: t.due, status: t.status as "todo" | "doing" | "done", note: t.note, menus: t.menus, guestIds: assigned.filter((a) => a.taskId === t.id).map((a) => a.guestId) })),
     lists: listRows,
-    costs: costs.map((c) => ({ id: c.id, label: c.label, cents: c.cents, split: c.split as Split })),
+    costs: costs.map((c) => ({ id: c.id, label: c.label, cents: c.cents, split: c.split as Split, moreToBuy: c.moreToBuy })),
     // A guest sees their own expenses; the organizers see them all.
-    expenses: expenses.filter((x) => org || x.guestId === mine).map((x) => ({ id: x.id, guestId: x.guestId, label: x.label, cents: x.cents, lineKey: lineKey(x), at: x.createdAt.toISOString() })),
+    expenses: expenses.filter((x) => org || x.guestId === mine).map((x) => ({ id: x.id, guestId: x.guestId, label: x.label, cents: x.cents, planned: x.planned, lineKey: lineKey(x), at: x.createdAt.toISOString() })),
     headcount: hc,
     budget: org ? b : { ...b, accounts: b.accounts.filter((a) => a.guestId === mine) },
     me: viewer.guest ? { guestId: viewer.guest.id, token: viewer.guest.token } : null,
@@ -390,6 +462,12 @@ export async function updateSettings(e: NyeEdition, s: { title: string; startsOn
   if (s.endsOn < s.startsOn) return fail("La fin ne peut pas être avant le début.");
   if (eventDays(s.startsOn, s.endsOn).length > 14) return fail("Deux semaines au plus.");
   await db.update(nyeEdition).set(s).where(eq(nyeEdition.id, e.id));
+  return OK;
+}
+
+/** Whether the place's price follows the nights each one spends there. */
+export async function setPlaceByNights(e: NyeEdition, on: boolean): Promise<Result> {
+  await db.update(nyeEdition).set({ placeByNights: on }).where(eq(nyeEdition.id, e.id));
   return OK;
 }
 
@@ -452,10 +530,10 @@ export async function unlinkGuest(e: NyeEdition, id: string): Promise<Result> {
 }
 
 /** Someone outside the club, by email; an address that is a member's adds the member. */
-export async function addEmailGuest(e: NyeEdition, name: string, email: string): Promise<Result> {
+export async function addEmailGuest(e: NyeEdition, name: string, email: string, keepName = false): Promise<Result> {
   const address = email.trim().toLowerCase();
   const [account] = await db.select({ id: member.id }).from(member).innerJoin(user, eq(user.id, member.userId)).where(sql`lower(${user.email}) = ${address}`).limit(1);
-  if (account) return addMemberGuest(e, account.id);
+  if (account) return addMemberGuest(e, account.id, keepName ? name : null);
   if ((await guestCount(e)) >= LIMITS.guests) return fail(`${LIMITS.guests} invités au plus.`);
   const [taken] = await db
     .select({ id: nyeGuest.id })
@@ -467,8 +545,44 @@ export async function addEmailGuest(e: NyeEdition, name: string, email: string):
   return OK;
 }
 
+/**
+ * Many at once: ticked in the club's list, or pasted from a spreadsheet (their mail is optional: an
+ * organizer then gives them their link). Those already there are left alone, and counted.
+ */
+export async function addGuests(e: NyeEdition, people: { name: string; email: string | null; memberId: string | null }[]): Promise<{ added: number; already: number; full: boolean }> {
+  let added = 0;
+  for (const p of people) {
+    let r: Result;
+    if (p.memberId) r = await addMemberGuest(e, p.memberId, p.name);
+    else if (p.email) r = await addEmailGuest(e, p.name, p.email, true);
+    else {
+      const there = await db.select({ name: nyeGuest.name }).from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
+      if (there.length >= LIMITS.guests || there.some((g) => plain(g.name) === plain(p.name))) continue;
+      await db.insert(nyeGuest).values({ editionId: e.id, name: p.name, token: newToken() });
+      r = OK;
+    }
+    if (r.ok) added += 1;
+  }
+  return { added, already: people.length - added, full: added < people.length && (await guestCount(e)) >= LIMITS.guests };
+}
+
+/** An organizer copied someone's link to send it themselves: for a guest without a mail, that is the invitation. */
+export async function markLinkCopied(e: NyeEdition, id: string): Promise<Result> {
+  await db
+    .update(nyeGuest)
+    .set({ invitedAt: new Date(), invitedBy: "link" })
+    .where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id), sql`${nyeGuest.invitedAt} is null`, sql`${nyeGuest.memberId} is null`, sql`${nyeGuest.email} is null`));
+  return OK;
+}
+
 export async function updateEmailGuest(e: NyeEdition, id: string, name: string, email: string): Promise<Result> {
   const address = email.trim().toLowerCase();
+  const [taken] = await db
+    .select({ id: nyeGuest.id })
+    .from(nyeGuest)
+    .where(and(eq(nyeGuest.editionId, e.id), sql`lower(${nyeGuest.email}) = ${address}`, sql`${nyeGuest.id} <> ${id}`))
+    .limit(1);
+  if (taken) return fail("Cette adresse est déjà invitée.");
   await db
     .update(nyeGuest)
     .set({ name: name.trim(), email: address, mailError: null })
@@ -518,9 +632,9 @@ async function addressOf(g: NyeGuest): Promise<{ email: string | null; prefs: un
 /**
  * One mail to one guest, and for a member the notification in the club as well. A member who turned
  * off these mails still gets the notification; a guest from outside always gets the mail (it's all
- * they have).
+ * they have). Answers how it went, or null when nothing reached them.
  */
-async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: string; heading: string; lines: string[]; amountCents?: number | null; cta: string }): Promise<boolean> {
+async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: string; heading: string; lines: string[]; amountCents?: number | null; cta: string }): Promise<"mail" | "notif" | null> {
   const { email, prefs } = await addressOf(g);
   if (g.memberId) {
     try {
@@ -529,7 +643,7 @@ async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: stri
       console.error("New Year notification failed", error);
     }
   }
-  if (!email || (g.memberId && !wantsEmail(prefs, "nouvelan"))) return !!g.memberId;
+  if (!email || (g.memberId && !wantsEmail(prefs, "nouvelan"))) return g.memberId ? "notif" : null;
   const link = guestLink(g.token);
   try {
     await sendMail({
@@ -539,11 +653,11 @@ async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: stri
       devFallbackMessage: `New Year link for ${email}:\n${link}`,
     });
     await db.update(nyeGuest).set({ mailError: null }).where(eq(nyeGuest.id, g.id));
-    return true;
+    return "mail";
   } catch (error) {
     console.error("New Year mail not sent", error);
     await db.update(nyeGuest).set({ mailError: "Le mail n'est pas parti" }).where(eq(nyeGuest.id, g.id));
-    return false;
+    return null;
   }
 }
 
@@ -552,19 +666,19 @@ const gently = () => (process.env.RESEND_API_KEY ? new Promise((r) => setTimeout
 /** The invitation: everyone not invited yet (or the ones given), with their personal link to answer. */
 export async function sendInvitations(e: NyeEdition, organizer: string, ids: string[] | null): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
   const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
-  const targets = guests.filter((g) => (ids ? ids.includes(g.id) : !g.invitedAt) && g.memberId !== e.hostMemberId);
+  const targets = guests.filter((g) => (ids ? ids.includes(g.id) : !g.invitedAt) && g.memberId !== e.hostMemberId && (g.memberId || g.email));
   let sent = 0;
   for (const g of targets) {
-    const ok = await tell(e, g, {
+    const by = await tell(e, g, {
       kind: "nye.invited",
       subject: `🥂 ${e.title} : tu es invité·e`,
       heading: `${organizer} t'invite au ${e.title}`,
       lines: [`C'est ${span(e.startsOn, e.endsOn)}${e.place ? `, ${e.place}` : ""}.`, ...(e.message ? [e.message] : []), "Dis-nous si tu viens, quels jours, et ce que tu ne manges pas."],
       cta: "Répondre",
     });
-    if (ok) {
+    if (by) {
       sent += 1;
-      await db.update(nyeGuest).set({ invitedAt: new Date() }).where(eq(nyeGuest.id, g.id));
+      await db.update(nyeGuest).set({ invitedAt: new Date(), invitedBy: by }).where(eq(nyeGuest.id, g.id));
     }
     await gently();
   }
@@ -659,13 +773,13 @@ export async function removeMeal(e: NyeEdition, id: string): Promise<Result> {
   return OK;
 }
 
-export async function saveTask(e: NyeEdition, t: { id: string | null; pole: string; title: string; due: string; status: "todo" | "doing" | "done"; note: string }): Promise<Result> {
+export async function saveTask(e: NyeEdition, t: { id: string | null; pole: string; title: string; due: string; status: "todo" | "doing" | "done"; note: string; menus?: boolean }): Promise<Result> {
   if (t.id)
     await db
       .update(nyeTask)
-      .set({ pole: t.pole, title: t.title, due: t.due, status: t.status, note: t.note })
+      .set({ pole: t.pole, title: t.title, due: t.due, status: t.status, note: t.note, menus: t.menus })
       .where(and(eq(nyeTask.id, t.id), eq(nyeTask.editionId, e.id)));
-  else await db.insert(nyeTask).values({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, status: t.status, note: t.note, sort: 1000 + (Date.now() % 1_000_000) });
+  else await db.insert(nyeTask).values({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, status: t.status, note: t.note, menus: t.menus ?? false, sort: 1000 + (Date.now() % 1_000_000) });
   return OK;
 }
 
@@ -718,6 +832,101 @@ export async function isOnTask(taskId: string, guestId: string): Promise<boolean
   return !!r;
 }
 
+/** Whether a guest took on the mission that opens the menus. */
+export async function mayDoMenus(e: NyeEdition, guestId: string): Promise<boolean> {
+  const [r] = await db
+    .select({ id: nyeTask.id })
+    .from(nyeTask)
+    .innerJoin(nyeTaskGuest, eq(nyeTaskGuest.taskId, nyeTask.id))
+    .where(and(eq(nyeTask.editionId, e.id), eq(nyeTask.menus, true), eq(nyeTaskGuest.guestId, guestId)))
+    .limit(1);
+  return !!r;
+}
+
+// ───────── The menus ─────────
+
+async function dishOf(e: NyeEdition, id: string) {
+  const [d] = await db
+    .select({ dish: nyeDish })
+    .from(nyeDish)
+    .innerJoin(nyeMeal, eq(nyeMeal.id, nyeDish.mealId))
+    .where(and(eq(nyeDish.id, id), eq(nyeMeal.editionId, e.id)))
+    .limit(1);
+  return d?.dish ?? null;
+}
+
+/** The dishes' shopping list, made with the first dish: until then the edition has no such line. */
+async function menusListId(e: NyeEdition): Promise<string> {
+  const [l] = await db
+    .select({ id: nyeList.id })
+    .from(nyeList)
+    .where(and(eq(nyeList.editionId, e.id), eq(nyeList.kind, "menus")))
+    .limit(1);
+  if (l) return l.id;
+  const [made] = await db.insert(nyeList).values({ editionId: e.id, name: "Courses des repas", kind: "menus", split: "presence", sort: -1 }).returning({ id: nyeList.id });
+  return made!.id; // an insert without a conflict clause gives its row back
+}
+
+export async function saveDish(e: NyeEdition, d: { id: string | null; mealId: string; name: string; pricing: "ingredient" | "dish"; priceCents: number | null; pricePerPerson: boolean }): Promise<Result> {
+  const [m] = await db
+    .select({ id: nyeMeal.id })
+    .from(nyeMeal)
+    .where(and(eq(nyeMeal.id, d.mealId), eq(nyeMeal.editionId, e.id)))
+    .limit(1);
+  if (!m) return fail("Ce repas n'existe plus.");
+  const values = { mealId: d.mealId, name: d.name, pricing: d.pricing, priceCents: d.priceCents, pricePerPerson: d.pricePerPerson };
+  if (d.id) {
+    if (!(await dishOf(e, d.id))) return fail("Ce plat n'existe plus.");
+    await db.update(nyeDish).set(values).where(eq(nyeDish.id, d.id));
+    return OK;
+  }
+  await menusListId(e);
+  await db.insert(nyeDish).values(values);
+  return OK;
+}
+
+export async function removeDish(e: NyeEdition, id: string): Promise<Result> {
+  if (!(await dishOf(e, id))) return fail("Ce plat n'existe plus.");
+  await db.delete(nyeDish).where(eq(nyeDish.id, id));
+  return OK;
+}
+
+export async function saveIngredient(e: NyeEdition, i: { id: string | null; dishId: string; name: string; rule: "fixed" | "person"; ratio: number; unit: string; priceCents: number | null; priceFor: "unit" | "total" }): Promise<Result> {
+  if (!(await dishOf(e, i.dishId))) return fail("Ce plat n'existe plus.");
+  const values = { name: i.name, rule: i.rule, ratio: i.ratio, unit: i.unit, packPriceCents: i.priceCents, priceFor: i.priceFor };
+  if (i.id) {
+    if ((await itemOf(e, i.id))?.dishId !== i.dishId) return fail("Cet ingrédient n'existe plus.");
+    await db.update(nyeItem).set(values).where(eq(nyeItem.id, i.id));
+  } else {
+    const [last] = await db.select({ n: sql<number>`coalesce(max(${nyeItem.sort}), 0)::int` }).from(nyeItem).where(eq(nyeItem.dishId, i.dishId));
+    await db.insert(nyeItem).values({ listId: await menusListId(e), dishId: i.dishId, ...values, sort: (last?.n ?? 0) + 1 });
+  }
+  return OK;
+}
+
+export async function removeIngredient(e: NyeEdition, id: string): Promise<Result> {
+  if (!(await itemOf(e, id))?.dishId) return fail("Cet ingrédient n'existe plus.");
+  await db.delete(nyeItem).where(eq(nyeItem.id, id));
+  return OK;
+}
+
+/** After the party, its dishes join the club's recipes, in the name of whoever keeps them. Once each. */
+export async function keepRecipes(e: NyeEdition, memberId: string): Promise<{ ok: true; kept: number } | { ok: false; error: string }> {
+  const view = await buildView(e, { organizer: true, memberId, guest: null });
+  if (!view.over) return fail("Les plats iront dans les recettes une fois la fête passée.");
+  const items = view.lists.flatMap((l) => l.items);
+  let kept = 0;
+  for (const d of view.dishes.filter((x) => !x.recipeId)) {
+    const r = dishAsRecipe({ name: d.name, ingredients: items.filter((i) => i.dishId === d.id) }, view.meals.find((m) => m.id === d.mealId)?.diners ?? 0, e.title);
+    const made = await createRecipe(memberId, { ...r, equipment: null, prepMinutes: null, cookMinutes: null, gfIngredients: null, gfInstructions: null, dietaryTags: [], newYear: e.title });
+    await db.update(nyeDish).set({ recipeId: made.id }).where(eq(nyeDish.id, d.id));
+    kept += 1;
+  }
+  return { ok: true, kept };
+}
+
+// ───────── The lists ─────────
+
 export async function saveList(e: NyeEdition, l: { id: string | null; name: string; split: "presence" | "equal" }): Promise<Result> {
   if (l.id)
     await db
@@ -729,7 +938,8 @@ export async function saveList(e: NyeEdition, l: { id: string | null; name: stri
 }
 
 export async function removeList(e: NyeEdition, id: string): Promise<Result> {
-  await db.delete(nyeList).where(and(eq(nyeList.id, id), eq(nyeList.editionId, e.id)));
+  // The dishes' shopping goes with the dishes, not on its own.
+  await db.delete(nyeList).where(and(eq(nyeList.id, id), eq(nyeList.editionId, e.id), eq(nyeList.kind, "list")));
   return OK;
 }
 
@@ -809,8 +1019,20 @@ export async function removeCost(e: NyeEdition, id: string): Promise<Result> {
   return OK;
 }
 
-/** Money someone advanced, on a line of the budget (« cost:… », « list:… ») or on none. */
-export async function addExpense(e: NyeEdition, x: { guestId: string; label: string; cents: number; lineKey: string | null }): Promise<Result> {
+/** A budget line's real expenses are only a part of it (or no longer). */
+export async function setMoreToBuy(e: NyeEdition, lineKey: string, on: boolean): Promise<Result> {
+  const [kind, id] = lineKey.split(":");
+  if (kind === "cost") await db.update(nyeCost).set({ moreToBuy: on }).where(and(eq(nyeCost.id, id!), eq(nyeCost.editionId, e.id)));
+  else await db.update(nyeList).set({ moreToBuy: on }).where(and(eq(nyeList.id, id!), eq(nyeList.editionId, e.id)));
+  return OK;
+}
+
+/**
+ * Money someone advanced, on a line of the budget (« cost:… », « list:… ») or on none; or that they
+ * say they will (`planned`). A line whose first expense is announced keeps its estimate when the money
+ * is spent: 100 € of shopping out of 300 doesn't make it a 100 € line.
+ */
+export async function addExpense(e: NyeEdition, x: { guestId: string; label: string; cents: number; lineKey: string | null; planned: boolean }): Promise<Result> {
   if (!(await ownGuest(e, x.guestId))) return fail("Invité introuvable.");
   const [kind, id] = (x.lineKey ?? "").split(":");
   let costId: string | null = null;
@@ -824,7 +1046,24 @@ export async function addExpense(e: NyeEdition, x: { guestId: string; label: str
     costId = c?.id ?? null;
   }
   if (kind === "list" && id && (await listOf(e, id))) listId = id;
-  await db.insert(nyeExpense).values({ editionId: e.id, guestId: x.guestId, label: x.label, cents: x.cents, costId, listId });
+  if (x.planned && (costId || listId)) {
+    const [spent] = await db
+      .select({ id: nyeExpense.id })
+      .from(nyeExpense)
+      .where(and(costId ? eq(nyeExpense.costId, costId) : eq(nyeExpense.listId, listId!), eq(nyeExpense.planned, false)))
+      .limit(1);
+    if (!spent) await setMoreToBuy(e, x.lineKey!, true);
+  }
+  await db.insert(nyeExpense).values({ editionId: e.id, guestId: x.guestId, label: x.label, cents: x.cents, planned: x.planned, costId, listId });
+  return OK;
+}
+
+/** What was announced is spent, for its real amount. */
+export async function expenseSpent(e: NyeEdition, id: string, cents: number): Promise<Result> {
+  await db
+    .update(nyeExpense)
+    .set({ planned: false, cents })
+    .where(and(eq(nyeExpense.id, id), eq(nyeExpense.editionId, e.id)));
   return OK;
 }
 
@@ -838,6 +1077,18 @@ export async function expenseOwner(e: NyeEdition, id: string): Promise<string | 
 }
 
 export async function removeExpense(e: NyeEdition, id: string): Promise<Result> {
-  await db.delete(nyeExpense).where(and(eq(nyeExpense.id, id), eq(nyeExpense.editionId, e.id)));
+  const [x] = await db
+    .delete(nyeExpense)
+    .where(and(eq(nyeExpense.id, id), eq(nyeExpense.editionId, e.id)))
+    .returning();
+  // The last expense of a line takes « more to buy » with it: the line starts afresh.
+  if (x && (x.costId || x.listId)) {
+    const [other] = await db
+      .select({ id: nyeExpense.id })
+      .from(nyeExpense)
+      .where(x.costId ? eq(nyeExpense.costId, x.costId) : eq(nyeExpense.listId, x.listId!))
+      .limit(1);
+    if (!other) await setMoreToBuy(e, x.costId ? `cost:${x.costId}` : `list:${x.listId}`, false);
+  }
   return OK;
 }

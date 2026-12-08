@@ -10,13 +10,16 @@ import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
 import { nyeOrgAction } from "../actions";
 import { DeleteEditionButton } from "./DeleteEditionButton";
-import { ExpenseForm, packs } from "./GuestScreen";
+import { AddGuests } from "./AddGuests";
+import { ExpenseForm, ExpenseRow, nightsNote, packs } from "./GuestScreen";
+import { Menus, ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, DayToggles, ErrorLine, Remove, TextButton, dayLabel, useNye, type Run } from "./kit";
 
-type Tab = "invites" | "programme" | "listes" | "budget" | "reglages";
+type Tab = "invites" | "programme" | "menus" | "listes" | "budget" | "reglages";
 const TABS: { id: Tab; label: string }[] = [
   { id: "invites", label: "Invités" },
   { id: "programme", label: "Programme" },
+  { id: "menus", label: "Menus" },
   { id: "listes", label: "Listes" },
   { id: "budget", label: "Budget" },
   { id: "reglages", label: "Réglages" },
@@ -45,6 +48,7 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
           <Tasks view={view} run={run} pending={pending} />
         </>
       )}
+      {tab === "menus" && <Menus view={view} run={run} pending={pending} />}
       {tab === "listes" && <ListsTab view={view} run={run} pending={pending} />}
       {tab === "budget" && <BudgetTab view={view} run={run} pending={pending} />}
       {tab === "reglages" && <Settings view={view} run={run} pending={pending} />}
@@ -55,12 +59,9 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
 // ───────── Invités ─────────
 
 function Guests({ view, run, pending }: P) {
-  const [memberId, setMemberId] = useState("");
-  const [alias, setAlias] = useState("");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const count = (a: string) => view.guests.filter((g) => g.answer === a).length;
-  const notInvited = view.guests.filter((g) => !g.invited && g.token !== view.me?.token).length;
+  const notInvited = view.guests.filter((g) => !g.invited && reachable(g) && g.token !== view.me?.token).length;
+  const byHand = view.guests.filter((g) => !g.invited && !reachable(g)).length;
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -71,7 +72,7 @@ function Guests({ view, run, pending }: P) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" disabled={pending || notInvited === 0} onClick={() => void run({ type: "invite", guestIds: null })}>
-          {notInvited ? `Envoyer les invitations (${notInvited})` : "Tout le monde est invité"}
+          {notInvited ? `Envoyer les invitations (${notInvited})` : byHand ? "Aucun mail à envoyer" : "Tout le monde est invité"}
         </Button>
         {view.me && (
           <a href={`/nouvel-an/${view.me.token}`} className="text-sm text-muted underline underline-offset-2 hover:text-ink">
@@ -80,6 +81,11 @@ function Guests({ view, run, pending }: P) {
         )}
       </div>
       <p className="text-sm text-muted">Chacun reçoit son lien perso (sans compte) pour répondre : s&apos;il vient, quels jours, son option, son régime.</p>
+      {byHand > 0 && (
+        <p className="text-justify text-sm text-ink">
+          {byHand} invité{byHand > 1 ? "s" : ""} sans mail : copie {byHand > 1 ? "leur lien sur leur ligne" : "son lien sur sa ligne"} et envoie-le par message.
+        </p>
+      )}
 
       <Card className="divide-y divide-line-soft">
         {view.guests.map((g) => (
@@ -87,82 +93,68 @@ function Guests({ view, run, pending }: P) {
         ))}
       </Card>
 
-      <Card className="flex flex-col gap-3 p-4">
-        <GroupLabel>Ajouter</GroupLabel>
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await run({ type: "addMember", memberId, name: alias.trim() || null })) {
-              setMemberId("");
-              setAlias("");
-            }
-          }}
-        >
-          <Select aria-label="Un membre du CLHUB" value={memberId} onChange={(e) => setMemberId(e.target.value)} className="min-w-48 flex-1">
-            <option value="">Un membre du CLHUB…</option>
-            {view.invitable.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </Select>
-          {memberId && (
-            <Input
-              aria-label="Nom affiché ici (facultatif)"
-              value={alias}
-              onChange={(e) => setAlias(e.target.value)}
-              placeholder={`Nom affiché ici : ${view.invitable.find((m) => m.id === memberId)?.name ?? ""}`}
-              className="min-w-40 flex-1"
-              maxLength={60}
-            />
-          )}
-          <Button type="submit" variant="ghost" disabled={pending || !memberId}>
-            Ajouter le membre
-          </Button>
-        </form>
-        <form
-          className="flex flex-wrap gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (await run({ type: "addEmail", name, email })) {
-              setName("");
-              setEmail("");
-            }
-          }}
-        >
-          <Input aria-label="Prénom de l'invité" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom" className="w-36!" maxLength={60} />
-          <Input aria-label="Adresse mail de l'invité" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="son@adresse.fr" className="min-w-48 flex-1" />
-          <Button type="submit" variant="ghost" disabled={pending || !name.trim() || !email.trim()}>
-            Ajouter par mail
-          </Button>
-        </form>
-      </Card>
+      <AddGuests view={view} run={run} pending={pending} />
     </section>
   );
+}
+
+/** Whether the club can write to them itself: an account, or a mail. */
+const reachable = (g: EditionView["guests"][number]) => g.isMember || !!g.email;
+
+const SHORT_DATE = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
+
+/** What became of their invitation, said in full: « invité·e » alone didn't tell whether a mail had left. */
+function invitation(g: EditionView["guests"][number]): string {
+  const on = g.invitedAt ? ` le ${SHORT_DATE.format(new Date(g.invitedAt))}` : "";
+  if (g.mailError) return "le mail n'est pas parti";
+  if (!g.invited) return reachable(g) ? "pas encore invité·e" : "envoie-lui son lien";
+  if (g.invitedBy === "link") return `lien copié${on}`;
+  if (g.invitedBy === "mail") return `mail parti${on}`;
+  if (g.invitedBy === "notif" || g.mailsOff) return `notification du club${on}, sans mail (ses mails du Nouvel an sont coupés)`;
+  return `invitation envoyée${on}`;
 }
 
 function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["guests"][number] }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const option = view.options.find((o) => o.id === g.optionId);
+  const self = g.token === view.me?.token;
+  const memberId = memberOf(view, g.id);
+  const cohost = !!memberId && view.cohosts.some((c) => c.memberId === memberId);
+  const copyLink = async () => {
+    await navigator.clipboard?.writeText(`${window.location.origin}/nouvel-an/${g.token}`);
+    setCopied(true);
+    if (!g.invited && !reachable(g)) await run({ type: "linkCopied", guestId: g.id });
+  };
   return (
     <div className="px-4 py-3">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
         <span className="min-w-0">
           <span className="block font-semibold text-ink">{g.name}</span>
           <span className="block text-xs text-muted">
-            {g.isMember ? (g.accountName && g.accountName !== g.name ? `membre : ${g.accountName}` : "membre") : g.email} · {ANSWERS.find((a) => a.id === g.answer)?.short}
+            {g.isMember ? (g.accountName && g.accountName !== g.name ? `membre : ${g.accountName}` : "membre") : (g.email ?? "sans mail")} · {ANSWERS.find((a) => a.id === g.answer)?.short}
             {g.days ? ` · ${g.days.map(dayLabel).join(", ")}` : ""}
             {option ? ` · ${option.label}` : ""}
             {g.diet ? ` · ${g.diet}` : ""}
           </span>
+          {!self && g.answer === "pending" && <span className={`block text-xs ${g.mailError || !g.invited ? "text-ink" : "text-muted"}`}>{invitation(g)}</span>}
         </span>
         <span className="flex flex-wrap gap-1.5">
-          {g.mailError ? <Chip tone="bad">mail non parti</Chip> : g.invited ? <Chip>invité·e</Chip> : null}
+          {cohost && <Chip tone="ok">organise</Chip>}
+          {g.mailError && <Chip tone="bad">mail non parti</Chip>}
           {g.paidDeclared && <Chip tone="ok">dit avoir payé</Chip>}
         </span>
       </button>
+      {!open && !self && g.answer === "pending" && (
+        <div className="flex flex-wrap items-center gap-x-4">
+          {g.token && <TextButton onClick={copyLink}>{copied ? "Lien copié ✓" : "Copier son lien"}</TextButton>}
+          {g.invited && reachable(g) && (
+            <TextButton disabled={pending} onClick={() => void run({ type: "invite", guestIds: [g.id] })}>
+              Renvoyer l&apos;invitation
+            </TextButton>
+          )}
+        </div>
+      )}
       {open && (
         <div className="mt-3 flex flex-col gap-3">
           <Select aria-label={`Réponse de ${g.name}`} value={g.answer} disabled={pending} onChange={(e) => void run({ type: "answer", guestId: g.id, answer: e.target.value })} className="w-56!">
@@ -186,21 +178,19 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
           <GuestIdentity view={view} run={run} pending={pending} guest={g} />
           <div className="flex flex-wrap items-center gap-3">
             {g.token && (
-              <TextButton
-                onClick={async () => {
-                  await navigator.clipboard?.writeText(`${window.location.origin}/nouvel-an/${g.token}`);
-                  setCopied(true);
-                }}
-              >
-                {copied ? "Lien copié ✓" : "Copier son lien perso"}
-              </TextButton>
+              <TextButton onClick={copyLink}>{copied ? "Lien copié ✓" : "Copier son lien"}</TextButton>
             )}
-            {g.token !== view.me?.token && (
+            {!self && reachable(g) && (
               <TextButton disabled={pending} onClick={() => void run({ type: "invite", guestIds: [g.id] })}>
                 {g.invited ? "Renvoyer l'invitation" : "Envoyer l'invitation"}
               </TextButton>
             )}
-            {g.token !== view.me?.token && <Remove label="Retirer de la liste" confirmLabel={`Retirer ${g.name}`} onConfirm={() => void run({ type: "removeGuest", guestId: g.id })} />}
+            {view.isHost && g.isMember && !self && (
+              <TextButton disabled={pending} onClick={() => void run({ type: "cohost", memberId, on: !cohost }, cohost ? `${g.name} n'organise plus` : `${g.name} organise avec toi et peut tout modifier`)}>
+                {cohost ? "Retirer des organisateurs" : "Ajouter aux organisateurs"}
+              </TextButton>
+            )}
+            {!self && <Remove label="Retirer de la liste" confirmLabel={`Retirer ${g.name}`} onConfirm={() => void run({ type: "removeGuest", guestId: g.id })} />}
           </div>
         </div>
       )}
@@ -214,6 +204,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
  */
 function GuestIdentity({ view, run, pending, guest: g }: P & { guest: EditionView["guests"][number] }) {
   const [name, setName] = useState(g.name);
+  const [email, setEmail] = useState(g.email ?? "");
   const [memberId, setMemberId] = useState("");
   const [confirm, setConfirm] = useState(false);
   const chosen = view.invitable.find((m) => m.id === memberId);
@@ -231,6 +222,20 @@ function GuestIdentity({ view, run, pending, guest: g }: P & { guest: EditionVie
           Renommer
         </Button>
       </form>
+      {!g.isMember && (
+        <form
+          className="flex flex-wrap gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run({ type: "editEmail", guestId: g.id, name: g.name, email }, "Adresse enregistrée");
+          }}
+        >
+          <Input aria-label={`Adresse mail de ${g.name}`} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="son@adresse.fr" className="min-w-48 flex-1" />
+          <Button type="submit" variant="ghost" disabled={pending || !email.trim() || email.trim() === g.email}>
+            Enregistrer son mail
+          </Button>
+        </form>
+      )}
       {g.isMember ? (
         g.token !== view.me?.token && (
           <Remove
@@ -375,12 +380,7 @@ function Tasks({ view, run, pending }: P) {
           }
         }}
       >
-        <Input aria-label="Pôle de la mission" list="nye-poles" value={pole} onChange={(e) => setPole(e.target.value)} placeholder="Pôle" className="w-40!" maxLength={60} />
-        <datalist id="nye-poles">
-          {poles.map((p) => (
-            <option key={p} value={p} />
-          ))}
-        </datalist>
+        <PolePicker label="Pôle de la mission" poles={poles} value={pole} onChange={setPole} />
         <Input aria-label="Nouvelle mission" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Une mission" className="min-w-48 flex-1" maxLength={200} />
         <Input aria-label="Échéance" value={due} onChange={(e) => setDue(e.target.value)} placeholder="Échéance" className="w-36!" maxLength={60} />
         <Button type="submit" variant="ghost" disabled={pending || !title.trim() || !pole.trim()}>
@@ -391,12 +391,53 @@ function Tasks({ view, run, pending }: P) {
   );
 }
 
+/** A pole among those there are, or a new one to name. */
+function PolePicker({ label, poles, value, onChange }: { label: string; poles: string[]; value: string; onChange: (v: string) => void }) {
+  const [fresh, setFresh] = useState(poles.length === 0);
+  if (fresh)
+    return (
+      <span className="flex items-center gap-2">
+        <Input aria-label={`${label} : nouveau`} value={value} onChange={(e) => onChange(e.target.value)} placeholder="Nom du pôle" className="w-40!" maxLength={60} />
+        {poles.length > 0 && (
+          <TextButton
+            onClick={() => {
+              setFresh(false);
+              onChange(poles[0]!);
+            }}
+          >
+            Choisir dans la liste
+          </TextButton>
+        )}
+      </span>
+    );
+  return (
+    <Select
+      aria-label={label}
+      value={value}
+      onChange={(e) => {
+        const create = e.target.value === "+";
+        setFresh(create);
+        onChange(create ? "" : e.target.value);
+      }}
+      className="w-44!"
+    >
+      {(poles.includes(value) ? poles : [value, ...poles]).map((p) => (
+        <option key={p} value={p}>
+          {p}
+        </option>
+      ))}
+      <option value="+">+ Nouveau pôle</option>
+    </Select>
+  );
+}
+
 function TaskRow({ view, run, pending, task: t }: P & { task: EditionView["tasks"][number] }) {
   const [who, setWho] = useState("");
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState(t.title);
   const [due, setDue] = useState(t.due);
   const [pole, setPole] = useState(t.pole);
+  const [menus, setMenus] = useState(t.menus);
   const name = new Map(view.guests.map((g) => [g.id, g.name]));
   const free = view.guests.filter((g) => g.answer !== "no" && !t.guestIds.includes(g.id));
   return (
@@ -440,10 +481,14 @@ function TaskRow({ view, run, pending, task: t }: P & { task: EditionView["tasks
       </div>
       {open && (
         <div className="flex flex-wrap items-center gap-2">
-          <Input aria-label="Pôle" value={pole} onChange={(e) => setPole(e.target.value)} className="w-36!" maxLength={60} />
+          <PolePicker label="Pôle" poles={[...new Set(view.tasks.map((x) => x.pole))]} value={pole} onChange={setPole} />
           <Input aria-label="Mission" value={title} onChange={(e) => setTitle(e.target.value)} className="min-w-48 flex-1" maxLength={200} />
           <Input aria-label="Échéance" value={due} onChange={(e) => setDue(e.target.value)} className="w-32!" maxLength={60} />
-          <Button type="button" variant="ghost" disabled={pending || !title.trim() || !pole.trim()} onClick={async () => (await run({ type: "task", id: t.id, pole, title, due, status: t.status, note: t.note })) && setOpen(false)}>
+          <label className="flex min-h-11 w-full items-center gap-2 text-sm text-ink">
+            <input type="checkbox" checked={menus} onChange={(e) => setMenus(e.target.checked)} className="h-5 w-5!" />
+            Ceux qui la prennent remplissent les menus
+          </label>
+          <Button type="button" variant="ghost" disabled={pending || !title.trim() || !pole.trim()} onClick={async () => (await run({ type: "task", id: t.id, pole, title, due, status: t.status, note: t.note, menus })) && setOpen(false)}>
             Enregistrer
           </Button>
           <Remove label="Retirer la mission" confirmLabel={`Retirer « ${t.title} »`} onConfirm={() => void run({ type: "removeTask", id: t.id })} />
@@ -468,9 +513,22 @@ function ListsTab({ view, run, pending }: P) {
         </p>
         <p className="mt-1 text-muted">Chaque article suit sa règle (par personne, par jour, par repas), moins ce qui reste en stock, arrondi au lot. « Ajuster » garde ton chiffre.</p>
       </Card>
-      {view.lists.map((l) => (
-        <ListCard key={l.id} view={view} run={run} pending={pending} list={l} />
-      ))}
+      {view.lists.map((l) =>
+        l.kind === "menus" ? (
+          <Card key={l.id} className="flex flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
+              <span>
+                <span className="block font-display text-lg font-extrabold text-ink">{l.name}</span>
+                <span className="block text-xs text-muted">Remplie par l&apos;onglet Menus : les mêmes ingrédients sont additionnés.</span>
+              </span>
+              <span className="font-semibold tabular-nums text-ink">{euros(l.totalCents)}</span>
+            </div>
+            <ShoppingLines view={view} run={run} pending={pending} lines={shoppingOf(view, l)} />
+          </Card>
+        ) : (
+          <ListCard key={l.id} view={view} run={run} pending={pending} list={l} />
+        ),
+      )}
       <form
         className="flex flex-wrap gap-2"
         onSubmit={async (e) => {
@@ -668,12 +726,13 @@ function BudgetTab({ view, run, pending }: P) {
     <section className="flex flex-col gap-6">
       <div>
         <SectionTitle>Les postes</SectionTitle>
-        <p className="mt-1 text-sm text-muted">Une dépense réelle notée sur un poste remplace sa prévision dans les parts.</p>
+        <p className="mt-1 text-sm text-muted">Une dépense réelle notée sur un poste remplace sa prévision dans les parts, sauf s&apos;il y reste des achats à faire.</p>
+        {view.dishes.length > 0 && <p className="mt-1 text-justify text-sm text-muted">Les plats des menus comptent dans « Courses des repas » : si un autre poste prévoyait déjà la nourriture, retire-le.</p>}
         <Card className="mt-3 divide-y divide-line-soft">
           {b.lines.map((l) => {
             const cost = l.key.startsWith("cost:") ? view.costs.find((c) => `cost:${c.id}` === l.key) : null;
             return cost ? (
-              <CostLine key={l.key} run={run} pending={pending} cost={cost} realCents={l.realCents} />
+              <CostLine key={l.key} run={run} pending={pending} cost={cost} line={l} />
             ) : (
               <div key={l.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                 <span>
@@ -681,11 +740,13 @@ function BudgetTab({ view, run, pending }: P) {
                   <span className="block text-xs text-muted">
                     {l.key === "other" ? "dépenses sans poste" : `la liste · ${SPLIT_LABEL[l.split]}`}
                     {l.realCents !== null && l.key !== "other" ? ` · prévu ${euros(l.estimateCents)}` : ""}
+                    {l.plannedCents > 0 ? ` · ${euros(l.plannedCents)} à avancer` : ""}
                   </span>
+                  <MoreToBuy run={run} pending={pending} line={l} />
                 </span>
                 <span className="tabular-nums">
                   {euros(l.amountCents)}
-                  {l.realCents !== null && <span className="ml-1 text-xs text-muted">réel</span>}
+                  {l.realCents !== null && <span className="ml-1 text-xs text-muted">{l.moreToBuy || l.plannedCents > 0 ? `dont ${euros(l.realCents)} payés` : "réel"}</span>}
                 </span>
               </div>
             );
@@ -726,17 +787,8 @@ function BudgetTab({ view, run, pending }: P) {
         <SectionTitle>Les dépenses avancées</SectionTitle>
         <Card className="mt-3 divide-y divide-line-soft">
           {view.expenses.map((x) => (
-            <div key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-              <span>
-                <span className="font-semibold text-ink">{view.guests.find((g) => g.id === x.guestId)?.name}</span> · {x.label}
-                <span className="text-muted"> · {b.lines.find((l) => l.key === x.lineKey)?.label ?? "autre"}</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="tabular-nums">{euros(x.cents)}</span>
-                <TextButton disabled={pending} onClick={() => void run({ type: "removeExpense", id: x.id })}>
-                  Retirer
-                </TextButton>
-              </span>
+            <div key={x.id} className="px-4 py-2.5 text-sm">
+              <ExpenseRow view={view} run={run} pending={pending} expense={x} who={view.guests.find((g) => g.id === x.guestId)?.name ?? "?"} />
             </div>
           ))}
           <div className="px-4 py-3">
@@ -748,7 +800,20 @@ function BudgetTab({ view, run, pending }: P) {
   );
 }
 
-function CostLine({ run, pending, cost, realCents }: { run: Run; pending: boolean; cost: EditionView["costs"][number]; realCents: number | null }) {
+type Line = EditionView["budget"]["lines"][number];
+
+/** A line with money already spent: is that all of it, or does its estimate still stand? */
+function MoreToBuy({ run, pending, line }: { run: Run; pending: boolean; line: Line }) {
+  if (line.key === "other" || line.realCents === null) return null;
+  return (
+    <label className="flex min-h-10 items-center gap-2 text-sm text-ink">
+      <input type="checkbox" checked={!!line.moreToBuy} disabled={pending} onChange={(e) => void run({ type: "moreToBuy", lineKey: line.key, on: e.target.checked }, e.target.checked ? "La prévision reste partagée" : "Seules les dépenses comptent")} className="h-5 w-5!" />
+      encore des achats à venir
+    </label>
+  );
+}
+
+function CostLine({ run, pending, cost, line }: { run: Run; pending: boolean; cost: EditionView["costs"][number]; line: Line }) {
   const [label, setLabel] = useState(cost.label);
   const [amount, setAmount] = useState(centsForInput(cost.cents));
   const [split, setSplit] = useState<Split>(cost.split);
@@ -770,7 +835,9 @@ function CostLine({ run, pending, cost, realCents }: { run: Run; pending: boolea
           </option>
         ))}
       </Select>
-      {realCents !== null && <Chip tone="warn">réel : {euros(realCents)}</Chip>}
+      {line.realCents !== null && <Chip tone="warn">réel : {euros(line.realCents)}</Chip>}
+      {line.plannedCents > 0 && <Chip>à avancer : {euros(line.plannedCents)}</Chip>}
+      <MoreToBuy run={run} pending={pending} line={line} />
       {dirty && (
         <Button type="submit" variant="ghost" disabled={pending || !label.trim()}>
           Enregistrer
@@ -812,6 +879,11 @@ function Options({ view, run, pending }: P) {
     <div>
       <SectionTitle>Les options</SectionTitle>
       <p className="mt-1 text-sm text-muted">Des façons de participer à des prix différents (chambre seule, chambre partagée…). Elles paient le poste partagé « selon l&apos;option de chacun ».</p>
+      <label className="mt-2 flex min-h-11 items-center gap-2.5 text-sm text-ink">
+        <input type="checkbox" checked={view.placeByNights} disabled={pending} onChange={(e) => void run({ type: "placeByNights", on: e.target.checked }, e.target.checked ? "Le lieu se paie selon les nuits passées" : "Le lieu se paie au prix plein")} className="h-5 w-5!" />
+        Payer le lieu selon les nuits passées
+      </label>
+      {view.placeByNights && <p className="text-justify text-sm text-muted">Le prix d&apos;une option vaut pour tout le séjour : quelqu&apos;un qui dort une nuit sur deux en paie la moitié. Qui ne dort pas sur place ne prend pas d&apos;option.</p>}
       {o && (
         <p className={`mt-2 text-sm ${o.collectedCents < o.costCents ? "text-ink" : "text-muted"}`}>
           Les options rapportent {euros(o.collectedCents)} pour {euros(o.costCents)}
@@ -871,13 +943,17 @@ function AccountLine({ view, run, pending, account: a }: P & { account: EditionV
   const g = view.guests.find((x) => x.id === a.guestId);
   const [received, setReceived] = useState(centsForInput(a.receivedCents));
   if (!g) return null;
+  // Before the shopping they haven't done yet.
+  const owedNow = Math.max(0, -(a.balanceCents + a.plannedCents));
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
       <span className="min-w-0">
         <span className="block font-semibold text-ink">{g.name}</span>
         <span className="block text-xs text-muted">
           part {euros(a.dueCents)}
+          {nightsNote(view, g.days) ? ` · ${nightsNote(view, g.days)}` : ""}
           {a.advancedCents ? ` · a avancé ${euros(a.advancedCents)}` : ""}
+          {a.plannedCents ? ` · va avancer ${euros(a.plannedCents)}` : ""}
           {g.paidDeclared ? " · dit avoir payé" : ""}
           {g.reminded ? " · relancé·e" : ""}
         </span>
@@ -894,11 +970,11 @@ function AccountLine({ view, run, pending, account: a }: P & { account: EditionV
           Reçu
         </Button>
         {a.balanceCents > 0 && !a.receivedCents && (
-          <TextButton disabled={pending} onClick={() => void run({ type: "received", guestId: g.id, cents: centsForInput(a.dueCents - a.advancedCents) }, "Paiement noté")}>
+          <TextButton disabled={pending} onClick={() => void run({ type: "received", guestId: g.id, cents: centsForInput(a.dueCents - a.advancedCents - a.plannedCents) }, "Paiement noté")}>
             Tout reçu
           </TextButton>
         )}
-        <span className={`w-28 text-right font-semibold tabular-nums ${a.balanceCents > 0 ? "text-ink" : "text-muted"}`}>{a.balanceCents > 0 ? `reste ${euros(a.balanceCents)}` : a.balanceCents < 0 ? `à rendre ${euros(-a.balanceCents)}` : "réglé ✓"}</span>
+        <span className={`w-28 text-right font-semibold tabular-nums ${a.balanceCents > 0 ? "text-ink" : "text-muted"}`}>{a.balanceCents > 0 ? `reste ${euros(a.balanceCents)}` : owedNow > 0 ? `à rendre ${euros(owedNow)}` : a.plannedCents > 0 ? "rien à verser" : "réglé ✓"}</span>
       </form>
     </div>
   );
@@ -960,6 +1036,7 @@ function Settings({ view, run, pending }: P) {
         <p className="text-sm text-muted">
           {view.hostName}
           {view.cohosts.length ? `, ${view.cohosts.map((c) => c.name).join(", ")}` : ""} : ils modifient tout.
+          {view.isHost ? " Pour en ajouter, la personne doit être membre du CLHUB et déjà sur la liste des invités." : ""}
         </p>
         {view.isHost && (
           <>

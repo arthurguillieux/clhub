@@ -1009,6 +1009,20 @@
       "when": 1796592741810,
       "tag": "0143_espiegle_couleurs",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796768455782,
+      "tag": "0144_nye_menus_and_advances",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1796770353474,
+      "tag": "0145_agenda_fix_club_record_news",
+      "breakpoints": true
     }
   ]
 }

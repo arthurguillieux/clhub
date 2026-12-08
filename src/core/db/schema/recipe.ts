@@ -26,6 +26,8 @@ export const recipe = pgTable("recipe", {
   // the steps too when they differ (null: the same steps). No ingredients here: no such version.
   gfIngredients: text("gf_ingredients"),
   gfInstructions: text("gf_instructions"),
+  // Served at one of the club's New Years (its title, « Nouvel an 2026 »): the « Nouvel an » shelf of the recipes.
+  newYear: text("new_year"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

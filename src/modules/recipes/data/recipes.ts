@@ -14,6 +14,8 @@ export interface CreateRecipeInput {
   gfIngredients: string | null;
   gfInstructions: string | null;
   dietaryTags: DietaryTag[];
+  /** The New Year it was served at, for a dish kept from its menus. */
+  newYear?: string;
 }
 
 export async function createRecipe(createdById: string, input: CreateRecipeInput): Promise<Recipe> {
@@ -62,7 +64,7 @@ export type RecipeSort = "date" | "rating" | "reviews";
  * cross-cutting computation in this module (rating stats, sorting)
  * already works this way once the rows are in memory.
  */
-export async function listRecipes(sort: RecipeSort = "date", diet?: DietaryTag): Promise<RecipeSummary[]> {
+export async function listRecipes(sort: RecipeSort = "date", diet?: DietaryTag, newYear = false): Promise<RecipeSummary[]> {
   const rows = await db
     .select({ recipe, authorName: user.name })
     .from(recipe)
@@ -70,7 +72,7 @@ export async function listRecipes(sort: RecipeSort = "date", diet?: DietaryTag):
     .innerJoin(user, eq(user.id, member.userId))
     .orderBy(desc(recipe.createdAt));
   // « Sans gluten » also finds the recipes that have a gluten-free version.
-  const filteredRows = diet ? rows.filter((r) => parseDietaryTags(r.recipe.dietaryTags).includes(diet) || (diet === "sans-gluten" && !!r.recipe.gfIngredients)) : rows;
+  const filteredRows = (diet ? rows.filter((r) => parseDietaryTags(r.recipe.dietaryTags).includes(diet) || (diet === "sans-gluten" && !!r.recipe.gfIngredients)) : rows).filter((r) => !newYear || r.recipe.newYear);
   if (filteredRows.length === 0) return [];
 
   const reviews = await db.select({ recipeId: recipeReview.recipeId, rating: recipeReview.rating }).from(recipeReview);

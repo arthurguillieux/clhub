@@ -94,3 +94,107 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await expect(page.getByRole("button", { name: /^Camille.*pas répondu/ })).toBeVisible();
   await ctx.close();
 });
+
+/**
+ * The organizers' comfort: a list pasted from a spreadsheet, the menus by whoever took on that mission,
+ * the place by the nights, and money announced before it is spent.
+ */
+test("nouvel an: a pasted list, the menus, the nights, the money to come", async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000);
+  const shot = async (p: typeof page, name: string) => {
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/nye-${name}.png`, fullPage: true });
+  };
+  const title = `Nouvel an ${Date.now()}`;
+  await page.goto("/celebrer/nouvel-an");
+  await page.getByLabel("Titre").fill(title);
+  await page.getByLabel("Du").fill("2026-12-31");
+  await page.getByLabel("Au").fill("2027-01-02");
+  const from = page.getByLabel("À partir de");
+  if (await from.count()) await from.selectOption("");
+  await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+  // Pasted from a spreadsheet: read, corrected, added.
+  await page.getByRole("button", { name: "Une liste Excel" }).click();
+  await page.getByLabel("La liste copiée d'Excel").fill("Prénom\tMail\nCamille\te2e-menus@example.com\nNoé\t\nTotal\t");
+  await page.getByRole("button", { name: "Lire la liste" }).click();
+  await expect(page.getByLabel("Nom, ligne 1")).toHaveValue("Camille");
+  await page.getByLabel("Ajouter la ligne 3").uncheck();
+  await shot(page, "excel");
+  await page.getByRole("button", { name: "Ajouter 2 invités" }).click();
+  await expect(page.getByText("2 ajoutés")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Noé.*envoie-lui son lien/ })).toBeVisible();
+  await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
+  await expect(page.getByRole("button", { name: /^Camille.*mail parti le/ })).toBeVisible();
+  await shot(page, "invites");
+  const link = await waitForLoggedUrl("New Year link for e2e-menus@example.com:");
+
+  // The place: an option, by the nights.
+  const tabs = page.getByRole("navigation", { name: "Organisation" });
+  await tabs.getByRole("button", { name: "Budget" }).click();
+  await page.getByLabel("Nouvelle option").fill("Chambre double");
+  await page.getByLabel("Prix de l'option").fill("80");
+  await page.getByRole("button", { name: "Ajouter l'option" }).click();
+  await expect(page.getByLabel("Prix : Chambre double")).toBeVisible();
+  await page.getByLabel("Payer le lieu selon les nuits passées").click();
+  await expect(page.getByText(/en paie la moitié/)).toBeVisible();
+
+  // Camille: one night of two, and the menus.
+  const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+  const guest = await ctx.newPage();
+  await guest.goto(link);
+  await guest.getByRole("button", { name: "Je viens" }).click();
+  await guest.getByRole("button", { name: /2 janv/ }).click();
+  await guest.getByLabel("Ton option").selectOption({ index: 1 });
+  await expect(guest.getByText("Le lieu (1 nuit sur 2)")).toBeVisible();
+  const mission = guest.locator("li", { hasText: "Élaboration des menus" });
+  await mission.getByRole("button", { name: "Je m'en charge" }).click();
+  await mission.getByRole("link", { name: /Préparer les menus/ }).click();
+  await expect(guest.getByRole("heading", { name: "Les menus" })).toBeVisible();
+  await guest.getByLabel(/^Nouveau plat : Soir, jeu\. 31/).fill("Raclette");
+  await guest.getByRole("button", { name: "Ajouter le plat" }).first().click();
+  const form = guest.getByRole("form", { name: "Nouvel ingrédient : Raclette" });
+  await form.getByLabel("Ingrédient").fill("Fromage");
+  await form.getByLabel("Quantité").fill("0,2");
+  await form.getByRole("textbox", { name: "Unité" }).fill("kg");
+  await form.getByLabel("Prix (€)").fill("15");
+  await form.getByLabel("Ce prix est").selectOption("unit");
+  await form.getByRole("button", { name: "Ajouter l'ingrédient" }).click();
+  await expect(guest.getByText(/0,2 kg par personne, soit 0,4 kg/)).toBeVisible(); // two at the table
+  await expect(guest.getByText(/Tous les repas : 6,00/)).toBeVisible();
+  await shot(guest, "menus-tel");
+
+  // She'll do that shopping: it comes off at once, then for its real amount.
+  await guest.getByRole("link", { name: "← Ma page" }).click();
+  await guest.locator("summary", { hasText: "je vais le faire" }).click();
+  await guest.getByRole("button", { name: "Je vais l'avancer" }).click();
+  await guest.getByLabel("Ce que c'était").fill("Le fromage");
+  await guest.getByLabel("Montant de l'avance").fill("6");
+  await guest.getByLabel("Pour quoi").selectOption({ label: "Courses des repas" });
+  await guest.getByRole("button", { name: "Noter l'avance prévue" }).click();
+  await expect(guest.getByText("Ce que tu vas avancer")).toBeVisible();
+  await shot(guest, "avance-tel");
+  await guest.getByRole("button", { name: "C'est payé", exact: true }).click();
+  await guest.getByLabel("Montant exact : Le fromage").fill("7,50");
+  await guest.getByRole("button", { name: "Noter le montant payé" }).click();
+  await expect(guest.getByText("Ce que tu as avancé")).toBeVisible();
+  await expect(guest.getByText("Ce que tu vas avancer")).toHaveCount(0);
+
+  // The organizers see it all.
+  await page.reload();
+  await tabs.getByRole("button", { name: "Menus" }).click();
+  await expect(page.getByRole("button", { name: /^Raclette/ })).toBeVisible();
+  await shot(page, "menus");
+  await tabs.getByRole("button", { name: "Listes" }).click();
+  await expect(page.getByLabel("Qui s'occupe de : Fromage")).toBeVisible();
+  await shot(page, "listes");
+  await tabs.getByRole("button", { name: "Budget" }).click();
+  await expect(page.getByText(/1 nuit sur 2 · a avancé 7,50/)).toBeVisible();
+  await shot(page, "budget");
+  await ctx.close();
+
+  await tabs.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Supprimer ce nouvel an" }).click();
+  await page.getByRole("button", { name: "Supprimer le nouvel an", exact: true }).click();
+  await expect(page.getByText(`« ${title} » supprimé`)).toBeVisible();
+});

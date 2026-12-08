@@ -34,6 +34,18 @@ export function daysOf(g: Pick<GuestPresence, "days">, all: string[]): string[] 
   return mine.length ? mine : all.slice(0, 1);
 }
 
+/**
+ * The nights someone spends there: the pairs of days in a row they are there for (31 + 1 = one
+ * night). At least one, for someone who ticks a single day: who doesn't sleep there takes no option.
+ */
+export function nightsOf(g: Pick<GuestPresence, "days">, all: string[]): number {
+  const mine = new Set(daysOf(g, all));
+  return Math.max(1, all.filter((d, i) => i > 0 && mine.has(d) && mine.has(all[i - 1]!)).length);
+}
+
+/** How many sit at a meal: those who said yes and are there that day, or the organizers' number. */
+export const dinersOf = (guests: GuestPresence[], all: string[], day: string, override: number | null) => (override !== null && override > 0 ? override : guests.filter((g) => g.answer === "yes" && daysOf(g, all).includes(day)).length);
+
 export interface Headcount {
   /** Those who said yes (or the organizers' own number). */
   people: number;
@@ -67,7 +79,12 @@ export interface ItemRule {
   packPriceCents: number | null;
   stock: number;
   overridePacks: number | null;
+  /** What the price is for (a pack unless said otherwise). */
+  priceFor?: PriceFor;
+  /** An ingredient: how many sit at its dish's meal, for « per person ». */
+  diners?: number;
 }
+export type PriceFor = "pack" | "unit" | "total";
 
 export interface ItemNeed {
   /** What the headcount calls for, in units (bottles, cans…). */
@@ -81,15 +98,17 @@ export interface ItemNeed {
   costCents: number | null;
 }
 
-const base = (rule: Rule, hc: Headcount) => (rule === "fixed" ? 1 : rule === "person" ? hc.people : rule === "person_day" ? hc.personDays : hc.personMeals);
+const base = (rule: Rule, hc: Pick<Headcount, "people" | "personDays" | "personMeals">) => (rule === "fixed" ? 1 : rule === "person" ? hc.people : rule === "person_day" ? hc.personDays : hc.personMeals);
 
 export function itemNeed(item: ItemRule, hc: Headcount): ItemNeed {
-  const units = Math.max(0, item.ratio) * base(item.rule, hc);
+  const units = Math.max(0, item.ratio) * base(item.rule, item.diners === undefined ? hc : { ...hc, people: item.diners });
   const toBuy = Math.max(0, units - Math.max(0, item.stock));
   // A hair under a whole pack stays that pack (floating point: 3.5 × 6 is 20.999…).
   const computedPacks = toBuy <= 0 ? 0 : Math.ceil(toBuy / Math.max(1, item.perPack) - 1e-9);
   const packs = item.overridePacks ?? computedPacks;
-  return { units, toBuy, computedPacks, packs, costCents: item.packPriceCents === null ? null : packs * item.packPriceCents };
+  const price = item.packPriceCents;
+  const costCents = price === null ? null : item.priceFor === "total" ? (units > 0 ? price : 0) : item.priceFor === "unit" ? Math.round(toBuy * price) : packs * price;
+  return { units, toBuy, computedPacks, packs, costCents };
 }
 
 /** « 3,5 par personne et par jour », « 2 en tout ». */
@@ -114,6 +133,8 @@ export interface BudgetLineInput {
   label: string;
   estimateCents: number;
   split: Split;
+  /** Its real expenses are only a part of it: the estimate stays, unless they go past it. */
+  moreToBuy?: boolean;
 }
 
 export interface BudgetExpense {
@@ -121,11 +142,14 @@ export interface BudgetExpense {
   cents: number;
   /** The line it pays for; null: none in particular. */
   lineKey: string | null;
+  /** Not spent yet: they said they will. */
+  planned?: boolean;
 }
 
 export interface BudgetLine extends BudgetLineInput {
   realCents: number | null;
-  /** What is shared: the real expenses once there are some, the estimate before. */
+  plannedCents: number;
+  /** What is shared: the real expenses once there are some (and those announced), the estimate before. */
   amountCents: number;
 }
 
@@ -134,6 +158,8 @@ export interface GuestAccount {
   parts: Record<string, number>;
   dueCents: number;
   advancedCents: number;
+  /** What they said they will spend for everyone: it comes off what they pay now. */
+  plannedCents: number;
   receivedCents: number;
   /** > 0: still to pay; < 0: the group owes them. */
   balanceCents: number;
@@ -166,26 +192,39 @@ export function splitByWeight(totalCents: number, weights: number[]): number[] {
 /**
  * Everyone's part, as in the old spreadsheet: the place by each one's option, the food and drinks by
  * the days each one is there, the rest in equal parts — between those who said yes. A line with real
- * expenses shares them instead of its estimate. What someone advanced comes off what they owe.
+ * expenses shares them instead of its estimate. What someone advanced, or said they will, comes off
+ * what they owe. With `placeByNights`, the place follows the nights: an option's price is for the
+ * whole stay, and someone there one night out of three pays a third of it.
  */
-export function budget(input: { days: string[]; guests: BudgetGuest[]; options: { id: string; priceCents: number }[]; lines: BudgetLineInput[]; expenses: BudgetExpense[] }): Budget {
+export function budget(input: { days: string[]; guests: BudgetGuest[]; options: { id: string; priceCents: number }[]; lines: BudgetLineInput[]; expenses: BudgetExpense[]; placeByNights?: boolean }): Budget {
   const payers = input.guests.filter((g) => g.answer === "yes");
   const real = new Map<string, number>();
+  const planned = new Map<string, number>();
   for (const e of input.expenses) {
     const key = e.lineKey && input.lines.some((l) => l.key === e.lineKey) ? e.lineKey : "other";
-    real.set(key, (real.get(key) ?? 0) + e.cents);
+    const sum = e.planned ? planned : real;
+    sum.set(key, (sum.get(key) ?? 0) + e.cents);
   }
-  const lines: BudgetLine[] = input.lines.map((l) => ({ ...l, realCents: real.get(l.key) ?? null, amountCents: real.get(l.key) ?? l.estimateCents }));
-  if (real.has("other")) lines.push({ key: "other", label: "Autres dépenses", estimateCents: 0, split: "equal", realCents: real.get("other")!, amountCents: real.get("other")! });
+  const withSums = (l: BudgetLineInput): BudgetLine => {
+    const realCents = real.get(l.key) ?? null;
+    const plannedCents = planned.get(l.key) ?? 0;
+    const known = (realCents ?? 0) + plannedCents;
+    return { ...l, realCents, plannedCents, amountCents: realCents !== null && !l.moreToBuy ? known : Math.max(l.estimateCents, known) };
+  };
+  const lines = input.lines.map(withSums);
+  if (real.has("other") || planned.has("other")) lines.push(withSums({ key: "other", label: "Autres dépenses", estimateCents: 0, split: "equal" }));
 
   const parts = new Map(payers.map((g) => [g.id, {} as Record<string, number>]));
   const optionPrice = new Map(input.options.map((o) => [o.id, o.priceCents]));
   const hasOptions = input.options.length > 0;
   // The options pay for the first line split by them; any other such line is shared equally.
   const optionLine = hasOptions ? lines.find((l) => l.split === "options") : undefined;
+  const stay = nightsOf({ days: null }, input.days);
+  const nights = (g: BudgetGuest) => (input.placeByNights ? nightsOf(g, input.days) : stay);
   for (const line of lines) {
     let shares: number[];
-    if (line === optionLine) shares = payers.map((g) => (g.optionId ? (optionPrice.get(g.optionId) ?? 0) : 0));
+    if (line === optionLine) shares = payers.map((g) => Math.round(((g.optionId ? (optionPrice.get(g.optionId) ?? 0) : 0) * nights(g)) / stay));
+    else if (line.split === "options") shares = splitByWeight(line.amountCents, payers.map(nights));
     else if (line.split === "presence") shares = splitByWeight(line.amountCents, payers.map((g) => daysOf(g, input.days).length));
     else shares = splitByWeight(line.amountCents, payers.map(() => 1));
     payers.forEach((g, i) => {
@@ -195,14 +234,19 @@ export function budget(input: { days: string[]; guests: BudgetGuest[]; options: 
   }
 
   const advanced = new Map<string, number>();
-  for (const e of input.expenses) advanced.set(e.guestId, (advanced.get(e.guestId) ?? 0) + e.cents);
+  const promised = new Map<string, number>();
+  for (const e of input.expenses) {
+    const sum = e.planned ? promised : advanced;
+    sum.set(e.guestId, (sum.get(e.guestId) ?? 0) + e.cents);
+  }
   const accounts: GuestAccount[] = input.guests
-    .filter((g) => parts.has(g.id) || advanced.has(g.id) || g.receivedCents > 0)
+    .filter((g) => parts.has(g.id) || advanced.has(g.id) || promised.has(g.id) || g.receivedCents > 0)
     .map((g) => {
       const p = parts.get(g.id) ?? {};
       const dueCents = Object.values(p).reduce((a, b) => a + b, 0);
       const advancedCents = advanced.get(g.id) ?? 0;
-      return { guestId: g.id, parts: p, dueCents, advancedCents, receivedCents: g.receivedCents, balanceCents: dueCents - advancedCents - g.receivedCents };
+      const plannedCents = promised.get(g.id) ?? 0;
+      return { guestId: g.id, parts: p, dueCents, advancedCents, plannedCents, receivedCents: g.receivedCents, balanceCents: dueCents - advancedCents - plannedCents - g.receivedCents };
     });
   return {
     lines,

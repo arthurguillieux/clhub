@@ -5,10 +5,12 @@ import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select } from "@/core/ui/components/Field";
 import { SectionTitle } from "@/core/ui/components/Heading";
-import { euros } from "@/core/money";
+import { centsForInput, euros } from "@/core/money";
 import type { EditionView } from "@/modules/nouvel-an/data";
+import { nightsOf } from "@/modules/nouvel-an/domain/plan";
 import { nyeGuestAction } from "../actions";
-import { ANSWERS, Choice, DayToggles, ErrorLine, TextButton, dayLabel, useNye, type Run } from "./kit";
+import { MenusLink, ShoppingLines, shoppingOf } from "./Menus";
+import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, dayLabel, useNye, type Run } from "./kit";
 
 /**
  * A guest's page (through their personal link, or a member's own page in the club), in the order
@@ -58,6 +60,7 @@ function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending
                     </option>
                   ))}
                 </Select>
+                {nightsNote(view, me.days) && <span>Prix pour tout le séjour. Tu y passes {nightsNote(view, me.days)} : tu paies en proportion.</span>}
               </label>
             )}
             <form
@@ -82,11 +85,22 @@ function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending
   );
 }
 
+/** « 1 nuit sur 2 », when the place is paid by the nights and someone isn't there for all of them. */
+export function nightsNote(view: EditionView, days: string[] | null): string | null {
+  if (!view.placeByNights) return null;
+  const [mine, all] = [nightsOf({ days }, view.days), nightsOf({ days: null }, view.days)];
+  return mine < all ? `${mine} nuit${mine > 1 ? "s" : ""} sur ${all}` : null;
+}
+
 function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
   const me = view.guests.find((g) => g.id === view.me?.guestId)!; // shown for the guest only
   const acc = view.budget.accounts.find((a) => a.guestId === me.id);
   const lineLabel = new Map(view.budget.lines.map((l) => [l.key, l.label]));
   const mine = view.expenses.filter((x) => x.guestId === me.id);
+  const placeKeys = new Set(view.budget.lines.filter((l) => l.split === "options").map((l) => l.key));
+  const nights = nightsNote(view, me.days);
+  // What the group owes them today, before the shopping they haven't done yet.
+  const owedNow = acc ? Math.max(0, -(acc.balanceCents + acc.plannedCents)) : 0;
   return (
     <section>
       <SectionTitle>Ta participation</SectionTitle>
@@ -98,7 +112,10 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
             <ul className="flex flex-col gap-1 text-sm">
               {Object.entries(acc.parts).map(([key, c]) => (
                 <li key={key} className="flex justify-between gap-3">
-                  <span className="text-muted">{lineLabel.get(key) ?? key}</span>
+                  <span className="text-muted">
+                    {lineLabel.get(key) ?? key}
+                    {nights && placeKeys.has(key) ? ` (${nights})` : ""}
+                  </span>
                   <span className="tabular-nums text-ink">{euros(c)}</span>
                 </li>
               ))}
@@ -112,6 +129,12 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
                   <span className="tabular-nums">− {euros(acc.advancedCents)}</span>
                 </li>
               )}
+              {acc.plannedCents > 0 && (
+                <li className="flex justify-between gap-3">
+                  <span className="text-muted">Ce que tu vas avancer</span>
+                  <span className="tabular-nums">− {euros(acc.plannedCents)}</span>
+                </li>
+              )}
               {acc.receivedCents > 0 && (
                 <li className="flex justify-between gap-3">
                   <span className="text-muted">Déjà reçu par les orgas</span>
@@ -120,8 +143,9 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
               )}
             </ul>
             <p className="font-display text-2xl font-extrabold text-ink">
-              {acc.balanceCents > 0 ? `Reste à verser : ${euros(acc.balanceCents)}` : acc.balanceCents < 0 ? `On te doit ${euros(-acc.balanceCents)}` : "Tout est réglé ✓"}
+              {acc.balanceCents > 0 ? `Reste à verser : ${euros(acc.balanceCents)}` : owedNow > 0 ? `On te doit ${euros(owedNow)}` : acc.plannedCents > 0 ? "Rien à verser" : "Tout est réglé ✓"}
             </p>
+            {acc.plannedCents > 0 && acc.balanceCents < 0 && <p className="text-justify text-sm text-muted">Une fois tes achats faits, on te devra {euros(-acc.balanceCents)}.</p>}
             {acc.balanceCents > 0 && view.paymentInfo && <p className="text-sm whitespace-pre-wrap text-ink">💸 {view.paymentInfo}</p>}
             {acc.balanceCents > 0 && (
               <div className="flex flex-wrap items-center gap-3">
@@ -142,20 +166,10 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
           </>
         )}
         <details className="text-sm">
-          <summary className="cursor-pointer py-2 font-semibold text-ink">J&apos;ai avancé de l&apos;argent pour le nouvel an…</summary>
+          <summary className="cursor-pointer py-2 font-semibold text-ink">J&apos;ai avancé de l&apos;argent, ou je vais le faire…</summary>
           <div className="mt-2 flex flex-col gap-3">
             {mine.map((x) => (
-              <div key={x.id} className="flex items-center justify-between gap-3">
-                <span>
-                  {x.label} <span className="text-muted">· {x.lineKey ? lineLabel.get(x.lineKey) : "autre"}</span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="tabular-nums">{euros(x.cents)}</span>
-                  <TextButton disabled={pending} onClick={() => void run({ type: "removeExpense", id: x.id })}>
-                    Retirer
-                  </TextButton>
-                </span>
-              </div>
+              <ExpenseRow key={x.id} view={view} run={run} pending={pending} expense={x} />
             ))}
             <ExpenseForm view={view} run={run} pending={pending} />
           </div>
@@ -165,27 +179,81 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
   );
 }
 
-/** Money advanced: what, how much, for which line of the budget. An organizer also says who. */
+/** One expense: announced, it waits for its real amount. */
+export function ExpenseRow({ view, run, pending, expense: x, who }: { view: EditionView; run: Run; pending: boolean; expense: EditionView["expenses"][number]; who?: string }) {
+  const [amount, setAmount] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <span>
+          {who && <span className="font-semibold text-ink">{who} · </span>}
+          {x.label} <span className="text-muted">· {view.budget.lines.find((l) => l.key === x.lineKey)?.label ?? "autre"}</span> {x.planned && <Chip tone="warn">à payer</Chip>}
+        </span>
+        <span className="flex items-center gap-3">
+          <span className="tabular-nums">{euros(x.cents)}</span>
+          {x.planned && amount === null && (
+            <TextButton disabled={pending} onClick={() => setAmount(centsForInput(x.cents))}>
+              C&apos;est payé
+            </TextButton>
+          )}
+          <TextButton disabled={pending} onClick={() => void run({ type: "removeExpense", id: x.id })}>
+            Retirer
+          </TextButton>
+        </span>
+      </div>
+      {amount !== null && x.planned && (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run({ type: "expenseSpent", id: x.id, cents: amount }, "C'est noté : les parts suivent le montant payé");
+          }}
+        >
+          <Input aria-label={`Montant exact : ${x.label}`} value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" className="w-28!" />
+          <Button type="submit" disabled={pending || !amount.trim()}>
+            Noter le montant payé
+          </Button>
+          <TextButton onClick={() => setAmount(null)}>Pas encore</TextButton>
+        </form>
+      )}
+    </div>
+  );
+}
+
+/** Money advanced, or about to be: what, how much, for which line of the budget. An organizer also says who. */
 export function ExpenseForm({ view, run, pending, who }: { view: EditionView; run: Run; pending: boolean; who?: { id: string; name: string }[] }) {
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [line, setLine] = useState("");
   const [guestId, setGuestId] = useState("");
+  const [planned, setPlanned] = useState(false);
   const lines = view.budget.lines.filter((l) => l.key !== "other");
   return (
     <form
       className="flex flex-wrap items-end gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run({ type: "addExpense", label, cents: amount, lineKey: line || null, ...(who ? { guestId } : {}) }, "Dépense notée : elle compte dans les parts")) {
+        if (await run({ type: "addExpense", label, cents: amount, lineKey: line || null, planned, ...(who ? { guestId } : {}) }, planned ? "C'est noté, et déjà retiré de ce qu'il reste à verser" : "Dépense notée : elle compte dans les parts")) {
           setLabel("");
           setAmount("");
         }
       }}
     >
+      <div className="w-full">
+        <Choice
+          label="Déjà payé ou pas encore"
+          value={planned ? "planned" : "paid"}
+          options={[
+            { id: "paid", label: "C'est déjà payé" },
+            { id: "planned", label: who ? "Va l'avancer" : "Je vais l'avancer" },
+          ]}
+          onChange={(v) => setPlanned(v === "planned")}
+        />
+        {planned && <p className="mt-2 text-justify text-sm text-muted">Le montant prévu se retire tout de suite de ce qu&apos;il reste à verser. Après l&apos;achat, « C&apos;est payé » demande le montant exact.</p>}
+      </div>
       {who && (
         <Select aria-label="Qui a payé" value={guestId} onChange={(e) => setGuestId(e.target.value)} className="w-40!" required>
-          <option value="">Qui a payé ?</option>
+          <option value="">{planned ? "Qui va payer ?" : "Qui a payé ?"}</option>
           {who.map((g) => (
             <option key={g.id} value={g.id}>
               {g.name}
@@ -193,8 +261,8 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
           ))}
         </Select>
       )}
-      <Input aria-label="Ce que c'était" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Les courses du Drive" className="min-w-40 flex-1" maxLength={200} />
-      <Input aria-label="Montant payé" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="97,89" inputMode="decimal" className="w-28!" />
+      <Input aria-label="Ce que c'était" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={planned ? "Les courses du réveillon" : "Les courses du Drive"} className="min-w-40 flex-1" maxLength={200} />
+      <Input aria-label={planned ? "Montant de l'avance" : "Montant payé"} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="97,89" inputMode="decimal" className="w-28!" />
       <Select aria-label="Pour quoi" value={line} onChange={(e) => setLine(e.target.value)} className="w-44!">
         <option value="">Pour quoi ?</option>
         {lines.map((l) => (
@@ -204,7 +272,7 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
         ))}
       </Select>
       <Button type="submit" variant="ghost" disabled={pending || !label.trim() || !amount.trim() || (!!who && !guestId)}>
-        Noter la dépense
+        {planned ? "Noter l'avance prévue" : "Noter la dépense"}
       </Button>
     </form>
   );
@@ -226,6 +294,14 @@ export function Programme({ view }: { view: EditionView }) {
                 {meals.map((m) => (
                   <li key={m.id}>
                     <span className="font-semibold text-ink">{m.label}</span>
+                    {view.dishes.some((d) => d.mealId === m.id) && (
+                      <p className="text-sm text-ink">
+                        {view.dishes
+                          .filter((d) => d.mealId === m.id)
+                          .map((d) => d.name)
+                          .join(" · ")}
+                      </p>
+                    )}
                     {m.menu && <p className="text-sm whitespace-pre-wrap text-muted">{m.menu}</p>}
                   </li>
                 ))}
@@ -266,6 +342,7 @@ function Missions({ view, run, pending }: { view: EditionView; run: Run; pending
                           {t.guestIds.length ? t.guestIds.map((id) => name.get(id)).join(", ") : "personne pour l'instant"}
                           {t.due ? ` · ${t.due}` : ""} · {STATUS[t.status]}
                         </span>
+                        {mine && t.menus && view.me && <MenusLink token={view.me.token} />}
                       </span>
                       <span className="flex items-center gap-2">
                         {mine && (
@@ -292,6 +369,8 @@ function Missions({ view, run, pending }: { view: EditionView; run: Run; pending
   );
 }
 
+const articles = (n: number) => `${n} article${n > 1 ? "s" : ""}`;
+
 function Lists({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
   const me = view.me?.guestId;
   const name = new Map(view.guests.map((g) => [g.id, g.name.split(" ")[0]]));
@@ -305,11 +384,16 @@ function Lists({ view, run, pending }: { view: EditionView; run: Run; pending: b
           <details key={l.id} className="rounded-xl border border-line bg-surface">
             <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 font-semibold text-ink">
               {l.name}
-              <span className="text-sm font-normal text-muted">{l.items.filter((it) => it.need.packs > 0).length} articles</span>
+              <span className="text-sm font-normal text-muted">{articles(l.kind === "menus" ? shoppingOf(view, l).length : l.items.filter((it) => it.need.packs > 0).length)}</span>
             </summary>
+            {l.kind === "menus" && (
+              <div className="border-t border-line-soft">
+                <ShoppingLines view={view} run={run} pending={pending} lines={shoppingOf(view, l)} />
+              </div>
+            )}
             <ul className="divide-y divide-line-soft border-t border-line-soft">
               {l.items
-                .filter((it) => it.need.packs > 0)
+                .filter((it) => !it.dishId && it.need.packs > 0)
                 .map((it) => {
                   const mine = !!me && it.guestId === me;
                   return (

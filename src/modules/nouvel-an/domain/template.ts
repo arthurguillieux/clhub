@@ -87,13 +87,13 @@ export const TEMPLATE_COSTS: { label: string; split: Split }[] = [
 ];
 
 /** Who does what, from the old organization chart: its poles and missions, nobody assigned yet. */
-export const TEMPLATE_TASKS: { pole: string; title: string; due: string }[] = [
+export const TEMPLATE_TASKS: { pole: string; title: string; due: string; menus?: boolean }[] = [
   { pole: "Coordination", title: "Répartition et suivi des préparatifs", due: "" },
   { pole: "Coordination", title: "Gestion du budget", due: "ASAP" },
   { pole: "Dormir / venir", title: "Le lieu : réservation et paiement", due: "" },
   { pole: "Dormir / venir", title: "Répartition des chambres", due: "20 novembre" },
   { pole: "Manger / boire", title: "Recensement des convives (régimes, allergies)", due: "20 novembre" },
-  { pole: "Manger / boire", title: "Élaboration des menus", due: "20 novembre" },
+  { pole: "Manger / boire", title: "Élaboration des menus", due: "20 novembre", menus: true },
   { pole: "Manger / boire", title: "Courses alimentaires", due: "Dernière minute" },
   { pole: "Manger / boire", title: "Courses boissons", due: "18 décembre" },
   { pole: "Fun", title: "Sono : trouver, récupérer, rendre", due: "20 novembre" },

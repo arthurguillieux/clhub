@@ -18,10 +18,11 @@ const SORTS: { value: RecipeSort; label: string }[] = [
   { value: "reviews", label: "Plus commentées" },
 ];
 
-function buildHref(sort: RecipeSort, diet?: DietaryTag): string {
+function buildHref(sort: RecipeSort, diet?: DietaryTag, newYear = false): string {
   const params = new URLSearchParams();
   if (sort !== "date") params.set("sort", sort);
   if (diet) params.set("diet", diet);
+  if (newYear) params.set("nouvel-an", "1");
   const qs = params.toString();
   return qs ? `/recettes?${qs}` : "/recettes";
 }
@@ -29,16 +30,18 @@ function buildHref(sort: RecipeSort, diet?: DietaryTag): string {
 export default async function RecettesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort?: string; diet?: string }>;
+  searchParams: Promise<{ sort?: string; diet?: string; "nouvel-an"?: string }>;
 }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
 
-  const { sort: sortParam, diet: dietParam } = await searchParams;
+  const { sort: sortParam, diet: dietParam, "nouvel-an": newYearParam } = await searchParams;
   const sort: RecipeSort = sortParam === "rating" || sortParam === "reviews" ? sortParam : "date";
   const diet = DIETARY_TAGS.find((t) => t === dietParam);
 
-  const recipes = await listRecipes(sort, diet);
+  const newYear = newYearParam === "1";
+
+  const recipes = await listRecipes(sort, diet, newYear);
 
   return (
     <Container size="lg">
@@ -54,7 +57,7 @@ export default async function RecettesPage({
         {SORTS.map((s) => (
           <Link
             key={s.value}
-            href={buildHref(s.value, diet)}
+            href={buildHref(s.value, diet, newYear)}
             className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${sort === s.value ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
           >
             {s.label}
@@ -63,23 +66,26 @@ export default async function RecettesPage({
       </div>
 
       <div className="mt-2 -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 text-xs">
-        <Link href={buildHref(sort)} className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${!diet ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}>
+        <Link href={buildHref(sort, undefined, newYear)} className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${!diet ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}>
           Tous régimes
         </Link>
         {DIETARY_TAGS.map((tag) => (
           <Link
             key={tag}
-            href={buildHref(sort, tag)}
+            href={buildHref(sort, tag, newYear)}
             className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${diet === tag ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
           >
             {dietaryTagLabel(tag)}
           </Link>
         ))}
+        <Link href={buildHref(sort, diet, !newYear)} className={`flex min-h-10 shrink-0 items-center rounded-full px-3.5 ${newYear ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}>
+          🥂 Nouvel an
+        </Link>
       </div>
 
       {recipes.length === 0 ? (
         <p className="mt-5 text-sm text-muted">
-          {diet ? `Rien en "${dietaryTagLabel(diet)}" pour l'instant.` : "Le carnet est encore vide."}
+          {newYear ? "Les plats d'un nouvel an arrivent ici après la fête, quand ses organisateurs les gardent." : diet ? `Rien en "${dietaryTagLabel(diet)}" pour l'instant.` : "Le carnet est encore vide."}
         </p>
       ) : (
         <div className="mt-3 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -99,8 +105,9 @@ export default async function RecettesPage({
                     <p className="mt-2 text-xs text-muted">Pas encore d&apos;avis</p>
                   )}
                   <p className="mt-3 line-clamp-3 text-sm text-muted">{r.ingredients}</p>
-                  {(tags.length > 0 || r.gfIngredients) && (
+                  {(tags.length > 0 || r.gfIngredients || r.newYear) && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
+                      {r.newYear && <Badge>🥂 {r.newYear}</Badge>}
                       {tags.map((tag) => (
                         <Badge key={tag}>{dietaryTagLabel(tag)}</Badge>
                       ))}
