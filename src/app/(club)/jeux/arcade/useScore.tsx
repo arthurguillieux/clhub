@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { gameById } from "@/modules/arcade/domain/games";
 import { enqueue, dequeue, flushQueue, newClientId, send, type PendingScore, type ScoreResult } from "./scoreQueue";
@@ -12,6 +13,7 @@ const KEPT = "Le CLHUB se met à jour : ton score est gardé sur ton téléphone
  * sent (again a few times if an update of the site is in progress); whatever is still waiting leaves with the next game.
  */
 export function useScore(gameId: string) {
+  const router = useRouter();
   const [result, setResult] = useState<ScoreResult | null>(null);
 
   useEffect(() => {
@@ -32,6 +34,8 @@ export function useScore(gameId: string) {
         if (r.kind === "done") {
           dequeue(pending.clientId);
           setResult({ ok: true, ...r.outcome });
+          // The next game is played against the new record, and the boards below show it.
+          if (r.outcome.club || r.outcome.weekLeader || r.outcome.personalBest) router.refresh();
           return;
         }
         if (r.kind === "refused") {
@@ -42,7 +46,7 @@ export function useScore(gameId: string) {
         setResult({ ok: false, kept: true, message: KEPT });
       }
     },
-    [gameId],
+    [gameId, router],
   );
   return { result, submit, reset: () => setResult(null) };
 }
@@ -177,7 +181,7 @@ export function PauseCurtain({ paused, onResume }: { paused: boolean; onResume: 
   );
 }
 
-/** « HI 1 240 » and how far from it you are: the arcade's own challenge, against your own record. */
+/** « HI 1 240 » and how far from it you are: the arcade's own challenge, against the club's record. */
 export function HiLine({ best, score, better = "high", unit = "pts" }: { best: number | null; score: number; better?: "high" | "low"; unit?: string }) {
   if (best === null) return <span className="whitespace-nowrap text-[#8a8aa8]">HI —</span>;
   const nf = new Intl.NumberFormat("fr-FR");

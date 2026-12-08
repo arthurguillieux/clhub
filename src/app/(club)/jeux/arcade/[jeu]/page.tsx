@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
-import { myStats } from "@/modules/arcade/data";
-import { gameById } from "@/modules/arcade/domain/games";
+import { clubRecord, myStats } from "@/modules/arcade/data";
+import { gameById, scoreLabel } from "@/modules/arcade/domain/games";
 import { Cabinet } from "../Cabinet";
 import { Leaderboards } from "../Leaderboards";
 import { Snake } from "../games/Snake";
@@ -44,7 +44,7 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
   const game = gameById((await params).jeu);
   const screen = game ? SCREENS[game.id] : null;
   if (!game || !screen) notFound();
-  const stats = await myStats(game, session.member.id);
+  const [stats, record] = await Promise.all([myStats(game, session.member.id), clubRecord(game)]);
 
   return (
     <Container size="lg">
@@ -53,9 +53,14 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
       </Link>
       <div className="mt-3">
         <Cabinet title={game.name} color={game.color} wide={game.id === "buffet" || game.id === "dindon"}>
-          {screen(stats.best)}
+          {screen(record?.score ?? null)}
         </Cabinet>
       </div>
+      {record && (
+        <p className="mx-auto mt-4 max-w-[540px] text-center text-sm text-ink">
+          Record du club : <strong>{scoreLabel(game, record.score)}</strong>, {record.memberId === session.member.id ? "et c'est le tien" : `par ${record.name}`}
+        </p>
+      )}
       <p className="mx-auto mt-4 max-w-[540px] text-sm text-muted [text-align:justify]">{game.how}</p>
       <p className="mx-auto mt-3 max-w-[540px] text-center">
         <a href="#classements" className="inline-block py-2 text-sm font-medium text-primary hover:underline">

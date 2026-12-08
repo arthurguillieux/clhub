@@ -36,6 +36,11 @@ async function best(game: ArcadeGame, since: "week" | "all", limit: number): Pro
   return r.rows.map((x) => ({ id: x.id as string, memberId: x.memberId as string, name: x.name as string, score: Number(x.score), playedAt: new Date(x.playedAt as string | Date).toISOString() }));
 }
 
+/** The club's record in a game, and whose it is: what « HI » shows while playing. Null: nobody has played yet. */
+export async function clubRecord(game: ArcadeGame): Promise<BoardRow | null> {
+  return (await best(game, "all", 1))[0] ?? null;
+}
+
 export async function boardsFor(game: ArcadeGame, viewerId: string, limit = 10): Promise<Board> {
   const [allTime, week] = await Promise.all([best(game, "all", limit), best(game, "week", limit)]);
   const mineOf = async (since: "week" | "all") => {

@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { arcadeScore, member, notification, user } from "@/core/db/schema";
-import { boardsFor, curveOf, myStats, recordsOf, saveScore, statsByGame } from "./data";
+import { boardsFor, clubRecord, curveOf, myStats, recordsOf, saveScore, statsByGame } from "./data";
 import { gameById } from "./domain/games";
 
 describe("arcade boards", () => {
@@ -62,6 +62,7 @@ describe("arcade boards", () => {
     const taken = await saveScore(game, sam, 200);
     expect(taken.dethroned).toEqual({ memberId: lea, score: 150 });
     expect((await saveScore(game, lea, 190)).dethroned).toBeNull(); // not a record
+    expect(await clubRecord(game)).toMatchObject({ memberId: sam, score: 200 }); // what Léa plays against
     await db.delete(arcadeScore).where(eq(arcadeScore.game, game.id));
   });
 
