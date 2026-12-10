@@ -18,7 +18,7 @@ test("the arcade: boards and games", async ({ page }) => {
 
     // Hub: the five cartridges, with the club's record on Casse-briques.
     await page.goto("/jeux/arcade");
-    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton", "Le Déménagement", "2048", "Saute-nuages", "La Course du Dindon", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton", "Le Déménagement", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(rival).first()).toBeVisible();
     await expect(page.getByText(/59\s000 pts/).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Les 10 meilleurs" })).toHaveCount(11);

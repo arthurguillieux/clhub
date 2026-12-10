@@ -36,6 +36,7 @@ export default async function ArcadeHubPage() {
                   <span className="block text-4xl uppercase tracking-[0.12em] transition-transform group-hover:translate-x-0.5" style={{ color: g.color, textShadow: `0 0 12px ${g.color}` }}>
                     {g.name}
                   </span>
+                  {g.formerly && <span className="block text-base text-[#6c6c8c]">ex « {g.formerly} »</span>}
                   <span className="mt-1 block text-xl text-[#bdbdd6]">{g.tagline}</span>
                 </span>
                 <GameIcon id={g.id} color={g.color} size={64} />

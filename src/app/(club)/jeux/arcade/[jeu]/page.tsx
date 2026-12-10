@@ -58,6 +58,7 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
           {screen(record?.score ?? null)}
         </Cabinet>
       </div>
+      {game.formerly && <p className="mt-2 text-center text-xs text-muted">ex « {game.formerly} »</p>}
       {record && (
         <p className="mx-auto mt-4 max-w-[540px] text-center text-sm text-ink">
           Record du club : <strong>{scoreLabel(game, record.score)}</strong>, {record.memberId === session.member.id ? "et c'est le tien" : `par ${record.name}`}

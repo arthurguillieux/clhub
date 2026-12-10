@@ -1037,6 +1037,13 @@
       "when": 1796935254111,
       "tag": "0147_shoot_em_up_news",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796936214635,
+      "tag": "0148_dindon_noel_news",
+      "breakpoints": true
     }
   ]
 }
