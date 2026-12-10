@@ -193,16 +193,11 @@ export function PauseCurtain({ paused, onResume }: { paused: boolean; onResume: 
 }
 
 /** « HI 1 240 » and how far from it you are: the arcade's own challenge, against the club's record. */
-export function HiLine({ best, score, better = "high", unit = "pts" }: { best: number | null; score: number; better?: "high" | "low"; unit?: string }) {
-  if (best === null) return <span className="whitespace-nowrap text-[#8a8aa8]">HI —</span>;
-  const nf = new Intl.NumberFormat("fr-FR");
-  if (better === "low") return <span className="whitespace-nowrap text-[#ffcc29]">HI {nf.format(best)} {unit}</span>;
+export function HiLine({ best, score, better = "high" }: { best: number | null; score: number; better?: "high" | "low"; unit?: string }) {
+  // Both records are written above the screen: here, only how the game under way stands against the club's.
+  if (best === null || better === "low" || score <= 0) return <span aria-hidden>&nbsp;</span>;
   if (score > best) return <span className="animate-pulse whitespace-nowrap text-[#ffcc29]">RECORD BATTU !</span>;
-  return (
-    <span className="whitespace-nowrap text-[#ffcc29]">
-      HI {nf.format(best)} <span className="text-base text-[#8a8aa8]">· −{nf.format(best - score + 1)}</span>
-    </span>
-  );
+  return <span className="whitespace-nowrap text-base text-[#8a8aa8]">record dans {new Intl.NumberFormat("fr-FR").format(best - score + 1)}</span>;
 }
 
 export function Banner({ result }: { result: ScoreResult | null }) {

@@ -302,7 +302,7 @@ export function ShootEmUp({ best }: { best: number | null }) {
           <p className="text-2xl font-bold leading-tight tabular-nums" data-testid="shoot-score">
             {nf.format(hud.score)}
           </p>
-          <p className="text-[11px] text-[#8a7a5a]">{best === null ? "Pas encore de record" : hud.score > best ? "Record battu !" : `Record ${nf.format(best)}`}</p>
+          <p className="text-[11px] text-[#8a7a5a]">{best !== null && hud.score > best ? "Record battu !" : "\u00a0"}</p>
         </div>
         <div className="text-center">
           <p className="text-2xl leading-none text-[#8f6232] sm:text-3xl" style={{ fontFamily: SCRIPT }}>

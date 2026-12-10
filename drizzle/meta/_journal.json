@@ -1086,6 +1086,13 @@
       "when": 1796945062065,
       "tag": "0154_pathe_news",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796946153272,
+      "tag": "0155_records_news",
+      "breakpoints": true
     }
   ]
 }

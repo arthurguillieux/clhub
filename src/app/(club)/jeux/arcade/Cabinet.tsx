@@ -7,7 +7,13 @@ import { Fit } from "./Fit";
  * `clear`: no scanlines at all, for a game with its own light (Shoot'Em Up !, the ward, the studio).
  * `wide`: room for the controls beside the screen on a computer, and fainter scanlines over a detailed picture.
  */
-export function Cabinet({ title, color, wide, clear, children }: { title: string; color: string; wide?: boolean; clear?: boolean; children: ReactNode }) {
+/** The two scores to beat, as written under the marquee. */
+export interface CabinetRecords {
+  mine: string | null;
+  club: { score: string; holder: string } | null;
+}
+
+export function Cabinet({ title, color, wide, clear, records, children }: { title: string; color: string; wide?: boolean; clear?: boolean; records?: CabinetRecords; children: ReactNode }) {
   return (
     <div data-own-theme="" data-arcade-cabinet="" className={`mx-auto w-full max-w-[540px] font-[family-name:var(--arcade-font)] ${wide ? "md:max-w-[780px]" : ""}`}>
       <Fit>
@@ -17,6 +23,22 @@ export function Cabinet({ title, color, wide, clear, children }: { title: string
             {title}
           </h1>
         </div>
+
+        {records && (
+          <dl aria-label="Les records" className="mb-2 flex items-baseline justify-between gap-3 whitespace-nowrap rounded-lg border-2 border-[#2d2d52] bg-[#05050b] px-3 text-lg uppercase leading-7 sm:text-xl">
+            <div className="flex gap-1.5">
+              <dt className="text-[#8a8aa8]">Toi</dt>
+              <dd className="tabular-nums text-[#e8e8f4]">{records.mine ?? "—"}</dd>
+            </div>
+            <div className="flex min-w-0 gap-1.5">
+              <dt className="text-[#ffcc29]">
+                <span aria-hidden>♛ </span>Club
+              </dt>
+              <dd className="tabular-nums text-[#ffcc29]">{records.club?.score ?? "—"}</dd>
+              {records.club && <dd className="min-w-0 truncate normal-case text-[#bdbdd6]">{records.club.holder}</dd>}
+            </div>
+          </dl>
+        )}
 
         <div className="relative overflow-hidden rounded-[1.4rem] border-[6px] border-[#030307] bg-black shadow-[0_0_0_2px_#2d2d52,inset_0_0_30px_rgba(0,0,0,0.9)]">
           {children}

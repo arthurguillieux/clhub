@@ -70,7 +70,10 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByLabel("La salle de cinéma")).toBeVisible();
     await page.goto("/jeux/arcade/casse-briques");
     await expect(page.getByLabel("Écran du casse-briques")).toBeVisible();
-    // « Mes scores » shows my own record to beat.
+    // Both records stand above the screen, and « Mes scores » keeps mine below.
+    const records = page.getByLabel("Les records");
+    await expect(records.getByText(/58\s000 pts/)).toBeVisible();
+    await expect(records.getByText(rival)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Mes scores" })).toBeVisible();
     await expect(page.getByText("Mon record")).toBeVisible();
 
