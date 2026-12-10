@@ -21,16 +21,18 @@ export function GameIcon({ id, color, size = 64 }: { id: ArcadeGameId; color: st
       )}
       {id === "serpent" && (
         <>
-          <path d="M8 38h20a8 8 0 0 0 0-16H20a6 6 0 0 1 0-12h14" {...stroke} />
-          <circle cx="38" cy="10" r="3.2" fill={color} />
-          <circle cx="8" cy="38" r="1.6" fill={color} />
+          <path d="M14 8h13v20c2 4 6 5 11 6 4 1 4 4 3 7H27c-3-3-5-3-7 0h-7c2-12 2-22 1-33z" {...stroke} />
+          <path d="M8 22c8-5 12 6 20 1s10-7 14-6" {...stroke} />
+          <circle cx="42" cy="17" r="2.6" fill={color} />
         </>
       )}
       {id === "demineur" && (
         <>
-          <circle cx="24" cy="25" r="10" fill={color} />
-          <path d="M24 9v7M24 34v7M8 25h7M33 25h7M13 14l5 5M30 31l5 5M35 14l-5 5M18 31l-5 5" {...stroke} />
-          <circle cx="20.5" cy="21.5" r="2.2" fill="#05050b" />
+          <path d="M12 38c0-18 5-26 12-26s12 8 12 26" {...stroke} />
+          <path d="M5 40h38" {...stroke} />
+          <circle cx="19" cy="23" r="4" {...stroke} strokeWidth={2.2} />
+          <circle cx="29" cy="23" r="4" {...stroke} strokeWidth={2.2} />
+          <ellipse cx="24" cy="31" rx="4" ry="2.8" fill={color} />
         </>
       )}
       {id === "casse-briques" && (
@@ -42,17 +44,18 @@ export function GameIcon({ id, color, size = 64 }: { id: ArcadeGameId; color: st
       )}
       {id === "glouton" && (
         <>
-          <circle cx="24" cy="29" r="13" fill={color} />
-          <path d="M14 18v-3a5 5 0 0 1 4-8 5 5 0 0 1 12 0 5 5 0 0 1 4 8v3z" fill="#e8e8f4" />
-          <circle cx="19" cy="27" r="2" fill="#05050b" />
-          <circle cx="29" cy="27" r="2" fill="#05050b" />
-          <ellipse cx="24" cy="35" rx="5" ry="3" fill="#05050b" />
+          <path d="M13 21h22l-3 22H16z" {...stroke} />
+          <path d="M20 22l1 20M28 22l-1 20" {...stroke} strokeWidth={2} />
+          <circle cx="17" cy="16" r="5" fill={color} />
+          <circle cx="25" cy="12" r="5.5" fill={color} />
+          <circle cx="32" cy="17" r="5" fill={color} />
         </>
       )}
       {id === "demenagement" && (
         <>
-          <path d="M8 6h12v12H8zM8 20h12v12H8zM8 34h12v12H8zM22 34h12v12H22z" {...stroke} strokeWidth={2.4} />
-          <path d="M14 6v12M14 20v12M14 34v12M28 34v12" {...stroke} strokeWidth={1.6} opacity="0.6" />
+          <path d="M10 5h28v38H10z" {...stroke} />
+          <path d="M16 13h16M16 20h16M16 27h9" {...stroke} strokeWidth={2.4} />
+          <path d="M18 35l4 4 9-9" {...stroke} />
         </>
       )}
       {id === "2048" && (

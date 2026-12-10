@@ -18,7 +18,7 @@ test("the arcade: boards and games", async ({ page }) => {
 
     // Hub: the five cartridges, with the club's record on Casse-briques.
     await page.goto("/jeux/arcade");
-    for (const name of ["Serpent", "Démineur", "Casse-briques", "Le Glouton", "Le Déménagement", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !", "Beat Your Dindon"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of ["Snake in a boot", "La Tonte", "Casse-briques", "Ça sent le Pathé", "Fin de mois difficile", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !", "Beat Your Dindon"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(rival).first()).toBeVisible();
     await expect(page.getByText(/59\s000 pts/).first()).toBeVisible();
     await expect(page.getByRole("link", { name: "Les 10 meilleurs" })).toHaveCount(12);
@@ -36,7 +36,7 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByText("Appuie sur une flèche")).toBeVisible();
     await page.waitForTimeout(1000); // hydration
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByText("Game over")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Trait raté !")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Rejouer" }).click();
     await expect(page.getByText("Appuie sur une flèche")).toBeVisible();
 
@@ -44,20 +44,20 @@ test("the arcade: boards and games", async ({ page }) => {
     await page.goto("/jeux/arcade/demineur");
     await page.getByRole("gridcell").nth(40).click();
     await expect(page.getByRole("gridcell", { name: "case fermée" })).not.toHaveCount(81);
-    await expect(page.getByText("Boum !")).toHaveCount(0);
+    await expect(page.getByText("La taupe !")).toHaveCount(0);
 
-    // Le Glouton and the breakout open on their screens.
+    // Ça sent le Pathé and the breakout open on their screens.
     await page.goto("/jeux/arcade/glouton");
-    await expect(page.getByLabel("Écran du Glouton")).toBeVisible();
+    await expect(page.getByLabel("La salle de cinéma")).toBeVisible();
     await page.goto("/jeux/arcade/casse-briques");
     await expect(page.getByLabel("Écran du casse-briques")).toBeVisible();
     // « Mes scores » shows my own record to beat.
     await expect(page.getByRole("heading", { name: "Mes scores" })).toBeVisible();
     await expect(page.getByText("Mon record")).toBeVisible();
 
-    // Le Déménagement: launch, drop boxes until the truck is full, then the end screen.
+    // Fin de mois difficile: launch, drop lines until the sheet is full, then the end screen.
     await page.goto("/jeux/arcade/demenagement");
-    await expect(page.getByLabel("Le camion")).toBeVisible();
+    await expect(page.getByLabel("Le bulletin")).toBeVisible();
     await page.waitForTimeout(1000); // hydration
     await page.getByRole("button", { name: "Lancer" }).click();
     // Pause: the key stops the game behind a curtain, the button resumes it.
@@ -67,11 +67,11 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByRole("button", { name: "Reprendre" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
     for (let i = 0; i < 30; i++) await page.keyboard.press("Enter");
-    await expect(page.getByText("Camion plein")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Paie en retard")).toBeVisible({ timeout: 15_000 });
     // The score went through the stable route and was recorded.
     await expect(page.getByText(/Score enregistré|RECORD|N°1/i).first()).toBeVisible({ timeout: 10_000 });
     await page.getByRole("button", { name: "Rejouer" }).click();
-    await expect(page.getByText("Chargeons le camion")).toBeVisible();
+    await expect(page.getByText("C’est le 25 : on clôture")).toBeVisible();
 
     // Un service à l'Espiègle: opening, then « Chaud devant ! ».
     await page.goto("/jeux/arcade/buffet");

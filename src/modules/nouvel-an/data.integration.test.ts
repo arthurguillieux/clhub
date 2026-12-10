@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { activity, member, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
+import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
 import { addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
@@ -36,6 +36,7 @@ describe("a nouvel an with its menus", () => {
     await db.delete(nyeEdition).where(inArray(nyeEdition.hostMemberId, members));
     await db.delete(recipe).where(inArray(recipe.createdById, members));
     await db.delete(activity).where(inArray(activity.actorId, members));
+    await db.delete(notification).where(inArray(notification.memberId, members));
     await db.delete(member).where(inArray(member.id, members));
     await db.delete(user).where(inArray(user.id, users));
   });

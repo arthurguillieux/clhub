@@ -1,14 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FILM, H, MOMENTS_OF_DAY, RINGS, RISE, ROWS, SPOTS, W, albumOf, momentOf, newWedding, reload, shoot, step, upOf, type Actor, type Event, type Kind, type Row, type Shot, type Wedding } from "@/modules/arcade/domain/shoot";
+import { FILM, H, MOMENTS_OF_DAY, RINGS, ROWS, SPOTS, W, albumOf, leftOf, momentOf, newWedding, reload, shoot, step, upOf, type Actor, type Event, type Kind, type Row, type Shot, type Wedding } from "@/modules/arcade/domain/shoot";
 import type { ScoreResult } from "../scoreQueue";
 import { PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 import { LAYERS, SPRITE, dataUrl, portrait, sprite } from "./shootArt";
 
 const DENSITY = 2;
 const SERIF = "'Palatino Linotype', 'Book Antiqua', Palatino, 'Iowan Old Style', Georgia, serif";
-const SCRIPT = "Gabriola, 'Snell Roundhand', 'Apple Chancery', 'Palatino Linotype', Georgia, serif";
+const SCRIPT = "var(--shoot-font), Gabriola, 'Palatino Linotype', Georgia, serif";
+/** The canvas can't read a CSS variable: the font's real name is looked up once on screen. */
+let canvasScript = "Gabriola, Georgia, serif";
 const INK = "#2f3d2b";
 const GOLD = "#b98a3e";
 const SAGE = "#5f7f50";
@@ -79,24 +81,21 @@ function draw(ctx: CanvasRenderingContext2D, w: Wedding, pics: Pictures, fx: Eff
     ctx.fillRect(0, 0, W, H);
   }
 
-  // The pose: a ring closes around the face and turns gold when it is time.
+  // The clock around each face: it empties, and the points with it. Waiters have one too: look before shooting.
   for (const a of w.actors) {
-    if (a.kind === "serveur" || a.shot) continue;
-    const u = a.age - RISE;
-    if (u < a.poseAt - 0.5 || u > a.poseAt + a.poseFor) continue;
+    if (a.shot || upOf(a) < 0.45) continue;
+    const left = leftOf(a);
+    if (left <= 0) continue;
     const o = originOf(a);
-    const cx = o.x;
-    const cy = o.y - 64 * o.scale;
     const r = (a.kind === "couple" ? 46 : 24) * o.scale + 3;
-    const posing = u >= a.poseAt;
-    const done = posing ? 1 : Math.max(0, (u - a.poseAt + 0.5) / 0.5);
+    const color = left > 0.65 ? "#ffd166" : left > 0.3 ? "#fff" : "#ff9d8c";
     ctx.lineCap = "round";
-    ctx.lineWidth = posing ? 3.5 : 2.5;
-    ctx.strokeStyle = posing ? "#ffd166" : "#fff";
-    ctx.shadowColor = posing ? "#ffd166" : "rgba(0,0,0,0.35)";
-    ctx.shadowBlur = posing ? 10 : 4;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = color;
+    ctx.shadowColor = left > 0.65 ? "#ffd166" : "rgba(0,0,0,0.35)";
+    ctx.shadowBlur = left > 0.65 ? 9 : 4;
     ctx.beginPath();
-    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * done);
+    ctx.arc(o.x, o.y - 64 * o.scale, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
     ctx.stroke();
     ctx.shadowBlur = 0;
   }
@@ -126,7 +125,7 @@ function draw(ctx: CanvasRenderingContext2D, w: Wedding, pics: Pictures, fx: Eff
   ctx.textAlign = "center";
   for (const wd of fx.words) {
     ctx.globalAlpha = Math.max(0, 1 - Math.max(0, wd.t - 0.6) / 0.4);
-    ctx.font = `700 26px ${SCRIPT}`;
+    ctx.font = `26px ${canvasScript}`;
     ctx.lineJoin = "round";
     ctx.lineWidth = 5;
     ctx.strokeStyle = "rgba(60,40,20,0.85)";
@@ -213,7 +212,7 @@ export function ShootEmUp({ best }: { best: number | null }) {
         if (e.shot.grade === "waiter") say(e.x, e.y - 20, "Un serveur !", "#ff9d8c");
         else {
           f.prints.push({ x: Math.min(W - 60, e.x + 56), y: e.y, kind: e.shot.kind, t: 0 });
-          const word = e.shot.grade === "perfect" ? "Parfait !" : e.shot.grade === "good" ? "Jolie !" : "Floue…";
+          const word = e.shot.grade === "perfect" ? "Éclair !" : e.shot.grade === "good" ? "Jolie !" : "De justesse…";
           say(e.x, e.y - 34, `${word} +${e.shot.points}`, e.shot.grade === "perfect" ? "#ffe29a" : "#fff");
           if (e.ringBack) say(W / 2, H * 0.4, "Une alliance retrouvée ♥", "#ffe29a");
         }
@@ -226,6 +225,8 @@ export function ShootEmUp({ best }: { best: number | null }) {
       layers: Object.fromEntries(Object.entries(LAYERS).map(([k, make]) => [k, load(make())])) as Pictures["layers"],
       people: Object.fromEntries(KINDS.map((k) => [k, load(sprite(k))])) as Pictures["people"],
     };
+    const family = canvas.current && getComputedStyle(canvas.current).getPropertyValue("--shoot-font").trim();
+    if (family) canvasScript = `${family}, Georgia, serif`;
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
@@ -375,7 +376,7 @@ function TitleCard({ onPlay }: { onPlay: () => void }) {
           <p aria-hidden className="text-3xl">
             📷
           </p>
-          <p className="text-5xl leading-none sm:text-6xl" style={{ fontFamily: SCRIPT, color: INK }}>
+          <p className="whitespace-nowrap text-[2.1rem] leading-tight sm:text-5xl" style={{ fontFamily: SCRIPT, color: INK }}>
             Shoot’Em Up !
           </p>
           <p className="mt-1 text-xs uppercase tracking-[0.25em]" style={{ color: GOLD }}>
@@ -387,7 +388,7 @@ function TitleCard({ onPlay }: { onPlay: () => void }) {
           </button>
           <dl className="mt-4 grid grid-cols-3 divide-x divide-[#b98a3e]/40">
             {[
-              ["La pose", "déclenche au bon moment"],
+              ["Vite !", "tôt, c’est triple"],
               [`${FILM} vues`, "puis on recharge"],
               [`${RINGS} alliances`, "une par moment gâché"],
             ].map(([a, b]) => (

@@ -6,37 +6,42 @@ import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePau
 
 const CELL = 28;
 const NEXT_CELL = 18;
-const COLORS: Record<Kind, string> = { I: "#29e0ff", O: "#ffcc29", T: "#c04dff", S: "#39ffb0", Z: "#ff4d5e", J: "#5b8bff", L: "#ff7a1a" };
+const COLORS: Record<Kind, string> = { I: "#4a74c9", O: "#d9a52b", T: "#8a63b8", S: "#3c9d6a", Z: "#c94f6d", J: "#2f8f9a", L: "#d9843b" };
+/** What is written on a cell of each kind of pay line. */
+const MARKS: Record<Kind, string> = { I: "€", O: "%", T: "h", S: "✓", Z: "!", J: "+", L: "−" };
+const PAPER = "#fbfaf5";
 const rnd = () => Math.random();
 
-/** One moving box: a neon-edged carton with a strip of tape across it. */
-function box(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, alpha = 1) {
+/** One cell of a pay line: a coloured tile with its sign. */
+function box(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, kind: Kind, alpha = 1) {
   ctx.globalAlpha = alpha;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = 8;
-  ctx.fillStyle = "#0b0b18";
-  ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
-  ctx.fillStyle = color;
-  ctx.globalAlpha = alpha * 0.55;
-  ctx.fillRect(x + size / 2 - 2, y + 2, 4, size - 4); // the tape
+  ctx.fillStyle = COLORS[kind];
+  ctx.beginPath();
+  ctx.roundRect(x + 1, y + 1, size - 2, size - 2, 4);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.25)";
+  ctx.fillRect(x + 4, y + 3, size - 8, 3);
+  ctx.fillStyle = "#fff";
+  ctx.font = `700 ${Math.round(size * 0.55)}px sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(MARKS[kind], x + size / 2, y + size / 2 + 1);
   ctx.globalAlpha = 1;
 }
 
 function drawBoard(ctx: CanvasRenderingContext2D, s: TruckState) {
-  ctx.fillStyle = "#05050a";
+  // Squared paper, a red margin.
+  ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, COLS * CELL, ROWS * CELL);
-  ctx.strokeStyle = "rgba(255,122,26,0.08)";
   ctx.lineWidth = 1;
   for (let i = 1; i < COLS; i++) {
+    ctx.strokeStyle = i === 1 ? "rgba(201,79,109,0.45)" : "rgba(74,116,201,0.12)";
     ctx.beginPath();
     ctx.moveTo(i * CELL, 0);
     ctx.lineTo(i * CELL, ROWS * CELL);
     ctx.stroke();
   }
+  ctx.strokeStyle = "rgba(74,116,201,0.22)";
   for (let i = 1; i < ROWS; i++) {
     ctx.beginPath();
     ctx.moveTo(0, i * CELL);
@@ -45,7 +50,7 @@ function drawBoard(ctx: CanvasRenderingContext2D, s: TruckState) {
   }
   s.board.forEach((row, r) =>
     row.forEach((v, c) => {
-      if (v) box(ctx, c * CELL, r * CELL, CELL, COLORS[KINDS[v - 1]!]);
+      if (v) box(ctx, c * CELL, r * CELL, CELL, KINDS[v - 1]!);
     }),
   );
   if (!s.alive) return;
@@ -53,13 +58,13 @@ function drawBoard(ctx: CanvasRenderingContext2D, s: TruckState) {
   const gy = landingY(s);
   for (const [cx, cy] of cells(s.piece.kind, s.piece.rot)) {
     ctx.strokeStyle = color;
-    ctx.globalAlpha = 0.35;
+    ctx.globalAlpha = 0.5;
     ctx.lineWidth = 2;
     ctx.strokeRect((s.piece.x + cx) * CELL + 3, (gy + cy) * CELL + 3, CELL - 6, CELL - 6);
     ctx.globalAlpha = 1;
   }
   for (const [cx, cy] of cells(s.piece.kind, s.piece.rot)) {
-    if (s.piece.y + cy >= 0) box(ctx, (s.piece.x + cx) * CELL, (s.piece.y + cy) * CELL, CELL, color);
+    if (s.piece.y + cy >= 0) box(ctx, (s.piece.x + cx) * CELL, (s.piece.y + cy) * CELL, CELL, s.piece.kind);
   }
 }
 
@@ -72,7 +77,7 @@ function drawNext(ctx: CanvasRenderingContext2D, kind: Kind) {
   const maxY = Math.max(...c.map(([, y]) => y));
   const ox = (4 - (maxX - minX + 1)) / 2 - minX;
   const oy = (4 - (maxY - minY + 1)) / 2 - minY;
-  for (const [x, y] of c) box(ctx, (x + ox) * NEXT_CELL, (y + oy) * NEXT_CELL, NEXT_CELL, COLORS[kind]);
+  for (const [x, y] of c) box(ctx, (x + ox) * NEXT_CELL, (y + oy) * NEXT_CELL, NEXT_CELL, kind);
 }
 
 /** A key of the control panel that repeats while held (a thumb parked on ◀ keeps sliding). */
@@ -268,7 +273,7 @@ export function Demenagement({ best }: { best: number | null }) {
   const level = levelOf(hud.lines);
   return (
     <div className="bg-black pb-3">
-      <div className="flex items-center justify-between gap-3 px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff7a1a]">
+      <div className="flex items-center justify-between gap-3 px-4 pt-2 text-2xl uppercase tracking-widest text-[#7fb2ff]">
         <span className="whitespace-nowrap">
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
         </span>
@@ -284,11 +289,11 @@ export function Demenagement({ best }: { best: number | null }) {
           onTouchMove={onTouchMove}
           onTouchEnd={onTouchEnd}
         >
-          <canvas ref={board} width={COLS * CELL} height={ROWS * CELL} className="block h-full w-full border-2 border-[#ff7a1a]/50" aria-label="Le camion" />
+          <canvas ref={board} width={COLS * CELL} height={ROWS * CELL} className="block h-full w-full border-2 border-[#7fb2ff]" aria-label="Le bulletin" />
           {phase === "ready" && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 p-2 text-center">
-              <p className="text-2xl uppercase tracking-widest text-[#e8e8f4]">Chargeons le camion</p>
-              <button type="button" onClick={start} className="min-h-12 rounded-md border-2 border-[#ff7a1a] px-5 text-2xl uppercase tracking-widest text-[#ff7a1a] hover:bg-[#ff7a1a]/15" style={{ textShadow: "0 0 8px #ff7a1a" }}>
+              <p className="text-2xl uppercase tracking-widest text-[#e8e8f4]">C’est le 25 : on clôture</p>
+              <button type="button" onClick={start} className="min-h-12 rounded-md border-2 border-[#7fb2ff] px-5 text-2xl uppercase tracking-widest text-[#7fb2ff] hover:bg-[#7fb2ff]/15" style={{ textShadow: "0 0 8px #7fb2ff" }}>
                 Lancer
               </button>
               <p className="text-lg text-[#8a8aa8]">ou Entrée</p>
@@ -296,18 +301,18 @@ export function Demenagement({ best }: { best: number | null }) {
           )}
           <PauseCurtain paused={paused} onResume={resume} />
           {phase === "over" && (
-            <Curtain title="Camion plein" lines={[`${hud.score} points`, `${hud.lines} rangée${hud.lines > 1 ? "s" : ""} chargée${hud.lines > 1 ? "s" : ""}`]} onAgain={again}>
+            <Curtain title="Paie en retard" lines={[`${hud.score} points`, `${hud.lines} bulletin${hud.lines > 1 ? "s" : ""} validé${hud.lines > 1 ? "s" : ""}`]} onAgain={again}>
               <Banner result={result} />
             </Curtain>
           )}
         </div>
         <div className="flex w-20 flex-col gap-2 text-lg uppercase tracking-widest text-[#8a8aa8]">
           <div>
-            <p>Suivant</p>
-            <canvas ref={nextCanvas} width={4 * NEXT_CELL} height={4 * NEXT_CELL} className="mt-1 block rounded border-2 border-[#2d2d52]" aria-label="Carton suivant" />
+            <p>Suivante</p>
+            <canvas ref={nextCanvas} width={4 * NEXT_CELL} height={4 * NEXT_CELL} className="mt-1 block rounded border-2 border-[#2d2d52] bg-[#fbfaf5]" aria-label="Ligne suivante" />
           </div>
           <p>
-            Rangées
+            Bulletins
             <span className="block text-3xl tabular-nums text-[#e8e8f4]" data-testid="demenagement-lines">
               {hud.lines}
             </span>

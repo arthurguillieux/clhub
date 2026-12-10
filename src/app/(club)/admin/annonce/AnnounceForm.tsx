@@ -18,16 +18,22 @@ const BIBLIOTHEQUE = {
   cta: "Ouvrir ma bibliothèque",
 };
 
-/** La borne d'arcade: five games, the boards, the week's challenge. */
+/** La borne d'arcade again: the games not announced yet, and above all those that nod to the members' jobs. */
 const ARCADE: typeof BIBLIOTHEQUE = {
-  subject: "La borne d'arcade du CLHUB : relève le défi 🕹️",
-  heading: "La borne d'arcade est ouverte",
+  subject: "La borne d'arcade s'est mise au travail 🕹️",
+  heading: "Vos métiers ont envahi la borne",
   body:
-    "Dix jeux, un seul but : le n°1. Serpent, démineur, casse-briques, Le Glouton (un gourmand qui mange les miettes du buffet pendant que des invités affamés lui courent après) Le Déménagement (des cartons à ranger dans le camion, rangée après rangée), le 2048 (à atteindre le plus vite possible), Saute-nuages (rebondir le plus haut) La Course du Dindon (courir, sauter, se baisser), Le Pigeon (passer entre les cheminées) et Un service à l'Espiègle (un tower defense : dérider des clients grognons à coups de bons mots et de bons petits plats).\n\n" +
-    "Chaque jeu a deux classements : les meilleurs scores de tous les temps, et celui de la semaine, remis à zéro chaque lundi. Ton propre record t'attend en haut de l'écran, à battre à chaque partie ; tu retrouves ceux des autres sur leur fiche de membre, de quoi se défier. Sur téléphone, la borne prend tout l'écran, avec de grosses flèches et un bouton pause.\n\n" +
-    "Le défi, pour les motivés : voir son nom en tête des dix jeux de la semaine. Lundi, tout repart de zéro.",
+    "La borne d'arcade a bien grandi, et surtout : plusieurs jeux parlent maintenant de nos métiers. À vous de trouver le vôtre.\n\n" +
+    "Shoot'Em Up ! Un mariage dans un jardin à la française. Photographie les invités au plus vite, jamais les serveurs, et feuillette l'album de la noce à la fin.\n\n" +
+    "Beat Your Dindon. Le dindon a trouvé les clés d'une voiture électrique : trois voies, une batterie à recharger et un traiteur dans le rétroviseur.\n\n" +
+    "Ça sent le Pathé (l'ancien Glouton) : du pop-corn plein les allées, des spectateurs au téléphone et une lampe torche.\n\n" +
+    "Snake in a boot (l'ancien serpent) : un flash qui s'allonge à chaque goutte d'encre.\n\n" +
+    "Fin de mois difficile (l'ancien Déménagement) : des lignes de paie à caser avant le 31.\n\n" +
+    "Un service à l'Espiègle : des clients grognons à dérider avant qu'ils ne laissent un mauvais avis.\n\n" +
+    "Et aussi : La Tonte (le démineur, version taupes), La Course du Dindon de Noël, le 2048, Saute-nuages et Le Pigeon. Les records d'avant sont toujours là.\n\n" +
+    "D'autres métiers arrivent. Et si vous voulez ajouter un détail du vôtre à votre jeu (une réplique, un personnage, une galère du quotidien), dites-le : on personnalise.",
   path: "/jeux/arcade",
-  cta: "Entrer dans la salle d'arcade",
+  cta: "Trouver mon jeu",
 };
 
 /** Les quiz: write one, play alone or at a soirée, the grand mélange. */

@@ -1,25 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { FILM, RINGS, RISE, ROWS, SPOTS, albumOf, gradeOf, newWedding, reload, shoot, step, upOf, type Actor, type Kind, type Shot, type Wedding } from "./shoot";
+import { FILM, RINGS, RISE, ROWS, SPOTS, albumOf, crowdAt, dwellAt, intervalAt, newWedding, reload, shoot, step, upOf, type Actor, type Kind, type Shot, type Wedding } from "./shoot";
 
-const actor = (kind: Kind, over: Partial<Actor> = {}): Actor => ({ id: 1, spot: 4, kind, age: RISE + 1.2, dwell: 3, poseAt: 1, poseFor: 0.6, shot: false, ...over });
+const actor = (kind: Kind, over: Partial<Actor> = {}): Actor => ({ id: 1, spot: 4, kind, age: RISE + 0.3, dwell: 3, shot: false, ...over });
 const spot = SPOTS[4]!;
 const head = { x: spot.x, y: ROWS[spot.row].top - 40 };
 const with_ = (...actors: Actor[]): Wedding => ({ ...newWedding(), actors, nextIn: 99 });
 const rand = () => 0.5;
 
 describe("Shoot'Em Up", () => {
-  it("grades a picture by the moment it is taken", () => {
-    expect(gradeOf(actor("tante", { age: RISE + 0.5 }))).toBe("good");
-    expect(gradeOf(actor("tante", { age: RISE + 1.2 }))).toBe("perfect");
-    expect(gradeOf(actor("tante", { age: RISE + 2 }))).toBe("blur");
+  it("pays more the sooner the picture is taken", () => {
+    const at = (age: number) => shoot(with_(actor("tante", { age: RISE + age })), head.x, head.y).wedding.score;
+    expect(at(0)).toBe(ROWS.mid.points * 3);
+    expect(at(0.3)).toBeGreaterThan(at(1.5));
+    expect(at(1.5)).toBeGreaterThan(at(2.9));
+    expect(at(2.99)).toBeGreaterThanOrEqual(ROWS.mid.points / 2);
   });
 
-  it("pays a perfect picture three times the row's points", () => {
+  it("calls a quick picture perfect and uses a frame", () => {
     const { wedding } = shoot(with_(actor("tante")), head.x, head.y);
-    expect(wedding.score).toBe(ROWS.mid.points * 3);
-    expect(wedding.film).toBe(FILM - 1);
     expect(wedding.perfects).toBe(1);
+    expect(wedding.film).toBe(FILM - 1);
     expect(wedding.actors[0]!.shot).toBe(true);
+  });
+
+  it("keeps getting faster", () => {
+    for (let t = 0; t < 240; t += 20) {
+      expect(dwellAt(t + 20)).toBeLessThan(dwellAt(t));
+      expect(intervalAt(t + 20)).toBeLessThan(intervalAt(t));
+      expect(crowdAt(t + 20)).toBeGreaterThanOrEqual(crowdAt(t));
+    }
   });
 
   it("takes a ring for a waiter, and for a guest who leaves unphotographed, never for a waiter who leaves", () => {
@@ -35,11 +44,11 @@ describe("Shoot'Em Up", () => {
     expect(shoot(w, head.x, head.y).wedding.over).toBe(true);
   });
 
-  it("gives a ring back for the couple caught in their pose", () => {
+  it("gives a ring back for the couple caught at once", () => {
     const w = { ...with_(actor("couple")), rings: 2 };
     const r = shoot(w, head.x, head.y);
     expect(r.wedding.rings).toBe(3);
-    expect(r.wedding.score).toBe(ROWS.mid.points * 9);
+    expect(r.wedding.score).toBeGreaterThan(ROWS.mid.points * 6);
   });
 
   it("uses a frame even on an empty picture, then needs reloading", () => {

@@ -1,6 +1,6 @@
 /**
- * Shoot'Em Up !: a wedding in a French garden. People pop up from behind the hedges, hold a pose and hide again.
- * Guests are to be photographed, waiters never. Pure; y grows downwards.
+ * Shoot'Em Up !: a wedding in a French garden. People pop up from behind the hedges and hide again.
+ * Guests are to be photographed, waiters never; the sooner the picture, the more it is worth. Pure; y grows downwards.
  */
 export const W = 480;
 export const H = 640;
@@ -36,9 +36,6 @@ export interface Actor {
   age: number;
   /** Seconds between fully up and starting to hide. */
   dwell: number;
-  /** The pose, counted from fully up. */
-  poseAt: number;
-  poseFor: number;
   shot: boolean;
 }
 
@@ -75,10 +72,11 @@ export const newWedding = (): Wedding => ({ t: 0, actors: [], nextIn: 0.6, nextI
 export const MOMENTS_OF_DAY = ["Cérémonie", "Vin d’honneur", "Photo de groupe", "Heure dorée"] as const;
 export const momentOf = (t: number) => (t < 30 ? 0 : t < 70 ? 1 : t < 110 ? 2 : 3);
 
-export const dwellAt = (t: number) => Math.max(1.35, 3.1 - t * 0.011);
-const poseForAt = (t: number) => Math.max(0.42, 0.85 - t * 0.0028);
-const intervalAt = (t: number) => Math.max(0.55, 1.55 - t * 0.007);
-const crowdAt = (t: number) => (t < 20 ? 2 : t < 60 ? 3 : t < 120 ? 4 : 5);
+// The curve: gentle for the first half minute, then always faster, with floors a good player can still hold for a while.
+export const dwellAt = (t: number) => 0.85 + 2.15 * Math.exp(-t / 70);
+export const intervalAt = (t: number) => 0.38 + 1.12 * Math.exp(-t / 65);
+export const crowdAt = (t: number) => (t < 15 ? 2 : t < 40 ? 3 : t < 80 ? 4 : t < 140 ? 5 : 6);
+const waitersAt = (t: number) => Math.min(0.34, 0.16 + t * 0.0016);
 
 /** How far out of its hedge someone is: 0 hidden, 1 fully up. */
 export function upOf(a: Actor): number {
@@ -93,14 +91,14 @@ function spawn(w: Wedding, rand: () => number): Actor | null {
   if (!free.length) return null;
   const spot = free[Math.floor(rand() * free.length)]!;
   const r = rand();
-  const waiter = w.t < 30 ? 0.18 : 0.28;
+  const waiter = waitersAt(w.t);
   let kind: Kind;
   if (w.t > 20 && r < 0.05 && !w.actors.some((a) => a.kind === "couple")) kind = "couple";
   else if (r < 0.05 + waiter) kind = "serveur";
   else kind = GUESTS[Math.floor(rand() * GUESTS.length)]!;
-  const dwell = dwellAt(w.t) * (kind === "couple" ? 0.85 : 1);
-  const poseFor = poseForAt(w.t);
-  return { id: w.nextId, spot, kind, age: 0, dwell, poseAt: (dwell - poseFor) * (0.45 + rand() * 0.4), poseFor, shot: false };
+  // Nobody stays exactly as long as the others.
+  const dwell = dwellAt(w.t) * (kind === "couple" ? 0.85 : 0.9 + rand() * 0.2);
+  return { id: w.nextId, spot, kind, age: 0, dwell, shot: false };
 }
 
 export function step(w: Wedding, dt: number, rand: () => number): { wedding: Wedding; events: Event[] } {
@@ -152,11 +150,13 @@ function aimedAt(w: Wedding, x: number, y: number): Actor | null {
   return hits[0] ?? null;
 }
 
-export function gradeOf(a: Actor): Grade {
-  const u = a.age - RISE;
-  if (u < a.poseAt) return "good";
-  return u <= a.poseAt + a.poseFor ? "perfect" : "blur";
-}
+/** How much of their time on screen is left: 1 as they appear, 0 as they hide. */
+export const leftOf = (a: Actor) => Math.max(0, Math.min(1, 1 - (a.age - RISE) / a.dwell));
+
+export const gradeAt = (left: number): Grade => (left > 0.65 ? "perfect" : left > 0.3 ? "good" : "blur");
+
+/** Three times the row's points for a lightning shot, down to half of them at the last moment. */
+export const worthOf = (points: number, left: number) => Math.round((points * (0.5 + 2.5 * left)) / 10) * 10;
 
 export function shoot(w: Wedding, x: number, y: number): { wedding: Wedding; events: Event[] } {
   if (w.over || w.reloading > 0) return { wedding: w, events: [] };
@@ -174,13 +174,13 @@ export function shoot(w: Wedding, x: number, y: number): { wedding: Wedding; eve
     score -= lost;
     shot = { kind: a.kind, grade: "waiter", points: -lost };
   } else {
-    const grade = gradeOf(a);
-    const base = ROWS[SPOTS[a.spot]!.row].points * (a.kind === "couple" ? 3 : 1);
-    const points = grade === "perfect" ? base * 3 : grade === "good" ? base : Math.round(base / 2);
+    const left = leftOf(a);
+    const grade = gradeAt(left);
+    const points = worthOf(ROWS[SPOTS[a.spot]!.row].points * (a.kind === "couple" ? 3 : 1), left);
     score += points;
     if (grade === "perfect") {
       perfects += 1;
-      // The couple caught in their pose is the picture of the day: one ring comes back.
+      // The couple caught at once is the picture of the day: one ring comes back.
       if (a.kind === "couple" && rings < RINGS) {
         rings += 1;
         ringBack = true;

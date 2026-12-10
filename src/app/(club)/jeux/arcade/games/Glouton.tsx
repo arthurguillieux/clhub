@@ -5,7 +5,7 @@ import { PLAYER_MS, SIZE, advance, dropTable, guestMs, newGame, respawn, stepAhe
 import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const T = 22;
-const GUEST_COLORS = { chaser: "#ff4d5e", ambusher: "#ff7a29", wanderer: "#c04dff" } as const;
+const GUEST_COLORS = { chaser: "#4a9d6a", ambusher: "#d98a3d", wanderer: "#8a63c4" } as const;
 
 /** Where things are drawn, in tiles: between two tiles while they move, so the motion is smooth. */
 interface Anim {
@@ -24,16 +24,20 @@ function wallsLayer(walls: boolean[][]): HTMLCanvasElement | null {
   const g = c.getContext("2d");
   if (!g) return null;
   g.clearRect(0, 0, c.width, c.height);
-  g.shadowColor = "#29e0ff";
-  g.shadowBlur = 6;
-  g.fillStyle = "#14325a";
-  g.strokeStyle = "#29e0ff";
-  g.lineWidth = 1;
+  // Each wall square is a red velvet seat: back, armrests, a lighter cushion.
   for (let y = 0; y < SIZE; y++)
     for (let x = 0; x < SIZE; x++)
       if (walls[y]![x]) {
-        g.fillRect(x * T + 1, y * T + 1, T - 2, T - 2);
-        g.strokeRect(x * T + 1.5, y * T + 1.5, T - 3, T - 3);
+        g.fillStyle = "#5e121d";
+        g.beginPath();
+        g.roundRect(x * T + 1, y * T + 1, T - 2, T - 2, 5);
+        g.fill();
+        g.fillStyle = "#9c2234";
+        g.beginPath();
+        g.roundRect(x * T + 4, y * T + 2, T - 8, T * 0.55, 6);
+        g.fill();
+        g.fillStyle = "#c0394a";
+        g.fillRect(x * T + 5, y * T + T * 0.66, T - 10, 4);
       }
   wallLayer.walls = walls;
   wallLayer.canvas = c;
@@ -42,55 +46,63 @@ function wallsLayer(walls: boolean[][]): HTMLCanvasElement | null {
 
 function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim: Anim) {
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "#05050a";
+  ctx.fillStyle = "#140e1c";
   ctx.fillRect(0, 0, SIZE * T, SIZE * T);
   const layer = wallsLayer(s.walls);
   if (layer) ctx.drawImage(layer, 0, 0);
-  // crumbs (a few beige specks, never two tiles alike) and pies
-  ctx.fillStyle = "#e8cf9a";
+  const puff = (x: number, y: number, r: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  // spilt popcorn (never two squares alike) and ice-cream bars
   for (const k of s.crumbs) {
     const [x, y] = k.split(",").map(Number) as [number, number];
     const h = (x * 31 + y * 17) % 5;
-    const cx = x * T + T / 2;
-    const cy = y * T + T / 2;
-    ctx.fillRect(cx - 3 + (h % 3) - 1, cy - 2 + (h % 2), 3, 2);
-    ctx.fillRect(cx + 1, cy + 1 - (h % 2), 2, 2);
+    const cx = x * T + T / 2 + (h % 3) - 1;
+    const cy = y * T + T / 2 + (h % 2);
+    puff(cx - 1.5, cy, 2.2, "#fff1b8");
+    puff(cx + 1.8, cy + 0.8, 1.9, "#ffd966");
+    puff(cx + 0.2, cy - 1.8, 1.8, "#fff8df");
   }
-  const pulse = 0.85 + 0.15 * Math.sin(now / 160);
+  const pulse = 0.88 + 0.12 * Math.sin(now / 160);
   for (const k of s.pies) {
     const [x, y] = k.split(",").map(Number) as [number, number];
     const cx = x * T + T / 2;
     const cy = y * T + T / 2;
-    const r = T * 0.38 * pulse;
-    ctx.shadowColor = "#ff3ec9";
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(0.5);
+    ctx.scale(pulse, pulse);
+    ctx.shadowColor = "#ffb3d1";
     ctx.shadowBlur = 12;
-    ctx.fillStyle = "#d98a3d";
+    ctx.fillStyle = "#e8c488";
+    ctx.fillRect(-1.8, 3, 3.6, 8);
+    ctx.fillStyle = "#6b3a24";
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.roundRect(-5, -10, 10, 15, [5, 5, 2, 2]);
     ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#ff9ad5";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "#d98a3d";
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      const a = (i * Math.PI) / 3 + 0.3;
-      ctx.beginPath();
-      ctx.moveTo(cx - Math.cos(a) * r * 0.72, cy - Math.sin(a) * r * 0.72);
-      ctx.lineTo(cx + Math.cos(a) * r * 0.72, cy + Math.sin(a) * r * 0.72);
-      ctx.stroke();
-    }
+    ctx.fillStyle = "#a8654a";
+    ctx.fillRect(-2.5, -7, 2, 9);
+    ctx.restore();
   }
-  // tables
+  // the torch: a pool of light nobody dares to cross
   for (const t of s.tables) {
-    ctx.fillStyle = t.ttl < 1200 && Math.floor(now / 120) % 2 ? "#5a3a1a" : "#b9722e";
-    ctx.fillRect(t.x * T + 2, t.y * T + 2, T - 4, T - 4);
-    ctx.fillStyle = "#e8c488";
-    ctx.fillRect(t.x * T + 4, t.y * T + 4, T - 8, 3);
+    const dim = t.ttl < 1200 && Math.floor(now / 120) % 2;
+    const cx = t.x * T + T / 2;
+    const cy = t.y * T + T / 2;
+    const light = ctx.createRadialGradient(cx, cy, 1, cx, cy, T * 0.75);
+    light.addColorStop(0, dim ? "rgba(255,240,150,0.4)" : "rgba(255,246,180,0.98)");
+    light.addColorStop(1, "rgba(255,246,180,0)");
+    ctx.fillStyle = light;
+    ctx.fillRect(cx - T, cy - T, T * 2, T * 2);
+    ctx.fillStyle = "#8a8aa8";
+    ctx.fillRect(cx - 3, cy - 1, 6, 9);
+    ctx.fillRect(cx - 5, cy - 5, 10, 5);
   }
-  // hungry guests: a head, a shirt, a fork held up (and a drop of drool). Stunned: pale, dizzy, standing still.
+  // spectators on their phones, the screen lighting their chin. Dazzled: pale, dizzy, standing still.
   for (const [gi, g] of s.guests.entries()) {
     if (g.away > 0) continue;
     const gp = anim.guests[gi] ?? g;
@@ -99,14 +111,11 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim:
     const shirt = stunned ? (blink ? "#e8e8f4" : "#3a5cff") : GUEST_COLORS[g.kind];
     const cx = gp.x * T + T / 2;
     const cy = gp.y * T + T / 2;
-    ctx.shadowColor = shirt;
-    ctx.shadowBlur = 10;
     ctx.fillStyle = shirt;
     ctx.beginPath();
-    ctx.roundRect(cx - T * 0.27, cy - 1, T * 0.54, T * 0.42, 4);
+    ctx.roundRect(cx - T * 0.29, cy - 1, T * 0.58, T * 0.44, 4);
     ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = stunned ? "#cfe0ff" : "#ffd9b3";
+    ctx.fillStyle = stunned ? "#cfe0ff" : "#f0c39a";
     ctx.beginPath();
     ctx.arc(cx, cy - T * 0.18, T * 0.2, 0, Math.PI * 2);
     ctx.fill();
@@ -117,45 +126,43 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim:
     } else {
       ctx.fillRect(cx - 4, cy - T * 0.24, 2, 3);
       ctx.fillRect(cx + 2, cy - T * 0.24, 2, 3);
-      ctx.fillStyle = "#29e0ff";
-      ctx.fillRect(cx + 1, cy - T * 0.1, 2, 3);
+      ctx.shadowColor = "#bfe6ff";
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = "#cdefff";
+      ctx.fillRect(cx + 1, cy + 1, 7, 10);
+      ctx.shadowBlur = 0;
     }
-    // the fork
-    ctx.strokeStyle = "#e8e8f4";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx + T * 0.3, cy + T * 0.2);
-    ctx.lineTo(cx + T * 0.38, cy - T * 0.32);
-    ctx.moveTo(cx + T * 0.33, cy - T * 0.32);
-    ctx.lineTo(cx + T * 0.43, cy - T * 0.32);
-    ctx.stroke();
   }
-  // the glutton: round and plump, a chef's toque, a wide mouth that chews as he runs
+  // the usher: red jacket, pill-box cap, running after every kernel
   const p = s.player;
   const cx = anim.player.x * T + T / 2;
   const cy = anim.player.y * T + T / 2 + 2;
   const r = T * 0.36;
   const look = { right: [2, 0], left: [-2, 0], up: [0, -2], down: [0, 2] }[p.dir] as [number, number];
-  ctx.shadowColor = "#ff9f43";
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = "#ffb347";
+  ctx.shadowColor = "#ffcc29";
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = "#d63a4a";
   ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.roundRect(cx - r, cy, r * 2, r * 1.05, 5);
   ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#ffd9b3";
   ctx.beginPath();
-  ctx.roundRect(cx - r * 0.7, cy - r * 1.45, r * 1.4, r * 0.7, 3);
-  ctx.arc(cx - r * 0.45, cy - r * 1.5, r * 0.38, 0, Math.PI * 2);
-  ctx.arc(cx + r * 0.45, cy - r * 1.5, r * 0.38, 0, Math.PI * 2);
-  ctx.arc(cx, cy - r * 1.75, r * 0.42, 0, Math.PI * 2);
+  ctx.arc(cx, cy - r * 0.25, r * 0.8, 0, Math.PI * 2);
   ctx.fill();
+  ctx.fillStyle = "#d63a4a";
+  ctx.beginPath();
+  ctx.roundRect(cx - r * 0.7, cy - r * 1.45, r * 1.4, r * 0.65, 3);
+  ctx.fill();
+  ctx.fillStyle = "#ffcc29";
+  ctx.fillRect(cx - r * 0.7, cy - r * 0.95, r * 1.4, 2);
+  ctx.fillRect(cx - 1, cy + r * 0.6, 2, 2);
   ctx.fillStyle = "#05050a";
   ctx.fillRect(cx - 4 + look[0], cy - 4 + look[1], 2.5, 3.5);
   ctx.fillRect(cx + 2 + look[0], cy - 4 + look[1], 2.5, 3.5);
-  const chew = 1 + 3 * Math.abs(Math.sin(now / 95));
+  const chew = 1 + 1.6 * Math.abs(Math.sin(now / 95));
   ctx.beginPath();
-  ctx.ellipse(cx + look[0] * 0.5, cy + 4 + look[1] * 0.5, 4.5, chew, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + look[0] * 0.5, cy + 2 + look[1] * 0.5, 3, chew, 0, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -268,7 +275,7 @@ export function Glouton({ best }: { best: number | null }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-2 bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ffcc29]">
+      <div className="flex items-center justify-between gap-2 bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ff6b6b]">
         <span className="whitespace-nowrap">
           Score <span className="tabular-nums text-[#e8e8f4]">{hud.score}</span>
         </span>
@@ -297,7 +304,7 @@ export function Glouton({ best }: { best: number | null }) {
           touch.current = { x: t.clientX, y: t.clientY };
         }}
       >
-        <canvas ref={canvas} width={SIZE * T} height={SIZE * T} className="block w-full" aria-label="Écran du Glouton" />
+        <canvas ref={canvas} width={SIZE * T} height={SIZE * T} className="block w-full" aria-label="La salle de cinéma" />
         {!started && !hud.over && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-4 text-center">
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
@@ -305,7 +312,7 @@ export function Glouton({ best }: { best: number | null }) {
         )}
         <PauseCurtain paused={paused} onResume={resume} />
         {hud.over && (
-          <Curtain title="Game over" lines={[`${hud.score} points`, `niveau ${hud.level}`]} onAgain={again}>
+          <Curtain title="Fin de séance" lines={[`${hud.score} points`, `niveau ${hud.level}`]} onAgain={again}>
             <Banner result={result} />
           </Curtain>
         )}
@@ -313,8 +320,8 @@ export function Glouton({ best }: { best: number | null }) {
       <PadRow
         left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}
         right={
-          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Renverser une table" className="grid h-16 min-w-16 place-items-center rounded-lg border-2 border-[#b9722e] px-2 text-lg uppercase leading-tight tracking-widest text-[#e8c488] disabled:opacity-40">
-            Table
+          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Allumer la lampe torche" className="grid h-16 min-w-16 place-items-center rounded-lg border-2 border-[#ffe9a0] bg-black px-1 text-base uppercase leading-tight text-[#ffe9a0] disabled:opacity-40 max-md:-translate-y-[84px]">
+            Torche
             <span className="text-2xl">{hud.tables}</span>
           </button>
         }
