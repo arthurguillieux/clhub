@@ -1065,6 +1065,13 @@
       "when": 1796938012602,
       "tag": "0151_hopital_news",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796938760634,
+      "tag": "0152_antenne_news",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,13 @@ export function GameIcon({ id, color, size = 64 }: { id: ArcadeGameId; color: st
           <circle cx="24" cy="27" r="5" fill={color} />
         </>
       )}
+      {id === "antenne" && (
+        <>
+          <rect x="7" y="14" width="34" height="26" rx="5" {...stroke} />
+          <path d="M16 6l8 8 8-8" {...stroke} />
+          <path d="M20 21l11 6-11 6z" {...stroke} />
+        </>
+      )}
       {id === "hopital" && (
         <>
           <rect x="7" y="9" width="34" height="32" rx="6" {...stroke} />

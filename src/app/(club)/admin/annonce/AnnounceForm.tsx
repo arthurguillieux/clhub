@@ -26,12 +26,14 @@ const ARCADE: typeof BIBLIOTHEQUE = {
     "La borne d'arcade a bien grandi, et surtout : plusieurs jeux parlent maintenant de nos métiers. À vous de trouver le vôtre.\n\n" +
     "Shoot'Em Up ! Un mariage dans un jardin à la française. Photographie les invités au plus vite, jamais les serveurs, et feuillette l'album de la noce à la fin.\n\n" +
     "Beat Your Dindon. Le dindon a trouvé les clés d'une voiture électrique : trois voies, une batterie à recharger et un traiteur dans le rétroviseur.\n\n" +
+    "Une journée à l'hôpital. Ça sonne de partout : le bon matériel, le bon lit, et le café quand il faut.\n\n" +
+    "À l'antenne ! Cinq programmes à livrer avant le direct, à travers les couloirs et un plateau qu'il ne faut surtout pas fouler.\n\n" +
     "Ça sent le Pathé (l'ancien Glouton) : du pop-corn plein les allées, des spectateurs au téléphone et une lampe torche.\n\n" +
     "Snake in a boot (l'ancien serpent) : un flash qui s'allonge à chaque goutte d'encre.\n\n" +
     "Fin de mois difficile (l'ancien Déménagement) : des lignes de paie à caser avant le 31.\n\n" +
     "Un service à l'Espiègle : des clients grognons à dérider avant qu'ils ne laissent un mauvais avis.\n\n" +
     "Et aussi : La Tonte (le démineur, version taupes), La Course du Dindon de Noël, le 2048, Saute-nuages et Le Pigeon. Les records d'avant sont toujours là.\n\n" +
-    "D'autres métiers arrivent. Et si vous voulez ajouter un détail du vôtre à votre jeu (une réplique, un personnage, une galère du quotidien), dites-le : on personnalise.",
+    "Et si vous voulez ajouter un détail du vôtre à votre jeu (une réplique, un personnage, une galère du quotidien), dites-le : on personnalise.",
   path: "/jeux/arcade",
   cta: "Trouver mon jeu",
 };
