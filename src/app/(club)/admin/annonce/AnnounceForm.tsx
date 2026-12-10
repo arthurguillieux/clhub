@@ -24,6 +24,7 @@ const ARCADE: typeof BIBLIOTHEQUE = {
   heading: "Vos métiers ont envahi la borne",
   body:
     "La borne d'arcade a bien grandi, et surtout : plusieurs jeux parlent maintenant de nos métiers. À vous de trouver le vôtre.\n\n" +
+    "Elle a aussi fait peau neuve : tous les jeux tiennent sur un seul écran, une couronne marque ceux où vous êtes n°1, et « Au hasard » choisit pour les indécis. Posez un score sur chacun d'eux et vous débloquerez des habillages, dont un façon Game Boy.\n\n" +
     "Shoot'Em Up ! Un mariage dans un jardin à la française. Photographie les invités au plus vite, jamais les serveurs, et feuillette l'album de la noce à la fin.\n\n" +
     "Beat Your Dindon. Le dindon a trouvé les clés d'une voiture électrique : trois voies, une batterie à recharger et un traiteur dans le rétroviseur.\n\n" +
     "Une journée à l'hôpital. Ça sonne de partout : le bon matériel, le bon lit, et le café quand il faut.\n\n" +

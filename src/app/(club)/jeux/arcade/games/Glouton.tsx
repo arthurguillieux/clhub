@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PLAYER_MS, SIZE, advance, dropTable, guestMs, newGame, respawn, stepAhead, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
+import { COLS, PLAYER_MS, ROWS, START, advance, dropTable, guestMs, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
 import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
-const T = 22;
+const T = 26;
 const GUEST_COLORS = { chaser: "#4a9d6a", ambusher: "#d98a3d", wanderer: "#8a63c4" } as const;
 
 /** Where things are drawn, in tiles: between two tiles while they move, so the motion is smooth. */
@@ -19,14 +19,14 @@ const wallLayer: { walls: boolean[][] | null; canvas: HTMLCanvasElement | null }
 function wallsLayer(walls: boolean[][]): HTMLCanvasElement | null {
   if (wallLayer.canvas && wallLayer.walls === walls) return wallLayer.canvas;
   const c = wallLayer.canvas ?? document.createElement("canvas");
-  c.width = SIZE * T;
-  c.height = SIZE * T;
+  c.width = COLS * T;
+  c.height = ROWS * T;
   const g = c.getContext("2d");
   if (!g) return null;
   g.clearRect(0, 0, c.width, c.height);
   // Each wall square is a red velvet seat: back, armrests, a lighter cushion.
-  for (let y = 0; y < SIZE; y++)
-    for (let x = 0; x < SIZE; x++)
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++)
       if (walls[y]![x]) {
         g.fillStyle = "#5e121d";
         g.beginPath();
@@ -47,7 +47,7 @@ function wallsLayer(walls: boolean[][]): HTMLCanvasElement | null {
 function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim: Anim) {
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#140e1c";
-  ctx.fillRect(0, 0, SIZE * T, SIZE * T);
+  ctx.fillRect(0, 0, COLS * T, ROWS * T);
   const layer = wallsLayer(s.walls);
   if (layer) ctx.drawImage(layer, 0, 0);
   const puff = (x: number, y: number, r: number, color: string) => {
@@ -87,6 +87,22 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim:
     ctx.fillStyle = "#a8654a";
     ctx.fillRect(-2.5, -7, 2, 9);
     ctx.restore();
+  }
+  // the golden bucket, while it lasts
+  if (s.bonus > 0 && (s.bonus > 2000 || Math.floor(now / 140) % 2)) {
+    const cx = START.x * T + T / 2;
+    const cy = START.y * T + T / 2 + Math.sin(now / 200) * 1.5;
+    ctx.shadowColor = "#ffcc29";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#ffcc29";
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy - 3);
+    ctx.lineTo(cx + 9, cy - 3);
+    ctx.lineTo(cx + 6, cy + 10);
+    ctx.lineTo(cx - 6, cy + 10);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    for (const [dx, dy, r] of [[-5, -5, 4], [1, -7, 4.5], [6, -4, 3.5]] as const) puff(cx + dx, cy + dy, r, "#fff4cc");
   }
   // the torch: a pool of light nobody dares to cross
   for (const t of s.tables) {
@@ -164,6 +180,12 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim:
   ctx.beginPath();
   ctx.ellipse(cx + look[0] * 0.5, cy + 2 + look[1] * 0.5, 3, chew, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (s.pop) {
+    ctx.fillStyle = "#ffe27a";
+    ctx.font = "700 15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`+${s.pop.points}`, s.pop.x * T + T / 2, s.pop.y * T - (900 - s.pop.ttl) / 60);
+  }
 }
 
 export function Glouton({ best }: { best: number | null }) {
@@ -232,8 +254,7 @@ export function Glouton({ best }: { best: number | null }) {
         shown.current = next;
         setHud(next);
       }
-      // The glutton glides towards the tile he is about to take; the guests, whose next step isn't known, glide from the last one.
-      const ahead = s.status === "playing" && startedRef.current && s.freeze <= 0 ? stepAhead(s) : { x: 0, y: 0 };
+      // The usher glides from the tile he left; the guests do the same.
       const pk = Math.min(1, s.playerAcc / PLAYER_MS);
       const gms = guestMs(s.level);
       const g = glide.current;
@@ -252,7 +273,7 @@ export function Glouton({ best }: { best: number | null }) {
         const gk = Math.min(1, (now - a.at) / gms);
         return { x: a.px + (a.x - a.px) * gk, y: a.py + (a.y - a.py) * gk };
       });
-      const anim = { player: { x: s.player.x + ahead.x * pk, y: s.player.y + ahead.y * pk }, guests };
+      const anim = { player: { x: s.player.px + (s.player.x - s.player.px) * pk, y: s.player.py + (s.player.y - s.player.py) * pk }, guests };
       const ctx = canvas.current?.getContext("2d");
       if (ctx) draw(ctx, s, now, anim);
       raf = requestAnimationFrame(loop);
@@ -304,7 +325,7 @@ export function Glouton({ best }: { best: number | null }) {
           touch.current = { x: t.clientX, y: t.clientY };
         }}
       >
-        <canvas ref={canvas} width={SIZE * T} height={SIZE * T} className="block w-full" aria-label="La salle de cinéma" />
+        <canvas ref={canvas} width={COLS * T} height={ROWS * T} className="block w-full" aria-label="La salle de cinéma" />
         {!started && !hud.over && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/55 p-4 text-center">
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
@@ -317,10 +338,10 @@ export function Glouton({ best }: { best: number | null }) {
           </Curtain>
         )}
       </div>
-      <PadRow
+      <PadRow cross
         left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}
         right={
-          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Allumer la lampe torche" className="grid h-16 min-w-16 place-items-center rounded-lg border-2 border-[#ffe9a0] bg-black px-1 text-base uppercase leading-tight text-[#ffe9a0] disabled:opacity-40 max-md:-translate-y-[84px]">
+          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Allumer la lampe torche" className="grid h-16 min-w-16 place-items-center rounded-lg border-2 border-[#ffe9a0] bg-black px-1 text-base uppercase leading-tight text-[#ffe9a0] disabled:opacity-40">
             Torche
             <span className="text-2xl">{hud.tables}</span>
           </button>

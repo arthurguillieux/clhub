@@ -255,7 +255,7 @@ export function Snake({ best }: { best: number | null }) {
           </Curtain>
         )}
       </div>
-      <PadRow left={<PauseButton show={phase === "playing"} paused={paused} onToggle={toggle} />}>
+      <PadRow cross left={<PauseButton show={phase === "playing"} paused={paused} onToggle={toggle} />}>
         <DPad onDir={press} />
       </PadRow>
     </div>

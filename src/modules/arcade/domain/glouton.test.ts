@@ -1,109 +1,108 @@
 import { describe, expect, it } from "vitest";
-import { PLAYER_MS, SIZE, START_FREEZE, advance, buildWalls, dropTable, key, newGame, newLevel, pathStep, respawn, want, type GloutonState } from "./glouton";
+import { BONUS_POINTS, COLS, PLAYER_MS, ROOMS, ROWS, START, START_FREEZE, advance, dropTable, key, newGame, newLevel, pathStep, respawn, want, type GloutonState } from "./glouton";
 
 const rand = () => 0.3;
-/** Runs the clock past the opening pause. */
-const ready = (s: GloutonState): GloutonState => advance(s, START_FREEZE, rand);
-/** The glutton's start with the tiles on both sides carved, so a test never depends on the maze's luck. */
-const carved = (s: GloutonState): GloutonState => ({ ...s, walls: s.walls.map((r, y) => r.map((w, x) => (y === s.player.y && Math.abs(x - s.player.x) <= 3 ? false : w))) });
+const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+/** Past the opening pause, the spectators already in the room. */
+const ready = (s: GloutonState): GloutonState => ({ ...s, freeze: 0, guests: s.guests.map((g) => ({ ...g, away: 0 })) });
+/** Nobody around: for what the usher does on his own. */
+const alone = (s: GloutonState): GloutonState => ({ ...s, freeze: 0, guests: s.guests.map((g) => ({ ...g, away: 99999 })) });
 
-describe("le glouton", () => {
-  it("builds a maze where every floor tile can be reached, for several levels", () => {
-    for (let level = 1; level <= 8; level++) {
-      const walls = buildWalls(level);
-      const floors: [number, number][] = [];
-      for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (!walls[y]![x]) floors.push([x, y]);
-      const seen = new Set([key(1, 1)]);
-      const q: [number, number][] = [[1, 1]];
+describe("ça sent le Pathé", () => {
+  it("has rooms with no dead end, all reachable, shut all round", () => {
+    for (const room of ROOMS) {
+      expect(room).toHaveLength(ROWS);
+      expect(room.every((l) => l.length === COLS && l.startsWith("#") && l.endsWith("#"))).toBe(true);
+      expect(/^#+$/.test(room[0]!) && /^#+$/.test(room[ROWS - 1]!)).toBe(true);
+      const floor = (x: number, y: number) => room[y]![x] !== "#";
+      const all: [number, number][] = [];
+      room.forEach((l, y) => [...l].forEach((_, x) => floor(x, y) && all.push([x, y])));
+      for (const [x, y] of all) expect(WAYS.filter(([dx, dy]) => floor(x + dx, y + dy)).length, `dead end ${x},${y}`).toBeGreaterThanOrEqual(2);
+      const seen = new Set([key(START.x, START.y)]);
+      const q: [number, number][] = [[START.x, START.y]];
       while (q.length) {
         const [x, y] = q.shift()!;
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-          const k = key(x + dx, y + dy);
-          if (!walls[y + dy]![x + dx] && !seen.has(k)) {
-            seen.add(k);
+        for (const [dx, dy] of WAYS) {
+          if (floor(x + dx, y + dy) && !seen.has(key(x + dx, y + dy))) {
+            seen.add(key(x + dx, y + dy));
             q.push([x + dx, y + dy]);
           }
         }
       }
-      expect(seen.size).toBe(floors.length);
-      // the outer ring stays wall, and the start and the doors are floor
-      expect(walls[0]!.every(Boolean)).toBe(true);
-      expect(walls[17]![9]).toBe(false);
-      expect(walls[1]![1] || walls[1]![17] || walls[17]![1]).toBe(false);
+      expect(seen.size).toBe(all.length);
     }
   });
 
-  it("is the same maze for the same level, a different one for the next", () => {
-    expect(buildWalls(3)).toEqual(buildWalls(3));
-    expect(buildWalls(3)).not.toEqual(buildWalls(4));
-  });
-
-  it("starts with a pause, then eats crumbs for 10 points each", () => {
+  it("starts with a pause, then picks popcorn up for 10 points each", () => {
     let s = newGame();
     expect(s.crumbs.size).toBeGreaterThan(100);
-    const before = s.crumbs.size;
     s = advance(s, 100, rand);
-    expect(s.player.x).toBe(9); // frozen
-    s = ready(s);
-    // go whichever way is open
-    for (const d of ["left", "right", "up"] as const) {
-      const t = advance(want(s, d), PLAYER_MS, rand);
-      if (t.player.x !== s.player.x || t.player.y !== s.player.y) {
-        s = t;
-        break;
-      }
-    }
-    expect(s.score).toBeGreaterThanOrEqual(10);
-    expect(s.crumbs.size).toBeLessThan(before);
+    expect(s.player.x).toBe(START.x); // frozen
+    s = advance(advance(s, START_FREEZE, rand), PLAYER_MS, rand);
+    expect(s.player.x).toBe(START.x - 1);
+    expect(s.score).toBe(10);
+  });
+
+  it("forgives a turn asked just after the junction, and turns back at once", () => {
+    // Room 1, along the bottom row: from (6,15) the aisle goes up at (5,14).
+    const base = alone(newGame());
+    const passed: GloutonState = { ...base, playerAcc: PLAYER_MS * 0.3, player: { x: 4, y: 15, px: 5, py: 15, dir: "left", want: "left" } };
+    expect(want(passed, "up").player).toMatchObject({ x: 5, y: 14, dir: "up" });
+    expect(want({ ...passed, playerAcc: PLAYER_MS * 0.9 }, "up").player).toMatchObject({ x: 4, y: 15, want: "up" });
+    expect(want(passed, "right").player).toMatchObject({ x: 5, y: 15, px: 4, dir: "right" });
+  });
+
+  it("pays for the golden bucket", () => {
+    const base = alone(newGame());
+    const s = advance({ ...base, bonus: 5000, crumbs: new Set([key(1, 1)]), player: { x: START.x + 1, y: START.y, px: START.x + 1, py: START.y, dir: "left", want: "left" } }, PLAYER_MS, rand);
+    expect(s.score).toBe(BONUS_POINTS);
+    expect(s.bonus).toBe(0);
   });
 
   it("loses a life when a guest catches him, then game over at zero", () => {
-    let s = carved(ready(newGame()));
-    s = { ...s, guests: s.guests.map((g, i) => (i === 0 ? { ...g, x: s.player.x - 1, y: s.player.y } : g)), player: { ...s.player, dir: "left", want: "left" } };
+    let s = ready(newGame());
+    s = { ...s, guests: s.guests.map((g, i) => (i === 0 ? { ...g, x: START.x - 1, y: START.y } : g)) };
     const hit = advance(s, PLAYER_MS, rand);
     expect(hit.status).toBe("dead");
     expect(hit.lives).toBe(2);
     const back = respawn(hit);
     expect(back.status).toBe("playing");
-    expect(back.player).toMatchObject({ x: 9, y: 17 });
+    expect(back.player).toMatchObject(START);
     expect(advance({ ...s, lives: 1 }, PLAYER_MS, rand).status).toBe("over");
   });
 
-  it("a pie stuns the guests, and a stunned one can be eaten for 200", () => {
-    let s = carved(ready(newGame()));
-    const p = s.player;
-    // put a pie right in front, a stunned guest right behind it
-    const ahead = { x: p.x - 1, y: p.y, dir: "left" as const };
-    s = { ...s, pies: new Set([key(ahead.x, ahead.y)]), crumbs: new Set([key(1, 1)]), player: { ...p, dir: ahead.dir, want: ahead.dir } };
+  it("an ice-cream dazzles them; seeing them out pays more each time", () => {
+    let s = ready(newGame());
+    s = { ...s, pies: new Set([key(START.x - 1, START.y)]), crumbs: new Set([key(1, 1)]) };
     s = advance(s, PLAYER_MS, rand);
     expect(s.guests.every((g) => g.stun > 0)).toBe(true);
     expect(s.score).toBe(50);
-    const g0 = { ...s.guests[0]!, x: s.player.x - 1, y: s.player.y };
-    s = { ...s, guests: [g0, ...s.guests.slice(1)] };
-    s = advance(s, PLAYER_MS, rand);
+    const meetNext = (i: number) => {
+      s = { ...s, guests: s.guests.map((g, k) => (k === i ? { ...g, x: s.player.x - 1, y: s.player.y } : g)) };
+      s = advance(s, PLAYER_MS, rand);
+    };
+    meetNext(0);
     expect(s.score).toBe(250);
+    meetNext(1);
+    expect(s.score).toBe(650);
     expect(s.guests[0]!.away).toBeGreaterThan(0);
   });
 
-  it("a table blocks the corridor behind him, and the guests' path around it", () => {
-    let s = ready(newGame());
-    s = { ...s, guests: s.guests.map((g) => ({ ...g, away: 99999 })) };
-    const t = dropTable({ ...s, player: { ...s.player, dir: "up", want: "up" } });
-    // behind an upward-facing glutton at the bottom is the wall, so nothing is dropped
-    expect(t.tables).toHaveLength(0);
-    const t2 = dropTable({ ...s, player: { ...s.player, x: 9, y: 9, dir: "right", want: "right" }, walls: s.walls.map((r, y) => r.map((w, x) => (y === 9 && x === 8 ? false : w))) });
-    expect(t2.tables).toHaveLength(1);
-    expect(t2.tablesLeft).toBe(2);
-    expect(pathStep(t2, { x: 7, y: 9 }, { x: 9, y: 9 })).not.toBe("right");
+  it("the torch bars the aisle behind him, and the spectators go round", () => {
+    const s = alone(newGame());
+    const t = dropTable({ ...s, player: { x: 6, y: 15, px: 7, py: 15, dir: "left", want: "left" } });
+    expect(t.tables).toMatchObject([{ x: 7, y: 15 }]);
+    expect(t.tablesLeft).toBe(2);
+    expect(pathStep(t, { x: 8, y: 15 }, { x: 6, y: 15 })).not.toBe("left");
   });
 
-  it("clearing the buffet opens the next level with the score and lives kept", () => {
-    let s = ready(newGame());
-    s = carved({ ...s, crumbs: new Set(), pies: new Set([key(s.player.x - 1, s.player.y)]), score: 500 });
-    s = advance(want(s, "left"), PLAYER_MS, rand);
+  it("an empty floor opens the next room, score and lives kept", () => {
+    let s = alone(newGame());
+    s = { ...s, crumbs: new Set(), pies: new Set([key(START.x - 1, START.y)]), score: 500 };
+    s = advance(s, PLAYER_MS, rand);
     expect(s.level).toBe(2);
-    expect(s.score).toBe(500 + 50 + 100);
+    expect(s.score).toBe(500 + 50 + 500);
     expect(s.lives).toBe(3);
-    expect(newLevel(2).level).toBe(2);
+    expect(newLevel(2).guests).toHaveLength(3);
   });
 });

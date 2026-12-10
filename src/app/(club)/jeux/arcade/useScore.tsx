@@ -155,7 +155,18 @@ export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?
 }
 
 /** Under the screen: pause at the left, the arrows in the middle, an extra action at the right (when a game has one). */
-export function PadRow({ left, right, children }: { left?: React.ReactNode; right?: React.ReactNode; children?: React.ReactNode }) {
+export function PadRow({ left, right, cross, children }: { left?: React.ReactNode; right?: React.ReactNode; cross?: boolean; children?: React.ReactNode }) {
+  // Around the arrow cross, the side buttons sit in its two empty top corners: side by side they would squeeze it.
+  if (cross)
+    return (
+      <div className="bg-black px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
+        <div className="relative mx-auto min-h-16 max-w-[22rem]">
+          {children}
+          <div className="absolute left-0 top-0">{left}</div>
+          <div className="absolute right-0 top-0">{right}</div>
+        </div>
+      </div>
+    );
   return (
     <div className="grid min-h-16 grid-cols-[1fr_auto_1fr] items-end gap-2 bg-black px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
       <div className="flex justify-start">{left}</div>

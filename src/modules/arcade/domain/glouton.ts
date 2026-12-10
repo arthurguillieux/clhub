@@ -1,7 +1,7 @@
 /**
- * Le Glouton: a maze-chase of our own. A glutton eats every crumb of the buffet while hungry guests
- * chase him. His tricks: a pie stuns the guests for a few seconds (and lets him eat them), and he can
- * knock a table over behind him to block a corridor. Mazes are built from a seed, one per level.
+ * Ça sent le Pathé (ex Le Glouton): a maze-chase of our own. The usher picks up every bit of popcorn while
+ * spectators on their phones come after him. His tricks: an ice-cream bar leaves them dazzled (and lets him
+ * see them out), and his torch bars an aisle behind him. Three rooms with wide aisles and no dead end.
  * Pure: the caller hands the clock (`dt`) and the randomness in.
  */
 export type Dir = "up" | "down" | "left" | "right";
@@ -10,39 +10,108 @@ export interface Pt {
   y: number;
 }
 
-/** Cells of the maze; the board is (2n + 1) tiles wide. */
-export const CELLS = 9;
-export const SIZE = CELLS * 2 + 1;
+/** The rooms, hand-drawn: # seats, . popcorn, o ice-cream bar, P the usher's start. */
+export const ROOMS: string[][] = [
+  [
+    "###############",
+    "#o...........o#",
+    "#.###.###.###.#",
+    "#.............#",
+    "#.###.#.#.###.#",
+    "#.....#.#.....#",
+    "#.###.....###.#",
+    "#.....###.....#",
+    "#.###.....###.#",
+    "#.....###.....#",
+    "#.###.....###.#",
+    "#.....#.#.....#",
+    "#.###.#.#.###.#",
+    "#.............#",
+    "#.###.###.###.#",
+    "#o.....P.....o#",
+    "###############",
+  ],
+  [
+    "###############",
+    "#o....###....o#",
+    "#.##.......##.#",
+    "#....##.##....#",
+    "#.##.##.##.##.#",
+    "#.............#",
+    "#.##.#...#.##.#",
+    "#....#.#.#....#",
+    "#.##...#...##.#",
+    "#....#.#.#....#",
+    "#.##.#...#.##.#",
+    "#.............#",
+    "#.##.##.##.##.#",
+    "#....##.##....#",
+    "#.##.......##.#",
+    "#o.....P.....o#",
+    "###############",
+  ],
+  [
+    "###############",
+    "#o...........o#",
+    "#.#.#.###.#.#.#",
+    "#.#.#.....#.#.#",
+    "#.#...###...#.#",
+    "#.#.#.....#.#.#",
+    "#...#.#.#.#...#",
+    "###.#.#.#.#.###",
+    "#.....#.#.....#",
+    "#.###.....###.#",
+    "#.....###.....#",
+    "#.#.#.....#.#.#",
+    "#.#.#.###.#.#.#",
+    "#.............#",
+    "#.###.#.#.###.#",
+    "#o.....P.....o#",
+    "###############",
+  ],
+];
+export const COLS = 15;
+export const ROWS = 17;
 
 export type GuestKind = "chaser" | "ambusher" | "wanderer";
 
 export interface Guest extends Pt {
   kind: GuestKind;
-  /** Stunned until this many ms are over. */
+  /** Dazzled until this many ms are over. */
   stun: number;
-  /** Out of the game (eaten) until this many ms are over, then back at the door. */
+  /** Out of the room (seen out, or not in yet) until this many ms are over. */
   away: number;
   dir: Dir;
 }
 
 export interface GloutonState {
   level: number;
-  /** true = wall. */
+  /** true = seats. */
   walls: boolean[][];
   crumbs: Set<string>;
   pies: Set<string>;
-  player: Pt & { dir: Dir; want: Dir };
+  /** px, py: the tile just left, so the screen can glide and a late turn can be forgiven. */
+  player: Pt & { px: number; py: number; dir: Dir; want: Dir };
   guests: Guest[];
   tables: (Pt & { ttl: number })[];
   tablesLeft: number;
   score: number;
   lives: number;
   status: "playing" | "dead" | "over";
-  /** ms since the last player / guest move. */
+  /** ms since the player / guests last moved. */
   playerAcc: number;
   guestAcc: number;
   /** A short pause after losing a life or starting a level. */
   freeze: number;
+  /** Time played on this life: spectators chase and daydream by turns. */
+  clock: number;
+  /** Spectators seen out since the last ice-cream: each is worth twice the one before. */
+  combo: number;
+  /** The golden bucket, now and then, where the usher started. */
+  bonus: number;
+  bonusIn: number;
+  /** The last big points, to show where they were won. */
+  pop: (Pt & { points: number; ttl: number }) | null;
 }
 
 const D: Record<Dir, Pt> = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
@@ -50,88 +119,42 @@ const DIRS: Dir[] = ["up", "right", "down", "left"];
 const OPP: Record<Dir, Dir> = { up: "down", down: "up", left: "right", right: "left" };
 export const key = (x: number, y: number) => `${x},${y}`;
 
-export const PLAYER_MS = 150;
-export const guestMs = (level: number) => Math.max(105, 215 - level * 14);
-export const STUN_MS = 6000;
-export const TABLE_MS = 5000;
-export const AWAY_MS = 3500;
+export const PLAYER_MS = 145;
+export const guestMs = (level: number) => Math.max(150, 285 - level * 20);
+export const STUN_MS = 7000;
+export const TABLE_MS = 6000;
+export const AWAY_MS = 4000;
 export const START_FREEZE = 1200;
+export const BONUS_MS = 8000;
+export const BONUS_POINTS = 500;
+const BONUS_EVERY = 18000;
+const STROLL_MS = 7000;
+const CHASE_MS = 9000;
 
-/** A small deterministic generator: the same level always gives the same maze. */
-export function seeded(seed: number) {
-  let s = (seed * 2654435761) >>> 0 || 1;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+export const START: Pt = { x: 7, y: 15 };
+const DOORS: Pt[] = [{ x: 3, y: 1 }, { x: 11, y: 1 }, { x: 5, y: 1 }];
+const KINDS: GuestKind[] = ["wanderer", "chaser", "ambusher"];
+/** They come in one after the other. */
+const ENTRIES = [600, 4000, 9000];
 
-/** A perfect maze by depth-first carving, then some walls knocked out so there are loops to run around. */
-export function buildWalls(seed: number): boolean[][] {
-  const rand = seeded(seed + 7);
-  const walls = Array.from({ length: SIZE }, () => Array.from({ length: SIZE }, () => true));
-  const seen = new Set<string>();
-  const carve = (cx: number, cy: number) => {
-    seen.add(key(cx, cy));
-    walls[cy * 2 + 1]![cx * 2 + 1] = false;
-  };
-  const stack: Pt[] = [{ x: 4, y: 4 }];
-  carve(4, 4);
-  while (stack.length) {
-    const c = stack[stack.length - 1]!;
-    const next = DIRS.map((d) => ({ d, x: c.x + D[d].x, y: c.y + D[d].y })).filter((n) => n.x >= 0 && n.y >= 0 && n.x < CELLS && n.y < CELLS && !seen.has(key(n.x, n.y)));
-    if (!next.length) {
-      stack.pop();
-      continue;
-    }
-    const n = next[Math.floor(rand() * next.length)]!;
-    walls[c.y * 2 + 1 + D[n.d].y]![c.x * 2 + 1 + D[n.d].x] = false;
-    carve(n.x, n.y);
-    stack.push({ x: n.x, y: n.y });
-  }
-  // Loops: knock out inner walls that separate two floor tiles.
-  let knocked = 0;
-  for (let tries = 0; tries < 400 && knocked < 22; tries++) {
-    const x = 1 + Math.floor(rand() * (SIZE - 2));
-    const y = 1 + Math.floor(rand() * (SIZE - 2));
-    if (!walls[y]![x]) continue;
-    const horizontal = !walls[y]![x - 1] && !walls[y]![x + 1];
-    const vertical = !walls[y - 1]![x] && !walls[y + 1]![x];
-    if (horizontal !== vertical) {
-      walls[y]![x] = false;
-      knocked++;
-    }
-  }
-  return walls;
-}
-
-const CENTER: Pt = { x: 9, y: 9 };
-/** Where the glutton starts (bottom middle) and where the guests come in (the corners). */
-const PLAYER_START: Pt = { x: 9, y: 17 };
-const DOORS: Pt[] = [{ x: 1, y: 1 }, { x: 17, y: 1 }, { x: 1, y: 17 }];
-const KINDS: GuestKind[] = ["chaser", "ambusher", "wanderer"];
-const PIE_SPOTS: Pt[] = [{ x: 1, y: 9 }, { x: 17, y: 9 }, { x: 9, y: 1 }, { x: 9, y: 9 }];
+const atStart = { ...START, px: START.x, py: START.y, dir: "left" as Dir, want: "left" as Dir };
+const entering = (n: number): Guest[] => DOORS.slice(0, n).map((p, i) => ({ ...p, kind: KINDS[i]!, stun: 0, away: ENTRIES[i]!, dir: "down" }));
 
 export function newLevel(level: number, carry?: { score: number; lives: number }): GloutonState {
-  const walls = buildWalls(level);
-  const floor = (x: number, y: number) => !walls[y]![x];
+  const room = ROOMS[(level - 1) % ROOMS.length]!;
+  const walls = room.map((line) => [...line].map((c) => c === "#"));
   const crumbs = new Set<string>();
-  for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) if (floor(x, y)) crumbs.add(key(x, y));
-  const guests: Guest[] = DOORS.map((p, i) => ({ ...p, kind: KINDS[i]!, stun: 0, away: 0, dir: "down" }));
-  crumbs.delete(key(PLAYER_START.x, PLAYER_START.y));
-  for (const g of guests) crumbs.delete(key(g.x, g.y));
   const pies = new Set<string>();
-  for (const p of PIE_SPOTS) if (floor(p.x, p.y)) {
-    pies.add(key(p.x, p.y));
-    crumbs.delete(key(p.x, p.y));
-  }
-  void CENTER;
+  room.forEach((line, y) => [...line].forEach((c, x) => (c === "." ? crumbs.add(key(x, y)) : c === "o" ? pies.add(key(x, y)) : null)));
+  // Two spectators in the first room, three after.
+  const guests = entering(level === 1 ? 2 : 3);
+  for (const g of guests) crumbs.delete(key(g.x, g.y));
   return {
     level,
     walls,
     crumbs,
     pies,
-    player: { ...PLAYER_START, dir: "left", want: "left" },
+    player: { ...atStart },
     guests,
     tables: [],
     tablesLeft: 3,
@@ -141,18 +164,33 @@ export function newLevel(level: number, carry?: { score: number; lives: number }
     playerAcc: 0,
     guestAcc: 0,
     freeze: START_FREEZE,
+    clock: 0,
+    combo: 0,
+    bonus: 0,
+    bonusIn: BONUS_EVERY,
+    pop: null,
   };
 }
 
 export const newGame = () => newLevel(1);
 
-/** Asks for a turn; it's taken at the next junction that allows it. */
+/**
+ * Asks for a turn: taken at the next junction that allows it. Forgiving: turning back is immediate, and a turn
+ * asked just after a junction is still taken there.
+ */
 export function want(state: GloutonState, dir: Dir): GloutonState {
-  return { ...state, player: { ...state.player, want: dir } };
+  const p = state.player;
+  const asked = { ...state, player: { ...p, want: dir } };
+  if (state.status !== "playing" || state.freeze > 0) return asked;
+  const moving = p.px !== p.x || p.py !== p.y;
+  if (!moving) return open(state, p.x + D[dir].x, p.y + D[dir].y) ? { ...asked, playerAcc: PLAYER_MS } : asked;
+  if (dir === OPP[p.dir]) return { ...state, playerAcc: Math.max(0, PLAYER_MS - state.playerAcc), player: { x: p.px, y: p.py, px: p.x, py: p.y, dir, want: dir } };
+  const late = dir !== p.dir && state.playerAcc < PLAYER_MS * 0.6 && open(state, p.px + D[dir].x, p.py + D[dir].y);
+  return late ? { ...state, player: { ...p, x: p.px + D[dir].x, y: p.py + D[dir].y, dir, want: dir } } : asked;
 }
 
 const tableAt = (s: GloutonState, x: number, y: number) => s.tables.some((t) => t.x === x && t.y === y);
-export const open = (s: GloutonState, x: number, y: number) => x >= 0 && y >= 0 && x < SIZE && y < SIZE && !s.walls[y]![x] && !tableAt(s, x, y);
+export const open = (s: GloutonState, x: number, y: number) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !s.walls[y]![x] && !tableAt(s, x, y);
 
 /** Knocks a table over behind the glutton, if there's a corridor there and a table left. */
 export function dropTable(state: GloutonState): GloutonState {
@@ -195,7 +233,10 @@ export function pathStep(s: GloutonState, from: Pt, to: Pt, avoid?: Dir): Dir | 
   return dir;
 }
 
-function targetOf(s: GloutonState, g: Guest, rand: () => number): Pt {
+/** Chasing, or lost in their phones? */
+export const chasing = (s: GloutonState) => s.clock % (STROLL_MS + CHASE_MS) >= STROLL_MS;
+
+function targetOf(s: GloutonState, g: Guest): Pt {
   const p = s.player;
   if (g.kind === "ambusher") {
     for (let n = 4; n >= 1; n--) {
@@ -203,29 +244,31 @@ function targetOf(s: GloutonState, g: Guest, rand: () => number): Pt {
       if (open(s, t.x, t.y)) return t;
     }
   }
-  if (g.kind === "wanderer" && rand() < 0.45) {
-    const cells = [] as Pt[];
-    for (let y = 1; y < SIZE; y += 2) for (let x = 1; x < SIZE; x += 2) cells.push({ x, y });
-    return cells[Math.floor(rand() * cells.length)]!;
-  }
   return { x: p.x, y: p.y };
 }
 
 function moveGuest(s: GloutonState, g: Guest, rand: () => number): Guest {
   if (g.away > 0 || g.stun > 0) return g;
-  // Never turn straight back unless it's the only way.
-  const dir = pathStep(s, g, targetOf(s, g, rand), OPP[g.dir]) ?? pathStep(s, g, targetOf(s, g, rand)) ?? null;
+  // Daydreaming (or the one who never looks up much): any way but back.
+  const adrift = !chasing(s) || (g.kind === "wanderer" && rand() < 0.6);
+  let dir: Dir | null = null;
+  if (adrift) {
+    const ways = DIRS.filter((d) => d !== OPP[g.dir] && open(s, g.x + D[d].x, g.y + D[d].y));
+    dir = ways[Math.floor(rand() * ways.length)] ?? null;
+  } else dir = pathStep(s, g, targetOf(s, g), OPP[g.dir]);
+  dir ??= DIRS.find((d) => open(s, g.x + D[d].x, g.y + D[d].y)) ?? null;
   if (!dir) return g;
   return { ...g, x: g.x + D[dir].x, y: g.y + D[dir].y, dir };
 }
 
-/** What happens when the glutton and a guest share a tile. */
+/** What happens when the usher and a spectator share a tile. */
 function meet(s: GloutonState): GloutonState {
   let state = s;
   for (const [i, g] of s.guests.entries()) {
     if (g.away > 0 || g.x !== s.player.x || g.y !== s.player.y) continue;
     if (g.stun > 0) {
-      state = { ...state, score: state.score + 200, guests: state.guests.map((h, k) => (k === i ? { ...h, ...DOORS[i % DOORS.length]!, stun: 0, away: AWAY_MS } : h)) };
+      const points = 200 * 2 ** Math.min(2, state.combo);
+      state = { ...state, score: state.score + points, combo: state.combo + 1, pop: { x: g.x, y: g.y, points, ttl: 900 }, guests: state.guests.map((h, k) => (k === i ? { ...h, ...DOORS[i]!, stun: 0, away: AWAY_MS } : h)) };
     } else {
       const lives = state.lives - 1;
       return { ...state, lives, status: lives > 0 ? "dead" : "over" };
@@ -234,69 +277,84 @@ function meet(s: GloutonState): GloutonState {
   return state;
 }
 
-/** Back to the start after losing a life: crumbs stay eaten. */
+/** Back to the start after losing a life: popcorn stays picked up. */
 export function respawn(state: GloutonState): GloutonState {
   if (state.status !== "dead") return state;
   return {
     ...state,
     status: "playing",
-    player: { ...PLAYER_START, dir: "left", want: "left" },
-    guests: state.guests.map((g, i) => ({ ...g, ...DOORS[i % DOORS.length]!, stun: 0, away: 0, dir: "down" })),
+    player: { ...atStart },
+    guests: entering(state.guests.length),
     tables: [],
     playerAcc: 0,
     guestAcc: 0,
     freeze: START_FREEZE,
+    clock: 0,
+    bonus: 0,
+    bonusIn: BONUS_EVERY,
+    pop: null,
   };
 }
 
-/** Moves the game on by `dt` ms. */
-/** The tile step the glutton will take at his next move ({0,0} when a wall stops him): lets the screen glide him there. */
-export function stepAhead(s: GloutonState): Pt {
+function movePlayer(s: GloutonState): GloutonState {
   const p = s.player;
+  // Take the wanted turn if it's open, else keep going.
   const dir = open(s, p.x + D[p.want].x, p.y + D[p.want].y) ? p.want : p.dir;
-  return open(s, p.x + D[dir].x, p.y + D[dir].y) ? D[dir] : { x: 0, y: 0 };
+  if (!open(s, p.x + D[dir].x, p.y + D[dir].y)) return { ...s, player: { ...p, px: p.x, py: p.y, dir } };
+  const x = p.x + D[dir].x;
+  const y = p.y + D[dir].y;
+  const k = key(x, y);
+  let { score, combo, bonus, pop, guests } = s;
+  const crumbs = new Set(s.crumbs);
+  const pies = new Set(s.pies);
+  if (crumbs.delete(k)) score += 10;
+  if (pies.delete(k)) {
+    score += 50;
+    combo = 0;
+    guests = guests.map((g) => (g.away > 0 ? g : { ...g, stun: STUN_MS }));
+  }
+  if (bonus > 0 && x === START.x && y === START.y) {
+    score += BONUS_POINTS;
+    bonus = 0;
+    pop = { x, y, points: BONUS_POINTS, ttl: 900 };
+  }
+  return { ...s, player: { ...p, x, y, px: p.x, py: p.y, dir }, crumbs, pies, guests, score, combo, bonus, pop };
 }
 
+/** Moves the game on by `dt` ms. */
 export function advance(state: GloutonState, dt: number, rand: () => number): GloutonState {
   if (state.status !== "playing") return state;
   let s: GloutonState = {
     ...state,
     tables: state.tables.map((t) => ({ ...t, ttl: t.ttl - dt })).filter((t) => t.ttl > 0),
-    guests: state.guests.map((g) => ({ ...g, stun: Math.max(0, g.stun - dt), away: Math.max(0, g.away - dt) })),
+    pop: state.pop && state.pop.ttl > dt ? { ...state.pop, ttl: state.pop.ttl - dt } : null,
   };
   if (s.freeze > 0) return { ...s, freeze: Math.max(0, s.freeze - dt) };
-  s = { ...s, playerAcc: s.playerAcc + dt, guestAcc: s.guestAcc + dt };
+  let bonus = Math.max(0, s.bonus - dt);
+  let bonusIn = s.bonusIn - dt;
+  if (bonusIn <= 0) {
+    bonus = BONUS_MS;
+    bonusIn = BONUS_EVERY + BONUS_MS;
+  }
+  s = {
+    ...s,
+    bonus,
+    bonusIn,
+    clock: s.clock + dt,
+    playerAcc: s.playerAcc + dt,
+    guestAcc: s.guestAcc + dt,
+    guests: s.guests.map((g) => ({ ...g, stun: Math.max(0, g.stun - dt), away: Math.max(0, g.away - dt) })),
+  };
+  s = meet(s);
 
   while (s.playerAcc >= PLAYER_MS && s.status === "playing") {
-    s = { ...s, playerAcc: s.playerAcc - PLAYER_MS };
-    const p = s.player;
-    // Take the wanted turn if it's open, else keep going.
-    let dir = p.dir;
-    if (open(s, p.x + D[p.want].x, p.y + D[p.want].y)) dir = p.want;
-    if (open(s, p.x + D[dir].x, p.y + D[dir].y)) {
-      const x = p.x + D[dir].x;
-      const y = p.y + D[dir].y;
-      const k = key(x, y);
-      let score = s.score;
-      const crumbs = new Set(s.crumbs);
-      const pies = new Set(s.pies);
-      let guests = s.guests;
-      if (crumbs.delete(k)) score += 10;
-      if (pies.delete(k)) {
-        score += 50;
-        guests = guests.map((g) => (g.away > 0 ? g : { ...g, stun: STUN_MS }));
-      }
-      s = { ...s, player: { ...p, x, y, dir }, crumbs, pies, guests, score };
-    } else s = { ...s, player: { ...p, dir } };
-    s = meet(s);
-    if (s.status === "playing" && s.crumbs.size === 0 && s.pies.size === 0) return newLevel(s.level + 1, { score: s.score + 100 * s.level, lives: s.lives });
+    s = meet(movePlayer({ ...s, playerAcc: s.playerAcc - PLAYER_MS }));
+    if (s.status === "playing" && s.crumbs.size === 0 && s.pies.size === 0) return newLevel(s.level + 1, { score: s.score + 500 * s.level, lives: s.lives });
   }
   const gms = guestMs(s.level);
   while (s.guestAcc >= gms && s.status === "playing") {
     s = { ...s, guestAcc: s.guestAcc - gms };
-    // Stunned guests stand still; away ones re-enter once their time is over.
-    s = { ...s, guests: s.guests.map((g) => moveGuest(s, g, rand)) };
-    s = meet(s);
+    s = meet({ ...s, guests: s.guests.map((g) => moveGuest(s, g, rand)) });
   }
   return s;
 }

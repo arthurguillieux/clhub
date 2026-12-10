@@ -252,7 +252,7 @@ export function Antenne({ best }: { best: number | null }) {
           </Curtain>
         )}
       </div>
-      <PadRow left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}>
+      <PadRow cross left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}>
         <DPad onDir={press} />
       </PadRow>
     </div>

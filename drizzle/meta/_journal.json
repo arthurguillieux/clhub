@@ -1079,6 +1079,13 @@
       "when": 1796940583771,
       "tag": "0153_borne_news",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796945062065,
+      "tag": "0154_pathe_news",
+      "breakpoints": true
     }
   ]
 }
