@@ -4,7 +4,7 @@ import { Fit } from "./Fit";
 /**
  * The arcade cabinet around a screen: a lit marquee, the bezel, scanlines, and a control panel
  * (joystick, two buttons, a coin slot) for the look. Keeps its dark colours whatever the site's theme.
- * `clear`: no scanlines at all, for a game with its own light (Shoot'Em Up !).
+ * `clear`: no scanlines at all, for a game with its own light (Shoot'Em Up !, the ward).
  * `wide`: room for the controls beside the screen on a computer, and fainter scanlines over a detailed picture.
  */
 export function Cabinet({ title, color, wide, clear, children }: { title: string; color: string; wide?: boolean; clear?: boolean; children: ReactNode }) {

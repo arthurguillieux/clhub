@@ -19,6 +19,7 @@ import { Pigeon } from "../games/Pigeon";
 import { Espiegle } from "../games/Espiegle";
 import { ShootEmUp } from "../games/ShootEmUp";
 import { BeatYourDindon } from "../games/BeatYourDindon";
+import { Hopital } from "../games/Hopital";
 import { MyScores } from "../MyScores";
 import { HashScroll } from "../HashScroll";
 
@@ -40,6 +41,7 @@ const SCREENS: Record<string, (best: number | null) => React.ReactNode> = {
   buffet: (best) => <Espiegle best={best} />,
   shoot: (best) => <ShootEmUp best={best} />,
   "beat-your-dindon": (best) => <BeatYourDindon best={best} />,
+  hopital: (best) => <Hopital best={best} />,
 };
 
 export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu: string }> }) {
@@ -56,7 +58,7 @@ export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu
         ← La borne d&apos;arcade
       </Link>
       <div className="mt-3">
-        <Cabinet title={game.name} color={game.color} wide={game.id === "buffet" || game.id === "dindon"} clear={game.id === "shoot"}>
+        <Cabinet title={game.name} color={game.color} wide={game.id === "buffet" || game.id === "dindon"} clear={game.id === "shoot" || game.id === "hopital"}>
           {screen(record?.score ?? null)}
         </Cabinet>
       </div>
