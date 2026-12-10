@@ -2179,6 +2179,16 @@ html[data-arcade-playing] body {
   overflow: hidden;
   overscroll-behavior: none;
 }
+/* The arcade's unlockable looks: the whole cabinet through one tint, games included. */
+[data-skin="gameboy"] :is([data-arcade-cabinet], [data-arcade-hub]) {
+  filter: grayscale(1) sepia(1) hue-rotate(38deg) saturate(2.4) brightness(0.96) contrast(1.05);
+}
+[data-skin="rouge"] :is([data-arcade-cabinet], [data-arcade-hub]) {
+  filter: grayscale(1) sepia(1) hue-rotate(-48deg) saturate(5) brightness(0.9) contrast(1.05);
+}
+[data-skin="gris"] :is([data-arcade-cabinet], [data-arcade-hub]) {
+  filter: grayscale(1) contrast(1.15);
+}
 html[data-arcade-playing] [data-arcade-cabinet] {
   touch-action: none;
   user-select: none;

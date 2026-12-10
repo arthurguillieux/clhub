@@ -1072,6 +1072,13 @@
       "when": 1796938760634,
       "tag": "0152_antenne_news",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796940583771,
+      "tag": "0153_borne_news",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,8 @@ export interface MemberStats {
   rolledNaturalTwenty: boolean;
   /** Rolled a natural 1 on a d20 in the Jeux dice roller. */
   rolledNaturalOne: boolean;
+  /** Has a score on every game of the arcade. */
+  playedWholeArcade: boolean;
 }
 
 export interface AchievementDefinition {
@@ -175,6 +177,16 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     secret: true,
     sort: 120,
     evaluate: (s) => s.foundKonamiCode,
+  },
+  {
+    key: "tour-de-la-salle",
+    name: "Le tour de la salle",
+    description: "A posé un score sur chaque jeu de la borne d'arcade : les habillages sont débloqués.",
+    hint: "Aucune borne ne doit rester vierge.",
+    icon: "🕹️",
+    secret: false,
+    sort: 115,
+    evaluate: (s) => s.playedWholeArcade,
   },
   {
     key: "vingt-naturel",

@@ -16,12 +16,31 @@ test("the arcade: boards and games", async ({ page }) => {
     // The rival's score is old (not this week); mine is fresh. The scores are huge so they top any leftover.
     await db.query("insert into arcade_score (game, member_id, score, created_at) values ('casse-briques', $1, 59000, now() - interval '20 days'), ('casse-briques', $2, 58000, now())", [rivalId, me]);
 
-    // Hub: the five cartridges, with the club's record on Casse-briques.
+    // Hub: every game on one screen; choosing one shows the club's podium.
     await page.goto("/jeux/arcade");
-    for (const name of ["Snake in a boot", "La Tonte", "Casse-briques", "Ça sent le Pathé", "Fin de mois difficile", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !", "Beat Your Dindon", "Une journée à l'hôpital", "À l'antenne !"]) await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+    for (const name of ["Snake in a boot", "La Tonte", "Casse-briques", "Ça sent le Pathé", "Fin de mois difficile", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !", "Beat Your Dindon", "Une journée à l'hôpital", "À l'antenne !"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await page.waitForTimeout(1000); // hydration
+    await page.getByRole("button", { name: "Casse-briques", exact: true }).click();
     await expect(page.getByText(rival).first()).toBeVisible();
     await expect(page.getByText(/59\s000 pts/).first()).toBeVisible();
-    await expect(page.getByRole("link", { name: "Les 10 meilleurs" })).toHaveCount(14);
+    const chosen = page.getByRole("region", { name: "Le jeu choisi" });
+    await expect(chosen.getByRole("link", { name: "Les 10 meilleurs" })).toHaveAttribute("href", "/jeux/arcade/casse-briques#classements");
+    await page.getByRole("button", { name: "Au hasard" }).click();
+    await expect(chosen.getByRole("heading", { name: "Casse-briques" })).toHaveCount(0);
+    // The looks wait for a score on every game.
+    await expect(page.getByText("un score sur chaque jeu pour les débloquer")).toBeVisible();
+    // The old code, played on the deck: joystick up up down down left right left right, then B and A.
+    const stick = page.getByRole("button", { name: "Joystick" });
+    const box = (await stick.boundingBox())!;
+    const side = { up: [box.width / 2, 4], down: [box.width / 2, box.height - 4], left: [4, box.height / 2], right: [box.width - 4, box.height / 2] } as const;
+    for (const way of ["up", "up", "down", "down", "left", "right", "left", "right"] as const) await stick.click({ position: { x: side[way][0], y: side[way][1] } });
+    await page.getByRole("button", { name: "Bouton B" }).click();
+    await page.getByRole("button", { name: "Bouton A" }).click();
+    await expect(page.getByText("L'œuf caché")).toBeVisible();
+    // A second touch on the chosen tile starts the game.
+    await page.getByRole("button", { name: "La Tonte" }).click();
+    await page.getByRole("button", { name: "La Tonte" }).click();
+    await page.waitForURL("**/jeux/arcade/demineur");
 
     // Boards: all-time has the rival first; this week only me.
     await page.goto("/jeux/arcade/casse-briques");

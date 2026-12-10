@@ -14,6 +14,7 @@ const BASE_STATS: MemberStats = {
   hasUnbreakableItem: false,
   isPureLender: false,
   foundKonamiCode: false,
+  playedWholeArcade: false,
   rolledNaturalTwenty: false,
   rolledNaturalOne: false,
 };

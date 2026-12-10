@@ -1,176 +1,103 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { COLS, LANES, LIVES, PROGRAMMES, ROWS, SLOTS, clockOf, hop, newShow, onLane, step, type Dir, type Event, type Lane, type Show } from "@/modules/arcade/domain/antenne";
+import { LANES, LIVES, PROGRAMMES, SLOTS, clockOf, hop, newShow, onLane, step, type Dir, type Event, type Show } from "@/modules/arcade/domain/antenne";
 import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { CH, CW, LOOKS, loadArt, type Look } from "./antenneArt";
 
-const CW = 48;
-const CH = 40;
-const W = COLS * CW;
-const H = ROWS * CH;
-const DENSITY = 2;
+const W = CW * 9;
+const H = CH * 13;
+const DENSITY = 3;
 const COLOR = "#ff8ad4";
-type Ctx = CanvasRenderingContext2D;
+const HOP_MS = 110;
+type Art = ReturnType<typeof loadArt>;
 
-const box = (ctx: Ctx, x: number, y: number, w: number, h: number, r: number, color: string) => {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
-};
-const disc = (ctx: Ctx, x: number, y: number, r: number, color: string) => {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-};
-
-/** One thing rolling down a corridor, its left edge at x, centred on y, facing its way. */
-function thing(ctx: Ctx, look: Lane["look"], x: number, y: number, w: number, way: number) {
-  ctx.save();
-  ctx.translate(x + w / 2, y);
-  ctx.scale(way, 1);
-  const half = w / 2;
-  if (look === "voiturette") {
-    box(ctx, -half + 4, -9, w - 8, 20, 7, "#f2c14e");
-    box(ctx, -half + 14, -16, w * 0.45, 10, 4, "#fff3cf");
-    disc(ctx, half - 22, -9, 6, "#f0c39a");
-    disc(ctx, half - 7, 2, 3, "#fff");
-    for (const dx of [-half + 18, half - 18]) disc(ctx, dx, 12, 6, "#111");
-  } else if (look === "camera") {
-    box(ctx, -14, -12, 22, 17, 4, "#4a4f5c");
-    box(ctx, 8, -9, 11, 11, 3, "#23262e");
-    disc(ctx, 19, -4, 5, "#7fd4ff");
-    disc(ctx, -8, -14, 4, "#ff4d5e");
-    ctx.strokeStyle = "#9aa0ad";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-3, 5);
-    ctx.lineTo(-12, 15);
-    ctx.moveTo(-3, 5);
-    ctx.lineTo(8, 15);
-    ctx.stroke();
-  } else if (look === "perchman") {
-    disc(ctx, -4, 6, 10, "#5c8a5a");
-    disc(ctx, -4, -6, 7, "#e0b08a");
-    ctx.strokeStyle = "#c9c9d4";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-8, 2);
-    ctx.lineTo(18, -12);
-    ctx.stroke();
-    box(ctx, 12, -18, 15, 10, 5, "#3b3b46");
-  } else if (look === "chariot") {
-    // Make-up and costumes on their rail.
-    ctx.strokeStyle = "#c9c9d4";
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(-18, -14, 36, 24);
-    ["#e0568f", "#5aa9e6", "#f2c14e", "#8cc474"].forEach((c, i) => box(ctx, -15 + i * 8, -11, 7, 18, 3, c));
-    for (const dx of [-14, 14]) disc(ctx, dx, 13, 3.5, "#111");
-  } else if (look === "malle") {
-    box(ctx, -19, -12, 38, 24, 3, "#2f3340");
-    ctx.strokeStyle = "#b9bfcc";
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(-18, -11, 36, 22);
-    for (const [dx, dy] of [[-18, -11], [18, -11], [-18, 11], [18, 11]] as const) disc(ctx, dx, dy, 3, "#dfe3ec");
-    box(ctx, -9, -4, 18, 8, 2, "#ff8ad4");
-  } else {
-    // A rolling platform of the set.
-    box(ctx, -half + 2, -14, w - 4, 28, 6, "#b9895a");
-    box(ctx, -half + 5, -11, w - 10, 16, 3, "#d7a873");
-    ctx.strokeStyle = "rgba(90,52,24,0.45)";
-    ctx.lineWidth = 1.5;
-    for (let i = -half + CW; i < half - 4; i += CW) {
-      ctx.beginPath();
-      ctx.moveTo(i, -11);
-      ctx.lineTo(i, 5);
-      ctx.stroke();
-    }
-    for (const dx of [-half + 11, half - 11]) disc(ctx, dx, 12, 3.5, "#1d1d24");
-  }
-  ctx.restore();
+/** The little jump on screen: the rules move at once, the picture follows. */
+interface Jump {
+  dx: number;
+  dy: number;
+  at: number;
+  back: boolean;
 }
 
-/** The runner: headset on, tape under the arm. */
-function runner(ctx: Ctx, x: number, y: number) {
-  box(ctx, x - 12, y - 2, 24, 17, 8, "#ff8ad4");
-  disc(ctx, x, y - 6, 10, "#f0c39a");
-  ctx.fillStyle = "#5a3a2a";
-  ctx.beginPath();
-  ctx.arc(x, y - 7, 10.5, Math.PI, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.arc(x, y - 7, 12.5, Math.PI * 1.05, Math.PI * 1.95);
-  ctx.stroke();
-  for (const dx of [-11, 11]) disc(ctx, x + dx, y - 6, 3.5, "#fff");
-  ctx.fillStyle = "#1d1614";
-  ctx.fillRect(x - 4, y - 6, 2, 3);
-  ctx.fillRect(x + 2, y - 6, 2, 3);
-  box(ctx, x + 5, y + 2, 14, 10, 2, "#161622");
-  box(ctx, x + 7, y + 4, 10, 3, 1, "#fff");
-}
-
-function draw(ctx: Ctx, s: Show, now: number, flash: { text: string; until: number } | null) {
+function draw(ctx: CanvasRenderingContext2D, art: Art, s: Show, now: number, jump: Jump, flash: { text: string; until: number } | null) {
   ctx.setTransform(DENSITY, 0, 0, DENSITY, 0, 0);
   ctx.fillStyle = "#23232f";
   ctx.fillRect(0, 0, W, H);
-  // The grid of the evening, up top.
-  ctx.fillStyle = "#101018";
-  ctx.fillRect(0, 0, W, CH);
+  const put = (look: Look, x: number, y: number, flip = false) => {
+    const img = art[look];
+    if (!img) return;
+    const { w, h } = LOOKS[look];
+    if (!flip) return ctx.drawImage(img, x, y, w, h);
+    ctx.save();
+    ctx.translate(x + w, y);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, w, h);
+    ctx.restore();
+  };
+  put("backdrop", 0, 0);
+
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  // The grid of the evening: five little screens.
   SLOTS.forEach((c, i) => {
     const done = s.filled[i];
-    box(ctx, c * CW + 2, 3, CW - 4, CH - 6, 6, done ? "#ff4d5e" : "#2a2a44");
-    if (!done) {
-      ctx.strokeStyle = `rgba(255,138,212,${0.55 + 0.35 * Math.sin(now / 260 + i)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(c * CW + 2, 3, CW - 4, CH - 6, 6);
-      ctx.stroke();
-    }
-    ctx.fillStyle = "#fff";
-    ctx.font = "700 11px sans-serif";
-    ctx.fillText(PROGRAMMES[i]!, c * CW + CW / 2, done ? CH / 2 - 5 : CH / 2);
-    if (done) ctx.fillText("● à l’heure", c * CW + CW / 2, CH / 2 + 8);
-  });
-  // The live set: red floor, spotlights, only the platforms are safe.
-  ctx.fillStyle = "#5b1530";
-  ctx.fillRect(0, CH, W, CH * 5);
-  for (let i = 0; i < 4; i++) {
-    const cx = 60 + i * 105 + Math.sin(now / 900 + i * 2) * 30;
-    const glow = ctx.createRadialGradient(cx, CH * 3.5, 4, cx, CH * 3.5, 80);
-    glow.addColorStop(0, "rgba(255,230,180,0.22)");
-    glow.addColorStop(1, "rgba(255,230,180,0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, CH, W, CH * 5);
-  }
-  // The two quiet corridors, and the lanes' marks.
-  for (const row of [6, 12]) {
-    ctx.fillStyle = "#4b4b6a";
-    ctx.fillRect(0, row * CH, W, CH);
-    ctx.fillStyle = "rgba(255,255,255,0.2)";
-    ctx.font = "700 12px sans-serif";
-    ctx.fillText(row === 6 ? "RÉGIE — on souffle" : "LOGES — départ", W / 2, row * CH + CH / 2);
-  }
-  ctx.strokeStyle = "rgba(255,255,255,0.12)";
-  ctx.setLineDash([10, 12]);
-  ctx.lineWidth = 2;
-  for (let row = 8; row <= 11; row++) {
+    const x = c * CW + 2;
+    ctx.fillStyle = "#05060c";
     ctx.beginPath();
-    ctx.moveTo(0, row * CH);
-    ctx.lineTo(W, row * CH);
+    ctx.roundRect(x, 2, CW - 4, CH - 5, 5);
+    ctx.fill();
+    const glow = ctx.createLinearGradient(0, 4, 0, CH - 5);
+    glow.addColorStop(0, done ? "#ff6b7a" : "#3a3d6b");
+    glow.addColorStop(1, done ? "#b3203a" : "#1d1f3a");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.roundRect(x + 2.5, 4.5, CW - 9, CH - 10, 3);
+    ctx.fill();
+    ctx.strokeStyle = done ? "#ffd0d6" : `rgba(255,138,212,${0.55 + 0.4 * Math.sin(now / 280 + i)})`;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.font = "700 11px system-ui, sans-serif";
+    ctx.fillText(PROGRAMMES[i]!, x + CW / 2 - 2, done ? 15 : CH / 2);
+    if (done) {
+      ctx.font = "600 8px system-ui, sans-serif";
+      ctx.fillText("● ANTENNE", x + CW / 2 - 2, 27);
+    }
+  });
+
+  ctx.font = "700 10px system-ui, sans-serif";
+  for (const [row, label] of [[6, "RÉGIE · ON SOUFFLE"], [12, "LOGES · DÉPART"]] as const) {
+    const wide = ctx.measureText(label).width + 18;
+    ctx.fillStyle = "rgba(8,8,16,0.72)";
+    ctx.beginPath();
+    ctx.roundRect(W - wide - 6, row * CH + CH / 2 - 9, wide, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = "#d7d9f5";
+    ctx.fillText(label, W - wide / 2 - 6, row * CH + CH / 2 + 0.5);
   }
-  ctx.setLineDash([]);
-  for (const lane of LANES) for (const x of onLane(lane, s.phase)) thing(ctx, lane.look, x * CW, lane.row * CH + CH / 2, lane.len * CW, lane.look === "praticable" ? 1 : Math.sign(lane.speed));
-  runner(ctx, s.x * CW + CW / 2, s.row * CH + CH / 2);
+
+  for (const lane of LANES) {
+    const look = (lane.look === "praticable" ? `praticable${lane.len}` : lane.look) as Look;
+    for (const x of onLane(lane, s.phase)) put(look, x * CW, lane.row * CH, lane.look !== "praticable" && lane.speed < 0);
+  }
+
+  const t = Math.min(1, (now - jump.at) / HOP_MS);
+  const x = (s.x + jump.dx * (1 - t)) * CW;
+  const y = (s.row + jump.dy * (1 - t)) * CH - Math.sin(t * Math.PI) * 9;
+  put(jump.back ? "back" : "face", x, y - 2);
+
   if (flash && now < flash.until) {
-    box(ctx, 40, 6 * CH + 3, W - 80, CH - 6, 8, "#101018");
+    ctx.font = "700 17px system-ui, sans-serif";
+    const wide = ctx.measureText(flash.text).width + 36;
+    ctx.fillStyle = "rgba(10,10,20,0.94)";
+    ctx.beginPath();
+    ctx.roundRect((W - wide) / 2, 6 * CH + 4, wide, CH - 8, 16);
+    ctx.fill();
+    ctx.strokeStyle = COLOR;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.fillStyle = "#ffe27a";
-    ctx.font = "700 17px sans-serif";
     ctx.fillText(flash.text, W / 2, 6 * CH + CH / 2 + 1);
   }
 }
@@ -185,6 +112,11 @@ export function Antenne({ best }: { best: number | null }) {
   const show = useRef<Show>(newShow());
   const flash = useRef<{ text: string; until: number } | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const jump = useRef<Jump>({ dx: 0, dy: 0, at: 0, back: true });
+  const art = useRef<Art>({});
+  useEffect(() => {
+    art.current = loadArt(DENSITY);
+  }, []);
   const startedRef = useRef(false);
   const shown = useRef(hudOf(newShow()));
   const [hud, setHud] = useState(() => hudOf(newShow()));
@@ -207,8 +139,12 @@ export function Antenne({ best }: { best: number | null }) {
         startedRef.current = true;
         setStarted(true);
       }
-      const r = hop(show.current, dir);
+      const from = show.current;
+      const r = hop(from, dir);
       show.current = r.show;
+      // Back to the dressing rooms (a miss or a delivery): no jump to draw across the whole studio.
+      const near = Math.abs(r.show.row - from.row) <= 1;
+      jump.current = { dx: near ? from.x - r.show.x : 0, dy: near ? from.row - r.show.row : 0, at: performance.now(), back: dir === "up" };
       note(r.events);
     },
     [note, pausedRef],
@@ -234,7 +170,7 @@ export function Antenne({ best }: { best: number | null }) {
         setHud(next);
       }
       const ctx = canvas.current?.getContext("2d");
-      if (ctx) draw(ctx, s, now, flash.current);
+      if (ctx) draw(ctx, art.current, s, now, jump.current, flash.current);
       raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);

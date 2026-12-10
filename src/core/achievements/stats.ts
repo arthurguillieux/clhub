@@ -1,6 +1,8 @@
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { booking, item, maintenanceLog, member } from "@/core/db/schema";
+import { recordsOf } from "@/modules/arcade/data";
+import { GAMES } from "@/modules/arcade/domain/games";
 import { addDays, compare, diffDays, fromTimestamp, weekday, type CalendarDate } from "@/core/date";
 import { UNBREAKABLE_ITEM_MIN_LOANS, type MemberStats } from "./catalog";
 
@@ -48,6 +50,11 @@ async function computeCollectiveWeekendMemberIds(): Promise<Set<string>> {
     }
   }
   return result;
+}
+
+async function wholeArcade(memberId: string): Promise<boolean> {
+  const played = new Set((await recordsOf(memberId)).map((r) => r.gameId));
+  return GAMES.every((g) => played.has(g.id));
 }
 
 export async function computeMemberStats(memberId: string): Promise<MemberStats> {
@@ -164,6 +171,7 @@ export async function computeMemberStats(memberId: string): Promise<MemberStats>
     hasUnbreakableItem,
     isPureLender,
     foundKonamiCode: memberRow?.foundKonamiCode ?? false,
+    playedWholeArcade: await wholeArcade(memberId),
     rolledNaturalTwenty: memberRow?.rolledNaturalTwenty ?? false,
     rolledNaturalOne: memberRow?.rolledNaturalOne ?? false,
   };

@@ -9,6 +9,10 @@ export const LIVES = 3;
 export const PROGRAMMES = ["Météo", "Jeu", "Série", "JT", "Direct"] as const;
 export const SLOTS = [0, 2, 4, 6, 8] as const;
 export const START = { x: 4, row: 12 };
+/** What is left out on each side of the runner's square and of what rolls, and the margin past a platform's edge. */
+const RUNNER = 0.32;
+const THING = 0.16;
+const EDGE = 0.32;
 
 export interface Lane {
   row: number;
@@ -84,8 +88,9 @@ function standing(s: Show): "ok" | "hit" | "fell" {
   const lane = laneOf(s.row);
   if (!lane) return "ok";
   const things = onLane(lane, s.phase);
-  if (lane.kind === "road") return things.some((x) => s.x + 0.8 > x && s.x + 0.2 < x + lane.len) ? "hit" : "ok";
-  return things.some((x) => s.x + 0.5 >= x - 0.12 && s.x + 0.5 <= x + lane.len + 0.12) ? "ok" : "fell";
+  // Forgiving on purpose: grazing is not being run over, and a foot on the edge of a platform holds.
+  if (lane.kind === "road") return things.some((x) => s.x + 1 - RUNNER > x + THING && s.x + RUNNER < x + lane.len - THING) ? "hit" : "ok";
+  return things.some((x) => s.x + 0.5 >= x - EDGE && s.x + 0.5 <= x + lane.len + EDGE) ? "ok" : "fell";
 }
 
 export function hop(s: Show, dir: Dir): { show: Show; events: Event[] } {
@@ -103,7 +108,7 @@ export function hop(s: Show, dir: Dir): { show: Show; events: Event[] } {
     score += 10;
   }
   if (row === 0) {
-    const slot = SLOTS.findIndex((c, i) => !s.filled[i] && Math.abs(c - x) <= 0.65);
+    const slot = SLOTS.findIndex((c, i) => !s.filled[i] && Math.abs(c - x) <= 0.8);
     if (slot < 0) return { show: miss(s), events: [{ type: "off" }] };
     const points = 100 + Math.floor(s.left) * 10;
     const filled = s.filled.map((f, i) => f || i === slot);
