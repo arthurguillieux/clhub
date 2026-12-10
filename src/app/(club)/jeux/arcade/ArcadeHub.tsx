@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ArcadeGameId } from "@/modules/arcade/domain/games";
 import { Deck } from "./Deck";
 import { GameIcon } from "./GameIcon";
@@ -24,6 +24,8 @@ export interface HubGame {
 }
 
 const MEDALS = ["🥇", "🥈", "🥉"];
+/** Any place but the one we are on. */
+const another = (from: number, count: number) => (from + 1 + Math.floor(Math.random() * (count - 1))) % count;
 
 const tile = "relative flex h-[clamp(4.1rem,9.4dvh,5rem)] min-w-0 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl border-2 outline-none focus-visible:ring-2 focus-visible:ring-white";
 
@@ -37,12 +39,40 @@ export function ArcadeHub({ games, start, children }: { games: HubGame[]; start:
   const tiles = useRef<(HTMLButtonElement | null)[]>([]);
   const game = games.find((g) => g.id === chosen) ?? games[0]!;
   const crowns = games.filter((g) => g.champion).length;
+  // The roulette: where the light is while it turns, null at rest.
+  const [light, setLight] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const spinning = light !== null;
 
-  const press = (id: ArcadeGameId) => (id === chosen ? router.push(`/jeux/arcade/${id}`) : setChosen(id));
-  const random = () => {
-    const others = games.filter((g) => g.id !== chosen);
-    setChosen(others[Math.floor(Math.random() * others.length)]!.id);
+  const press = (id: ArcadeGameId) => {
+    if (spinning) return;
+    if (id === chosen) router.push(`/jeux/arcade/${id}`);
+    else setChosen(id);
   };
+
+  /** « Au hasard »: the light runs round the tiles, slows down and stops on another game. */
+  function random() {
+    if (spinning) return;
+    const from = games.findIndex((g) => g.id === game.id);
+    const to = another(from, games.length);
+    const land = () => {
+      setLight(null);
+      setChosen(games[to]!.id);
+      navigator.vibrate?.(60);
+      tiles.current[to]?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.14)", filter: "brightness(1.8)" }, { transform: "scale(1)" }], { duration: 260, iterations: 3 });
+    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return land();
+    // One full turn, then on to the winner.
+    const steps = games.length + ((to - from + games.length) % games.length);
+    const turn = (n: number) => {
+      setLight((from + n) % games.length);
+      if (n === steps) timer.current = setTimeout(land, 320);
+      else timer.current = setTimeout(() => turn(n + 1), 45 + 230 * (n / steps) ** 3);
+    };
+    turn(1);
+  }
+
   function arrows(e: React.KeyboardEvent, i: number) {
     // Four tiles to a row on a phone, five on a wider screen: count them where they are.
     const columns = tiles.current.filter((t) => t?.offsetTop === tiles.current[0]?.offsetTop).length;
@@ -71,7 +101,7 @@ export function ArcadeHub({ games, start, children }: { games: HubGame[]; start:
         </div>
         <div className="grid grid-cols-4 gap-1 lg:grid-cols-5">
           {games.map((g, i) => {
-            const on = g.id === game.id;
+            const on = spinning ? i === light : g.id === game.id;
             return (
               <button
                 key={g.id}
@@ -96,7 +126,7 @@ export function ArcadeHub({ games, start, children }: { games: HubGame[]; start:
               </button>
             );
           })}
-          <button type="button" onClick={random} className={`${tile} border-[#23233f]`}>
+          <button type="button" onClick={random} aria-disabled={spinning} className={`${tile} ${spinning ? "animate-pulse border-[#ffcc29] text-[#ffcc29]" : "border-[#23233f]"}`}>
             <span aria-hidden className="text-4xl leading-[0.9]">?</span>
             <span className="text-[0.95rem] leading-[0.9]">Au hasard</span>
           </button>
