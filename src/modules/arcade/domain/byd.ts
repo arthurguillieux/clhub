@@ -118,14 +118,15 @@ export function step(d: Drive, dt: number, rand: () => number): { drive: Drive; 
   let slow = Math.max(0, d.slow - dt);
   let sport = Math.max(0, d.sport - dt);
   let end: Drive["end"] = null;
-  // A tractor drives the same way, slowly: it comes towards him less fast than what lies on the road.
-  let things = d.things.map((t) => ({ ...t, y: t.y + (t.kind === "tractor" ? dx * 0.72 : dx), x: t.x + t.vx * dt })).filter((t) => t.y < H + 60);
+  // Everything comes at the same pace, tractors too: anything slower would drift into the next row and shut the road.
+  let things = d.things.map((t) => ({ ...t, y: t.y + dx, x: t.x + t.vx * dt })).filter((t) => t.y < H + 60);
   let until = d.until - dx;
   if (until <= 0) {
     const r = row(d, rand);
     things = [...things, ...r.things];
     sinceBolt = r.sinceBolt;
-    until = Math.max(190, v * (0.62 + rand() * 0.3));
+    // Never so close that there is no time to cross two lanes between a row and the next.
+    until = Math.max(235, v * (0.62 + rand() * 0.3));
   }
   const x = carX(pos);
   things = things.filter((t) => {

@@ -40,6 +40,28 @@ describe("Beat Your Dindon", () => {
     expect(run(r.drive).events).toEqual([]);
   });
 
+  // Every way of driving at once, one decision every 0.18 s: if none is left, the road was shut.
+  it("can always be driven without a bump", () => {
+    for (let g = 0; g < 6; g++) {
+      let states: Drive[] = [newDrive()];
+      for (let tick = 0; tick < 3000; tick++) {
+        const next = new Map<string, Drive>();
+        for (const s of states) {
+          for (const by of tick % 6 === 0 ? ([0, -1, 1] as const) : ([0] as const)) {
+            let seed = ((g * 100003 + tick * 31 + 1) % 2147483646) + 1;
+            const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+            for (let i = 0; i < 3; i++) r();
+            const from = by ? steer(s, by) : s;
+            const out = step({ ...from, battery: 100, chase: 0, sport: 0, slow: 0, things: from.things.filter((t) => t.kind !== "sport") }, 0.03, r);
+            if (!out.events.includes("bump")) next.set(`${out.drive.lane}:${out.drive.pos.toFixed(2)}`, out.drive);
+          }
+        }
+        expect(next.size, `road shut, drive ${g} after ${(tick * 0.03).toFixed(0)} s`).toBeGreaterThan(0);
+        states = [...next.values()];
+      }
+    }
+  }, 60_000);
+
   it("never closes the three lanes at once, and keeps bolts coming", () => {
     let seed = 7;
     const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
