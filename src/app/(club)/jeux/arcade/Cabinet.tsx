@@ -4,9 +4,10 @@ import { Fit } from "./Fit";
 /**
  * The arcade cabinet around a screen: a lit marquee, the bezel, scanlines, and a control panel
  * (joystick, two buttons, a coin slot) for the look. Keeps its dark colours whatever the site's theme.
+ * `clear`: no scanlines at all, for a game with its own light (Shoot'Em Up !).
  * `wide`: room for the controls beside the screen on a computer, and fainter scanlines over a detailed picture.
  */
-export function Cabinet({ title, color, wide, children }: { title: string; color: string; wide?: boolean; children: ReactNode }) {
+export function Cabinet({ title, color, wide, clear, children }: { title: string; color: string; wide?: boolean; clear?: boolean; children: ReactNode }) {
   return (
     <div data-own-theme="" data-arcade-cabinet="" className={`mx-auto w-full max-w-[540px] font-[family-name:var(--arcade-font)] ${wide ? "md:max-w-[780px]" : ""}`}>
       <Fit>
@@ -19,8 +20,8 @@ export function Cabinet({ title, color, wide, children }: { title: string; color
 
         <div className="relative overflow-hidden rounded-[1.4rem] border-[6px] border-[#030307] bg-black shadow-[0_0_0_2px_#2d2d52,inset_0_0_30px_rgba(0,0,0,0.9)]">
           {children}
-          <div aria-hidden className={`pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(0,0,0,0.28)_0px,rgba(0,0,0,0.28)_1px,transparent_1px,transparent_3px)] ${wide ? "opacity-30" : ""}`} />
-          <div aria-hidden className={`pointer-events-none absolute inset-0 rounded-[1.1rem] shadow-[inset_0_0_60px_rgba(0,0,0,0.75)] ${wide ? "opacity-40" : ""}`} />
+          {!clear && <div aria-hidden className={`pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(0,0,0,0.28)_0px,rgba(0,0,0,0.28)_1px,transparent_1px,transparent_3px)] ${wide ? "opacity-30" : ""}`} />}
+          {!clear && <div aria-hidden className={`pointer-events-none absolute inset-0 rounded-[1.1rem] shadow-[inset_0_0_60px_rgba(0,0,0,0.75)] ${wide ? "opacity-40" : ""}`} />}
         </div>
 
         <div aria-hidden className="mt-3 flex items-center justify-between gap-4 max-md:hidden [@media(max-height:860px)]:hidden rounded-xl border-2 border-[#23233d] bg-gradient-to-b from-[#1a1a33] to-[#0c0c18] px-5 py-3">
