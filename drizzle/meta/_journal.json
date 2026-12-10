@@ -1044,6 +1044,13 @@
       "when": 1796936214635,
       "tag": "0148_dindon_noel_news",
       "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796936503367,
+      "tag": "0149_beat_your_dindon_news",
+      "breakpoints": true
     }
   ]
 }

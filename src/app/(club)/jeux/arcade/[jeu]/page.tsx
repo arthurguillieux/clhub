@@ -18,6 +18,7 @@ import { Dindon } from "../games/Dindon";
 import { Pigeon } from "../games/Pigeon";
 import { Espiegle } from "../games/Espiegle";
 import { ShootEmUp } from "../games/ShootEmUp";
+import { BeatYourDindon } from "../games/BeatYourDindon";
 import { MyScores } from "../MyScores";
 import { HashScroll } from "../HashScroll";
 
@@ -38,6 +39,7 @@ const SCREENS: Record<string, (best: number | null) => React.ReactNode> = {
   pigeon: (best) => <Pigeon best={best} />,
   buffet: (best) => <Espiegle best={best} />,
   shoot: (best) => <ShootEmUp best={best} />,
+  "beat-your-dindon": (best) => <BeatYourDindon best={best} />,
 };
 
 export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu: string }> }) {

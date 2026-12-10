@@ -5,6 +5,13 @@ export function GameIcon({ id, color, size = 64 }: { id: ArcadeGameId; color: st
   const stroke = { stroke: color, strokeWidth: 3, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden className="shrink-0" style={{ filter: `drop-shadow(0 0 4px ${color})` }}>
+      {id === "beat-your-dindon" && (
+        <>
+          <path d="M14 8h20a4 4 0 0 1 4 4v28a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V12a4 4 0 0 1 4-4z" {...stroke} />
+          <path d="M15 17h18M15 37h18M6 14v8M42 14v8M6 32v8M42 32v8" {...stroke} />
+          <circle cx="24" cy="27" r="5" fill={color} />
+        </>
+      )}
       {id === "shoot" && (
         <>
           <path d="M7 15h9l3-5h10l3 5h9v24H7z" {...stroke} />

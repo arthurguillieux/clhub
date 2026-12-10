@@ -32,7 +32,7 @@ export default async function JouerPage() {
         </span>
         <span className="min-w-0 flex-1">
           <b className="block font-display text-base text-[#c4169b] dark:text-[#ff3ec9]">La borne d&apos;arcade</b>
-          <span className="block text-sm text-muted">Serpent, démineur, casse-briques, Le Glouton, Le Déménagement, 2048, Saute-nuages, Le Dindon, Le Pigeon, Un service à l&apos;Espiègle et Shoot&apos;Em Up ! : les records du club, et le n°1 de la semaine.</span>
+          <span className="block text-sm text-muted">Serpent, démineur, casse-briques, Le Glouton, Le Déménagement, 2048, Saute-nuages, Le Dindon, Le Pigeon, Un service à l&apos;Espiègle, Shoot&apos;Em Up ! et Beat Your Dindon : les records du club, et le n°1 de la semaine.</span>
         </span>
         <span aria-hidden="true" className="text-muted">
           ›
