@@ -211,7 +211,7 @@ export function SauteNuages({ best }: { best: number | null }) {
           onTouchStart={(e) => aim(e.touches[0]!.clientX)}
           onTouchMove={(e) => aim(e.touches[0]!.clientX)}
         />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 bottom-24 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Glisse le doigt ou touche une flèche</p>}
         {hud.over && (
           <Curtain title="Tu es tombé !" lines={[`${hud.m} mètres`]} onAgain={again}>

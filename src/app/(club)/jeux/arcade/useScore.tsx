@@ -177,7 +177,8 @@ export function PadRow({ left, right, cross, children }: { left?: React.ReactNod
 }
 
 /** The screen while paused: it hides the board (no thinking time for free) until « Reprendre ». */
-export function PauseCurtain({ paused, onResume }: { paused: boolean; onResume: () => void }) {
+/** The pause screen: carry on, or drop this game and start a fresh one (the unfinished score is not kept). */
+export function PauseCurtain({ paused, onResume, onRestart }: { paused: boolean; onResume: () => void; onRestart?: () => void }) {
   if (!paused) return null;
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/90 p-4 text-center" onTouchStart={(e) => e.stopPropagation()} onTouchEnd={(e) => e.stopPropagation()}>
@@ -187,6 +188,11 @@ export function PauseCurtain({ paused, onResume }: { paused: boolean; onResume: 
       <button type="button" onClick={onResume} className="min-h-12 rounded-md border-2 border-[#29e0ff] px-6 text-2xl uppercase tracking-widest text-[#29e0ff] hover:bg-[#29e0ff]/15" style={{ textShadow: "0 0 8px #29e0ff" }}>
         Reprendre
       </button>
+      {onRestart && (
+        <button type="button" onClick={onRestart} className="min-h-11 rounded-md border-2 border-[#2d2d52] px-5 text-xl uppercase tracking-widest text-[#e8e8f4] hover:bg-white/10">
+          Recommencer
+        </button>
+      )}
       <p className="text-lg text-[#8a8aa8]">ou Espace</p>
     </div>
   );

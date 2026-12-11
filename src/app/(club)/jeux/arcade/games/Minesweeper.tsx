@@ -134,7 +134,7 @@ export function Minesweeper({ best }: { best: number | null }) {
       <p className="pb-2 text-center text-xl">
         <HiLine best={best} score={0} better="low" unit="s" />
       </p>
-      <PauseCurtain paused={paused} onResume={resume} />
+      <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: `repeat(${W}, minmax(0, 1fr))` }} role="grid" aria-label="La pelouse" onContextMenu={(e) => e.preventDefault()}>
         {board.cells.map((c, i) => (
           <Square key={i} c={c} i={i} boom={board.boom === i} act={act} />

@@ -344,7 +344,7 @@ export function Hopital({ best }: { best: number | null }) {
           onPointerCancel={release}
           onContextMenu={(e) => e.preventDefault()}
         />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/75 p-5 text-center">
             <p className="text-4xl uppercase tracking-widest" style={{ color: COLOR }}>

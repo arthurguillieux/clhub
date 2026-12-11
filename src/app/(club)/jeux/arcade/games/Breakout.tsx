@@ -202,7 +202,7 @@ export function Breakout({ best }: { best: number | null }) {
           }}
           onClick={fire}
         />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!hud.over && hud.stuck && <p className="pointer-events-none absolute inset-x-0 bottom-16 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou Espace pour lancer</p>}
         {hud.over && (
           <Curtain title="Game over" lines={[`${hud.score} points`, `niveau ${hud.level} · ${Math.floor(hud.seconds / 60)}:${String(hud.seconds % 60).padStart(2, "0")}`]} onAgain={again}>

@@ -348,7 +348,7 @@ export function BeatYourDindon({ best }: { best: number | null }) {
         }}
       >
         <canvas ref={canvas} width={W * DENSITY} height={H * DENSITY} className="block w-full" aria-label="La route du dindon" />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && !over && <p className="pointer-events-none absolute inset-x-6 top-1/3 animate-pulse rounded-lg bg-black/70 p-3 text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Glisse à gauche ou à droite pour démarrer</p>}
         {over && (
           <Curtain title={hud.end === "caught" ? "Rattrapé !" : "Panne sèche !"} lines={[`${hud.m} mètres`, hud.end === "caught" ? "Le traiteur te remercie." : "Plus un électron. Le four n’est pas loin."]} onAgain={again}>

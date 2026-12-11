@@ -141,7 +141,7 @@ export function Pigeon({ best }: { best: number | null }) {
       </div>
       <div className="relative" style={{ touchAction: "none" }} onPointerDown={() => beat()}>
         <canvas ref={canvas} width={W} height={H} className="block w-full" aria-label="Écran du pigeon" />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 top-1/4 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran pour battre des ailes</p>}
         {hud.over && (
           <Curtain title="Patatras !" lines={[`${hud.score} portes franchies`]} onAgain={again}>

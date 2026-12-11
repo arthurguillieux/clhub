@@ -337,7 +337,7 @@ export function ShootEmUp({ best }: { best: number | null }) {
             if (startedRef.current && !pausedRef.current) aim.current = at(e);
           }}
         />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && <TitleCard onPlay={begin} />}
         {hud.over && <Album shots={hud.album} score={hud.score} photos={hud.photos} perfects={hud.perfects} result={result} onAgain={again} />}
       </div>

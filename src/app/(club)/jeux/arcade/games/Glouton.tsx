@@ -331,7 +331,7 @@ export function Glouton({ best }: { best: number | null }) {
             <p className="animate-pulse text-3xl uppercase tracking-widest text-[#e8e8f4]">Appuie sur une flèche</p>
           </div>
         )}
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {hud.over && (
           <Curtain title="Fin de séance" lines={[`${hud.score} points`, `niveau ${hud.level}`]} onAgain={again}>
             <Banner result={result} />

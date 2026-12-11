@@ -192,7 +192,7 @@ export function Espiegle({ best }: { best: number | null }) {
               pointer.current = null;
             }}
           />
-          <PauseCurtain paused={paused} onResume={resume} />
+          <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
           {!started && !over && <p className="pointer-events-none absolute inset-x-6 top-[42%] rounded-xl bg-[#012a14]/85 px-4 py-3 text-center text-2xl uppercase leading-tight tracking-widest text-[#fff3c4]">Des clients grognons ! Touche une case pour les dérider</p>}
           {over && (
             <Curtain title="Plus une étoile…" lines={[`${s.score} points`, `${s.kills} client${s.kills > 1 ? "s repartis" : " reparti"} avec le sourire`, s.served === 0 ? "aucune tablée servie" : `${s.served} tablée${s.served > 1 ? "s servies" : " servie"}`]} onAgain={again}>

@@ -234,7 +234,7 @@ export function Antenne({ best }: { best: number | null }) {
       </div>
       <div className="relative" style={{ touchAction: "none" }} onPointerDown={(e) => (touch.current = { x: e.clientX, y: e.clientY })} onPointerUp={up}>
         <canvas ref={canvas} width={W * DENSITY} height={H * DENSITY} className="block w-full" style={{ aspectRatio: `${W} / ${H}` }} aria-label="Le studio" />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && !hud.over && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55 p-5 text-center">
             <p className="max-w-80 text-xl text-[#e8e8f4]">

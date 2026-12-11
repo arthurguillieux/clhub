@@ -526,7 +526,7 @@ export function Dindon({ best }: { best: number | null }) {
       <div className="relative" style={{ touchAction: "none" }} onPointerDown={() => hop()}>
         {/* On a phone, all the height the buttons leave; on a computer, a wide screen. */}
         <canvas ref={canvas} className="block h-[clamp(260px,calc(100svh-270px),600px)] w-full md:aspect-[450/275] md:h-auto" aria-label="Écran du dindon" />
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 top-1/3 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Touche l&apos;écran ou ↑ pour courir</p>}
         {hud.over && (
           <Curtain title="Au four !" lines={[`${hud.m} mètres`, ENDINGS[hud.m % ENDINGS.length]!]} onAgain={again}>

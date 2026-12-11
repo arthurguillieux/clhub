@@ -299,7 +299,7 @@ export function Demenagement({ best }: { best: number | null }) {
               <p className="text-lg text-[#8a8aa8]">ou Entrée</p>
             </div>
           )}
-          <PauseCurtain paused={paused} onResume={resume} />
+          <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
           {phase === "over" && (
             <Curtain title="Paie en retard" lines={[`${hud.score} points`, `${hud.lines} bulletin${hud.lines > 1 ? "s" : ""} validé${hud.lines > 1 ? "s" : ""}`]} onAgain={again}>
               <Banner result={result} />

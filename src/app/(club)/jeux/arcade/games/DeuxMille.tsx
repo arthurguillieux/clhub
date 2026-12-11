@@ -122,7 +122,7 @@ export function DeuxMille({ best }: { best: number | null }) {
           ))}
         </div>
         {grid.moves === 0 && <p className="pt-3 text-center text-xl uppercase tracking-widest text-[#e8e8f4] animate-pulse">Glisse ou appuie sur une flèche : le temps démarre</p>}
-        <PauseCurtain paused={paused} onResume={resume} />
+        <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
         {grid.status !== "playing" && (
           <Curtain title={grid.status === "won" ? `${TARGET} !` : "Bloqué !"} lines={grid.status === "won" ? [`${seconds} secondes`] : ["Plus aucun mouvement… on recommence ?"]} onAgain={again}>
             {grid.status === "won" && <Banner result={result} />}
