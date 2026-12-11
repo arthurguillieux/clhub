@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { GROUND, H, PIPE_W, R, W, X, flap, newFlight, step, type Flight } from "@/modules/arcade/domain/pigeon";
+import { dressGate, snow } from "./pigeonNoel";
 import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const rnd = () => Math.random();
@@ -30,6 +31,8 @@ function draw(ctx: CanvasRenderingContext2D, f: Flight) {
     ctx.strokeRect(g.x - 4, g.gapY + g.gap, PIPE_W + 8, 12);
   }
   ctx.shadowBlur = 0;
+  const t = performance.now() / 1000;
+  for (const g of f.gates) dressGate(ctx, g.x, g.gapY, g.gap, t);
   // the roofs
   ctx.fillStyle = "#0b0b18";
   ctx.fillRect(0, H - GROUND, W, GROUND);
@@ -38,6 +41,7 @@ function draw(ctx: CanvasRenderingContext2D, f: Flight) {
   ctx.moveTo(0, H - GROUND + 1);
   ctx.lineTo(W, H - GROUND + 1);
   ctx.stroke();
+  snow(ctx, t);
   // the pigeon: a round grey body, a wing that beats, a beak
   const tilt = Math.max(-0.5, Math.min(0.9, f.vy / 700));
   ctx.save();
