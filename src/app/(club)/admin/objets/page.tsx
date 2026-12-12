@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireAdmin } from "@/core/auth/admin";
 import { listAllItemsForAdmin } from "@/modules/admin/data/items";
 import { listAllMembersForAdmin } from "@/modules/admin/data/members";
@@ -20,6 +21,16 @@ export default async function AdminObjetsPage() {
   return (
     <Container size="lg">
       <PageTitle>Objets</PageTitle>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link href="/admin/dons" className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:bg-surface focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
+          Catégories des dons
+        </Link>
+        <a href="/api/admin/livres" download className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm font-semibold text-ink hover:bg-surface focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
+          Exporter la bibliothèque (CSV)
+        </a>
+      </div>
+      <p className="mt-2 text-xs text-muted">L&apos;export rassemble tous les livres, films et séries des bibliothèques, avec leur rayon et leurs genres, pour les trier d&apos;un coup avec Claude.</p>
 
       {items.length === 0 ? (
         <p className="mt-6 text-sm text-muted">Rien dans la prêtothèque pour l&apos;instant.</p>

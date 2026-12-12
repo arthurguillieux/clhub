@@ -1,6 +1,6 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, max } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { member, user } from "@/core/db/schema";
+import { member, notification, user } from "@/core/db/schema";
 import { sendMail } from "@/core/mail/send";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { createNotification } from "@/core/notifications";
@@ -101,4 +101,10 @@ export async function startAnnouncement(a: Announcement, adminMemberId: string, 
     }
   })();
   return recipients.length;
+}
+
+/** When the last announcement left (the admin's « it's done » notification is its trace); null if none yet. */
+export async function lastAnnouncementAt(): Promise<Date | null> {
+  const [row] = await db.select({ at: max(notification.createdAt) }).from(notification).where(eq(notification.kind, "announcement.sent"));
+  return row?.at ?? null;
 }

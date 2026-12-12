@@ -55,6 +55,14 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await expect(page).not.toHaveURL(/\/admin/);
   await page.getByRole("button", { name: "Revenir en mode admin" }).click();
   await expect(page.getByText("🛡️ Mode admin actif")).toBeVisible();
+  // The admin's home: the figures, then the pages in their families; the Objets page holds the dons and the export.
+  await page.goto("/admin");
+  for (const family of ["Le CLHUB", "Communiquer", "Données"]) await expect(page.getByRole("heading", { name: family, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Envoyer une notification/ })).toBeVisible();
+  await expect(page.getByText(/membres?$/).first()).toBeVisible();
+  await page.goto("/admin/objets");
+  await expect(page.getByRole("link", { name: "Catégories des dons" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Exporter la bibliothèque/ })).toBeVisible();
   await page.goto("/admin/bugs");
   await expect(page.getByRole("heading", { name: "Signalements", exact: true })).toBeVisible();
   // The arcade's figures render, for every game and for the difficulty curves.
