@@ -65,7 +65,25 @@ const SALON: typeof BIBLIOTHEQUE = {
   cta: "Entrer dans le salon",
 };
 
+/** Le salon et l'arène: the two new places of « Jouer », announced together (12/12). */
+const SALON_ARENE: typeof BIBLIOTHEQUE = {
+  subject: "Deux nouveaux lieux de jeu au CLHUB : le salon et l'arène 🎲",
+  heading: "Le salon et l'arène",
+  body:
+    "« Jouer » a maintenant trois lieux, trois ambiances : la borne d'arcade et ses néons, le salon pour souffler, et l'arène pour jouer ensemble.\n\n" +
+    "Le salon du Clhub. Un coin calme, pastel, sans chrono ni classement. La pelote de laine est un casse-tête méditatif : des fils emmêlés, chacun terminé par une flèche, et un fil ne sort que si rien ne gêne son bout. Rubik's Clhub est un vrai Rubik's cube en 3D, avec un tutoriel en sept étapes, le cube du jour (le même mélange pour tout le club) et un mode libre.\n\n" +
+    "L'arène. Le lieu des jeux à plusieurs, en deux rayons.\n\n" +
+    "Jeux collectifs : les Loups-garous, le Killer, le quiz et le buzzer, comme avant, mais réunis au même endroit.\n\n" +
+    "Duel : défiez un membre, chacun sur son téléphone, quand vous voulez, sans être connectés en même temps. Au choix : le morpion, Puissance 4 et la bataille navale. Et le Perudo, le jeu de dés à bluff, de 2 à 4 joueurs : les dés de chacun restent secrets, on annonce, on surenchérit, et on crie « Dudo ! » quand on n'y croit plus.\n\n" +
+    "Avant de défier quelqu'un, regardez son bilan : pour chaque jeu, les victoires et les défaites de chacun s'affichent, avec « le plus dangereux » mis en avant. Pratique quand on hésite sur qui défier.\n\n" +
+    "Sur la borne aussi, ça bouge : touches de commande plus agréables, joystick au choix, et un peu de Noël dans plusieurs jeux.\n\n" +
+    "Si une règle vous semble bizarre ou si quelque chose ne marche pas, dites-le : les duels et l'arène viennent d'ouvrir. Et si vous avez une idée de jeu, dites-la aussi.",
+  path: "/jeux",
+  cta: "Aller jouer",
+};
+
 const TEMPLATES = [
+  { id: "salon-arene", label: "Le salon et l'arène", text: SALON_ARENE },
   { id: "arcade", label: "La borne d'arcade", text: ARCADE },
   { id: "salon", label: "Le salon", text: SALON },
   { id: "quiz", label: "Les quiz", text: QUIZ },
@@ -103,7 +121,7 @@ const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center rounded
  */
 export function AnnounceForm({ members, mailable }: { members: { id: string; name: string }[]; mailable: number }) {
   const [state, action, pending] = useActionState<AnnounceState, FormData>(announceAction, { status: "idle" });
-  const [a, setA] = useState<typeof BIBLIOTHEQUE>(ARCADE);
+  const [a, setA] = useState<typeof BIBLIOTHEQUE>(SALON_ARENE);
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel>("mail");
