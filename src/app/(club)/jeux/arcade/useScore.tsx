@@ -145,10 +145,13 @@ export function usePause(active: boolean) {
  * thumb. Size and layout stay with each game.
  */
 export const KEY =
-  "select-none rounded-xl border-2 border-b-[6px] border-[#3a3a6e] border-b-[#1d1d3d] bg-gradient-to-b from-[#2b2b52] to-[#15152c] text-[#e8e8f4] shadow-[0_3px_0_#05050a,inset_0_1px_0_rgba(255,255,255,0.2)] transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:border-b-2 active:border-[#29e0ff] active:text-[#29e0ff] active:shadow-[0_0_14px_rgba(41,224,255,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] [touch-action:none]";
+  "select-none rounded-xl border-2 border-b-[6px] border-[color-mix(in_srgb,var(--neon,#29e0ff)_80%,#4a4a80)] border-b-[color-mix(in_srgb,var(--neon,#29e0ff)_45%,#1d1d3d)] bg-gradient-to-b from-[color-mix(in_srgb,var(--neon,#29e0ff)_55%,#34345e)] to-[color-mix(in_srgb,var(--neon,#29e0ff)_32%,#1e1e3c)] text-[color-mix(in_srgb,var(--neon,#29e0ff)_22%,#ffffff)] shadow-[0_3px_0_#05050a,inset_0_1px_0_rgba(255,255,255,0.3)] transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:border-b-2 active:border-[var(--neon,#29e0ff)] active:text-[var(--neon,#29e0ff)] active:shadow-[0_0_16px_var(--neon,#29e0ff),inset_0_1px_0_rgba(255,255,255,0.3)] [touch-action:none]";
 /** The same key, in the torch's warm yellow. */
 export const KEY_GOLD =
-  "select-none rounded-xl border-2 border-b-[6px] border-[#7a6a30] border-b-[#4a3f1c] bg-gradient-to-b from-[#3a3318] to-[#1a170a] text-[#ffe9a0] shadow-[0_3px_0_#05050a,inset_0_1px_0_rgba(255,255,255,0.2)] transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:border-b-2 active:border-[#ffe9a0] active:shadow-[0_0_14px_rgba(255,233,160,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]";
+  "select-none rounded-xl border-2 border-b-[6px] border-[#a88f45] border-b-[#5e4f20] bg-gradient-to-b from-[#5a4c20] to-[#2a2410] text-[#ffe9a0] shadow-[0_3px_0_#05050a,inset_0_1px_0_rgba(255,255,255,0.3)] transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:border-b-2 active:border-[#ffe9a0] active:shadow-[0_0_14px_rgba(255,233,160,0.55),inset_0_1px_0_rgba(255,255,255,0.3)]";
+
+/** The well the keys sit in (and the joystick's zone): the game's colour, much lighter than the screen. */
+export const WELL = "border-2 border-[color-mix(in_srgb,var(--neon,#29e0ff)_55%,#2d2d52)] bg-[color-mix(in_srgb,var(--neon,#29e0ff)_26%,#1c1c38)] shadow-[inset_0_2px_10px_rgba(0,0,0,0.55)]";
 
 export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?: boolean; onToggle: () => void }) {
   if (!show) return null;
@@ -157,7 +160,7 @@ export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?
       type="button"
       aria-label="Pause"
       onClick={onToggle}
-      className={`grid h-16 w-16 place-items-center text-xl text-[#29e0ff] ${KEY}`}
+      className={`grid h-16 w-16 place-items-center text-xl ${KEY}`}
     >
       {paused ? "▶" : "❚❚"}
     </button>
@@ -238,7 +241,7 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
       ref={zone}
       role="group"
       aria-label="Joystick : pose le pouce et glisse"
-      className="relative mx-auto h-[15.5rem] w-[15.5rem] select-none overflow-hidden rounded-3xl border-2 border-[#2d2d52] bg-[#0b0b1c] shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)] [touch-action:none] md:hidden"
+      className={`relative mx-auto h-[15.5rem] w-[15.5rem] select-none overflow-hidden rounded-3xl ${WELL} [touch-action:none] md:hidden`}
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -294,7 +297,7 @@ export function PadChoice({ onDir }: { onDir: (d: Way) => void }) {
     }
     padListeners.forEach((f) => f());
   };
-  const tab = (on: boolean) => `min-h-11 flex-1 rounded-md border-2 px-3 text-lg uppercase tracking-widest ${on ? "border-[#29e0ff] bg-[#29e0ff]/10 text-[#29e0ff] shadow-[0_0_10px_rgba(41,224,255,0.35)]" : "border-[#2d2d52] bg-[#0b0b1c] text-[#8a8aa8]"}`;
+  const tab = (on: boolean) => `min-h-11 flex-1 rounded-md border-2 px-3 text-lg uppercase tracking-widest ${on ? "border-[var(--neon,#29e0ff)] bg-[color-mix(in_srgb,var(--neon,#29e0ff)_22%,#1c1c38)] text-[color-mix(in_srgb,var(--neon,#29e0ff)_30%,#fff)] shadow-[0_0_10px_var(--neon,#29e0ff)]" : "border-[color-mix(in_srgb,var(--neon,#29e0ff)_35%,#2d2d52)] bg-[color-mix(in_srgb,var(--neon,#29e0ff)_10%,#1c1c38)] text-[#b8b8d4]"}`;
   return (
     <div className="flex flex-col gap-2 md:hidden">
       {mode === "stick" ? <Stick onDir={onDir} /> : <DPad onDir={onDir} />}
@@ -314,7 +317,7 @@ export function PadRow({ left, right, cross, children }: { left?: React.ReactNod
   // Around the arrow cross, the side buttons sit in its two empty top corners: side by side they would squeeze it.
   if (cross)
     return (
-      <div className="bg-black px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
+      <div className="bg-[color-mix(in_srgb,var(--neon,#29e0ff)_16%,#151530)] px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
         <div className="relative mx-auto min-h-16 max-w-[22rem]">
           {children}
           <div className="absolute left-0 top-0">{left}</div>
@@ -323,7 +326,7 @@ export function PadRow({ left, right, cross, children }: { left?: React.ReactNod
       </div>
     );
   return (
-    <div className="grid min-h-16 grid-cols-[1fr_auto_1fr] items-end gap-2 bg-black px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
+    <div className="grid min-h-16 grid-cols-[1fr_auto_1fr] items-end gap-2 bg-[color-mix(in_srgb,var(--neon,#29e0ff)_16%,#151530)] px-3 pb-3 pt-3" onContextMenu={(e) => e.preventDefault()}>
       <div className="flex justify-start">{left}</div>
       <div>{children}</div>
       <div className="flex justify-end">{right}</div>
@@ -392,7 +395,7 @@ export function Curtain({ title, lines, onAgain, children }: { title: string; li
 export function DPad({ onDir }: { onDir: (d: "up" | "down" | "left" | "right") => void }) {
   const b = `grid h-20 w-20 place-items-center text-3xl ${KEY}`;
   return (
-    <div className="grid w-fit grid-cols-3 gap-1.5 rounded-3xl border-2 border-[#2d2d52] bg-[#0b0b1c] p-2 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)] max-md:mx-auto md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
+    <div className={`grid w-fit grid-cols-3 gap-1.5 rounded-3xl p-2 ${WELL} max-md:mx-auto md:hidden`} aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
       <span />
       <button type="button" className={b} onPointerDown={() => onDir("up")} aria-label="Haut">
         ▲
