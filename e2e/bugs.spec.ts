@@ -73,10 +73,10 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   expect(csv.status()).toBe(200);
   expect(await csv.text()).toContain("id;rayon;titre;auteur;annee;isbn;genres");
 
-  // « Envoyer une annonce »: the arcade's text ready, its preview, a test to oneself (logged, not mailed, here).
+  // « Envoyer une annonce »: the salon and arène text ready, its preview, a test to oneself (logged, not mailed, here).
   await page.goto("/admin/annonce");
-  await expect(page.getByLabel("Objet du mail")).toHaveValue(/borne d'arcade/);
-  await expect(page.getByText("Vos métiers ont envahi la borne").last()).toBeVisible();
+  await expect(page.getByLabel("Objet du mail")).toHaveValue(/le salon et l'arène/);
+  await expect(page.getByText("Le salon et l'arène").last()).toBeVisible();
   await page.getByRole("button", { name: "M'envoyer un essai" }).click();
   await expect(page.getByText(/^Essai envoyé à /)).toBeVisible();
   // To everyone: started in the background, the admin told on the home page once it's done.
@@ -85,7 +85,7 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await expect(page.getByText(/^Envoi lancé à \d+ membre/)).toBeVisible();
   await expect(async () => {
     await page.goto("/");
-    await expect(page.getByText(/📣 Annonce « La borne d'arcade s'est mise au travail 🕹️ » envoyée : \d+ mail/).first()).toBeVisible({ timeout: 2000 });
+    await expect(page.getByText(/📣 Annonce « Deux nouveaux lieux de jeu au CLHUB : le salon et l'arène 🎲 » envoyée : \d+ mail/).first()).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
 
   // As a notification only, to the members ticked: a few words on the home page (the test, to oneself).

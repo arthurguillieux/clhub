@@ -17,8 +17,8 @@ test("admin announcement with a picture", async ({ page }) => {
   const dir = "public/uploads/annonces";
   const before = new Set(fs.existsSync(dir) ? fs.readdirSync(dir) : []);
   await page.goto("/admin/annonce");
-  // The ready-made texts: the arcade first, the quiz and the library one click away.
-  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Vos métiers ont envahi la borne");
+  // The ready-made texts: the salon and the arène first, the quiz and the arcade one click away.
+  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Le salon et l'arène");
   await page.getByRole("button", { name: "Les quiz" }).click();
   await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Les quiz du CLHUB");
   await page.getByRole("button", { name: "La borne d'arcade" }).click();
