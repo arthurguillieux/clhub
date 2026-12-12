@@ -121,6 +121,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
   const self = g.token === view.me?.token;
   const memberId = memberOf(view, g.id);
   const cohost = !!memberId && view.cohosts.some((c) => c.memberId === memberId);
+  const host = !!memberId && memberId === view.hostMemberId;
   const copyLink = async () => {
     await navigator.clipboard?.writeText(`${window.location.origin}/nouvel-an/${g.token}`);
     setCopied(true);
@@ -140,7 +141,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
           {!self && g.answer === "pending" && <span className={`block text-xs ${g.mailError || !g.invited ? "text-ink" : "text-muted"}`}>{invitation(g)}</span>}
         </span>
         <span className="flex flex-wrap gap-1.5">
-          {cohost && <Chip tone="ok">organise</Chip>}
+          {(cohost || host) && <Chip tone="ok">{host ? "a créé l'évènement" : "organise"}</Chip>}
           {g.mailError && <Chip tone="bad">mail non parti</Chip>}
           {g.paidDeclared && <Chip tone="ok">dit avoir payé</Chip>}
         </span>
@@ -175,6 +176,12 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
               ))}
             </Select>
           )}
+          {view.days.length > 1 && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted">Invité pour (les autres jours, {g.name} ne peut pas les choisir)</span>
+              <DayToggles days={view.days} value={g.openDays} disabled={pending} onChange={(days) => void run({ type: "openDays", guestId: g.id, days })} />
+            </div>
+          )}
           <GuestIdentity view={view} run={run} pending={pending} guest={g} />
           <div className="flex flex-wrap items-center gap-3">
             {g.token && (
@@ -185,7 +192,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
                 {g.invited ? "Renvoyer l'invitation" : "Envoyer l'invitation"}
               </TextButton>
             )}
-            {view.isHost && g.isMember && !self && (
+            {view.organizer && g.isMember && !self && !host && (
               <TextButton disabled={pending} onClick={() => void run({ type: "cohost", memberId, on: !cohost }, cohost ? `${g.name} n'organise plus` : `${g.name} organise avec toi et peut tout modifier`)}>
                 {cohost ? "Retirer des organisateurs" : "Ajouter aux organisateurs"}
               </TextButton>
@@ -1026,6 +1033,13 @@ function Settings({ view, run, pending }: P) {
           Calculer les listes pour (personnes)
           <Input value={s.headcountOverride} onChange={set("headcountOverride")} inputMode="numeric" placeholder={`ceux qui ont dit oui (${view.guests.filter((g) => g.answer === "yes").length})`} className="w-56!" />
         </label>
+        {view.days.length > 2 && (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm text-ink">Les jours où presque tous sont invités</span>
+            <span className="text-xs text-muted">Les invités ajoutés ensuite ne pourront choisir que ces jours-là ; tu en ouvres d&apos;autres, invité par invité.</span>
+            <DayToggles days={view.days} value={view.coreDays} disabled={pending} onChange={(days) => void run({ type: "coreDays", days })} />
+          </div>
+        )}
         <Button type="submit" disabled={pending} className="self-start">
           Enregistrer les réglages
         </Button>
@@ -1036,9 +1050,9 @@ function Settings({ view, run, pending }: P) {
         <p className="text-sm text-muted">
           {view.hostName}
           {view.cohosts.length ? `, ${view.cohosts.map((c) => c.name).join(", ")}` : ""} : ils modifient tout.
-          {view.isHost ? " Pour en ajouter, la personne doit être membre du CLHUB et déjà sur la liste des invités." : ""}
+          {view.organizer ? " Pour en ajouter, la personne doit être membre du CLHUB et déjà sur la liste des invités." : ""}
         </p>
-        {view.isHost && (
+        {view.organizer && (
           <>
             {view.cohosts.map((c) => (
               <div key={c.memberId} className="flex items-center justify-between text-sm">

@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -126,5 +126,29 @@ describe("a nouvel an with its menus", () => {
     expect(await keepRecipes(await edition(), members[0]!)).toEqual({ ok: true, kept: 0 });
     expect(await db.select({ title: recipe.title, newYear: recipe.newYear }).from(recipe).where(eq(recipe.createdById, members[0]!))).toEqual([{ title: "Raclette", newYear: "Nouvel an d'essai" }]);
     expect(await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, (await edition()).id))).toHaveLength(5);
+  });
+  it("starts new guests on the core days, keeps others out of the rest, and prefills a member's diet from their profile", async () => {
+    const eve = await someone("Véro");
+    await db.update(member).set({ dietaryTags: ["vegetarien"], dietaryNotes: "pas de coriandre" }).where(eq(member.id, eve.memberId));
+    // The party runs 31 → 2; most are asked for the 31st and the 1st.
+    const first = await edition();
+    await updateSettings(first, { title: first.title, startsOn: "2026-12-31", endsOn: "2027-01-02", place: "", message: "", paymentInfo: "", headcountOverride: null });
+    await setCoreDays(await edition(), ["2026-12-31", "2027-01-01"]);
+    await addGuests(await edition(), [{ name: "Véro", email: null, memberId: eve.memberId }, { name: "Bastien", email: null, memberId: null }]);
+    const v = await look();
+    const vero = v.guests.find((g) => g.name === "Véro")!;
+    expect(vero).toMatchObject({ openDays: ["2026-12-31", "2027-01-01"], days: ["2026-12-31", "2027-01-01"], diet: "Végétarien · pas de coriandre" });
+    // She cannot take the 2nd by herself; an organizer can open it for her.
+    await updateAnswer(await edition(), vero.id, { days: ["2026-12-31", "2027-01-01", "2027-01-02"] });
+    expect((await look()).guests.find((g) => g.id === vero.id)!.days).toEqual(["2026-12-31", "2027-01-01"]);
+    await setOpenDays(await edition(), vero.id, null);
+    await updateAnswer(await edition(), vero.id, { days: null });
+    expect((await look()).guests.find((g) => g.id === vero.id)).toMatchObject({ openDays: null, days: null });
+    // Shortening the party drops the empty meals of the day that goes, and the day from the guests' choices.
+    const e = await edition();
+    await updateSettings(e, { title: e.title, startsOn: "2026-12-31", endsOn: "2027-01-01", place: "", message: "", paymentInfo: "", headcountOverride: null });
+    const after = await look();
+    expect(after.days).toEqual(["2026-12-31", "2027-01-01"]);
+    expect(after.meals.every((m) => after.days.includes(m.day))).toBe(true);
   });
 });

@@ -43,10 +43,10 @@ function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending
         <Choice label="Ta réponse" value={me.answer} options={ANSWERS.filter((a) => a.id !== "pending")} disabled={pending} onChange={(answer) => void run({ type: "answer", answer }, answer === "yes" ? "Super, à bientôt !" : "C'est noté")} />
         {me.answer !== "no" && (
           <>
-            {view.days.length > 1 && (
+            {(me.openDays?.length ?? view.days.length) > 1 && (
               <div className="flex flex-col gap-1.5">
                 <p className="text-sm text-muted">Les jours où tu es là :</p>
-                <DayToggles days={view.days} value={me.days} disabled={pending} onChange={(days) => void run({ type: "answer", days })} />
+                <DayToggles days={me.openDays?.length ? view.days.filter((d) => me.openDays!.includes(d)) : view.days} value={me.days} disabled={pending} onChange={(days) => void run({ type: "answer", days })} />
               </div>
             )}
             {view.options.length > 0 && (

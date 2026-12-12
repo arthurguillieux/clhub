@@ -58,6 +58,8 @@ import {
   setItemCare,
   setMoreToBuy,
   setPlaceByNights,
+  setOpenDays,
+  setCoreDays,
   setReceived,
   setTaskStatus,
   updateAnswer,
@@ -128,6 +130,8 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("addPeople"), people: z.array(z.object({ name, email: email.nullable(), memberId: uuid.nullable() })).min(1).max(LIMITS.guests) }),
   z.object({ type: z.literal("linkCopied"), guestId: uuid }),
   z.object({ type: z.literal("placeByNights"), on: z.boolean() }),
+  z.object({ type: z.literal("openDays"), guestId: uuid, days: z.array(day).max(31).nullable() }),
+  z.object({ type: z.literal("coreDays"), days: z.array(day).max(31).nullable() }),
   z.object({ type: z.literal("moreToBuy"), lineKey, on: z.boolean() }),
   z.object({ type: z.literal("keepRecipes") }),
   z.object({ type: z.literal("renameGuest"), guestId: uuid, name }),
@@ -249,7 +253,6 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
       case "settings":
         return updateSettings(e, a);
       case "cohost":
-        if (e.hostMemberId !== m.id) return { ok: false, error: "Seule la personne qui a créé l'édition choisit les co-organisateurs." };
         return setCohost(e, a.memberId, a.on);
       case "addMember":
         return addMemberGuest(e, a.memberId, a.name);
@@ -262,6 +265,10 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return markLinkCopied(e, a.guestId);
       case "placeByNights":
         return setPlaceByNights(e, a.on);
+      case "openDays":
+        return setOpenDays(e, a.guestId, a.days);
+      case "coreDays":
+        return setCoreDays(e, a.days);
       case "moreToBuy":
         return setMoreToBuy(e, a.lineKey, a.on);
       case "keepRecipes": {

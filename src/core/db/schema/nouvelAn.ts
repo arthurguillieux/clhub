@@ -32,6 +32,8 @@ export const nyeEdition = pgTable("nye_edition", {
   headcountOverride: integer("headcount_override"),
   /** The place's price follows the nights each one spends there (an option's price is for the whole stay). Off: everyone pays their option in full. */
   placeByNights: boolean("place_by_nights").notNull().default(false),
+  /** The days most guests are invited for (the extended version of the party has days only some are asked to). Null: every day. */
+  coreDays: jsonb("core_days").$type<string[] | null>(),
   previousEditionId: uuid("previous_edition_id").references((): AnyPgColumn => nyeEdition.id, { onDelete: "set null" }),
   requestSentAt: timestamp("request_sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -89,6 +91,8 @@ export const nyeGuest = pgTable(
     /** pending | yes | maybe | no */
     answer: text("answer").notNull().default("pending"),
     days: jsonb("days").$type<string[] | null>(),
+    /** The days they may take part in: those they are invited for. Null: every day. `days` is what they chose among them. */
+    openDays: jsonb("open_days").$type<string[] | null>(),
     optionId: uuid("option_id").references(() => nyeOption.id, { onDelete: "set null" }),
     diet: text("diet").notNull().default(""),
     note: text("note").notNull().default(""),

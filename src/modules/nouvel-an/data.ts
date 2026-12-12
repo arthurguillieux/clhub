@@ -28,6 +28,7 @@ import { today } from "@/core/date";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { createRecipe } from "@/modules/recipes/data/recipes";
 import { dishAsRecipe, dishCost } from "./domain/menus";
+import { DIETARY_TAG_LABELS, type DietaryTag } from "@/core/dietaryTags";
 import { plain } from "./domain/people";
 import { budget, dinersOf, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
 import { TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
@@ -251,6 +252,8 @@ export interface GuestRow {
   accountName: string | null;
   answer: Answer;
   days: string[] | null;
+  /** Organizers: the days this guest may take part in (null: all). */
+  openDays: string[] | null;
   optionId: string | null;
   diet: string;
   note: string;
@@ -315,6 +318,9 @@ export interface EditionView {
   requestSentAt: string | null;
   organizer: boolean;
   isHost: boolean;
+  /** The days most guests are invited for (null: all); new guests start with these. */
+  coreDays: string[] | null;
+  hostMemberId: string;
   hostName: string;
   cohosts: { memberId: string; name: string }[];
   options: { id: string; label: string; priceCents: number }[];
@@ -339,7 +345,10 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const [host] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, e.hostMemberId)).limit(1);
   const cohosts = await db.select({ memberId: nyeCohost.memberId, name: user.name }).from(nyeCohost).innerJoin(member, eq(member.id, nyeCohost.memberId)).innerJoin(user, eq(user.id, member.userId)).where(eq(nyeCohost.editionId, e.id));
   const options = await db.select().from(nyeOption).where(eq(nyeOption.editionId, e.id)).orderBy(asc(nyeOption.sort));
-  const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id)).orderBy(asc(nyeGuest.createdAt));
+  const rawGuests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id)).orderBy(asc(nyeGuest.createdAt));
+  // A member who said nothing here eats what their profile says: it is there already, not to be typed again.
+  const profiles = await profileDiets(rawGuests.flatMap((g) => (g.memberId && !g.diet.trim() ? [g.memberId] : [])));
+  const guests = rawGuests.map((g) => (g.memberId && !g.diet.trim() ? { ...g, diet: profiles.get(g.memberId) ?? "" } : g));
   const meals = await db.select().from(nyeMeal).where(eq(nyeMeal.editionId, e.id)).orderBy(asc(nyeMeal.day), asc(nyeMeal.sort));
   const tasks = await db.select().from(nyeTask).where(eq(nyeTask.editionId, e.id)).orderBy(asc(nyeTask.sort), asc(nyeTask.createdAt));
   const assigned = tasks.length ? await db.select().from(nyeTaskGuest).where(inArray(nyeTaskGuest.taskId, tasks.map((t) => t.id))) : [];
@@ -410,6 +419,8 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     requestSentAt: e.requestSentAt?.toISOString() ?? null,
     organizer: org,
     isHost: viewer.memberId === e.hostMemberId,
+    coreDays: e.coreDays,
+    hostMemberId: e.hostMemberId,
     hostName: host?.name ?? "?",
     cohosts,
     options: options.map((o) => ({ id: o.id, label: o.label, priceCents: o.priceCents })),
@@ -420,6 +431,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       accountName: org && g.memberId ? (accountOf.get(g.memberId) ?? null) : null,
       answer: g.answer as Answer,
       days: g.days,
+      openDays: g.openDays,
       optionId: g.optionId,
       diet: org || g.id === mine ? g.diet : g.diet ? "régime noté" : "",
       note: org || g.id === mine ? g.note : "",
@@ -460,9 +472,43 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
 
 export async function updateSettings(e: NyeEdition, s: { title: string; startsOn: string; endsOn: string; place: string; message: string; paymentInfo: string; headcountOverride: number | null }): Promise<Result> {
   if (s.endsOn < s.startsOn) return fail("La fin ne peut pas être avant le début.");
-  if (eventDays(s.startsOn, s.endsOn).length > 14) return fail("Deux semaines au plus.");
+  const days = eventDays(s.startsOn, s.endsOn);
+  if (days.length > 14) return fail("Deux semaines au plus.");
   await db.update(nyeEdition).set(s).where(eq(nyeEdition.id, e.id));
+  // The days that went away take their empty meals with them (a meal with a menu or dishes stays, nothing filled in is lost),
+  // and the guests who were « there some days » keep only the days that are left.
+  const outside = await db.select({ id: nyeMeal.id, menu: nyeMeal.menu }).from(nyeMeal).where(and(eq(nyeMeal.editionId, e.id), sql`${nyeMeal.day} not in (${sql.join(days.map((d) => sql`${d}`), sql`, `)})`));
+  if (outside.length) {
+    const withDishes = new Set((await db.select({ id: nyeDish.mealId }).from(nyeDish).where(inArray(nyeDish.mealId, outside.map((m) => m.id)))).map((d) => d.id));
+    const empty = outside.filter((m) => !m.menu.trim() && !withDishes.has(m.id)).map((m) => m.id);
+    if (empty.length) await db.delete(nyeMeal).where(inArray(nyeMeal.id, empty));
+  }
+  const some = await db.select({ id: nyeGuest.id, days: nyeGuest.days }).from(nyeGuest).where(and(eq(nyeGuest.editionId, e.id), sql`${nyeGuest.days} is not null`));
+  for (const g of some) {
+    const kept = (g.days ?? []).filter((d) => days.includes(d));
+    if (kept.length !== (g.days ?? []).length) await db.update(nyeGuest).set({ days: kept.length && kept.length < days.length ? kept : null }).where(eq(nyeGuest.id, g.id));
+  }
+  const opened = await db.select({ id: nyeGuest.id, open: nyeGuest.openDays }).from(nyeGuest).where(and(eq(nyeGuest.editionId, e.id), sql`${nyeGuest.openDays} is not null`));
+  for (const g of opened) {
+    const kept = (g.open ?? []).filter((d) => days.includes(d));
+    if (kept.length !== (g.open ?? []).length) await db.update(nyeGuest).set({ openDays: kept.length && kept.length < days.length ? kept : null }).where(eq(nyeGuest.id, g.id));
+  }
+  const core = (e.coreDays ?? []).filter((d) => days.includes(d));
+  if (core.length !== (e.coreDays ?? []).length) await db.update(nyeEdition).set({ coreDays: core.length && core.length < days.length ? core : null }).where(eq(nyeEdition.id, e.id));
   return OK;
+}
+
+/** What each of these members' profiles says they eat (« Végétarien, sans gluten · allergique aux noix »). */
+async function profileDiets(memberIds: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!memberIds.length) return out;
+  const rows = await db.select({ id: member.id, tags: member.dietaryTags, notes: member.dietaryNotes }).from(member).where(inArray(member.id, memberIds));
+  for (const r of rows) {
+    const tags = (Array.isArray(r.tags) ? (r.tags as string[]) : []).map((t) => DIETARY_TAG_LABELS[t as DietaryTag]).filter(Boolean);
+    const text = [tags.join(", "), r.notes?.trim() ?? ""].filter(Boolean).join(" · ");
+    if (text) out.set(r.id, text);
+  }
+  return out;
 }
 
 /** Whether the place's price follows the nights each one spends there. */
@@ -491,7 +537,7 @@ export async function addMemberGuest(e: NyeEdition, memberId: string, displayNam
   const [m] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
   if (!m) return fail("Membre introuvable.");
   if (await guestOfMember(e, memberId)) return fail(`${m.name} est déjà invité·e.`);
-  await db.insert(nyeGuest).values({ editionId: e.id, memberId, name: displayName?.trim() || m.name, token: newToken() });
+  await db.insert(nyeGuest).values({ editionId: e.id, memberId, name: displayName?.trim() || m.name, token: newToken(), ...startDays(e) });
   return OK;
 }
 
@@ -541,7 +587,7 @@ export async function addEmailGuest(e: NyeEdition, name: string, email: string, 
     .where(and(eq(nyeGuest.editionId, e.id), sql`lower(${nyeGuest.email}) = ${address}`))
     .limit(1);
   if (taken) return fail("Cette adresse est déjà invitée.");
-  await db.insert(nyeGuest).values({ editionId: e.id, name: name.trim(), email: address, token: newToken() });
+  await db.insert(nyeGuest).values({ editionId: e.id, name: name.trim(), email: address, token: newToken(), ...startDays(e) });
   return OK;
 }
 
@@ -558,7 +604,7 @@ export async function addGuests(e: NyeEdition, people: { name: string; email: st
     else {
       const there = await db.select({ name: nyeGuest.name }).from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
       if (there.length >= LIMITS.guests || there.some((g) => plain(g.name) === plain(p.name))) continue;
-      await db.insert(nyeGuest).values({ editionId: e.id, name: p.name, token: newToken() });
+      await db.insert(nyeGuest).values({ editionId: e.id, name: p.name, token: newToken(), ...startDays(e) });
       r = OK;
     }
     if (r.ok) added += 1;
@@ -595,12 +641,46 @@ export async function removeGuest(e: NyeEdition, id: string): Promise<Result> {
   return OK;
 }
 
+/** Guests added after the days were set start invited for those days only (and there for all of them). */
+function startDays(e: NyeEdition): { openDays: string[] | null; days: string[] | null } {
+  const all = eventDays(e.startsOn, e.endsOn);
+  const core = e.coreDays?.length ? all.filter((d) => e.coreDays!.includes(d)) : [];
+  return core.length && core.length < all.length ? { openDays: core, days: core } : { openDays: null, days: null };
+}
+
+/** The days a guest may take part in (organizers): what they had chosen is cut down to them. */
+export async function setOpenDays(e: NyeEdition, guestId: string, open: string[] | null): Promise<Result> {
+  const all = eventDays(e.startsOn, e.endsOn);
+  const kept = open?.length ? all.filter((d) => open.includes(d)) : [];
+  const openDays = kept.length && kept.length < all.length ? kept : null;
+  const [g] = await db.select({ days: nyeGuest.days }).from(nyeGuest).where(and(eq(nyeGuest.id, guestId), eq(nyeGuest.editionId, e.id))).limit(1);
+  if (!g) return fail("Invité introuvable.");
+  const may = openDays ?? all;
+  const chosen = (g.days ?? all).filter((d) => may.includes(d));
+  const days = (chosen.length ? chosen : may);
+  await db.update(nyeGuest).set({ openDays, days: days.length < all.length ? days : null }).where(eq(nyeGuest.id, guestId));
+  return OK;
+}
+
+/** The days most guests are invited for: the ones added from now on start with them. */
+export async function setCoreDays(e: NyeEdition, core: string[] | null): Promise<Result> {
+  const all = eventDays(e.startsOn, e.endsOn);
+  const kept = core?.length ? all.filter((d) => core.includes(d)) : [];
+  await db.update(nyeEdition).set({ coreDays: kept.length && kept.length < all.length ? kept : null }).where(eq(nyeEdition.id, e.id));
+  return OK;
+}
+
 /** What a guest says of themselves (or an organizer for them): their answer, their days, their option, their diet. */
 export async function updateAnswer(e: NyeEdition, guestId: string, a: { answer?: Answer; days?: string[] | null; optionId?: string | null; diet?: string; note?: string }): Promise<Result> {
   const days = eventDays(e.startsOn, e.endsOn);
   const change: Partial<NyeGuest> = {};
   if (a.answer) change.answer = a.answer;
-  if (a.days !== undefined) change.days = a.days && a.days.length && a.days.length < days.length ? days.filter((d) => a.days!.includes(d)) : null;
+  if (a.days !== undefined) {
+    const [g] = await db.select({ open: nyeGuest.openDays }).from(nyeGuest).where(and(eq(nyeGuest.id, guestId), eq(nyeGuest.editionId, e.id))).limit(1);
+    const may = g?.open?.length ? days.filter((d) => g.open!.includes(d)) : days;
+    const chosen = a.days && a.days.length ? may.filter((d) => a.days!.includes(d)) : may;
+    change.days = chosen.length && chosen.length < days.length ? chosen : null;
+  }
   if (a.optionId !== undefined) {
     if (a.optionId) {
       const [o] = await db
