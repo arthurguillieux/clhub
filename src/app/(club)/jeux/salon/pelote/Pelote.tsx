@@ -2,56 +2,34 @@
 
 import { memo, useCallback, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { STEP, headDir, makeLevel, type Cell, type Level } from "@/modules/salon/domain/pelote";
-import { canMove, leaving, probe, remaining, replay } from "@/modules/salon/domain/peloteSlide";
+import { EMPTY, firstUnsolved, goTo, isDone, markDone, parseProgress, reopen, serialize, withRun, type Progress } from "@/modules/salon/domain/peloteProgress";
+import { canMove, leaving, probe, remaining, replay, start } from "@/modules/salon/domain/peloteSlide";
 import { Plant, WoolBall } from "../Decor";
 import { P, SERIF, WOOLS } from "../palette";
 
 const C = 20; // one cell, in drawing units
 const PAD = 10;
-const KEY = "salon-pelote";
-const RUN_KEY = "salon-pelote-run";
+const KEY = "salon-pelote-v2";
 
-// --- Where the player is: the level, how far they have been, and the threads already out. Kept on this device only
-// (no scores in the Salon): a big tangle takes a while, so a reload must not undo it.
+// --- Where the player is, kept on this device only (no scores in the Salon): which pelote is open, which ones are
+// untangled (they stay so until the player redoes them), and the game in progress on the others.
 const listeners = new Set<() => void>();
-const read = (): string => {
+const EMPTY_RAW = serialize(EMPTY);
+function snapshot(): string {
   try {
-    return localStorage.getItem(KEY) ?? "1:1";
+    return localStorage.getItem(KEY) ?? serialize(parseProgress(null, { pos: localStorage.getItem("salon-pelote"), run: localStorage.getItem("salon-pelote-run") }));
   } catch {
-    return "1:1";
+    return EMPTY_RAW;
   }
-};
-const parse = (s: string): { n: number; best: number } => {
-  const [a, b] = s.split(":").map((x) => Number.parseInt(x, 10));
-  const n = Number.isFinite(a) && a! > 0 ? a! : 1;
-  return { n, best: Math.max(n, Number.isFinite(b) && b! > 0 ? b! : 1) };
-};
-function save(n: number, best: number) {
+}
+function update(change: (p: Progress) => Progress) {
+  const next = change(parseProgress(snapshot()));
   try {
-    localStorage.setItem(KEY, `${n}:${Math.max(n, best)}`);
+    localStorage.setItem(KEY, serialize(next));
   } catch {
     /* private mode: the progress just doesn't stick */
   }
   listeners.forEach((f) => f());
-}
-function saveRun(n: number, ids: number[]) {
-  try {
-    if (ids.length) localStorage.setItem(RUN_KEY, `${n}:${ids.join(",")}`);
-    else localStorage.removeItem(RUN_KEY);
-  } catch {
-    /* same */
-  }
-}
-function loadRun(n: number, threads: number): number[] {
-  try {
-    const raw = localStorage.getItem(RUN_KEY);
-    if (!raw) return [];
-    const [lv, list] = raw.split(":");
-    if (Number.parseInt(lv ?? "", 10) !== n) return [];
-    return (list ?? "").split(",").map((x) => Number.parseInt(x, 10)).filter((x) => Number.isInteger(x) && x >= 0 && x < threads).slice(0, 5000);
-  } catch {
-    return [];
-  }
 }
 
 type Pt = [number, number];
@@ -167,11 +145,27 @@ const ThreadView = memo(function ThreadView({ id, path, tipX, tipY, ang, tint, l
   );
 });
 
-function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: ReactNode; title: (left: number) => ReactNode; onSolved: () => void; onNext: () => void }) {
+interface BoardProps {
+  level: Level;
+  nav: ReactNode;
+  title: (left: number) => ReactNode;
+  /** The game in progress that was kept for this pelote. */
+  initial: number[];
+  /** This pelote is untangled, and stays so until the player redoes it. */
+  done: boolean;
+  onRun: (ids: number[]) => void;
+  onSolved: () => void;
+  onNext: () => void;
+  onReopen: () => void;
+}
+
+function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onReopen }: BoardProps) {
   const [history, setHistory] = useState<number[]>(() => {
-    const kept = loadRun(level.n, level.threads.length);
-    return remaining(replay(level, kept)) === 0 ? [] : kept;
+    const kept = initial.filter((x) => x < level.threads.length);
+    return done || remaining(replay(level, kept)) === 0 ? [] : kept;
   });
+  const [redo, setRedo] = useState(false);
+  const finished = done && !redo;
   const [offs, setOffs] = useState<Record<number, { off: number; road: Pt[]; len: number }>>({});
   const [shake, setShake] = useState<{ id: number; at: number } | null>(null);
   const [hint, setHint] = useState<number | null>(null);
@@ -180,7 +174,7 @@ function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: Rea
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const solvedOnce = useRef(false);
   const view = useRef<HTMLDivElement>(null);
-  const play = useMemo(() => replay(level, history), [level, history]);
+  const play = useMemo(() => (finished ? { ...start(level), gone: level.threads.map(() => true) } : replay(level, history)), [level, history, finished]);
   const out = useMemo(() => leaving(level, play), [level, play]);
   const blocked = useMemo(() => remaining(play) > 0 && !canMove(level, play), [level, play]);
   const live = useRef({ play, history });
@@ -214,12 +208,11 @@ function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: Rea
   const left = remaining(play);
   const solved = left === 0;
   useEffect(() => {
-    if (solved && !solvedOnce.current) {
+    if (solved && !finished && !solvedOnce.current) {
       solvedOnce.current = true;
-      saveRun(level.n, []);
       onSolved();
     }
-  }, [solved, onSolved, level.n]);
+  }, [solved, finished, onSolved]);
 
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
 
@@ -237,12 +230,12 @@ function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: Rea
       const reach = out ? Math.max(level.cols, level.rows) * C + sh.len + 2 * C : p.steps * C;
       starts.current.set(id, { t0: now, dur: out ? 260 + reach * 0.7 : 160 + reach * 1.1, reach, out, road: roadFrom(sh, reach), len: sh.len });
       const next = [...past, id];
-      saveRun(level.n, next);
+      onRun(next);
       setOffs((o) => ({ ...o, [id]: { off: 0, road: roadFrom(sh, reach), len: sh.len } }));
       setHistory(next);
       setHint(null);
     },
-    [level],
+    [level, onRun],
   );
 
   function undo() {
@@ -251,19 +244,26 @@ function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: Rea
     starts.current.delete(id);
     setOffs((o) => Object.fromEntries(Object.entries(o).filter(([k]) => Number(k) !== id)));
     const next = history.slice(0, -1);
-    saveRun(level.n, next);
+    onRun(next);
     setHistory(next);
     solvedOnce.current = false;
   }
 
   function again() {
     starts.current.clear();
-    saveRun(level.n, []);
+    onRun([]);
     setOffs({});
     setHistory([]);
     setShake(null);
     setHint(null);
     solvedOnce.current = false;
+  }
+
+  /** "La refaire": the pelote is not done any more, and starts again. */
+  function redoIt() {
+    setRedo(true);
+    onReopen();
+    again();
   }
 
   /** The hint lights a thread that can leave; failing that, one that can move. */
@@ -363,7 +363,7 @@ function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: Rea
                 <button type="button" className={pill("bg-[#b9cdb0]", "text-[#2f4a33]")} onClick={onNext} autoFocus>
                   Pelote suivante
                 </button>
-                <button type="button" className={pill("bg-[#c4d9e8]", "text-[#2f4d63]")} onClick={again}>
+                <button type="button" className={pill("bg-[#c4d9e8]", "text-[#2f4d63]")} onClick={redoIt}>
                   La refaire
                 </button>
               </div>
@@ -395,22 +395,75 @@ function Board({ level, nav, title, onSolved, onNext }: { level: Level; nav: Rea
 }
 
 const subscribeNever = () => () => {};
+const subscribe = (cb: () => void) => (listeners.add(cb), () => void listeners.delete(cb));
 
-/** La pelote de laine: a quiet puzzle. Levels follow one another, with no score and no clock. */
+/** The list of pelotes: the ones done, the one open, and a button straight to the first one not done. */
+function Picker({ progress, onPick, onClose }: { progress: Progress; onPick: (n: number) => void; onClose: () => void }) {
+  const next = firstUnsolved(progress);
+  const [shown, setShown] = useState(() => Math.max(30, next + 12));
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col gap-3 rounded-[1.75rem] p-3" style={{ background: "rgba(255,250,240,.97)", border: "1px solid #e0d6bf" }} role="dialog" aria-label="Choisir une pelote">
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-xl ${SERIF}`} style={{ color: P.sageInk }}>
+          Choisir une pelote
+        </p>
+        <button type="button" className={pill("bg-[#c4d9e8]", "text-[#2f4d63]")} onClick={onClose}>
+          Fermer
+        </button>
+      </div>
+      <button type="button" className={pill("bg-[#b9cdb0]", "text-[#2f4a33]")} onClick={() => onPick(next)}>
+        Aller à la prochaine à faire : la {next}
+      </button>
+      <div className="grid min-h-0 flex-1 grid-cols-6 content-start gap-1.5 overflow-auto" data-testid="pelote-picker">
+        {Array.from({ length: shown }, (_, i) => i + 1).map((n) => {
+          const isCur = n === progress.cur;
+          const ok = isDone(progress, n);
+          return (
+            <button
+              key={n}
+              type="button"
+              aria-label={`Pelote ${n}${ok ? ", dénouée" : n in progress.runs ? ", commencée" : ""}`}
+              aria-current={isCur ? "true" : undefined}
+              onClick={() => onPick(n)}
+              className={`${ring} grid h-11 place-items-center rounded-full text-sm font-bold`}
+              style={{ background: ok ? "#c9dcc0" : n === next ? "#f5e2a8" : P.paper, border: isCur ? `2px solid ${P.sageD}` : "1px solid #e0d6bf", color: ok ? P.sageInk : P.ink }}
+            >
+              {ok ? "✓" : n}
+              {n in progress.runs && !ok && <span className="sr-only"> commencée</span>}
+            </button>
+          );
+        })}
+        <button type="button" className={`${pill("bg-[#f5e2a8]", "text-[#6b5416]")} col-span-6`} onClick={() => setShown((c) => c + 24)}>
+          Voir plus de pelotes
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** La pelote de laine: a quiet puzzle. Pelotes follow one another, with no score and no clock. */
 export function Pelote() {
-  const { n, best } = parse(useSyncExternalStore((cb) => (listeners.add(cb), () => void listeners.delete(cb)), read, () => "1:1"));
+  const raw = useSyncExternalStore(subscribe, snapshot, () => EMPTY_RAW);
+  const progress = useMemo(() => parseProgress(raw), [raw]);
   const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+  const [picking, setPicking] = useState(false);
+  const n = progress.cur;
   const level = useMemo(() => makeLevel(n), [n]);
+  const next = firstUnsolved(progress);
+  const onRun = useCallback((ids: number[]) => update((p) => withRun(p, n, ids)), [n]);
+  const onSolved = useCallback(() => update((p) => markDone(p, n)), [n]);
+  const onReopen = useCallback(() => update((p) => reopen(p, n)), [n]);
+  const onNext = useCallback(() => update((p) => goTo(markDone(p, n), firstUnsolved(markDone(p, n)))), [n]);
   const arrow = `${ring} grid h-11 w-11 place-items-center rounded-full text-lg disabled:opacity-30`;
   const nav = (
     <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: P.muted }}>
-      <button type="button" className={arrow} style={{ background: P.paper, border: "1px solid #e0d6bf" }} disabled={n <= 1} onClick={() => save(n - 1, best)} aria-label="Aller à la pelote d’avant">
+      <button type="button" className={arrow} style={{ background: P.paper, border: "1px solid #e0d6bf" }} disabled={n <= 1} onClick={() => update((p) => goTo(p, n - 1))} aria-label="Aller à la pelote d’avant">
         ‹
       </button>
-      <span className="min-w-[4.5rem] text-center" data-testid="pelote-level">
-        Pelote {n}
-      </span>
-      <button type="button" className={arrow} style={{ background: P.paper, border: "1px solid #e0d6bf" }} disabled={n >= best} onClick={() => save(n + 1, best)} aria-label="Aller à la pelote d’après">
+      <button type="button" className={`${ring} min-h-11 min-w-[5.5rem] rounded-full px-2 text-center`} style={{ background: P.paper, border: "1px solid #e0d6bf" }} onClick={() => setPicking(true)} aria-label="Choisir une pelote" aria-haspopup="dialog">
+        <span data-testid="pelote-level">Pelote {n}</span>
+      </button>
+      <button type="button" className={arrow} style={{ background: P.paper, border: "1px solid #e0d6bf" }} onClick={() => update((p) => goTo(p, n + 1))} aria-label="Aller à la pelote d’après">
         ›
       </button>
     </div>
@@ -429,9 +482,9 @@ export function Pelote() {
     </div>
   );
   return (
-    <div>
+    <div className="relative">
       {hydrated ? (
-        <Board key={n} level={level} nav={nav} title={title} onSolved={() => save(n, Math.max(best, n + 1))} onNext={() => save(n + 1, Math.max(best, n + 1))} />
+        <Board key={n} level={level} nav={nav} title={title} initial={progress.runs[n] ?? []} done={isDone(progress, n)} onRun={onRun} onSolved={onSolved} onNext={onNext} onReopen={onReopen} />
       ) : (
         <>
           {title(null)}
@@ -439,6 +492,17 @@ export function Pelote() {
           <div className="mt-2 h-[calc(100dvh-27rem)] min-h-[15rem] rounded-[1.75rem]" style={{ background: P.paper }} aria-hidden />
         </>
       )}
+      {picking && (
+        <Picker
+          progress={progress}
+          onPick={(k) => {
+            update((p) => goTo(p, k));
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+      <p className="sr-only">{next > 1 ? `La prochaine pelote à faire est la ${next}.` : ""}</p>
       <svg viewBox="0 0 378 56" className="pointer-events-none mt-2 hidden w-full sm:block" aria-hidden>
         <Plant x={330} y={6} w={32} pot={P.blush} s={0.7} />
         <Plant x={48} y={6} w={30} pot={P.sage} kind="grass" s={0.7} />

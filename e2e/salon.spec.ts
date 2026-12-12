@@ -78,3 +78,33 @@ test("La pelote de laine: pull every free thread until none is left", async ({ p
   await page.reload();
   await expect(page.getByTestId("pelote-level")).toHaveText("Pelote 2");
 });
+
+/** A pelote that is untangled stays untangled, and the way to the first one not done is a single button. */
+test("La pelote de laine: a done pelote stays done, and one button goes to the next one to do", async ({ page }) => {
+  const fortyDone = JSON.stringify({ cur: 1, done: Array.from({ length: 40 }, (_, i) => i + 1), runs: {} });
+  await page.addInitScript((v) => {
+    if (!localStorage.getItem("salon-pelote-v2")) localStorage.setItem("salon-pelote-v2", v);
+  }, fortyDone);
+  await page.goto("/jeux/salon/pelote");
+  // pelote 1 is done: it shows as untangled, not as a new game
+  await expect(page.getByText("Pelote dénouée")).toBeVisible();
+  // go to another pelote and come back: it is still untangled
+  await page.getByRole("button", { name: "Aller à la pelote d’après" }).click();
+  await expect(page.getByTestId("pelote-level")).toHaveText("Pelote 2");
+  await page.getByRole("button", { name: "Aller à la pelote d’avant" }).click();
+  await expect(page.getByTestId("pelote-level")).toHaveText("Pelote 1");
+  await expect(page.getByText("Pelote dénouée")).toBeVisible();
+  // straight to the first one not done
+  await page.getByRole("button", { name: "Choisir une pelote" }).click();
+  await page.getByRole("button", { name: /Aller à la prochaine à faire : la 41/ }).click();
+  await expect(page.getByTestId("pelote-level")).toHaveText("Pelote 41");
+  await expect(page.getByText("Pelote dénouée")).toHaveCount(0);
+  // redoing a done pelote starts it again, and it is no longer done
+  await page.getByRole("button", { name: "Choisir une pelote" }).click();
+  await page.getByRole("button", { name: "Pelote 1, dénouée" }).click();
+  await page.getByRole("button", { name: "La refaire" }).click();
+  await expect(page.getByText("Pelote dénouée")).toHaveCount(0);
+  await expect(page.getByTestId("pelote-left")).not.toHaveText("0");
+  await page.getByRole("button", { name: "Choisir une pelote" }).click();
+  await expect(page.getByRole("button", { name: /Aller à la prochaine à faire : la 1$/ })).toBeVisible();
+});
