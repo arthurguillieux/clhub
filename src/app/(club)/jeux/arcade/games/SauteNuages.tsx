@@ -31,8 +31,10 @@ export function SauteNuages({ best }: { best: number | null }) {
       const r = run.current;
       if (startedRef.current && !pausedRef.current) {
         input.current.dir = (keys.current.right ? 1 : 0) - (keys.current.left ? 1 : 0);
+        // The keys win while one is held: a mouse resting over the screen must not take the hopper from them.
+        const asked = input.current.dir !== 0 ? { dir: input.current.dir, target: null } : input.current;
         const before = { x: r.x, vy: r.vy };
-        step(r, dt, input.current, rnd);
+        step(r, dt, asked, rnd);
         if (before.vy < 0 && r.vy > 0) fx.current.landedAt = now;
         const dx = r.x - before.x;
         if (Math.abs(dx) > 0.3 && Math.abs(dx) < 100) fx.current.facing = dx > 0 ? 1 : -1;
@@ -78,8 +80,9 @@ export function SauteNuages({ best }: { best: number | null }) {
   }, [submit, pausedRef]);
 
   // The mouse over the screen, or a thumb on the bar underneath: the hopper heads for that spot, and only while it is there.
-  const aim = (clientX: number, from: HTMLElement | null = canvas.current) => {
+  const aim = (clientX: number, from: HTMLElement | null = canvas.current, start = true) => {
     if (pausedRef.current) return;
+    if (!start && !startedRef.current) return;
     const rect = from?.getBoundingClientRect();
     if (!rect || !rect.width) return;
     input.current.target = Math.max(0, Math.min(W, ((clientX - rect.left) / rect.width) * W));
@@ -117,10 +120,12 @@ export function SauteNuages({ best }: { best: number | null }) {
           height={H}
           className="block w-full"
           aria-label="Écran du saute-nuages"
-          onMouseMove={(e) => aim(e.clientX)}
+          onMouseMove={(e) => aim(e.clientX, canvas.current, false)}
+          onMouseDown={(e) => aim(e.clientX)}
+          onMouseLeave={() => (input.current.target = null)}
         />
         <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
-        {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 bottom-24 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Glisse le pouce sur la barre</p>}
+        {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 bottom-24 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Flèches ou glisse sur la barre</p>}
         {hud.over && (
           <Curtain title="Tu es tombé !" lines={[`${hud.m} mètres`]} onAgain={again}>
             <Banner result={result} />
