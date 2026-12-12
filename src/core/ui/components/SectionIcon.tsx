@@ -31,7 +31,7 @@ const DICE = (
 );
 
 /** Stroke icons for the poles, the modules and the shell: drawn in currentColor. */
-const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil" | "loups" | "killer" | "points" | "des" | "buzzer", React.ReactNode> = {
+const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil" | "loups" | "killer" | "points" | "des" | "buzzer" | "duel", React.ReactNode> = {
   partager: (
     <>
       <path d="m17 2 4 4-4 4" />
@@ -128,6 +128,14 @@ const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil" | "loups
     </>
   ),
   points: <path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18" />,
+  duel: (
+    <>
+      <path d="M4 4l13 13" />
+      <path d="M20 4 7 17" />
+      <path d="m14.5 19.5 3-3" />
+      <path d="m9.5 19.5-3-3" />
+    </>
+  ),
   des: DICE,
   buzzer: (
     <>

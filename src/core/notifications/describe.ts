@@ -1,6 +1,7 @@
 import type { Notification } from "@/core/db/schema";
 import { formatFrench, type CalendarDate } from "@/core/date";
 import { offerSentence } from "@/modules/lettre/domain/letter";
+import { DUEL_GAMES, isDuelGame } from "@/modules/duel/domain/engine";
 
 /**
  * What a notification says and where it leads — one wording for the home page's « Pour toi » and
@@ -22,6 +23,8 @@ export function notificationHref(n: Notification): string | null {
   if ((n.kind === "booking.dates-changed-by-owner" || n.kind === "booking.proposal-accepted" || n.kind === "booking.proposal-refused") && typeof loanSlug === "string" && /^[a-z0-9-]{1,120}$/i.test(loanSlug)) return `/pretotheque/${loanSlug}`;
   const helpId = (n.payload as { requestId?: unknown }).requestId;
   if (n.kind.startsWith("help.") && typeof helpId === "string" && /^[0-9a-f-]{36}$/i.test(helpId)) return `/pretotheque/coup-de-main/${helpId}`;
+  const duelId = (n.payload as { duelId?: unknown }).duelId;
+  if (n.kind.startsWith("duel.") && typeof duelId === "string" && /^[0-9a-f-]{36}$/i.test(duelId)) return `/jeux/duel/${duelId}`;
   const arcadeGame = (n.payload as { gameId?: unknown }).gameId;
   if (n.kind === "arcade.dethroned" && typeof arcadeGame === "string" && /^[a-z0-9-]{1,40}$/.test(arcadeGame)) return `/jeux/arcade/${arcadeGame}#classements`;
   if (n.kind === "household.invited") return "/settings/foyer";
@@ -133,6 +136,21 @@ export function describeNotification(n: Notification): string {
     case "help.released":
     case "help.reminder":
       return String((n.payload as { text?: unknown }).text ?? "🤝 Un coup de main dans la Prêtothèque.");
+    case "duel.invited":
+    case "duel.accepted":
+    case "duel.declined":
+    case "duel.turn":
+    case "duel.over": {
+      const p = n.payload as { by?: string; game?: string; result?: string };
+      const by = p.by ?? "Quelqu'un";
+      const game = isDuelGame(p.game) ? DUEL_GAMES[p.game].name.toLowerCase() : "duel";
+      if (n.kind === "duel.invited") return `⚔️ ${by} te défie au ${game}. Relève le défi !`;
+      if (n.kind === "duel.accepted") return `⚔️ ${by} relève ton défi au ${game} : c'est à toi de jouer.`;
+      if (n.kind === "duel.declined") return `⚔️ ${by} a refusé ton défi au ${game}.`;
+      if (n.kind === "duel.turn") return `⚔️ ${by} a joué au ${game} : c'est à toi.`;
+      if (p.result === "won-resigned") return `⚔️ ${by} abandonne le ${game} : tu as gagné !`;
+      return p.result === "draw" ? `⚔️ Match nul au ${game} contre ${by}.` : `⚔️ ${by} remporte le ${game}. La revanche ?`;
+    }
     case "arcade.dethroned": {
       const p = n.payload as { game?: string; byName?: string; score?: string };
       return `👑 ${p.byName ?? "Quelqu'un"} vient de te prendre la 1re place du ${p.game ?? "jeu"}${p.score ? ` (${p.score})` : ""}. Reprends ta couronne !`;
