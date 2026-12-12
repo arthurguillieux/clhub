@@ -218,8 +218,26 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
       {!view && <p className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-xl uppercase leading-tight tracking-widest text-[#8a8aa8]">Pose le pouce ici, puis glisse</p>}
       {view && (
         <>
-          <span aria-hidden className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff]/50 bg-[#29e0ff]/10" style={{ left: view.ox, top: view.oy }} />
-          <span aria-hidden className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff] bg-[#29e0ff]/30 shadow-[0_0_14px_#29e0ff]" style={{ left: view.ox + view.kx, top: view.oy + view.ky }} />
+          <svg aria-hidden viewBox="0 0 120 120" className="pointer-events-none absolute h-[7.5rem] w-[7.5rem] -translate-x-1/2 -translate-y-1/2 overflow-visible" style={{ left: view.ox, top: view.oy }}>
+            <defs>
+              <radialGradient id="stick-ball" cx="35%" cy="30%" r="75%">
+                <stop offset="0" stopColor="#ff9aa6" />
+                <stop offset="0.45" stopColor="#e8283f" />
+                <stop offset="1" stopColor="#7a0f1f" />
+              </radialGradient>
+              <radialGradient id="stick-base" cx="50%" cy="45%" r="60%">
+                <stop offset="0" stopColor="#2c2c4c" />
+                <stop offset="1" stopColor="#10101f" />
+              </radialGradient>
+            </defs>
+            <ellipse cx="60" cy="68" rx="40" ry="34" fill="#000" opacity="0.45" />
+            <circle cx="60" cy="60" r="38" fill="url(#stick-base)" stroke="#29e0ff" strokeOpacity="0.55" strokeWidth="2" />
+            <circle cx="60" cy="60" r="12" fill="#05050a" stroke="#3a3a66" strokeWidth="2" />
+            <line x1="60" y1="60" x2={60 + view.kx * 1.5} y2={60 + view.ky * 1.5 - 8} stroke="#9aa0c8" strokeWidth="8" strokeLinecap="round" />
+            <line x1="60" y1="60" x2={60 + view.kx * 1.5} y2={60 + view.ky * 1.5 - 8} stroke="#e8ebff" strokeWidth="2.5" strokeLinecap="round" strokeOpacity="0.7" transform="translate(-1.5 -1)" />
+            <circle cx={60 + view.kx * 1.8} cy={60 + view.ky * 1.8 - 14} r="18" fill="url(#stick-ball)" style={{ filter: "drop-shadow(0 0 6px rgba(232,40,63,0.7))" }} />
+            <ellipse cx={60 + view.kx * 1.8 - 6} cy={60 + view.ky * 1.8 - 21} rx="6" ry="4" fill="#fff" opacity="0.7" />
+          </svg>
         </>
       )}
     </div>

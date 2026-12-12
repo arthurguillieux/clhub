@@ -103,6 +103,8 @@ export interface GloutonState {
   guestAcc: number;
   /** A short pause after losing a life or starting a level. */
   freeze: number;
+  /** A spectator on the usher's tile who has not caught him yet: the sprites need a moment to really meet. */
+  touch: { i: number; ms: number } | null;
   /** Time played on this life: spectators chase and daydream by turns. */
   clock: number;
   /** Spectators seen out since the last ice-cream: each is worth twice the one before. */
@@ -164,6 +166,7 @@ export function newLevel(level: number, carry?: { score: number; lives: number }
     playerAcc: 0,
     guestAcc: 0,
     freeze: START_FREEZE,
+    touch: null,
     clock: 0,
     combo: 0,
     bonus: 0,
@@ -262,19 +265,28 @@ function moveGuest(s: GloutonState, g: Guest, rand: () => number): Guest {
 }
 
 /** What happens when the usher and a spectator share a tile. */
-function meet(s: GloutonState): GloutonState {
+export const CONTACT_MS = 70;
+
+function meet(s: GloutonState, dt = 0): GloutonState {
   let state = s;
   for (const [i, g] of s.guests.entries()) {
-    if (g.away > 0 || g.x !== s.player.x || g.y !== s.player.y) continue;
+    if (g.away > 0) continue;
+    const same = g.x === s.player.x && g.y === s.player.y;
+    // passing through each other head-on still counts, once the contact has begun
+    const swapped = s.touch?.i === i && g.x === s.player.px && g.y === s.player.py;
+    if (!same && !swapped) continue;
     if (g.stun > 0) {
       const points = 200 * 2 ** Math.min(2, state.combo);
       state = { ...state, score: state.score + points, combo: state.combo + 1, pop: { x: g.x, y: g.y, points, ttl: 900 }, guests: state.guests.map((h, k) => (k === i ? { ...h, ...DOORS[i]!, stun: 0, away: AWAY_MS } : h)) };
     } else {
+      // The screen glides over a tile: caught only once the two have really met, not a tile before.
+      const ms = (s.touch?.i === i ? s.touch.ms : 0) + dt;
+      if (ms < CONTACT_MS) return { ...state, touch: { i, ms } };
       const lives = state.lives - 1;
-      return { ...state, lives, status: lives > 0 ? "dead" : "over" };
+      return { ...state, lives, touch: null, status: lives > 0 ? "dead" : "over" };
     }
   }
-  return state;
+  return state.touch ? { ...state, touch: null } : state;
 }
 
 /** Back to the start after losing a life: popcorn stays picked up. */
@@ -289,6 +301,7 @@ export function respawn(state: GloutonState): GloutonState {
     playerAcc: 0,
     guestAcc: 0,
     freeze: START_FREEZE,
+    touch: null,
     clock: 0,
     bonus: 0,
     bonusIn: BONUS_EVERY,
@@ -345,7 +358,7 @@ export function advance(state: GloutonState, dt: number, rand: () => number): Gl
     guestAcc: s.guestAcc + dt,
     guests: s.guests.map((g) => ({ ...g, stun: Math.max(0, g.stun - dt), away: Math.max(0, g.away - dt) })),
   };
-  s = meet(s);
+  s = meet(s, dt);
 
   while (s.playerAcc >= PLAYER_MS && s.status === "playing") {
     s = meet(movePlayer({ ...s, playerAcc: s.playerAcc - PLAYER_MS }));

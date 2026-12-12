@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BONUS_POINTS, COLS, PLAYER_MS, ROOMS, ROWS, START, START_FREEZE, advance, dropTable, key, newGame, newLevel, pathStep, respawn, want, type GloutonState } from "./glouton";
+import { BONUS_POINTS, COLS, CONTACT_MS, PLAYER_MS, ROOMS, ROWS, START, START_FREEZE, advance, dropTable, key, newGame, newLevel, pathStep, respawn, want, type GloutonState } from "./glouton";
 
 const rand = () => 0.3;
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
@@ -62,13 +62,24 @@ describe("ça sent le Pathé", () => {
   it("loses a life when a guest catches him, then game over at zero", () => {
     let s = ready(newGame());
     s = { ...s, guests: s.guests.map((g, i) => (i === 0 ? { ...g, x: START.x - 1, y: START.y } : g)) };
-    const hit = advance(s, PLAYER_MS, rand);
+    const touching = advance(s, PLAYER_MS, rand);
+    expect(touching.status).toBe("playing"); // the sprites have not met yet
+    const hit = advance(touching, CONTACT_MS, rand);
     expect(hit.status).toBe("dead");
     expect(hit.lives).toBe(2);
     const back = respawn(hit);
     expect(back.status).toBe("playing");
     expect(back.player).toMatchObject(START);
-    expect(advance({ ...s, lives: 1 }, PLAYER_MS, rand).status).toBe("over");
+    expect(advance(advance({ ...s, lives: 1 }, PLAYER_MS, rand), CONTACT_MS, rand).status).toBe("over");
+  });
+
+  it("a guest on his tile for only a blink does not catch him: he slips away", () => {
+    let s = ready(newGame());
+    s = { ...s, guests: s.guests.map((g, i) => (i === 0 ? { ...g, x: START.x - 1, y: START.y } : g)) };
+    s = advance(s, PLAYER_MS, rand); // contact begins
+    s = advance({ ...s, player: { ...s.player, x: START.x + 1, px: START.x, dir: "right", want: "right" } }, 20, rand);
+    expect(s.status).toBe("playing");
+    expect(s.touch).toBeNull();
   });
 
   it("an ice-cream dazzles them; seeing them out pays more each time", () => {
