@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, KINDS, ROWS, cells, fallDelay, hardDrop, landingY, levelOf, move, newGame, rotate, softDrop, tick, type Kind, type TruckState } from "@/modules/arcade/domain/demenagement";
-import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PauseButton, PauseCurtain, useGameLock, usePause, useScore, KEY } from "../useScore";
 
 const CELL = 28;
 const NEXT_CELL = 18;
@@ -92,7 +92,7 @@ function Hold({ onHold, label, children, wide }: { onHold: () => void; label: st
     <button
       type="button"
       aria-label={label}
-      className={`grid h-16 ${wide ? "w-full text-xl uppercase tracking-widest" : "min-w-0 flex-1 text-2xl"} select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]`}
+      className={`grid h-16 ${wide ? "w-full text-xl uppercase tracking-widest" : "min-w-0 flex-1 text-2xl"} place-items-center ${KEY}`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         onHold();

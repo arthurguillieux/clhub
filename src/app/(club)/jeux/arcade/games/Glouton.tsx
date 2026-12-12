@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, PLAYER_MS, ROWS, START, advance, dropTable, guestMs, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
-import { Banner, Curtain, HiLine, PadChoice, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PadChoice, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore, KEY_GOLD } from "../useScore";
 
 const T = 26;
 const GUEST_COLORS = { chaser: "#4a9d6a", ambusher: "#d98a3d", wanderer: "#8a63c4" } as const;
@@ -352,7 +352,7 @@ export function Glouton({ best }: { best: number | null }) {
       <PadRow cross
         left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}
         right={
-          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Allumer la lampe torche" className="grid h-16 min-w-16 place-items-center rounded-lg border-2 border-[#ffe9a0] bg-black px-1 text-base uppercase leading-tight text-[#ffe9a0] disabled:opacity-40">
+          <button type="button" onClick={table} disabled={hud.tables <= 0} aria-label="Allumer la lampe torche" className={`grid h-16 min-w-16 place-items-center px-1 text-base uppercase leading-tight disabled:opacity-40 ${KEY_GOLD}`}>
             Torche
             <span className="text-2xl">{hud.tables}</span>
           </button>

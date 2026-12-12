@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CAR, H, ROAD, SIZES, W, carX, metres, newDrive, sceneryAt, steer, step, type Drive, type Thing } from "@/modules/arcade/domain/byd";
-import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore, KEY } from "../useScore";
 
 const DENSITY = 2;
 const COLOR = "#3fd1c4";
@@ -322,7 +322,7 @@ export function BeatYourDindon({ best }: { best: number | null }) {
     reset();
   }
 
-  const key = "grid h-16 min-w-24 select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-3xl text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]";
+  const key = `grid h-16 min-w-24 place-items-center text-3xl ${KEY}`;
   return (
     <div>
       <div className="flex items-center justify-between gap-2 bg-black px-4 pt-2 text-2xl uppercase tracking-widest" style={{ color: COLOR }}>

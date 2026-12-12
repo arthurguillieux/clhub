@@ -140,6 +140,16 @@ export function usePause(active: boolean) {
 }
 
 /** The pause key, always at the bottom left of the controls (the icon turns to ▶ while paused). */
+/**
+ * The arcade's keys, one look for every pad: a raised plastic key with a lit rim that sinks and glows cyan under the
+ * thumb. Size and layout stay with each game.
+ */
+export const KEY =
+  "select-none rounded-xl border-2 border-b-[6px] border-[#3a3a6e] border-b-[#1d1d3d] bg-gradient-to-b from-[#2b2b52] to-[#15152c] text-[#e8e8f4] shadow-[0_3px_0_#05050a,inset_0_1px_0_rgba(255,255,255,0.2)] transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:border-b-2 active:border-[#29e0ff] active:text-[#29e0ff] active:shadow-[0_0_14px_rgba(41,224,255,0.55),inset_0_1px_0_rgba(255,255,255,0.2)] [touch-action:none]";
+/** The same key, in the torch's warm yellow. */
+export const KEY_GOLD =
+  "select-none rounded-xl border-2 border-b-[6px] border-[#7a6a30] border-b-[#4a3f1c] bg-gradient-to-b from-[#3a3318] to-[#1a170a] text-[#ffe9a0] shadow-[0_3px_0_#05050a,inset_0_1px_0_rgba(255,255,255,0.2)] transition-[transform,box-shadow] duration-75 active:translate-y-[3px] active:border-b-2 active:border-[#ffe9a0] active:shadow-[0_0_14px_rgba(255,233,160,0.55),inset_0_1px_0_rgba(255,255,255,0.2)]";
+
 export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?: boolean; onToggle: () => void }) {
   if (!show) return null;
   return (
@@ -147,7 +157,7 @@ export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?
       type="button"
       aria-label="Pause"
       onClick={onToggle}
-      className="grid h-16 w-16 select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-xl text-[#29e0ff] active:bg-[#2d2d52] [touch-action:none]"
+      className={`grid h-16 w-16 place-items-center text-xl text-[#29e0ff] ${KEY}`}
     >
       {paused ? "▶" : "❚❚"}
     </button>
@@ -202,7 +212,7 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
       ref={zone}
       role="group"
       aria-label="Joystick : pose le pouce et glisse"
-      className="relative mx-auto h-[15.5rem] w-[15.5rem] select-none overflow-hidden rounded-2xl border-2 border-dashed border-[#2d2d52] bg-[#0b0b1c] [touch-action:none] md:hidden"
+      className="relative mx-auto h-[15.5rem] w-[15.5rem] select-none overflow-hidden rounded-3xl border-2 border-[#2d2d52] bg-[#0b0b1c] shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)] [touch-action:none] md:hidden"
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
@@ -272,7 +282,7 @@ export function PadChoice({ onDir }: { onDir: (d: Way) => void }) {
     }
     padListeners.forEach((f) => f());
   };
-  const tab = (on: boolean) => `min-h-11 flex-1 rounded-md border-2 px-3 text-lg uppercase tracking-widest ${on ? "border-[#29e0ff] text-[#29e0ff]" : "border-[#2d2d52] text-[#8a8aa8]"}`;
+  const tab = (on: boolean) => `min-h-11 flex-1 rounded-md border-2 px-3 text-lg uppercase tracking-widest ${on ? "border-[#29e0ff] bg-[#29e0ff]/10 text-[#29e0ff] shadow-[0_0_10px_rgba(41,224,255,0.35)]" : "border-[#2d2d52] bg-[#0b0b1c] text-[#8a8aa8]"}`;
   return (
     <div className="flex flex-col gap-2 md:hidden">
       {mode === "stick" ? <Stick onDir={onDir} /> : <DPad onDir={onDir} />}
@@ -368,9 +378,9 @@ export function Curtain({ title, lines, onAgain, children }: { title: string; li
 
 /** Four big arrows for a thumb: the arcade's touch controls (phones only). */
 export function DPad({ onDir }: { onDir: (d: "up" | "down" | "left" | "right") => void }) {
-  const b = "grid h-20 w-20 place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] text-3xl text-[#e8e8f4] active:bg-[#2d2d52] select-none [touch-action:none]";
+  const b = `grid h-20 w-20 place-items-center text-3xl ${KEY}`;
   return (
-    <div className="grid w-fit grid-cols-3 gap-1 max-md:mx-auto md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
+    <div className="grid w-fit grid-cols-3 gap-1.5 rounded-3xl border-2 border-[#2d2d52] bg-[#0b0b1c] p-2 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)] max-md:mx-auto md:hidden" aria-label="Commandes" onContextMenu={(e) => e.preventDefault()}>
       <span />
       <button type="button" className={b} onPointerDown={() => onDir("up")} aria-label="Haut">
         ▲

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DUCK, STAND, W, X, duck, isNight, jump, metres, newRun, step, type Run } from "@/modules/arcade/domain/dindon";
-import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore, KEY } from "../useScore";
 
 const rnd = () => Math.random();
 const COLORS = { log: "#ff7a29", bush: "#39ffb0", goose: "#ff3ec9" } as const;
@@ -512,7 +512,7 @@ export function Dindon({ best }: { best: number | null }) {
     reset();
   }
 
-  const key = "grid h-16 min-w-28 select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] px-3 text-xl uppercase tracking-widest text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]";
+  const key = `grid h-16 min-w-28 place-items-center px-3 text-xl uppercase tracking-widest ${KEY}`;
   return (
     <div>
       <div className="flex items-center justify-between gap-2 bg-black px-4 pt-2 text-2xl uppercase tracking-widest text-[#ffcc29]">

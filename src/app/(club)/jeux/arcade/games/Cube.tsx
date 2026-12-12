@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dailySeed, isSolved, moveName, scrambleOf, solvedCube, type Cube as CubeState, type Face, type Move } from "@/modules/arcade/domain/cube";
 import { STEPS, demoOf, movesOf } from "@/modules/arcade/domain/cubeTutorial";
-import { Banner, Curtain, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, PauseButton, PauseCurtain, useGameLock, usePause, useScore, KEY } from "../useScore";
 import { CubeStage, type StageApi } from "./CubeStage";
 
 type Mode = "home" | "learn" | "timed" | "free";
@@ -36,7 +36,7 @@ function TurnButton({ face, name, turns, disabled, onTurn }: { face: Face; name:
     <button
       type="button"
       aria-label={`${name}${turns < 0 ? ", sens inverse" : ""}`}
-      className="grid min-h-14 place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] py-1 leading-none text-[#e8e8f4] active:bg-[#2d2d52] disabled:opacity-40 [touch-action:none]"
+      className={`grid min-h-14 place-items-center py-1 leading-none disabled:opacity-40 ${KEY}`}
       disabled={disabled}
       onPointerDown={(e) => {
         e.preventDefault();

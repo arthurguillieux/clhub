@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GROUND, H, PIPE_W, R, W, X, flap, newFlight, step, type Flight } from "@/modules/arcade/domain/pigeon";
 import { dressGate, snow } from "./pigeonNoel";
-import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore, KEY } from "../useScore";
 
 const rnd = () => Math.random();
 const COLOR = "#29e0ff";
@@ -154,7 +154,7 @@ export function Pigeon({ best }: { best: number | null }) {
         )}
       </div>
       <PadRow left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />}>
-        <button type="button" className="grid h-16 min-w-40 select-none place-items-center rounded-lg border-2 border-[#2d2d52] bg-[#12122a] px-4 text-xl uppercase tracking-widest text-[#e8e8f4] active:bg-[#2d2d52] [touch-action:none]" onPointerDown={(e) => { e.stopPropagation(); beat(); }} aria-label="Battre des ailes">
+        <button type="button" className={`grid h-16 min-w-40 place-items-center px-4 text-xl uppercase tracking-widest ${KEY}`} onPointerDown={(e) => { e.stopPropagation(); beat(); }} aria-label="Battre des ailes">
           ▲ Ailes
         </button>
       </PadRow>
