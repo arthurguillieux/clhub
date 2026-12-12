@@ -7,7 +7,7 @@ describe("la pelote de laine", () => {
       const level = makeLevel(n);
       const seen = new Set<string>();
       for (const t of level.threads) {
-        expect(t.cells.length).toBeGreaterThanOrEqual(3);
+        expect(t.cells.length).toBeGreaterThanOrEqual(2);
         for (const [x, y] of t.cells) {
           expect(x).toBeGreaterThanOrEqual(0);
           expect(y).toBeGreaterThanOrEqual(0);
@@ -27,7 +27,7 @@ describe("la pelote de laine", () => {
     expect(makeLevel(5)).toEqual(makeLevel(5));
     expect(makeLevel(1)).not.toEqual(makeLevel(2));
     expect(sizeOf(30).cols).toBeGreaterThan(sizeOf(1).cols);
-    expect(sizeOf(99).cols).toBeLessThanOrEqual(10);
+    expect(sizeOf(99).cols).toBeLessThanOrEqual(40);
   });
 
   it("a thread leaves only if nothing is on its road", () => {
