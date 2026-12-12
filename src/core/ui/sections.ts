@@ -42,7 +42,7 @@ export const POLES: Pole[] = [
   { id: "partager", name: "Partager", href: "/partager", tagline: "Prêter son matériel, donner ce qui ne sert plus, se recommander des films, des livres, de la musique et des jeux, tenir sa bibliothèque.", color: "#ff7a29", ink: "#1a0a00", icon: "partager" },
   { id: "manger", name: "Manger", href: "/manger", tagline: "Les potlucks, et les recettes du club.", color: "#39ffb0", ink: "#06140d", icon: "repas" },
   { id: "retrouver", name: "Se retrouver", href: "/se-retrouver", tagline: "Trouver la date, partager les frais.", color: "#c04dff", ink: "#12001a", icon: "agenda" },
-  { id: "jouer", name: "Jouer", href: "/jouer", tagline: "Les grands jeux et les outils des soirées.", color: "#ffcc29", ink: "#1a1400", icon: "jeux", links: [
+  { id: "jouer", name: "Jouer", href: "/jouer", tagline: "La borne, le salon, l'arène et les outils des soirées.", color: "#ffcc29", ink: "#1a1400", icon: "jeux", links: [
     { label: "Loups-garous", href: "/jeux/loups" },
     { label: "Killer", href: "/jeux/killer" },
     { label: "Dés", href: "/jeux/des" },
@@ -50,6 +50,7 @@ export const POLES: Pole[] = [
     { label: "Quiz et buzzer", href: "/jeux/quiz" },
     { label: "Arcade", href: "/jeux/arcade" },
     { label: "Salon", href: "/jeux/salon" },
+    { label: "Arène", href: "/jeux/arene" },
   ] },
   { id: "celebrer", name: "Célébrer", href: "/celebrer", tagline: "Les fêtes du club : les anniversaires en secret, le nouvel an, le Secret Santa, la lettre au Père Noël des enfants.", color: "#ff3ec9", ink: "#1a0512", icon: "celebrer" },
 ];

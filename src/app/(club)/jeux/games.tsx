@@ -19,12 +19,13 @@ const CELEBRER = { color: poleById("celebrer").color, ink: poleById("celebrer").
 export const EVENING: Game[] = [
   { href: "/jeux/points", icon: "points", name: "Points", line: "Le compteur de scores", ...JOUER },
   { href: "/jeux/des", icon: "des", name: "Dés", line: "d4 à d100", ...JOUER },
-  { href: "/jeux/quiz", icon: "buzzer", name: "Quiz et buzzer", line: "Écrire et jouer des quiz", ...JOUER },
 ];
 
-export const BIG: Game[] = [
+/** L'arène du Clhub: the games played together, all at once. */
+export const ARENA: Game[] = [
   { href: "/jeux/loups", icon: "loups", name: "Loups-garous", line: "L'aide du meneur : le deck, les cartes, les nuits, la mémoire de la partie.", ...JOUER },
   { href: "/jeux/killer", icon: "killer", name: "Killer", line: "Des agents, des missions secrètes, et un grand écran qui suit la partie.", ...JOUER },
+  { href: "/jeux/quiz", icon: "buzzer", name: "Quiz et buzzer", line: "Écrire des quiz, les jouer seul ou en soirée, buzzers sur les téléphones.", ...JOUER },
 ];
 
 export const CHRISTMAS: Game[] = [
@@ -110,7 +111,7 @@ export function EveningTiles() {
   return (
     <section aria-label="Pour une soirée" className="mt-8 flex flex-col gap-2">
       <GroupLabel>Pour une soirée</GroupLabel>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {EVENING.map((g) => (
           <Link key={g.href} href={g.href} className="flex flex-col items-center gap-2 rounded-card border bg-surface p-3 text-center hover:brightness-110" style={{ borderColor: `color-mix(in srgb, ${g.color} 30%, var(--line))` }}>
             <Tile game={g} size={52} />

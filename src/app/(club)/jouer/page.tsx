@@ -4,29 +4,36 @@ import { clubGames } from "@/modules/recos/data/club";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { PoleHeader } from "@/core/ui/components/PolePage";
-import { listGamesForMember as killerGames } from "@/modules/killer/data/games";
-import { listGames as wolfGames } from "@/modules/loups/data/games";
-import { BIG, EveningTiles, GameRows, RunningList, recentlyStarted, type Running } from "../jeux/games";
+import { EveningTiles, RunningList } from "../jeux/games";
+import { loadRunning } from "../jeux/running";
 
 export const metadata: Metadata = { title: "Jouer" };
 
-/** Jouer: your games going, then the big games and the game night's tools. */
+/** Jouer: your games going, then the three places (arcade, salon, arena) and the game night's tools. */
 export default async function JouerPage() {
   const me = (await getSession())!.member.id;
-  const [killer, wolves, boardGames] = await Promise.all([killerGames(me), wolfGames(me), clubGames(me)]);
-  const [loups, killerGame] = BIG;
-  const running: Running[] = [
-    ...killer.filter((g) => !g.archivedAt && g.status !== "ended").map((g) => ({ key: `k-${g.id}`, game: killerGame!, text: g.title, href: `/killer/${g.code}/panneau` })),
-    ...recentlyStarted(wolves)
-      .slice(0, 2)
-      .map((g) => ({ key: `w-${g.code}`, game: loups!, text: `Partie de ${g.players} joueurs · à reprendre`, href: `/loups/${g.code}/meneur` })),
-  ];
+  const [running, boardGames] = await Promise.all([loadRunning(me), clubGames(me)]);
   return (
     <Container size="md">
       <PoleHeader pole="jouer" />
       <RunningList running={running} />
-      <GameRows label="Les grands jeux" games={BIG} />
-      <Link href="/jeux/arcade" className="mt-6 flex items-center gap-3 rounded-card border border-[#ff3ec9]/60 bg-surface p-4 shadow-[0_0_18px_-6px_#ff3ec9] hover:brightness-110">
+      <Link href="/jeux/arene" className="mt-6 flex items-center gap-3 rounded-card border p-4 hover:brightness-110" style={{ background: "linear-gradient(135deg, #2a1719, #4a2321)", borderColor: "#f0b84a", color: "#f6ead2", colorScheme: "dark" }}>
+        <span aria-hidden="true" className="text-2xl">
+          🎭
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block font-display text-base uppercase tracking-wide" style={{ color: "#f0b84a" }}>
+            L&apos;arène du Clhub
+          </b>
+          <span className="block text-sm" style={{ color: "#d9c9a8" }}>
+            Les jeux à plusieurs : Loups-garous, Killer, quiz et buzzer.
+          </span>
+        </span>
+        <span aria-hidden="true" style={{ color: "#f0b84a" }}>
+          ›
+        </span>
+      </Link>
+      <Link href="/jeux/arcade" className="mt-3 flex items-center gap-3 rounded-card border border-[#ff3ec9]/60 bg-surface p-4 shadow-[0_0_18px_-6px_#ff3ec9] hover:brightness-110">
         <span aria-hidden="true" className="text-2xl">
           🕹️
         </span>

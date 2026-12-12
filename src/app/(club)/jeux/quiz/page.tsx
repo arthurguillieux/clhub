@@ -45,8 +45,8 @@ export default async function QuizHubPage() {
 
   return (
     <Container size="sm">
-      <Link href="/jouer" className="text-sm font-medium text-muted hover:text-ink">
-        ← Jouer
+      <Link href="/jeux/arene" className="text-sm font-medium text-muted hover:text-ink">
+        ← L’arène
       </Link>
       <div className="mt-2">
         <PageTitle section="jeux">Quiz et buzzer</PageTitle>
