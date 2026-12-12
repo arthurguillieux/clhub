@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { gameById } from "@/modules/arcade/domain/games";
 import { enqueue, dequeue, flushQueue, newClientId, send, type PendingScore, type ScoreResult } from "./scoreQueue";
 
@@ -155,6 +155,114 @@ export function PauseButton({ show, paused, onToggle }: { show: boolean; paused?
 }
 
 /** Under the screen: pause at the left, the arrows in the middle, an extra action at the right (when a game has one). */
+type Way = "up" | "down" | "left" | "right";
+
+/**
+ * A floating joystick: the thumb lands anywhere on the pad, that spot becomes the centre, and sliding the thumb
+ * from there gives the direction. Leaving a direction for another needs a clear move, so a wobble doesn't turn.
+ */
+export function Stick({ onDir }: { onDir: (d: Way) => void }) {
+  const zone = useRef<HTMLDivElement>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef<Way | null>(null);
+  const [view, setView] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null);
+  const REACH = 46;
+  const move = (e: React.PointerEvent) => {
+    const o = origin.current;
+    const rect = zone.current?.getBoundingClientRect();
+    if (!o || !rect) return;
+    const dx = e.clientX - rect.left - o.x;
+    const dy = e.clientY - rect.top - o.y;
+    const dist = Math.hypot(dx, dy);
+    const k = dist > REACH ? REACH / dist : 1;
+    setView({ ox: o.x, oy: o.y, kx: dx * k, ky: dy * k });
+    if (dist < 14) return;
+    const horizontal = last.current === "left" || last.current === "right";
+    const wantsHorizontal = last.current === null ? Math.abs(dx) >= Math.abs(dy) : horizontal ? Math.abs(dx) * 1.25 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.25;
+    const d: Way = wantsHorizontal ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
+    if (d !== last.current) {
+      last.current = d;
+      onDir(d);
+    }
+  };
+  const end = () => {
+    origin.current = null;
+    last.current = null;
+    setView(null);
+  };
+  return (
+    <div
+      ref={zone}
+      role="group"
+      aria-label="Joystick : pose le pouce et glisse"
+      className="relative mx-auto h-[15.5rem] w-[15.5rem] select-none overflow-hidden rounded-2xl border-2 border-dashed border-[#2d2d52] bg-[#0b0b1c] [touch-action:none] md:hidden"
+      onContextMenu={(e) => e.preventDefault()}
+      onPointerDown={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        origin.current = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        last.current = null;
+        setView({ ox: origin.current.x, oy: origin.current.y, kx: 0, ky: 0 });
+      }}
+      onPointerMove={move}
+      onPointerUp={end}
+      onPointerCancel={end}
+    >
+      {!view && <p className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-xl uppercase leading-tight tracking-widest text-[#8a8aa8]">Pose le pouce ici, puis glisse</p>}
+      {view && (
+        <>
+          <span aria-hidden className="pointer-events-none absolute h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff]/50 bg-[#29e0ff]/10" style={{ left: view.ox, top: view.oy }} />
+          <span aria-hidden className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff] bg-[#29e0ff]/30 shadow-[0_0_14px_#29e0ff]" style={{ left: view.ox + view.kx, top: view.oy + view.ky }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+const PAD_KEY = "arcade-pad";
+const padListeners = new Set<() => void>();
+const readPad = (): "arrows" | "stick" => {
+  try {
+    return localStorage.getItem(PAD_KEY) === "stick" ? "stick" : "arrows";
+  } catch {
+    return "arrows";
+  }
+};
+
+/** The touch controls, as arrows or as a joystick: the choice is remembered on this phone. */
+export function PadChoice({ onDir }: { onDir: (d: Way) => void }) {
+  const mode = useSyncExternalStore(
+    (cb) => {
+      padListeners.add(cb);
+      return () => void padListeners.delete(cb);
+    },
+    readPad,
+    () => "arrows" as const,
+  );
+  const choose = (m: "arrows" | "stick") => {
+    try {
+      localStorage.setItem(PAD_KEY, m);
+    } catch {
+      /* private mode: the choice just doesn't stick */
+    }
+    padListeners.forEach((f) => f());
+  };
+  const tab = (on: boolean) => `min-h-11 flex-1 rounded-md border-2 px-3 text-lg uppercase tracking-widest ${on ? "border-[#29e0ff] text-[#29e0ff]" : "border-[#2d2d52] text-[#8a8aa8]"}`;
+  return (
+    <div className="flex flex-col gap-2 md:hidden">
+      {mode === "stick" ? <Stick onDir={onDir} /> : <DPad onDir={onDir} />}
+      <div className="mx-auto flex w-[15.5rem] gap-2" role="group" aria-label="Type de commandes">
+        <button type="button" aria-pressed={mode === "arrows"} className={tab(mode === "arrows")} onClick={() => choose("arrows")}>
+          Flèches
+        </button>
+        <button type="button" aria-pressed={mode === "stick"} className={tab(mode === "stick")} onClick={() => choose("stick")}>
+          Joystick
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function PadRow({ left, right, cross, children }: { left?: React.ReactNode; right?: React.ReactNode; cross?: boolean; children?: React.ReactNode }) {
   // Around the arrow cross, the side buttons sit in its two empty top corners: side by side they would squeeze it.
   if (cross)

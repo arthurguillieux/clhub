@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COLS, PLAYER_MS, ROWS, START, advance, dropTable, guestMs, newGame, respawn, want, type Dir, type GloutonState } from "@/modules/arcade/domain/glouton";
-import { Banner, Curtain, DPad, HiLine, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
+import { Banner, Curtain, HiLine, PadChoice, PadRow, PauseButton, PauseCurtain, useGameLock, usePause, useScore } from "../useScore";
 
 const T = 26;
 const GUEST_COLORS = { chaser: "#4a9d6a", ambusher: "#d98a3d", wanderer: "#8a63c4" } as const;
@@ -358,7 +358,7 @@ export function Glouton({ best }: { best: number | null }) {
           </button>
         }
       >
-        <DPad onDir={dir} />
+        <PadChoice onDir={dir} />
       </PadRow>
     </div>
   );
