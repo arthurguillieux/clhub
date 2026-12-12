@@ -206,7 +206,9 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
   const origin = useRef<{ x: number; y: number } | null>(null);
   const last = useRef<Way | null>(null);
   const [view, setView] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null);
-  const REACH = 22;
+  const REACH = 13; // the centre trails the thumb at this distance: a turn is a short flick, not a trip
+  const DEAD = 5; // below this, the thumb is just resting
+  const frame = useRef(0);
   const move = (e: React.PointerEvent) => {
     const o = origin.current;
     const rect = zone.current?.getBoundingClientRect();
@@ -221,10 +223,12 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
       dx = e.clientX - rect.left - o.x;
       dy = e.clientY - rect.top - o.y;
     }
-    setView({ ox: o.x, oy: o.y, kx: dx, ky: dy });
-    if (Math.hypot(dx, dy) < 8) return;
+    // the picture follows once per frame; the direction below does not wait for it
+    const seen = { ox: o.x, oy: o.y, kx: (dx * 22) / REACH, ky: (dy * 22) / REACH }; // drawn at the same size as before
+    if (!frame.current) frame.current = requestAnimationFrame(() => ((frame.current = 0), setView(seen)));
+    if (Math.hypot(dx, dy) < DEAD) return;
     const horizontal = last.current === "left" || last.current === "right";
-    const wantsHorizontal = last.current === null ? Math.abs(dx) >= Math.abs(dy) : horizontal ? Math.abs(dx) * 1.05 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.05;
+    const wantsHorizontal = last.current === null ? Math.abs(dx) >= Math.abs(dy) : horizontal ? Math.abs(dx) * 1.2 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.2;
     const d: Way = wantsHorizontal ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
     if (d !== last.current) {
       last.current = d;
@@ -232,6 +236,8 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
     }
   };
   const end = () => {
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
     origin.current = null;
     last.current = null;
     setView(null);
