@@ -5,7 +5,7 @@ import { listUnlockedBadges, syncMemberAchievements } from "@/core/achievements/
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { boardsFor } from "@/modules/arcade/data";
-import { GAMES, isFresh, scoreLabel } from "@/modules/arcade/domain/games";
+import { GAMES, gameById, isFresh, scoreLabel } from "@/modules/arcade/domain/games";
 import { SKIN_COOKIE, WHOLE_ROOM_KEY, skinOf } from "@/modules/arcade/domain/skins";
 import { ArcadeHub, type HubGame } from "./ArcadeHub";
 import { Skins } from "./Skins";
@@ -36,8 +36,9 @@ export default async function ArcadeHubPage() {
     }),
   );
   // A score on every game earns the badge, and the badge keeps the looks for good.
-  const played = games.filter((g) => g.mine !== null).length;
-  if (played === games.length) await syncMemberAchievements(me);
+  const tour = games.filter((g) => !gameById(g.id)?.apart);
+  const played = tour.filter((g) => g.mine !== null).length;
+  if (played === tour.length) await syncMemberAchievements(me);
   const unlocked = (await listUnlockedBadges(me)).some((b) => b.key === WHOLE_ROOM_KEY);
   const skin = skinOf((await cookies()).get(SKIN_COOKIE)?.value);
   // Open on something new if there is any.
@@ -49,7 +50,7 @@ export default async function ArcadeHubPage() {
         ← Quitter la borne
       </Link>
       <ArcadeHub games={games} start={start.id}>
-        <Skins unlocked={unlocked} current={skin} played={played} total={games.length} />
+        <Skins unlocked={unlocked} current={skin} played={played} total={tour.length} />
       </ArcadeHub>
     </Container>
   );

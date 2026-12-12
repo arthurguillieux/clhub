@@ -15,7 +15,7 @@ export function Skins({ unlocked, current, played, total }: { unlocked: boolean;
   if (!unlocked)
     return (
       <p className="px-2 text-center text-base leading-tight text-[#8a8aa8]">
-        🔒 Habillages : un score sur chaque jeu pour les débloquer ({played}/{total})
+        🔒 Habillages : un score sur chaque jeu (sauf le Cube) pour les débloquer ({played}/{total})
       </p>
     );
   return (

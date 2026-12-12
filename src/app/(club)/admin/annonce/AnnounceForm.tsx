@@ -24,7 +24,7 @@ const ARCADE: typeof BIBLIOTHEQUE = {
   heading: "Vos métiers ont envahi la borne",
   body:
     "La borne d'arcade a bien grandi, et surtout : plusieurs jeux parlent maintenant de nos métiers. À vous de trouver le vôtre.\n\n" +
-    "Elle a aussi fait peau neuve : tous les jeux tiennent sur un seul écran, une couronne marque ceux où vous êtes n°1, et « Au hasard » choisit pour les indécis. Posez un score sur chacun d'eux et vous débloquerez des habillages, dont un façon Game Boy.\n\n" +
+    "Elle a aussi fait peau neuve : tous les jeux tiennent sur un seul écran, une couronne marque ceux où vous êtes n°1, et « Au hasard » choisit pour les indécis. Posez un score sur chacun d'eux (le Cube excepté) et vous débloquerez des habillages, dont un façon Game Boy.\n\n" +
     "Shoot'Em Up ! Un mariage dans un jardin à la française. Photographie les invités au plus vite, jamais les serveurs, et feuillette l'album de la noce à la fin.\n\n" +
     "Beat Your Dindon. Le dindon a trouvé les clés d'une voiture électrique : trois voies, une batterie à recharger et un traiteur dans le rétroviseur.\n\n" +
     "Une journée à l'hôpital. Ça sonne de partout : le bon matériel, le bon lit, et le café quand il faut.\n\n" +
@@ -33,7 +33,9 @@ const ARCADE: typeof BIBLIOTHEQUE = {
     "Snake in a boot (l'ancien serpent) : un flash qui s'allonge à chaque goutte d'encre.\n\n" +
     "Fin de mois difficile (l'ancien Déménagement) : des lignes de paie à caser avant le 31.\n\n" +
     "Un service à l'Espiègle : des clients grognons à dérider avant qu'ils ne laissent un mauvais avis.\n\n" +
-    "Et aussi : La Tonte (le démineur, version taupes), La Course du Dindon de Noël, le 2048, Saute-nuages et Le Pigeon. Les records d'avant sont toujours là.\n\n" +
+    "Le Cube. Un Rubik's cube néon en 3D : un tutoriel en sept étapes pour apprendre à le résoudre (avec le mouvement montré au ralenti), un chrono sur le mélange du jour, le même pour tout le club, et un mode libre pour jouer sans compter.\n\n" +
+    "Noël s'est invité : Le Pigeon file entre des cheminées enguirlandées de houx, de sapin et d'ampoules, et dans Saute-nuages un lutin rebondit de nuage de neige en nuage de neige.\n\n" +
+    "Et aussi : La Tonte (le démineur, version taupes), La Course du Dindon de Noël, le 2048, Saute-nuages et Le Pigeon (en mode Noël). Les records d'avant sont toujours là.\n\n" +
     "Et si vous voulez ajouter un détail du vôtre à votre jeu (une réplique, un personnage, une galère du quotidien), dites-le : on personnalise.",
   path: "/jeux/arcade",
   cta: "Trouver mon jeu",

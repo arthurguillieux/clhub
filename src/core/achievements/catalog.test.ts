@@ -15,6 +15,7 @@ const BASE_STATS: MemberStats = {
   isPureLender: false,
   foundKonamiCode: false,
   playedWholeArcade: false,
+  solvedACube: false,
   rolledNaturalTwenty: false,
   rolledNaturalOne: false,
 };

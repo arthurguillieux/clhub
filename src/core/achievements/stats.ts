@@ -54,7 +54,11 @@ async function computeCollectiveWeekendMemberIds(): Promise<Set<string>> {
 
 async function wholeArcade(memberId: string): Promise<boolean> {
   const played = new Set((await recordsOf(memberId)).map((r) => r.gameId));
-  return GAMES.every((g) => played.has(g.id));
+  return GAMES.filter((g) => !g.apart).every((g) => played.has(g.id));
+}
+
+async function solvedACube(memberId: string): Promise<boolean> {
+  return (await recordsOf(memberId)).some((r) => r.gameId === "cube");
 }
 
 export async function computeMemberStats(memberId: string): Promise<MemberStats> {
@@ -172,6 +176,7 @@ export async function computeMemberStats(memberId: string): Promise<MemberStats>
     isPureLender,
     foundKonamiCode: memberRow?.foundKonamiCode ?? false,
     playedWholeArcade: await wholeArcade(memberId),
+    solvedACube: await solvedACube(memberId),
     rolledNaturalTwenty: memberRow?.rolledNaturalTwenty ?? false,
     rolledNaturalOne: memberRow?.rolledNaturalOne ?? false,
   };

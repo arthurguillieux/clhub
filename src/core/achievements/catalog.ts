@@ -34,6 +34,8 @@ export interface MemberStats {
   rolledNaturalOne: boolean;
   /** Has a score on every game of the arcade. */
   playedWholeArcade: boolean;
+  /** A score on Le Cube: the shuffle of the day was solved against the clock. */
+  solvedACube: boolean;
 }
 
 export interface AchievementDefinition {
@@ -187,6 +189,16 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     secret: false,
     sort: 115,
     evaluate: (s) => s.playedWholeArcade,
+  },
+  {
+    key: "cube-resolu",
+    name: "Le cube est tombé",
+    description: "A résolu un Rubik’s cube au chrono, dans la borne d’arcade.",
+    hint: "Il y a un tutoriel pour ça.",
+    icon: "🧊",
+    secret: false,
+    sort: 116,
+    evaluate: (s) => s.solvedACube,
   },
   {
     key: "vingt-naturel",

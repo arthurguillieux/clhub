@@ -1114,6 +1114,13 @@
       "when": 1797036074407,
       "tag": "0158_news_lutin",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797058429189,
+      "tag": "0159_cube_news",
+      "breakpoints": true
     }
   ]
 }
