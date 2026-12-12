@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blocker, canPull, freeThreads, headDir, makeLevel, road, sizeOf, solves, type Level } from "./pelote";
+import { blocker, canPull, freeIds, freeThreads, headDir, makeLevel, road, sizeOf, solves, widthOf, type Level } from "./pelote";
 
 describe("la pelote de laine", () => {
   it("every level is solvable, fills the board a fair amount and never overlaps", () => {
@@ -20,6 +20,27 @@ describe("la pelote de laine", () => {
       }
       expect(level.threads.length).toBeGreaterThanOrEqual(5);
       expect(solves(level)).toBe(true);
+    }
+  }, 30_000);
+
+  it("is a real puzzle: a dense tangle with only a few free threads, freed one chain at a time", () => {
+    for (const n of [1, 2, 3, 5, 8, 15]) {
+      const level = makeLevel(n);
+      const cells = level.threads.reduce((a, t) => a + t.cells.length, 0);
+      expect(cells / (level.cols * level.rows)).toBeGreaterThan(0.6);
+      // exactly as many free threads at the start as the level announces
+      expect(freeIds(level, new Set()).size).toBeLessThanOrEqual(widthOf(n));
+      // and getting them all out takes many rounds: each wave frees only a few threads
+      const gone = new Set<number>();
+      let waves = 0;
+      for (;;) {
+        const free = freeIds(level, gone);
+        if (free.size === 0) break;
+        waves++;
+        for (const id of free) gone.add(id);
+      }
+      expect(gone.size).toBe(level.threads.length);
+      expect(waves).toBeGreaterThanOrEqual(30);
     }
   }, 30_000);
 

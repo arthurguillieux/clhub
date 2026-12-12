@@ -106,7 +106,6 @@ interface ThreadProps {
   tint: number;
   leaving: boolean;
   free: boolean;
-  flashed: boolean;
   hinted: boolean;
   shakeAt: number | null;
   dx: number;
@@ -115,7 +114,7 @@ interface ThreadProps {
 }
 
 /** One thread. Memoised: of hundreds, only the ones that change are drawn again. */
-const ThreadView = memo(function ThreadView({ id, path, tipX, tipY, ang, tint, leaving, free, flashed, hinted, shakeAt, dx, dy, onPull }: ThreadProps) {
+const ThreadView = memo(function ThreadView({ id, path, tipX, tipY, ang, tint, leaving, free, hinted, shakeAt, dx, dy, onPull }: ThreadProps) {
   const wool = WOOLS[tint]!;
   return (
     <g
@@ -133,7 +132,7 @@ const ThreadView = memo(function ThreadView({ id, path, tipX, tipY, ang, tint, l
         }
       }}
     >
-      {(flashed || hinted) && <path d={path} fill="none" stroke={hinted ? P.butterD : "#d9776b"} strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" style={{ animation: "salon-pulse .7s ease-in-out 3" }} />}
+      {hinted && <path d={path} fill="none" stroke={P.butterD} strokeWidth="11" strokeLinecap="round" strokeLinejoin="round" style={{ animation: "salon-pulse .7s ease-in-out 3" }} />}
       <g key={shakeAt ?? "calm"} style={shakeAt !== null ? ({ "--dx": dx, "--dy": dy, animation: "salon-shake .38s ease-in-out" } as React.CSSProperties) : undefined}>
         <path d={path} fill="none" stroke={wool.deep} strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round" opacity=".3" transform="translate(0 1.2)" />
         <path d={path} fill="none" stroke={wool.body} strokeWidth="5.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -148,7 +147,6 @@ function Board({ level, onSolved, onNext }: { level: Level; onSolved: () => void
   const [history, setHistory] = useState<number[]>(() => loadRun(level.n, level.threads.length));
   const [offs, setOffs] = useState<Record<number, number>>({});
   const [shake, setShake] = useState<{ id: number; at: number } | null>(null);
-  const [flash, setFlash] = useState<number | null>(null);
   const [hint, setHint] = useState<number | null>(null);
   const [pitch, setPitch] = useState(18);
   const starts = useRef(new Map<number, { t0: number; dur: number; reach: number }>());
@@ -204,9 +202,7 @@ function Board({ level, onSolved, onNext }: { level: Level; onSolved: () => void
       if (gone.has(id)) return;
       const b = blocker(level, gone, id);
       if (b) {
-        setShake({ id, at: now });
-        setFlash(b.id);
-        timers.current.push(setTimeout(() => setFlash((f) => (f === b.id ? null : f)), 1200));
+        setShake({ id, at: now }); // it only trembles: finding what is in its way is the puzzle
         return;
       }
       const sh = shapes.get(id)!;
@@ -237,7 +233,6 @@ function Board({ level, onSolved, onNext }: { level: Level; onSolved: () => void
     setOffs({});
     setHistory([]);
     setShake(null);
-    setFlash(null);
     setHint(null);
     solvedOnce.current = false;
   }
@@ -297,7 +292,6 @@ function Board({ level, onSolved, onNext }: { level: Level; onSolved: () => void
                   tint={t.tint}
                   leaving={done}
                   free={!done && free.has(t.id)}
-                  flashed={flash === t.id}
                   hinted={hint === t.id}
                   shakeAt={shake?.id === t.id ? shake.at : null}
                   dx={sh.dir[0]}
@@ -363,7 +357,7 @@ function Board({ level, onSolved, onNext }: { level: Level; onSolved: () => void
         </div>
       </div>
       <p className="mt-3 text-center text-sm leading-snug" style={{ color: P.muted }}>
-        Touche un fil : il file dans le sens de sa flèche si rien ne gêne son bout. Sinon il tremble, et le fil qui le gêne s’éclaire. Fais glisser pour te déplacer, zoome avec les boutons.
+        Touche un fil : il file dans le sens de sa flèche si rien ne gêne son bout. Sinon il tremble : c’est à toi de trouver ce qui le retient. Fais glisser pour te déplacer, zoome avec les boutons.
       </p>
     </>
   );

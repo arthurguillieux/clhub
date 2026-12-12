@@ -101,67 +101,111 @@ export const freeThreads = (level: Level, gone: ReadonlySet<number>) => {
   return level.threads.filter((t) => ids.has(t.id));
 };
 
+/** How many threads are free at the very start: a few in the first pelotes, then a single one. */
+export const widthOf = (n: number) => Math.max(1, 4 - Math.floor((n - 1) / 2));
+
 /**
- * Level n. Threads are laid in the reverse of the order they will leave: each new one has a clear road at the time
- * it is laid (so, until it leaves, only the threads laid after it can be in its way), which makes every level
- * solvable. They are laid from the middle of the board outwards, in several passes from long to short, and each is
- * given whichever of its two ends has a free road: that is what lets the board fill up almost completely.
+ * Level n. A thread "waits for" the threads that lie on its road; the level can be solved exactly when nobody ends up
+ * waiting for themselves, however far round. So the board is filled freely, in any order, and a thread is accepted
+ * only if (1) that keeps the waiting free of cycles, and (2) it does not leave more than `widthOf(n)` threads free:
+ * a new thread either points at one that is already there (so it waits), or it is one of the few free ones. Each new
+ * thread is also laid across the roads of free threads whenever it can, to take their freedom away.
+ * The result is a dense tangle in which, at any moment, only a handful of threads can leave.
  */
 export function makeLevel(n: number): Level {
   const { cols, rows } = sizeOf(n);
   const rand = mulberry32(n * 7919 + 104729);
+  const width = widthOf(n);
   const owner = new Int32Array(cols * rows).fill(-1);
   const threads: Thread[] = [];
-  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && owner[y * cols + x] === -1;
   const maxLen = Math.min(7 + n, 16);
   const DIRS = ["up", "down", "left", "right"] as const;
-  const clear = (cells: Cell[], mine: Set<number>) => road({ cols, rows }, { id: 0, cells, tint: 0 }).every(([x, y]) => owner[y * cols + x] === -1 && !mine.has(y * cols + x));
+  const dims = { cols, rows };
+  const empty = (x: number, y: number) => x >= 0 && y >= 0 && x < cols && y < rows && owner[y * cols + x] === -1;
 
-  /** Tries to lay one thread from (sx, sy); true if it fits, with the end that has a clear road as its head. */
-  const lay = (sx: number, sy: number, len: number, minLen: number): boolean => {
+  const waits: Set<number>[] = []; // thread -> the threads on its road
+  const roadCells: number[][] = []; // cell -> the threads whose road runs through it
+  for (let i = 0; i < cols * rows; i++) roadCells.push([]);
+  const freeNow = new Set<number>();
+
+  const walk = (sx: number, sy: number, len: number): Cell[] => {
     const cells: Cell[] = [[sx, sy]];
     const mine = new Set([sy * cols + sx]);
     let dir: Dir = DIRS[Math.floor(rand() * 4)]!;
     while (cells.length < len) {
       const [cx, cy] = cells[cells.length - 1]!;
-      const options = DIRS.filter((d) => {
-        const x = cx + STEP[d][0];
-        const y = cy + STEP[d][1];
-        return free(x, y) && !mine.has(y * cols + x);
-      });
+      const options = DIRS.filter((d) => empty(cx + STEP[d][0], cy + STEP[d][1]) && !mine.has((cy + STEP[d][1]) * cols + cx + STEP[d][0]));
       if (options.length === 0) break;
-      // winding: only now and then straight on
       dir = options.includes(dir) && rand() < 0.4 ? dir : options[Math.floor(rand() * options.length)]!;
       const next: Cell = [cx + STEP[dir][0], cy + STEP[dir][1]];
       cells.push(next);
       mine.add(next[1] * cols + next[0]);
     }
-    if (cells.length < minLen) return false;
-    const forward = clear(cells, mine);
-    const backward = clear(cells.toReversed(), mine);
-    if (!forward && !backward) return false;
-    const headFirst = forward && backward ? rand() < 0.5 : backward;
-    const laid = headFirst ? cells.toReversed() : cells;
-    const t: Thread = { id: threads.length, cells: laid, tint: Math.floor(rand() * TINTS) };
-    for (const [x, y] of laid) owner[y * cols + x] = t.id;
-    threads.push(t);
-    return true;
+    return cells;
   };
 
-  // The cells from the middle outwards, with some jitter so that the rings are not too regular.
-  const depth = (x: number, y: number) => Math.min(x, y, cols - 1 - x, rows - 1 - y);
-  const order: { x: number; y: number; k: number }[] = [];
-  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) order.push({ x, y, k: -depth(x, y) + rand() * 3.5 });
-  order.sort((a, b) => a.k - b.k);
-  for (const [minLen, longest] of [[4, maxLen], [3, 7], [2, 4], [2, 3]] as const) {
-    for (const { x, y } of order) {
-      if (!free(x, y)) continue;
-      for (let tries = 0; tries < 3 && free(x, y); tries++) lay(x, y, minLen + Math.floor(rand() * (longest - minLen + 1)), minLen);
+  /** Would this thread, laid with this head, keep the level solvable and narrow? Returns what it blocks and waits for. */
+  const judge = (cells: Cell[]) => {
+    const mine = new Set(cells.map(([x, y]) => y * cols + x));
+    const ray = road(dims, { id: 0, cells, tint: 0 }).map(([x, y]) => y * cols + x);
+    if (ray.some((i) => mine.has(i))) return null; // it would wait for itself
+    const before = new Set<number>(); // the threads on its road
+    for (const i of ray) if (owner[i] !== -1) before.add(owner[i]!);
+    const after = new Set<number>(); // the threads whose road it lies on
+    for (const i of mine) for (const t of roadCells[i]!) after.add(t);
+    // narrow: either it waits for someone, or it is one of the few free ones
+    const freed = [...after].filter((t) => freeNow.has(t)).length;
+    if (before.size === 0 && freeNow.size - freed + 1 > width) return null;
+    // acyclic: nothing it waits for may (however far) wait for something that waits for it
+    if (after.size > 0 && before.size > 0) {
+      const seen = new Set<number>();
+      const stack = [...before];
+      while (stack.length) {
+        const t = stack.pop()!;
+        if (after.has(t)) return null;
+        if (seen.has(t)) continue;
+        seen.add(t);
+        for (const u of waits[t]!) stack.push(u);
+      }
     }
+    return { ray, before, after, freed };
+  };
+
+  const place = (cells: Cell[], j: NonNullable<ReturnType<typeof judge>>) => {
+    const id = threads.length;
+    threads.push({ id, cells, tint: Math.floor(rand() * TINTS) });
+    for (const [x, y] of cells) owner[y * cols + x] = id;
+    waits.push(new Set(j.before));
+    for (const t of j.after) {
+      waits[t]!.add(id);
+      freeNow.delete(t);
+    }
+    for (const i of j.ray) roadCells[i]!.push(id);
+    if (j.before.size === 0) freeNow.add(id);
+  };
+
+  const touching = (x: number, y: number) => DIRS.some((d) => x + STEP[d][0] >= 0 && y + STEP[d][1] >= 0 && x + STEP[d][0] < cols && y + STEP[d][1] < rows && owner[(y + STEP[d][1]) * cols + x + STEP[d][0]] !== -1);
+  for (let misses = 0; misses < 2500; ) {
+    let best: { cells: Cell[]; j: NonNullable<ReturnType<typeof judge>> } | null = null;
+    for (let i = 0; i < 20; i++) {
+      const sx = Math.floor(rand() * cols);
+      const sy = Math.floor(rand() * rows);
+      if (!empty(sx, sy) || (threads.length > 0 && !touching(sx, sy) && rand() < 0.9)) continue;
+      const walked = walk(sx, sy, 2 + Math.floor(rand() * (maxLen - 1)));
+      if (walked.length < 2) continue;
+      for (const cells of [walked, walked.toReversed()]) {
+        const j = judge(cells);
+        if (!j) continue;
+        // prefer the ones that take the most freedom away, then the longest
+        if (!best || j.freed > best.j.freed || (j.freed === best.j.freed && cells.length > best.cells.length)) best = { cells, j };
+      }
+    }
+    if (best) {
+      place(best.cells, best.j);
+      misses = 0;
+    } else misses++;
   }
-  // the last laid leaves first: number them in the order they leave, which is also the order of the hint
-  const ordered = threads.toReversed().map((t, i) => ({ ...t, id: i }));
-  return { n, cols, rows, threads: ordered };
+  return { n, cols, rows, threads };
 }
 
 /** Is the level solvable by pulling free threads, in any order? (Pulling never blocks another.) */
