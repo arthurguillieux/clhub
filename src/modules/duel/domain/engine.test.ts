@@ -48,6 +48,22 @@ describe("le moteur des duels", () => {
     expect(soleActor(b, r.state)).toBe("guest");
   });
 
+  it("Puissance 4 : l'hôte joue les rouges et commence, le gagnant est celui qui aligne", () => {
+    const c = ENGINES.puissance4;
+    expect(isDuelGame("puissance4")).toBe(true);
+    let s = c.initial();
+    expect(soleActor(c, s)).toBe("host");
+    expect(c.apply(s, 3, "guest")).toBeNull(); // pas son tour
+    expect(c.apply(s, 9, "host")).toBeNull(); // pas une colonne
+    for (const [m, side] of [[0, "host"], [6, "guest"], [1, "host"], [6, "guest"], [2, "host"], [6, "guest"]] as const) s = c.apply(s, m, side)!.state;
+    const win = c.apply(s, 3, "host")!;
+    expect(win).toMatchObject({ over: true, winner: "host" });
+    expect(c.apply(win.state, 4, "guest")).toBeNull();
+    expect(soleActor(c, win.state)).toBeNull();
+    const conceded = c.concede(s, "guest") as { over: boolean };
+    expect(conceded.over).toBe(true);
+  });
+
   it("un nul n'a pas de gagnant", () => {
     let s = e.initial();
     const moves = [0, 1, 2, 4, 3, 5, 7, 6, 8];

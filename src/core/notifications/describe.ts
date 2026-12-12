@@ -23,6 +23,8 @@ export function notificationHref(n: Notification): string | null {
   if ((n.kind === "booking.dates-changed-by-owner" || n.kind === "booking.proposal-accepted" || n.kind === "booking.proposal-refused") && typeof loanSlug === "string" && /^[a-z0-9-]{1,120}$/i.test(loanSlug)) return `/pretotheque/${loanSlug}`;
   const helpId = (n.payload as { requestId?: unknown }).requestId;
   if (n.kind.startsWith("help.") && typeof helpId === "string" && /^[0-9a-f-]{36}$/i.test(helpId)) return `/pretotheque/coup-de-main/${helpId}`;
+  const perudoId = (n.payload as { perudoId?: unknown }).perudoId;
+  if (n.kind.startsWith("perudo.") && typeof perudoId === "string" && /^[0-9a-f-]{36}$/i.test(perudoId)) return `/jeux/perudo/${perudoId}`;
   const duelId = (n.payload as { duelId?: unknown }).duelId;
   if (n.kind.startsWith("duel.") && typeof duelId === "string" && /^[0-9a-f-]{36}$/i.test(duelId)) return `/jeux/duel/${duelId}`;
   const arcadeGame = (n.payload as { gameId?: unknown }).gameId;
@@ -151,6 +153,20 @@ export function describeNotification(n: Notification): string {
       if (p.result === "won-resigned") return `⚔️ ${by} abandonne ${game} : tu as gagné !`;
       return p.result === "draw" ? `⚔️ Match nul ${game} contre ${by}.` : `⚔️ ${by} gagne ${game}. La revanche ?`;
     }
+    case "perudo.invited": {
+      const p = n.payload as { by?: string; players?: number };
+      return `🎲 ${p.by ?? "Quelqu'un"} t'invite à une table de Perudo${p.players ? ` (${p.players} joueurs)` : ""}. Viens secouer ton gobelet !`;
+    }
+    case "perudo.accepted":
+      return `🎲 ${(n.payload as { by?: string }).by ?? "Quelqu'un"} a rejoint ta table de Perudo.`;
+    case "perudo.declined":
+      return `🎲 ${(n.payload as { by?: string }).by ?? "Quelqu'un"} ne vient pas à ta table de Perudo.`;
+    case "perudo.started":
+      return `🎲 La partie de Perudo de ${(n.payload as { by?: string }).by ?? "Quelqu'un"} commence : tu es à la table.`;
+    case "perudo.turn":
+      return `🎲 ${(n.payload as { by?: string }).by ?? "Quelqu'un"} a joué au Perudo : c'est à toi.`;
+    case "perudo.over":
+      return (n.payload as { result?: string }).result === "won" ? "🎲 Perudo : dernier en vie, tu as gagné la partie !" : "🎲 La partie de Perudo est finie : tu n'as plus de dés. La revanche ?";
     case "arcade.dethroned": {
       const p = n.payload as { game?: string; byName?: string; score?: string };
       return `👑 ${p.byName ?? "Quelqu'un"} vient de te prendre la 1re place du ${p.game ?? "jeu"}${p.score ? ` (${p.score})` : ""}. Reprends ta couronne !`;

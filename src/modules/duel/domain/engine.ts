@@ -1,15 +1,20 @@
 import { newMorpion, parseMorpion, playMorpion, winnerOf } from "./morpion";
+import { newConnect4, parseConnect4, playConnect4, winnerOf4 } from "./connect4";
 import { canAct as navalCanAct, newNaval, other, parseNaval, playNaval, viewNaval } from "./naval";
 
 /** Dans un duel, celui qui lance le défi est « host », l'invité est « guest ». */
 export type Side = "host" | "guest";
 
-export type DuelGame = "morpion" | "bataille";
+export type DuelGame = "morpion" | "bataille" | "puissance4";
 
 export const DUEL_GAMES: Record<DuelGame, { name: string; /** « au morpion », « à la bataille navale » */ at: string; tagline: string }> = {
   morpion: { name: "Morpion", at: "au morpion", tagline: "Trois pions alignés. Simple, et on y revient." },
+  puissance4: { name: "Puissance 4", at: "à Puissance 4", tagline: "Lâche tes pions, aligne-en quatre avant l'autre." },
   bataille: { name: "Bataille navale", at: "à la bataille navale", tagline: "Chacun cache sa flotte, puis on tire à l'aveugle. Premier à tout couler." },
 };
+
+/** Tous les jeux qui ont un bilan : les duels, et le Perudo (une table de 2 à 4, hors de ce moteur). */
+export const RECORD_NAMES: Record<string, string> = { ...Object.fromEntries(Object.entries(DUEL_GAMES).map(([k, v]) => [k, v.name])), perudo: "Perudo" };
 
 export const isDuelGame = (g: unknown): g is DuelGame => typeof g === "string" && g in DUEL_GAMES;
 
@@ -66,7 +71,25 @@ const bataille: Engine = {
   concede: (raw, loser) => ({ ...parseNaval(raw), phase: "over", winner: other(loser) }),
 };
 
-export const ENGINES: Record<DuelGame, Engine> = { morpion, bataille };
+const puissance4: Engine = {
+  initial: newConnect4,
+  canAct(raw, side) {
+    const s = parseConnect4(raw);
+    return !s.over && s.next === (side === "host" ? "R" : "Y");
+  },
+  apply(raw, move, side) {
+    const s = parseConnect4(raw);
+    if (s.over || s.next !== (side === "host" ? "R" : "Y")) return null;
+    const next = typeof move === "number" ? playConnect4(s, move) : null;
+    if (!next) return null;
+    const w = winnerOf4(next);
+    return { state: next, over: next.over, winner: w ? (w === "R" ? "host" : "guest") : null };
+  },
+  view: (raw) => parseConnect4(raw),
+  concede: (raw) => ({ ...parseConnect4(raw), over: true }),
+};
+
+export const ENGINES: Record<DuelGame, Engine> = { morpion, puissance4, bataille };
 
 /** Celui qui doit jouer quand il n'y en a qu'un (sinon null : personne, ou les deux à la fois). */
 export function soleActor(engine: Engine, state: unknown): Side | null {

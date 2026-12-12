@@ -160,13 +160,15 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   const arcadePlays = Number((ar.rows[0] as { plays: number } | undefined)?.plays ?? 0);
 
   const du = await db.execute(sql`
-    select count(*)::int as played from duel where status = 'done' and finished_at >= ${yearStartInstant.toISOString()} and finished_at < ${yearEndInstant.toISOString()}
+    select (select count(*) from duel where status = 'done' and finished_at >= ${yearStartInstant.toISOString()} and finished_at < ${yearEndInstant.toISOString()})::int
+         + (select count(*) from perudo where status = 'done' and finished_at >= ${yearStartInstant.toISOString()} and finished_at < ${yearEndInstant.toISOString()})::int as played
   `);
   const duelsPlayed = Number((du.rows[0] as { played: number } | undefined)?.played ?? 0);
   const dt = duelsPlayed
     ? await db.execute(sql`
         select u.name, count(*)::int as wins
-        from duel d join member m on m.id = d.winner_id join "user" u on u.id = m.user_id
+        from (select winner_id, finished_at, status from duel union all select winner_id, finished_at, status from perudo) d
+        join member m on m.id = d.winner_id join "user" u on u.id = m.user_id
         where d.status = 'done' and d.finished_at >= ${yearStartInstant.toISOString()} and d.finished_at < ${yearEndInstant.toISOString()}
         group by u.name order by wins desc, u.name limit 1`)
     : null;

@@ -162,3 +162,104 @@ test("Duel à la bataille navale : placer sa flotte, viser, tirer", async ({ pag
     await db.end();
   }
 });
+
+/** Puissance 4 : on lâche un pion dans une colonne. */
+test("Duel à Puissance 4 : lâcher un pion", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const zoe = `Zoé ${stamp}`;
+  const { memberId: zoeId } = await createTestMember(zoe, `e2e-p4-${stamp}@example.test`);
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  try {
+    const me = (await db.query(`select m.id from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`)).rows[0].id as string;
+    const state = { cells: Array(42).fill(null), next: "R", line: null, over: false, last: null };
+    const id = (await db.query("insert into duel (game, host_id, guest_id, status, state, turn_id) values ('puissance4', $1, $2, 'playing', $3, $1) returning id", [me, zoeId, JSON.stringify(state)])).rows[0].id as string;
+    await page.goto(`/jeux/duel/${id}`);
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId("duel-headline")).toHaveText("À toi de jouer");
+    await expect(page.getByText("Tu joues les rouges")).toBeVisible();
+    await page.getByRole("button", { name: "Colonne 4", exact: true }).click();
+    await expect(page.getByTestId("duel-headline")).toHaveText(`${zoe} réfléchit…`);
+    expect((await db.query("select state->'cells'->>38 as c from duel where id = $1", [id])).rows[0].c).toBe("R"); // tout en bas de la colonne 4
+    await expect(page.getByRole("button", { name: "Colonne 4", exact: true })).toBeDisabled(); // pas à moi de jouer
+  } finally {
+    await db.query("delete from notification where member_id = $1", [zoeId]);
+    await db.query("delete from duel where host_id = $1 or guest_id = $1", [zoeId]);
+    const u = (await db.query("select user_id from member where id = $1", [zoeId])).rows[0]?.user_id as string | undefined;
+    await db.query("delete from member where id = $1", [zoeId]);
+    if (u) await db.query('delete from "user" where id = $1', [u]);
+    await db.end();
+  }
+});
+
+/** Perudo : ouvrir une table, lancer la partie, annoncer, contester. La seconde joueuse joue en base. */
+test("Perudo : inviter, lancer, annoncer, dudo", async ({ page }) => {
+  test.setTimeout(150_000);
+  const stamp = Date.now();
+  const zoe = `Zoé ${stamp}`;
+  const { memberId: zoeId } = await createTestMember(zoe, `e2e-perudo-${stamp}@example.test`);
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  try {
+    const me = (await db.query(`select m.id from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`)).rows[0].id as string;
+
+    // Choisir le Perudo ouvre la liste en cases à cocher (jusqu'à trois invités).
+    await page.goto("/jeux/arene/duel");
+    await page.waitForTimeout(800);
+    await page.getByRole("radio", { name: /Perudo/ }).check();
+    await page.getByRole("checkbox", { name: new RegExp(zoe) }).check();
+    await page.getByRole("button", { name: "Ouvrir la table" }).click();
+    await expect(page.getByTestId("perudo-headline")).toHaveText("Ta table de Perudo");
+    expect((await db.query("select count(*)::int as n from notification where member_id = $1 and kind = 'perudo.invited'", [zoeId])).rows[0].n).toBe(1);
+    await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeDisabled(); // personne n'a encore rejoint
+    const id = (await db.query("select id from perudo where host_id = $1", [me])).rows[0].id as string;
+
+    // Zoé rejoint : le bouton s'allume tout seul.
+    await db.query("update perudo_player set answer = 'joined' where perudo_id = $1 and member_id = $2", [id, zoeId]);
+    await db.query("update perudo set version = version + 1 where id = $1", [id]);
+    await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Lancer la partie" }).click();
+    await expect(page.getByTestId("perudo-headline")).toHaveText("À toi d'ouvrir la manche");
+
+    // Des dés connus : je n'ai aucun 6, Zoé en a deux et un as.
+    const base = { seats: 2, dice: [[2, 2, 3, 4, 5], [6, 6, 1, 2, 3]], turn: 0, bid: null, round: 1, last: null, over: false, winner: null };
+    await db.query("update perudo set state = $2, version = version + 1 where id = $1", [id, JSON.stringify(base)]);
+    await page.reload();
+    await page.waitForTimeout(800);
+    await expect(page.getByRole("group", { name: "Valeur annoncée" })).toBeVisible();
+    // Un as ne peut pas ouvrir la manche ; une annonce permise passe la main à Zoé.
+    await page.getByRole("button", { name: "Valeur : as (joker)" }).click();
+    await expect(page.getByText(/n'ouvre pas la manche sur des as/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Annoncer" })).toBeDisabled();
+    await page.getByRole("button", { name: "Valeur 3" }).click();
+    await page.getByRole("button", { name: "Annoncer" }).click();
+    await expect(page.getByTestId("perudo-headline")).toHaveText(`${zoe} réfléchit…`);
+
+    // Zoé surenchérit à « 3 × 6 » (il y en a 3 avec l'as) : je conteste, et l'annonce tient.
+    const bidding = { ...base, bid: { seat: 1, qty: 3, face: 6 }, turn: 0 };
+    await db.query("update perudo set state = $2, version = version + 1 where id = $1", [id, JSON.stringify(bidding)]);
+    await expect(page.getByTestId("perudo-headline")).toHaveText("À toi : surenchérir ou contester", { timeout: 15_000 });
+    await expect(page.getByTestId("perudo-bid")).toBeVisible();
+    await page.getByRole("button", { name: "Dudo !" }).click();
+    await expect(page.getByText(/Tu penses que .* bluffe/)).toBeVisible(); // confirmation avant de contester
+    await page.getByRole("button", { name: "Non, je réfléchis" }).click();
+    await page.getByRole("button", { name: "Dudo !" }).click();
+    await page.getByRole("button", { name: "Oui, dudo !" }).click();
+    await expect(page.getByTestId("perudo-last")).toContainText("l'annonce tenait");
+    await expect(page.getByTestId("perudo-last")).toContainText("Il y en avait 3");
+    await expect(page.getByTestId("perudo-headline")).toHaveText("À toi d'ouvrir la manche"); // le perdant ouvre
+    const after = (await db.query("select state from perudo where id = $1", [id])).rows[0].state as { dice: number[][]; round: number };
+    expect(after.dice[0]).toHaveLength(4); // j'ai perdu un dé
+    expect(after.dice[1]).toHaveLength(5);
+    expect(after.round).toBe(2);
+  } finally {
+    await db.query("delete from notification where member_id = $1", [zoeId]);
+    await db.query("delete from perudo where host_id = $1 or id in (select perudo_id from perudo_player where member_id = $1)", [zoeId]);
+    await db.query("delete from perudo where host_id = (select m.id from member m join \"user\" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1)");
+    const u = (await db.query("select user_id from member where id = $1", [zoeId])).rows[0]?.user_id as string | undefined;
+    await db.query("delete from member where id = $1", [zoeId]);
+    if (u) await db.query('delete from "user" where id = $1', [u]);
+    await db.end();
+  }
+});

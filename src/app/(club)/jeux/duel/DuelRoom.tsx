@@ -3,8 +3,10 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { DuelGame } from "@/modules/duel/domain/engine";
+import type { Connect4State } from "@/modules/duel/domain/connect4";
 import type { MorpionState } from "@/modules/duel/domain/morpion";
 import type { NavalView } from "@/modules/duel/domain/naval";
+import { Connect4Board } from "./Connect4";
 import { NavalBoard } from "./Naval";
 import { answerAction, moveAction, removeAction, rematchAction, resignAction, type DuelState } from "./actions";
 
@@ -114,7 +116,8 @@ export function DuelRoom({ view }: { view: RoomView }) {
   const playing = view.status === "playing";
   const naval = view.game === "bataille";
   const nav = naval ? (view.state as NavalView) : null;
-  const morp = naval ? null : (view.state as MorpionState);
+  const morp = view.game === "morpion" ? (view.state as MorpionState) : null;
+  const c4 = view.game === "puissance4" ? (view.state as Connect4State) : null;
 
   let headline = "";
   if (view.status === "invited") headline = view.side === "guest" ? `${view.opponent} te défie ${view.gameAt}` : `En attente de ${view.opponent}…`;
@@ -138,6 +141,17 @@ export function DuelRoom({ view }: { view: RoomView }) {
         <div className="mt-4">
           <NavalBoard view={nav} canAct={playing && view.myTurn} pending={pending} opponent={view.opponent} onMove={(move) => run(() => moveAction(view.id, move))} />
         </div>
+      )}
+      {(playing || view.status === "done") && c4 && (
+        <>
+          <p className="mt-1 text-sm" style={{ color: "#d9c9a8" }}>
+            Tu joues les <b style={{ color: view.side === "host" ? "#ff6b57" : GOLD }}>{view.side === "host" ? "rouges" : "jaunes"}</b>
+            {c4.over ? "" : playing ? ` · ${c4.next === (view.side === "host" ? "R" : "Y") ? "à toi" : `à ${view.opponent}`}` : ""}.
+          </p>
+          <div className="mt-4">
+            <Connect4Board state={c4} canPlay={playing && view.myTurn} pending={pending} onPlay={(col) => run(() => moveAction(view.id, col))} />
+          </div>
+        </>
       )}
       {(playing || view.status === "done") && morp && (
         <>

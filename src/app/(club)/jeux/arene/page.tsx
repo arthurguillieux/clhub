@@ -4,6 +4,7 @@ import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { Glyph, type GlyphName } from "@/core/ui/components/SectionIcon";
 import { waitingForMe } from "@/modules/duel/data/duels";
+import { waitingPerudo } from "@/modules/perudo/data/tables";
 import { ARENA, RunningList } from "../games";
 import { loadRunning } from "../running";
 import { Stage } from "./Stage";
@@ -23,7 +24,8 @@ const GOLD = "#f0b84a";
 /** L'arène du Clhub: the games played together (a whole table) and the duels (two phones). Always night and spotlights, whatever the club's theme. */
 export default async function ArenePage() {
   const me = (await getSession())!.member.id;
-  const [running, waiting] = await Promise.all([loadRunning(me), waitingForMe(me)]);
+  const [running, duels, tables] = await Promise.all([loadRunning(me), waitingForMe(me), waitingPerudo(me)]);
+  const waiting = duels + tables;
   return (
     <Container size="md">
       <Link href="/jouer" className="-mt-6 inline-block py-1 text-sm font-medium text-muted hover:text-ink sm:mt-0">
@@ -51,7 +53,7 @@ export default async function ArenePage() {
             Duel
           </h2>
           <ul className="mt-2 grid gap-3.5">
-            <Banner href="/jeux/arene/duel" name="Les duels" line="Morpion, bataille navale : une partie à deux, coup par coup, chacun sur son téléphone. Et on voit qui est le plus dangereux." icon="duel" badge={waiting} />
+            <Banner href="/jeux/arene/duel" name="Les duels" line="Morpion, Puissance 4, bataille navale, et le Perudo jusqu’à quatre : coup par coup, chacun sur son téléphone. Et on voit qui est le plus dangereux." icon="duel" badge={waiting} />
             <li className="rounded-[1.4rem] border-2 border-dashed p-4 text-center text-sm font-bold" style={{ borderColor: "#6b3b33", color: "#c9a26a" }}>
               D’autres duels arriveront ici
             </li>

@@ -1,7 +1,9 @@
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { duel, member, notification, user, type Duel } from "@/core/db/schema";
+import { duel, notification, type Duel } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
+import { perudoRecords } from "@/modules/perudo/data/tables";
+import { namesOf } from "./names";
 import { DUEL_GAMES, ENGINES, isDuelGame, soleActor, type DuelGame, type Side } from "../domain/engine";
 
 export interface DuelView {
@@ -28,12 +30,6 @@ export interface DuelView {
 export type Outcome = { ok: true; id: string } | { ok: false; message: string };
 
 const STATES = ["invited", "playing", "done", "declined"] as const;
-
-async function namesOf(ids: string[]): Promise<Map<string, string>> {
-  if (!ids.length) return new Map();
-  const rows = await db.select({ id: member.id, name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(inArray(member.id, ids));
-  return new Map(rows.map((r) => [r.id, r.name]));
-}
 
 const sideOf = (d: Duel, memberId: string): Side | null => (d.hostId === memberId ? "host" : d.guestId === memberId ? "guest" : null);
 const otherOf = (d: Duel, side: Side) => (side === "host" ? d.guestId : d.hostId);
@@ -257,6 +253,7 @@ export async function duelRecords(): Promise<Map<string, Record3>> {
   `);
   const out = new Map<string, Record3>();
   for (const r of rows.rows as { game: string; member_id: string; won: number; lost: number; draw: number }[]) out.set(`${r.game}:${r.member_id}`, { won: r.won, lost: r.lost, draw: r.draw });
+  for (const [k, v] of await perudoRecords()) out.set(k, v); // le Perudo se joue à plusieurs : même bilan, même présentation
   return out;
 }
 

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { challengeAction } from "../../duel/actions";
+import { createTableAction } from "../../perudo/actions";
 
 const GOLD = "#f0b84a";
 const TEAL = "#6fd6c2";
@@ -28,7 +29,8 @@ export function NewDuel({
   versus,
   mine,
 }: {
-  games: { id: string; name: string; tagline: string }[];
+  /** `multi` : une table de 2 à 4 joueurs (on invite jusqu'à trois personnes). */
+  games: { id: string; name: string; tagline: string; multi?: boolean }[];
   members: { id: string; name: string }[];
   /** `jeu:membre` → bilan de ce membre à ce jeu. */
   records: Record<string, Rec>;
@@ -39,6 +41,7 @@ export function NewDuel({
 }) {
   const [game, setGame] = useState(games[0]?.id ?? "");
   const [who, setWho] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -52,12 +55,21 @@ export function NewDuel({
     });
   const danger = rows[0] && played(rows[0].rec) >= 3 && rate(rows[0].rec) > 0 ? rows[0].id : null;
   const me = mine[game];
+  const multi = games.find((g) => g.id === game)?.multi === true;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id]));
 
   return (
     <form
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
+        if (multi) {
+          if (!picked.length) return setError("Invite au moins une personne à ta table.");
+          return start(async () => {
+            const r = await createTableAction(picked);
+            if (r.status === "error") setError(r.message);
+          });
+        }
         if (!who) return setError("Choisis la personne à défier.");
         start(async () => {
           const r = await challengeAction(who, game);
@@ -84,20 +96,24 @@ export function NewDuel({
 
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-sm font-bold uppercase tracking-widest" style={{ color: "#c9a26a" }}>
-          Qui défier ?
+          {multi ? "Qui inviter à ta table ?" : "Qui défier ?"}
         </legend>
         <p className="text-sm" style={{ color: "#d9c9a8" }}>
           {me && played(me) > 0 ? `Ton bilan : ${me.won} victoire${me.won > 1 ? "s" : ""}, ${me.lost} défaite${me.lost > 1 ? "s" : ""}${me.draw ? `, ${me.draw} nul${me.draw > 1 ? "s" : ""}` : ""}. ` : "Tu n’as pas encore joué à ce jeu. "}
-          Les plus dangereux sont en haut.
+          {multi ? "Choisis de 1 à 3 personnes. " : ""}Les plus dangereux sont en haut.
         </p>
         <ul className="grid gap-2">
           {rows.map((m) => {
             const n = played(m.rec);
-            const on = who === m.id;
+            const on = multi ? picked.includes(m.id) : who === m.id;
             return (
               <li key={m.id}>
                 <label className="flex cursor-pointer items-center gap-3 rounded-2xl border p-3" style={{ borderColor: on ? GOLD : "#6b3b33", background: on ? "rgba(240,184,74,.12)" : "rgba(0,0,0,.25)" }}>
-                  <input type="radio" name="who" value={m.id} checked={on} onChange={() => setWho(m.id)} className="accent-[#f0b84a]" />
+                  {multi ? (
+                    <input type="checkbox" name="who" value={m.id} checked={on} onChange={() => toggle(m.id)} disabled={!on && picked.length >= 3} className="size-5 accent-[#f0b84a]" />
+                  ) : (
+                    <input type="radio" name="who" value={m.id} checked={on} onChange={() => setWho(m.id)} className="accent-[#f0b84a]" />
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <b className="font-display text-lg uppercase tracking-wide">{m.name}</b>
@@ -130,7 +146,7 @@ export function NewDuel({
       </fieldset>
 
       <button type="submit" disabled={pending} className="min-h-11 rounded-full px-5 text-sm font-bold uppercase tracking-wide disabled:opacity-50" style={{ background: GOLD, color: "#2a1719" }}>
-        Lancer le défi
+        {multi ? "Ouvrir la table" : "Lancer le défi"}
       </button>
       {error && (
         <p className="text-sm font-bold" style={{ color: "#ff9b8a" }} role="alert">
