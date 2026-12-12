@@ -49,7 +49,7 @@ describe("la pelote de laine", () => {
     expect(makeLevel(1)).not.toEqual(makeLevel(2));
     expect(sizeOf(30).cols).toBeGreaterThan(sizeOf(1).cols);
     expect(sizeOf(99).cols).toBeLessThanOrEqual(40);
-  });
+  }, 30_000); // building a level is heavy: under a loaded machine it went past the default 5 s
 
   it("a thread leaves only if nothing is on its road", () => {
     const level: Level = {
