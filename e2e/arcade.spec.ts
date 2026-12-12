@@ -65,6 +65,14 @@ test("the arcade: boards and games", async ({ page }) => {
     await expect(page.getByRole("gridcell", { name: "case fermée" })).not.toHaveCount(81);
     await expect(page.getByText("La taupe !")).toHaveCount(0);
 
+    // A tap on an iPhone: the press says "touch", but the click that follows says "mouse". It must still answer.
+    await page.goto("/jeux/arcade/demineur");
+    await page.getByRole("gridcell").nth(40).evaluate((el) => {
+      el.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }));
+      el.dispatchEvent(new PointerEvent("click", { pointerType: "mouse", detail: 1, bubbles: true }));
+    });
+    await expect(page.getByRole("gridcell", { name: "case fermée" })).not.toHaveCount(81);
+
     // Ça sent le Pathé and the breakout open on their screens.
     await page.goto("/jeux/arcade/glouton");
     await expect(page.getByLabel("La salle de cinéma")).toBeVisible();

@@ -38,10 +38,13 @@ function Stake() {
 const GRASS = "bg-[#7fa35c] bg-[repeating-linear-gradient(75deg,transparent_0_5px,rgba(40,80,25,0.28)_5px_6px),repeating-linear-gradient(105deg,transparent_0_7px,rgba(210,240,150,0.25)_7px_8px)]";
 
 /** One square. Memoised, so a click redraws only the squares that changed, not the 81. With a mouse it
- * answers on the press (not the release), which is what makes it feel instant; a finger keeps the click. */
+ * answers on the press (not the release), which is what makes it feel instant; a finger keeps the click.
+ * The click that follows a mouse press is skipped by remembering the press itself, not by what the click says it
+ * is: some iPhones report the click of a tap as coming from a "mouse", and then nothing would answer. */
 const Square = memo(function Square({ c, i, boom, act }: { c: Cell; i: number; boom: boolean; act: (i: number, asFlag: boolean) => void }) {
   // Mowed in stripes, like a lawn that is looked after.
   const stripe = (i % 9) % 2 ? "bg-[#efe6cf]" : "bg-[#e6dcc0]";
+  const pressedAt = useRef(-Infinity);
   return (
     <button
       type="button"
@@ -50,12 +53,15 @@ const Square = memo(function Square({ c, i, boom, act }: { c: Cell; i: number; b
       onPointerDown={(e) => {
         if (e.pointerType !== "mouse") return;
         e.preventDefault();
-        if (e.button === 0) act(i, false);
-        else if (e.button === 2) act(i, true);
+        if (e.button === 0) {
+          pressedAt.current = e.timeStamp;
+          act(i, false);
+        } else if (e.button === 2) act(i, true);
       }}
       onClick={(e) => {
-        // Mouse clicks were handled on the press; this is the finger, the pen and the keyboard.
-        if (e.detail === 0 || (e.nativeEvent as PointerEvent).pointerType !== "mouse") act(i, false);
+        // A click right after a mouse press was handled on the press; everything else (finger, pen, keyboard) lands here.
+        if (e.timeStamp - pressedAt.current < 1000) return;
+        act(i, false);
       }}
       onContextMenu={(e) => e.preventDefault()}
       className={`grid aspect-square select-none place-items-center touch-manipulation rounded-[5px] border text-2xl font-bold leading-none ${c.open ? (boom ? "border-[#8a2a1f] bg-[#c8795a]" : `border-[#cdbf9c] ${stripe}`) : `border-[#5d7f40] ${GRASS} hover:brightness-110 active:brightness-125`}`}
