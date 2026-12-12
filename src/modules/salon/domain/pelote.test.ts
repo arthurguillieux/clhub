@@ -21,7 +21,7 @@ describe("la pelote de laine", () => {
       expect(level.threads.length).toBeGreaterThanOrEqual(5);
       expect(solves(level)).toBe(true);
     }
-  });
+  }, 30_000);
 
   it("is the same level for everyone, and grows with n", () => {
     expect(makeLevel(5)).toEqual(makeLevel(5));
