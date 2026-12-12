@@ -110,6 +110,8 @@ export function SauteNuages({ best }: { best: number | null }) {
   const run = useRef<Run>(newRun(rnd));
   const input = useRef<{ dir: number; target: number | null }>({ dir: 0, target: null });
   const keys = useRef({ left: false, right: false });
+  const bar = useRef<HTMLDivElement>(null);
+  const thumb = useRef<HTMLDivElement>(null);
   const shown = useRef({ m: 0, over: false });
   const [hud, setHud] = useState({ m: 0, over: false });
   const [started, setStarted] = useState(false);
@@ -136,6 +138,8 @@ export function SauteNuages({ best }: { best: number | null }) {
         shown.current = { m, over };
         setHud(shown.current);
       }
+      // The thumb on the bar shows where the hopper is.
+      if (thumb.current) thumb.current.style.left = `${Math.max(0, Math.min(100, (r.x / W) * 100))}%`;
       const ctx = canvas.current?.getContext("2d");
       if (ctx) draw(ctx, r);
       raf = requestAnimationFrame(loop);
@@ -167,12 +171,12 @@ export function SauteNuages({ best }: { best: number | null }) {
     };
   }, [submit, pausedRef]);
 
-  // A finger or the mouse: the hopper heads for it.
-  const aim = (clientX: number) => {
+  // The mouse over the screen, or a thumb on the bar underneath: the hopper heads for that spot, and only while it is there.
+  const aim = (clientX: number, from: HTMLElement | null = canvas.current) => {
     if (pausedRef.current) return;
-    const rect = canvas.current?.getBoundingClientRect();
-    if (!rect) return;
-    input.current.target = ((clientX - rect.left) / rect.width) * W;
+    const rect = from?.getBoundingClientRect();
+    if (!rect || !rect.width) return;
+    input.current.target = Math.max(0, Math.min(W, ((clientX - rect.left) / rect.width) * W));
     if (!startedRef.current) {
       startedRef.current = true;
       setStarted(true);
@@ -208,16 +212,37 @@ export function SauteNuages({ best }: { best: number | null }) {
           className="block w-full"
           aria-label="Écran du saute-nuages"
           onMouseMove={(e) => aim(e.clientX)}
-          onTouchStart={(e) => aim(e.touches[0]!.clientX)}
-          onTouchMove={(e) => aim(e.touches[0]!.clientX)}
         />
         <PauseCurtain paused={paused} onResume={resume} onRestart={again} />
-        {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 bottom-24 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Glisse le doigt ou touche une flèche</p>}
+        {!started && !hud.over && <p className="pointer-events-none absolute inset-x-0 bottom-24 animate-pulse text-center text-2xl uppercase tracking-widest text-[#e8e8f4]">Glisse le pouce sur la barre</p>}
         {hud.over && (
           <Curtain title="Tu es tombé !" lines={[`${hud.m} mètres`]} onAgain={again}>
             <Banner result={result} />
           </Curtain>
         )}
+      </div>
+      <div
+        ref={bar}
+        role="slider"
+        aria-label="Barre de déplacement"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={50}
+        className="relative mx-auto mt-3 h-16 w-full max-w-[420px] select-none overflow-hidden rounded-xl border-2 border-[#2d2d52] bg-[#0b0b1c] [touch-action:none]"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          aim(e.clientX, e.currentTarget);
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) aim(e.clientX, e.currentTarget);
+        }}
+        onPointerUp={() => (input.current.target = null)}
+        onPointerCancel={() => (input.current.target = null)}
+      >
+        <div className="pointer-events-none absolute inset-x-4 top-1/2 h-1 -translate-y-1/2 rounded bg-[#2d2d52]" />
+        <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xl text-[#39ffb0]/70">◀</span>
+        <span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xl text-[#39ffb0]/70">▶</span>
+        <div ref={thumb} className="pointer-events-none absolute top-1/2 h-11 w-14 -translate-x-1/2 -translate-y-1/2 rounded-lg border-2 border-[#39ffb0] bg-[#39ffb0]/20 shadow-[0_0_12px_#39ffb0]" style={{ left: "50%" }} />
       </div>
       <PadRow left={<PauseButton show={started && !hud.over} paused={paused} onToggle={toggle} />} />
     </div>

@@ -56,7 +56,6 @@ function bulb(c: Ctx, x: number, y: number, angle: number, lit: number) {
 function wind(c: Ctx, height: number, phase: number) {
   const pitch = 30;
   const xl = SIDE;
-  const xr = SIDE + PIPE_W;
   const w = PIPE_W;
   let n = 0;
   for (let y = -pitch; y < height + pitch; y += pitch) {

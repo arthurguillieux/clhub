@@ -74,6 +74,23 @@ describe("Saute-nuages", () => {
     for (let i = 0; i < 60; i++) step(r, 1 / 60, none, rand);
     expect(r.y - y0).toBeGreaterThan(500);
   });
+  it("goes up and comes back down in a straight line when nobody steers", () => {
+    const r = newRun(rand);
+    const x = r.x;
+    for (let i = 0; i < 90; i++) {
+      step(r, 1 / 60, none, rand);
+      expect(r.x).toBe(x);
+    }
+  });
+  it("only heads for a target while there is one", () => {
+    const r = newRun(rand);
+    const x = r.x;
+    for (let i = 0; i < 30; i++) step(r, 1 / 60, { dir: 0, target: 50 }, rand);
+    expect(r.x).toBeLessThan(x);
+    const there = r.x;
+    for (let i = 0; i < 30; i++) step(r, 1 / 60, none, rand);
+    expect(r.x).toBe(there);
+  });
   it("a storm cloud ends the climb, unless the propeller is on", () => {
     const r = newRun(rand);
     r.storms = [{ x: r.x, y: r.y + 14, vx: 0 }];
