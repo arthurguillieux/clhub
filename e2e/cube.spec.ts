@@ -5,7 +5,7 @@ import { dailySeed, inverse, moveName, scrambleOf } from "../src/modules/arcade/
 /** Le Cube: the tutorial, then the day's shuffle solved by playing it backwards, which stops the clock and saves the time. */
 test("Le Cube: learn, then solve the day's shuffle against the clock", async ({ page }) => {
   test.setTimeout(120_000);
-  const db = new Client({ connectionString: process.env.DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
+  const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
   await db.connect();
   try {
     await page.goto("/jeux/arcade/cube");
