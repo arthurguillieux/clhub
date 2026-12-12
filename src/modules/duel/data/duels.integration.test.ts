@@ -7,6 +7,7 @@ import { eq, inArray, or } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { duel, member, notification, user } from "@/core/db/schema";
+import { markWatching } from "@/core/net/presence";
 import { defaultFleet, randomFleet } from "../domain/naval";
 import { answerChallenge, challenge, duelRecords, getDuelVersion, getDuelView, listMyDuels, playMove, recordOf, removeDuel, rematch, resign, waitingForMe } from "./duels";
 
@@ -87,6 +88,21 @@ describe("les duels", () => {
     expect(await unread(sam, "duel.over")).toHaveLength(1);
     expect(await waitingForMe(sam)).toBe(0);
     await removeDuel(id, lea);
+  });
+
+  it("ne notifie pas celui qui a l'écran du duel ouvert devant lui", async () => {
+    const id = must(await challenge(lea, sam, "morpion"));
+    must(await answerChallenge(id, sam, true));
+    markWatching(`duel:${id}`, sam); // l'écran de Sam interroge la version : il est devant
+    must(await playMove(id, lea, 0));
+    expect(await unread(sam, "duel.turn")).toHaveLength(0);
+    // Il a quitté l'écran (plus de signe depuis longtemps) : le coup suivant le prévient.
+    markWatching(`duel:${id}`, sam, Date.now() - 60_000);
+    must(await playMove(id, sam, 4));
+    must(await playMove(id, lea, 1));
+    expect(await unread(sam, "duel.turn")).toHaveLength(1);
+    await resign(id, lea);
+    await removeDuel(id, lea).catch(() => null);
   });
 
   it("ne laisse pas deux coups simultanés s'écraser", async () => {

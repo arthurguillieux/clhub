@@ -2,6 +2,7 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { duel, notification, type Duel } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
+import { isWatching } from "@/core/net/presence";
 import { perudoRecords } from "@/modules/perudo/data/tables";
 import { namesOf } from "./names";
 import { DUEL_GAMES, ENGINES, isDuelGame, soleActor, type DuelGame, type Side } from "../domain/engine";
@@ -103,6 +104,8 @@ async function clearUnread(memberId: string, duelId: string, kinds: string[]) {
 }
 
 async function tell(to: string, kind: string, d: Duel, by: string, extra: Record<string, unknown> = {}) {
+  // Already looking at this duel: the screen shows it, no need to ping them (nor their phone) at every move.
+  if (isWatching(`duel:${d.id}`, to)) return;
   await clearUnread(to, d.id, ["duel.invited", "duel.turn", "duel.accepted", "duel.declined", "duel.over"]);
   await createNotification({ memberId: to, kind, entityRef: `duel:${d.id}`, payload: { duelId: d.id, game: d.game, by, ...extra } });
 }

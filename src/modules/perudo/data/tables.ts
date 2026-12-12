@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { notification, perudo, perudoPlayer, type Perudo, type PerudoPlayer } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
+import { isWatching } from "@/core/net/presence";
 import { namesOf } from "@/modules/duel/data/names";
 import { MAX_SEATS, leavePerudo, newPerudo, parsePerudo, playPerudo, viewPerudo, type PerudoState, type PerudoView } from "../domain/perudo";
 
@@ -56,6 +57,8 @@ const stateOf = (t: Perudo): PerudoState | null => (t.status === "lobby" ? null 
  * invités : l'hôte doit savoir qui a rejoint la table et qui l'a refusée.
  */
 async function tell(to: string, kind: string, t: Perudo, by: string, extra: Record<string, unknown> = {}) {
+  // Already looking at this table: the screen shows it, no need to ping them (nor their phone) at every move.
+  if (isWatching(`perudo:${t.id}`, to)) return;
   if (kind !== "perudo.accepted" && kind !== "perudo.declined")
     await db.delete(notification).where(and(eq(notification.memberId, to), inArray(notification.kind, NOTICES), sql`${notification.payload}->>'perudoId' = ${t.id}`, isNull(notification.readAt)));
   await createNotification({ memberId: to, kind, entityRef: `perudo:${t.id}`, payload: { perudoId: t.id, by, ...extra } });
