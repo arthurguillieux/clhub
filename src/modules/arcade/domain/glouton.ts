@@ -187,9 +187,9 @@ export function want(state: GloutonState, dir: Dir): GloutonState {
   if (state.status !== "playing" || state.freeze > 0) return asked;
   const moving = p.px !== p.x || p.py !== p.y;
   if (!moving) return open(state, p.x + D[dir].x, p.y + D[dir].y) ? { ...asked, playerAcc: PLAYER_MS } : asked;
-  if (dir === OPP[p.dir]) return { ...state, playerAcc: Math.max(0, PLAYER_MS - state.playerAcc), player: { x: p.px, y: p.py, px: p.x, py: p.y, dir, want: dir } };
+  if (dir === OPP[p.dir]) return pickUp({ ...state, playerAcc: Math.max(0, PLAYER_MS - state.playerAcc), player: { x: p.px, y: p.py, px: p.x, py: p.y, dir, want: dir } }, p.px, p.py);
   const late = dir !== p.dir && state.playerAcc < PLAYER_MS * 0.6 && open(state, p.px + D[dir].x, p.py + D[dir].y);
-  return late ? { ...state, player: { ...p, x: p.px + D[dir].x, y: p.py + D[dir].y, dir, want: dir } } : asked;
+  return late ? pickUp({ ...state, player: { ...p, x: p.px + D[dir].x, y: p.py + D[dir].y, dir, want: dir } }, p.px + D[dir].x, p.py + D[dir].y) : asked;
 }
 
 const tableAt = (s: GloutonState, x: number, y: number) => s.tables.some((t) => t.x === x && t.y === y);
@@ -316,6 +316,11 @@ function movePlayer(s: GloutonState): GloutonState {
   if (!open(s, p.x + D[dir].x, p.y + D[dir].y)) return { ...s, player: { ...p, px: p.x, py: p.y, dir } };
   const x = p.x + D[dir].x;
   const y = p.y + D[dir].y;
+  return pickUp({ ...s, player: { ...p, x, y, px: p.x, py: p.y, dir } }, x, y);
+}
+
+/** Whatever lies on a tile (popcorn, ice-cream, the golden bucket) is the usher's the moment he stands there, however he got there. */
+function pickUp(s: GloutonState, x: number, y: number): GloutonState {
   const k = key(x, y);
   let { score, combo, bonus, pop, guests } = s;
   const crumbs = new Set(s.crumbs);
@@ -331,7 +336,7 @@ function movePlayer(s: GloutonState): GloutonState {
     bonus = 0;
     pop = { x, y, points: BONUS_POINTS, ttl: 900 };
   }
-  return { ...s, player: { ...p, x, y, px: p.x, py: p.y, dir }, crumbs, pies, guests, score, combo, bonus, pop };
+  return { ...s, crumbs, pies, guests, score, combo, bonus, pop };
 }
 
 /** Moves the game on by `dt` ms. */
@@ -343,6 +348,7 @@ export function advance(state: GloutonState, dt: number, rand: () => number): Gl
     pop: state.pop && state.pop.ttl > dt ? { ...state.pop, ttl: state.pop.ttl - dt } : null,
   };
   if (s.freeze > 0) return { ...s, freeze: Math.max(0, s.freeze - dt) };
+  if (s.crumbs.size === 0 && s.pies.size === 0) return newLevel(s.level + 1, { score: s.score + 500 * s.level, lives: s.lives });
   let bonus = Math.max(0, s.bonus - dt);
   let bonusIn = s.bonusIn - dt;
   if (bonusIn <= 0) {

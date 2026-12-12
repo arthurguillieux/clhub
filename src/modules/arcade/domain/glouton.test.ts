@@ -52,6 +52,30 @@ describe("ça sent le Pathé", () => {
     expect(want(passed, "right").player).toMatchObject({ x: 5, y: 15, px: 4, dir: "right" });
   });
 
+  it("picks up what lies on the tile a late turn or a turn back puts him on", () => {
+    const base = alone(newGame());
+    const passed: GloutonState = { ...base, playerAcc: PLAYER_MS * 0.3, player: { x: 4, y: 15, px: 5, py: 15, dir: "left", want: "left" } };
+    // The late turn up lands him on (5,14): its popcorn is his, not left shining behind him.
+    expect(passed.crumbs.has(key(5, 14))).toBe(true);
+    const turned = want(passed, "up");
+    expect(turned.crumbs.has(key(5, 14))).toBe(false);
+    expect(turned.score).toBe(passed.score + 10);
+    // A turn back onto a tile still holding popcorn (after a respawn, say) picks it up too.
+    const back = want({ ...passed, crumbs: new Set([...passed.crumbs, key(5, 15)]) }, "right");
+    expect(back.crumbs.has(key(5, 15))).toBe(false);
+  });
+
+  it("changes room as soon as nothing is left, with no step to wait for", () => {
+    const base = alone(newGame());
+    const emptied: GloutonState = { ...base, crumbs: new Set(), pies: new Set() };
+    expect(advance(emptied, 16, rand).level).toBe(2);
+    // The last piece, picked up by a late turn, ends the room at the next frame.
+    const passed: GloutonState = { ...base, crumbs: new Set([key(5, 14)]), pies: new Set(), playerAcc: PLAYER_MS * 0.3, player: { x: 4, y: 15, px: 5, py: 15, dir: "left", want: "left" } };
+    const turned = want(passed, "up");
+    expect(turned.crumbs.size).toBe(0);
+    expect(advance(turned, 16, rand).level).toBe(2);
+  });
+
   it("pays for the golden bucket", () => {
     const base = alone(newGame());
     const s = advance({ ...base, bonus: 5000, crumbs: new Set([key(1, 1)]), player: { x: START.x + 1, y: START.y, px: START.x + 1, py: START.y, dir: "left", want: "left" } }, PLAYER_MS, rand);
