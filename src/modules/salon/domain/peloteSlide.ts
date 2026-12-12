@@ -4,6 +4,9 @@ import { STEP, headDir, type Cell, type Level } from "./pelote";
  * The pelote as it is played. A thread that is pulled goes along its road as far as it can: out of the board if the
  * road is clear, otherwise up to the thread that stops it ("sa butée"). Its tail follows, so the cells it leaves
  * behind are free again: moving a thread can free another one, or shut a road.
+ *
+ * That second part (« slides ») is off in the game: playing it at random always ends blocked, and it makes the
+ * difficulty hard to tell. Every function takes `slides = false`; the tests keep it working should it come back.
  */
 export interface Play {
   /** Where each thread is now, by id: the cells from its tail to its head. */
@@ -27,7 +30,7 @@ function occupancy(level: Level, play: Play): Map<number, number> {
 
 const dirOf = (cells: readonly Cell[]) => headDir({ id: 0, cells: cells as Cell[], tint: 0 });
 
-function probeWith(level: Level, play: Play, at: Map<number, number>, id: number): Probe {
+function probeWith(level: Level, play: Play, at: Map<number, number>, id: number, slides: boolean): Probe {
   const cells = play.cells[id]!;
   const d = STEP[dirOf(cells)];
   const head = cells[cells.length - 1]!;
@@ -36,7 +39,7 @@ function probeWith(level: Level, play: Play, at: Map<number, number>, id: number
   let steps = 0;
   while (x >= 0 && y >= 0 && x < level.cols && y < level.rows) {
     const t = at.get(key(level, x, y));
-    if (t !== undefined && t !== id) return steps > 0 ? { kind: "slide", steps } : { kind: "stuck" };
+    if (t !== undefined && t !== id) return slides && steps > 0 ? { kind: "slide", steps } : { kind: "stuck" };
     steps++;
     x += d[0];
     y += d[1];
@@ -45,19 +48,19 @@ function probeWith(level: Level, play: Play, at: Map<number, number>, id: number
 }
 
 /** What happens if this thread is pulled: it leaves, it moves up to its stop, or it cannot move at all. */
-export const probe = (level: Level, play: Play, id: number): Probe => (play.gone[id] ? { kind: "stuck" } : probeWith(level, play, occupancy(level, play), id));
+export const probe = (level: Level, play: Play, id: number, slides = false): Probe => (play.gone[id] ? { kind: "stuck" } : probeWith(level, play, occupancy(level, play), id, slides));
 
 /** The ids of every thread that would leave the board now. */
 export function leaving(level: Level, play: Play): Set<number> {
   const at = occupancy(level, play);
   const out = new Set<number>();
-  for (const t of level.threads) if (!play.gone[t.id] && probeWith(level, play, at, t.id).kind === "exit") out.add(t.id);
+  for (const t of level.threads) if (!play.gone[t.id] && probeWith(level, play, at, t.id, false).kind === "exit") out.add(t.id);
   return out;
 }
 
 /** Pulls a thread: the new state, or null if it cannot move. */
-export function pull(level: Level, play: Play, id: number): Play | null {
-  const p = probe(level, play, id);
+export function pull(level: Level, play: Play, id: number, slides = false): Play | null {
+  const p = probe(level, play, id, slides);
   if (p.kind === "stuck") return null;
   if (p.kind === "exit") return { cells: play.cells, gone: play.gone.map((g, i) => g || i === id) };
   const cells = play.cells[id]!;
@@ -68,7 +71,7 @@ export function pull(level: Level, play: Play, id: number): Play | null {
 }
 
 /** The state after a list of pulls (a pull that cannot move is skipped). */
-export const replay = (level: Level, ids: readonly number[]): Play => ids.reduce((play, id) => pull(level, play, id) ?? play, start(level));
+export const replay = (level: Level, ids: readonly number[], slides = false): Play => ids.reduce((play, id) => pull(level, play, id, slides) ?? play, start(level));
 
 export const remaining = (play: Play) => play.gone.filter((g) => !g).length;
 
@@ -96,7 +99,7 @@ export function canFinish(level: Level, play: Play, budget = 200_000): boolean |
     let unknown = false;
     for (const t of level.threads) {
       if (p.gone[t.id]) continue;
-      const q = pull(level, p, t.id);
+      const q = pull(level, p, t.id, true);
       if (!q) continue;
       const r = go(q);
       if (r) return true;
@@ -110,5 +113,5 @@ export function canFinish(level: Level, play: Play, budget = 200_000): boolean |
 /** Can any thread still move (leave, or go up to its stop)? When none can, the position is blocked. */
 export function canMove(level: Level, play: Play): boolean {
   const at = occupancy(level, play);
-  return level.threads.some((t) => !play.gone[t.id] && probeWith(level, play, at, t.id).kind !== "stuck");
+  return level.threads.some((t) => !play.gone[t.id] && probeWith(level, play, at, t.id, true).kind !== "stuck");
 }

@@ -3,7 +3,7 @@
 import { memo, useCallback, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { STEP, headDir, makeLevel, type Cell, type Level } from "@/modules/salon/domain/pelote";
 import { EMPTY, firstUnsolved, goTo, isDone, markDone, parseProgress, reopen, serialize, withRun, type Progress } from "@/modules/salon/domain/peloteProgress";
-import { canMove, leaving, probe, remaining, replay, start } from "@/modules/salon/domain/peloteSlide";
+import { leaving, probe, remaining, replay, start } from "@/modules/salon/domain/peloteSlide";
 import { Plant, WoolBall } from "../Decor";
 import { P, SERIF, WOOLS } from "../palette";
 
@@ -176,7 +176,6 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
   const view = useRef<HTMLDivElement>(null);
   const play = useMemo(() => (finished ? { ...start(level), gone: level.threads.map(() => true) } : replay(level, history)), [level, history, finished]);
   const out = useMemo(() => leaving(level, play), [level, play]);
-  const blocked = useMemo(() => remaining(play) > 0 && !canMove(level, play), [level, play]);
   const live = useRef({ play, history });
   useEffect(() => {
     live.current = { play, history };
@@ -221,14 +220,13 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
     (id: number, now: number) => {
       const { play: cur, history: past } = live.current;
       const p = probe(level, cur, id);
-      if (p.kind === "stuck") {
-        setShake({ id, at: now });
+      if (p.kind !== "exit") {
+        setShake({ id, at: now }); // it only trembles: finding what holds it back is the puzzle
         return;
       }
       const sh = shapeOf(cur.cells[id]!);
-      const out = p.kind === "exit";
-      const reach = out ? Math.max(level.cols, level.rows) * C + sh.len + 2 * C : p.steps * C;
-      starts.current.set(id, { t0: now, dur: out ? 260 + reach * 0.7 : 160 + reach * 1.1, reach, out, road: roadFrom(sh, reach), len: sh.len });
+      const reach = Math.max(level.cols, level.rows) * C + sh.len + 2 * C;
+      starts.current.set(id, { t0: now, dur: 260 + reach * 0.7, reach, out: true, road: roadFrom(sh, reach), len: sh.len });
       const next = [...past, id];
       onRun(next);
       setOffs((o) => ({ ...o, [id]: { off: 0, road: roadFrom(sh, reach), len: sh.len } }));
@@ -266,9 +264,9 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
     again();
   }
 
-  /** The hint lights a thread that can leave; failing that, one that can move. */
+  /** The hint lights a thread that can leave. */
   function help() {
-    const id = level.threads.find((t) => out.has(t.id))?.id ?? level.threads.find((t) => !play.gone[t.id] && probe(level, play, t.id).kind === "slide")?.id;
+    const id = level.threads.find((t) => out.has(t.id))?.id;
     if (id === undefined) return;
     setHint(id);
     later(() => setHint((h) => (h === id ? null : h)), 3000);
@@ -371,11 +369,6 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
           </div>
         )}
       </div>
-      {blocked && (
-        <p className="mt-2 rounded-2xl px-3 py-2 text-center text-sm font-bold" style={{ background: "#f5e2a8", color: "#6b5416" }} role="status">
-          Plus aucun fil ne peut bouger : annule un coup, ou recommence.
-        </p>
-      )}
       <div className="mt-2 grid grid-cols-3 gap-2">
         <button type="button" className={`${pill("bg-[#c4d9e8]", "text-[#2f4d63]")} px-2`} disabled={history.length === 0 || cleared} onClick={undo}>
           Annuler
@@ -388,7 +381,7 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
         </button>
       </div>
       <p className="mt-2 hidden text-center text-sm leading-snug sm:block" style={{ color: P.muted }}>
-        Touche un fil : il file dans le sens de sa flèche. S’il est retenu, il avance jusqu’à ce qui l’arrête, et libère sa queue. Fais glisser pour te déplacer, zoome avec les boutons.
+        Touche un fil : il file dans le sens de sa flèche si rien ne gêne son bout. Sinon il tremble : c’est à toi de trouver ce qui le retient. Fais glisser pour te déplacer, zoome avec les boutons.
       </p>
     </>
   );

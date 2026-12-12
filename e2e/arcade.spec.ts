@@ -107,6 +107,8 @@ test("the arcade: boards and games", async ({ page }) => {
     await page.goto("/jeux/arcade/buffet");
     await page.waitForTimeout(1000); // hydration
     await expect(page.getByRole("button", { name: "Chaud !" })).toBeDisabled();
+    // the score is on the screen from the start, like in the other games
+    await expect(page.getByTestId("espiegle-score")).toHaveText("0");
     await page.getByRole("button", { name: "Ouvrir le restaurant" }).click();
     await page.getByRole("button", { name: "Chaud !" }).click();
     await expect(page.getByRole("button", { name: /Chaud !, prêt dans/ })).toBeVisible();

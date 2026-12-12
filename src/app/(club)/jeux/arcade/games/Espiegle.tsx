@@ -81,7 +81,7 @@ export function Espiegle({ best }: { best: number | null }) {
       if (startedRef.current && !pausedRef.current) advance(s, dt);
       const t = sel.current ? towerAt(s, sel.current.c, sel.current.r) : null;
       if (sel.current && !t) sel.current = null;
-      const next = `${s.money}|${s.lives}|${s.wave}|${s.served}|${s.queue.length > 0}|${canCall(s)}|${s.status}|${s.towers.length}|${Math.ceil(s.nextIn)}|${t?.level ?? 0}|${s.kills}|${Math.ceil(s.wait.treat)}|${Math.ceil(s.wait.hot)}`;
+      const next = `${s.money}|${s.lives}|${s.wave}|${s.served}|${s.queue.length > 0}|${canCall(s)}|${s.status}|${s.towers.length}|${Math.ceil(s.nextIn)}|${t?.level ?? 0}|${s.kills}|${scoreOf(s)}|${Math.ceil(s.wait.treat)}|${Math.ceil(s.wait.hot)}`;
       if (next !== sig.current) {
         sig.current = next;
         refresh();
@@ -170,7 +170,10 @@ export function Espiegle({ best }: { best: number | null }) {
           ★ <span className="tabular-nums text-[#fff3dc]">{s.lives}</span>/{START_LIVES}
         </span>
       </div>
-      <p className="px-4 pb-1 text-center text-xl leading-tight">
+      <p className="flex items-center justify-between gap-2 px-4 pb-1 text-xl uppercase leading-tight tracking-wider text-[#f0b27c]">
+        <span className="whitespace-nowrap">
+          Score <span className="tabular-nums text-[#fff3dc]" data-testid="espiegle-score">{new Intl.NumberFormat("fr-FR").format(s.score)}</span>
+        </span>
         <HiLine best={best} score={s.score} />
       </p>
       <div className="md:flex">
