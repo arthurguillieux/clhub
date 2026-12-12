@@ -7,7 +7,8 @@ import { eq, inArray, or } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { duel, member, notification, user } from "@/core/db/schema";
-import { answerChallenge, challenge, getDuelVersion, getDuelView, listMyDuels, playMove, removeDuel, rematch, resign, waitingForMe } from "./duels";
+import { defaultFleet, randomFleet } from "../domain/naval";
+import { answerChallenge, challenge, duelRecords, getDuelVersion, getDuelView, listMyDuels, playMove, recordOf, removeDuel, rematch, resign, waitingForMe } from "./duels";
 
 describe("les duels", () => {
   const ids = { users: [] as string[], members: [] as string[] };
@@ -107,6 +108,8 @@ describe("les duels", () => {
     expect(await unread(lea, "duel.declined")).toHaveLength(1);
     expect((await playMove(refused, lea, 0)).ok).toBe(false);
     must(await removeDuel(refused, zoe));
+    must(await removeDuel(refused, lea)); // les deux l'ont retirée : elle disparaît pour de bon
+    expect(await getDuelView(refused, lea)).toBeNull();
 
     const id = must(await challenge(sam, zoe, "morpion"));
     must(await answerChallenge(id, zoe, true));
@@ -131,12 +134,67 @@ describe("les duels", () => {
     must(await playMove(id, lea, 4));
     expect((await getDuelVersion(id, sam))!).toBeGreaterThan(v0);
     expect(await getDuelVersion(id, zoe)).toBeNull();
-    const mine = await listMyDuels(lea);
+    const mine = (await listMyDuels(lea)).filter((d) => [other, id].includes(d.id));
     expect(mine.map((d) => d.id)).toEqual([other, id]); // « répondre à Zoé » attend Léa ; l'autre attend Sam
     expect(mine[0]!.myTurn).toBe(true);
     expect(mine[1]!.myTurn).toBe(false);
     await resign(id, lea);
     await removeDuel(id, lea);
     await removeDuel(other, zoe);
+  });
+  it("retirer une partie finie la masque pour moi seulement : elle reste dans les bilans de chacun", async () => {
+    const id = must(await challenge(lea, sam, "morpion"));
+    must(await answerChallenge(id, sam, true));
+    const before = (await duelRecords()).get(`morpion:${lea}`) ?? { won: 0, lost: 0, draw: 0 };
+    const beforeSam = (await duelRecords()).get(`morpion:${sam}`) ?? { won: 0, lost: 0, draw: 0 };
+    const beforeAll = await recordOf(lea);
+    must(await resign(id, sam)); // Léa gagne
+    must(await removeDuel(id, lea));
+    expect((await listMyDuels(lea)).some((d) => d.id === id)).toBe(false);
+    expect((await listMyDuels(sam)).some((d) => d.id === id)).toBe(true); // Sam la voit encore
+    expect(await getDuelView(id, lea)).not.toBeNull(); // et la partie existe toujours
+    const rec = await duelRecords();
+    expect(rec.get(`morpion:${lea}`)).toMatchObject({ won: before.won + 1, lost: before.lost });
+    expect(rec.get(`morpion:${sam}`)).toMatchObject({ lost: beforeSam.lost + 1, won: beforeSam.won });
+    expect((await recordOf(lea)).won).toBe(beforeAll.won + 1);
+    expect(await recordOf(lea, new Date(Date.now() + 60_000))).toEqual({ won: 0, lost: 0, draw: 0 });
+    must(await removeDuel(id, sam)); // quand les deux l'ont retirée, elle disparaît (et sort des bilans)
+    expect(await getDuelView(id, lea)).toBeNull();
+  });
+
+  it("la bataille navale : flottes secrètes, placement en même temps, tirs à tour de rôle", async () => {
+    const id = must(await challenge(lea, sam, "bataille"));
+    must(await answerChallenge(id, sam, true));
+    const placing = (await getDuelView(id, lea))!;
+    expect(placing).toMatchObject({ status: "playing", myTurn: true }); // les deux posent leur flotte
+    expect((await getDuelView(id, sam))!.myTurn).toBe(true);
+    expect(await waitingForMe(sam)).toBeGreaterThanOrEqual(1);
+    expect((await playMove(id, lea, { t: "fire", cell: 0 })).ok).toBe(false); // pas avant d'avoir posé
+    expect((await playMove(id, lea, { t: "ready", ships: [] })).ok).toBe(false);
+
+    const leaFleet = defaultFleet();
+    const samFleet = randomFleet(((x) => () => (x = (x * 1664525 + 1013904223) % 4294967296) / 4294967296)(31));
+    const [a, b] = await Promise.all([playMove(id, lea, { t: "ready", ships: leaFleet }), playMove(id, sam, { t: "ready", ships: samFleet })]);
+    expect([a.ok, b.ok]).toEqual([true, true]); // simultanés : les deux passent
+    expect((await getDuelView(id, sam))!.myTurn).toBe(false); // l'hôte tire en premier
+    expect((await getDuelView(id, lea))!.myTurn).toBe(true);
+
+    // Sam ne voit jamais la flotte de Léa dans ce que le serveur lui envoie.
+    const seen = JSON.stringify((await getDuelView(id, sam))!.state);
+    for (const ship of leaFleet) expect(seen).not.toContain(JSON.stringify(ship));
+    const mine = (await getDuelView(id, sam))!.state as { myFleet: unknown };
+    expect(mine.myFleet).toEqual(samFleet);
+
+    expect((await playMove(id, sam, { t: "fire", cell: 0 })).ok).toBe(false); // pas son tour
+    must(await playMove(id, lea, { t: "fire", cell: 99 }));
+    expect((await playMove(id, lea, { t: "fire", cell: 98 })).ok).toBe(false); // à Sam
+    const lv = (await getDuelView(id, lea))!.state as { myShots: { cell: number }[] };
+    expect(lv.myShots.map((x) => x.cell)).toEqual([99]);
+    must(await resign(id, sam));
+    // la partie finie : tout se dévoile
+    const end = (await getDuelView(id, lea))!.state as { foeShips: unknown[] };
+    expect(end.foeShips.length).toBe(5);
+    await removeDuel(id, lea);
+    await removeDuel(id, sam);
   });
 });

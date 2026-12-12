@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { getDuelView } from "@/modules/duel/data/duels";
-import { parseMorpion } from "@/modules/duel/domain/morpion";
 import { DuelRoom } from "../DuelRoom";
 
 export const metadata: Metadata = { title: "Duel" };
@@ -24,11 +23,13 @@ export default async function DuelPage({ params }: { params: Promise<{ id: strin
         <DuelRoom
           view={{
             id: view.id,
+            game: view.game,
             gameName: view.gameName,
+            gameAt: view.gameAt,
             status: view.status,
             side: view.side,
             opponent: view.opponent.name,
-            state: parseMorpion(view.state),
+            state: view.state,
             myTurn: view.myTurn,
             result: view.result,
             resigned: view.resigned,

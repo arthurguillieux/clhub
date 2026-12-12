@@ -9,6 +9,8 @@ import { listCatalogForMember, listUnlockedBadges, syncMemberAchievements } from
 import { Container } from "@/core/ui/components/Container";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import { recordsOf } from "@/modules/arcade/data";
+import { duelRecords } from "@/modules/duel/data/duels";
+import { DUEL_GAMES, type DuelGame } from "@/modules/duel/domain/engine";
 import { GAMES, scoreLabel } from "@/modules/arcade/domain/games";
 import { GameIcon } from "../../jeux/arcade/GameIcon";
 import { Card } from "@/core/ui/components/Card";
@@ -47,6 +49,8 @@ export default async function MemberProfilePage({
   if (self) await syncMemberAchievements(profile.id);
   const catalog = self ? await listCatalogForMember(profile.id) : null;
   const records = await recordsOf(profile.id);
+  const duelBook = await duelRecords();
+  const duels = (Object.keys(DUEL_GAMES) as DuelGame[]).flatMap((g) => { const r = duelBook.get(`${g}:${profile.id}`); return r ? [{ id: g, name: DUEL_GAMES[g].name, ...r }] : []; });
   const [gaugeDays, badges, editable, life] = await Promise.all([
     computeGaugeDays(profile.id),
     listUnlockedBadges(profile.id),
@@ -159,6 +163,31 @@ export default async function MemberProfilePage({
                 ))}
             </ul>
             {!self && <p className="mt-3 text-xs text-muted">De quoi le défier : bats-le sur la borne.</p>}
+          </Card>
+        </section>
+      )}
+
+      {duels.length > 0 && (
+        <section className="mt-8">
+          <SectionTitle>{self ? "Mes duels" : "Duels"}</SectionTitle>
+          <Card className="mt-3 p-5">
+            <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              {duels.map((d) => (
+                <li key={d.id} className="flex items-center justify-between gap-3">
+                  <span className="font-medium text-ink">{d.name}</span>
+                  <span className="tabular-nums text-muted">
+                    {d.won} V · {d.lost} D{d.draw ? ` · ${d.draw} N` : ""} ({Math.round((d.won / (d.won + d.lost + d.draw)) * 100)} %)
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {!self && (
+              <p className="mt-3 text-xs text-muted">
+                <Link href="/jeux/arene/duel" className="font-semibold hover:underline">
+                  Le défier en duel ›
+                </Link>
+              </p>
+            )}
           </Card>
         </section>
       )}

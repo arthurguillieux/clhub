@@ -2,15 +2,18 @@ import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { duel, member, notification, user, type Duel } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
-import { DUEL_GAMES, ENGINES, isDuelGame, type DuelGame, type Side } from "../domain/engine";
+import { DUEL_GAMES, ENGINES, isDuelGame, soleActor, type DuelGame, type Side } from "../domain/engine";
 
 export interface DuelView {
   id: string;
   game: DuelGame;
   gameName: string;
+  /** « au morpion », « à la bataille navale » */
+  gameAt: string;
   status: "invited" | "playing" | "done" | "declined";
   side: Side;
   opponent: { id: string; name: string };
+  /** Ce que JE peux voir de la partie (jamais les secrets de l'autre : sa flotte, par exemple). */
   state: unknown;
   /** C'est à moi de jouer (ou, pour une invitation, à moi de répondre). */
   myTurn: boolean;
@@ -45,11 +48,12 @@ function toView(d: Duel, memberId: string, names: Map<string, string>): DuelView
     id: d.id,
     game: d.game,
     gameName: DUEL_GAMES[d.game].name,
+    gameAt: DUEL_GAMES[d.game].at,
     status,
     side,
     opponent: { id: oppId, name: names.get(oppId) ?? "Quelqu'un" },
-    state: d.state,
-    myTurn: status === "invited" ? side === "guest" : status === "playing" && d.turnId === memberId,
+    state: ENGINES[d.game].view(d.state, side),
+    myTurn: status === "invited" ? side === "guest" : status === "playing" && ENGINES[d.game].canAct(d.state, side),
     result: status !== "done" ? null : d.winnerId === null ? "draw" : d.winnerId === memberId ? "won" : "lost",
     resigned,
     version: d.version,
@@ -80,17 +84,21 @@ export async function getDuelVersion(id: string, memberId: string): Promise<numb
 export async function listMyDuels(memberId: string): Promise<DuelView[]> {
   const rows = await db.select().from(duel).where(or(eq(duel.hostId, memberId), eq(duel.guestId, memberId))).orderBy(desc(duel.updatedAt)).limit(60);
   const names = await namesOf([...new Set(rows.flatMap((r) => [r.hostId, r.guestId]))]);
-  const views = rows.map((r) => toView(r, memberId, names)).filter((v): v is DuelView => v !== null);
+  const views = rows.filter((r) => !(r.hostId === memberId ? r.hostHidden : r.guestHidden)).map((r) => toView(r, memberId, names)).filter((v): v is DuelView => v !== null);
   return views.sort((a, b) => Number(b.myTurn) - Number(a.myTurn));
 }
 
 /** Combien de duels attendent une réponse ou un coup de ma part. */
 export async function waitingForMe(memberId: string): Promise<number> {
-  const [r] = await db
-    .select({ n: sql<number>`count(*)::int` })
+  const rows = await db
+    .select()
     .from(duel)
-    .where(or(and(eq(duel.status, "invited"), eq(duel.guestId, memberId)), and(eq(duel.status, "playing"), eq(duel.turnId, memberId))));
-  return r?.n ?? 0;
+    .where(and(inArray(duel.status, ["invited", "playing"]), or(eq(duel.hostId, memberId), eq(duel.guestId, memberId))));
+  return rows.filter((d) => {
+    const side = sideOf(d, memberId)!;
+    if (d.status === "invited") return side === "guest";
+    return isDuelGame(d.game) && ENGINES[d.game].canAct(d.state, side);
+  }).length;
 }
 
 /** Retire les notifications d'un duel que la personne n'a pas encore lues (il n'y en a qu'une à la fois qui compte). */
@@ -126,7 +134,7 @@ export async function answerChallenge(id: string, memberId: string, accept: bool
   if (d.status !== "invited") return { ok: false, message: "Ce défi a déjà reçu une réponse." };
   const [row] = await db
     .update(duel)
-    .set(accept ? { status: "playing", turnId: d.hostId, version: sql`${duel.version} + 1`, updatedAt: new Date() } : { status: "declined", version: sql`${duel.version} + 1`, updatedAt: new Date() })
+    .set(accept ? { status: "playing", turnId: turnIdOf(d, ENGINES[d.game as DuelGame].initial()), version: sql`${duel.version} + 1`, updatedAt: new Date() } : { status: "declined", version: sql`${duel.version} + 1`, updatedAt: new Date() })
     .where(and(eq(duel.id, id), eq(duel.status, "invited")))
     .returning();
   if (!row) return { ok: false, message: "Ce défi a déjà reçu une réponse." };
@@ -135,34 +143,48 @@ export async function answerChallenge(id: string, memberId: string, accept: bool
   return { ok: true, id };
 }
 
-/** Joue un coup. Si l'autre a joué entre-temps (la version a changé), rien n'est écrasé : on le dit. */
+/** Qui doit jouer (en base) quand il n'y en a qu'un ; personne quand les deux jouent à la fois. */
+function turnIdOf(d: Duel, state: unknown): string | null {
+  if (!isDuelGame(d.game)) return null;
+  const who = soleActor(ENGINES[d.game], state);
+  return who === null ? null : who === "host" ? d.hostId : d.guestId;
+}
+
+/**
+ * Joue un coup. Si l'autre a joué à la même seconde (la version a changé), on relit et on rejoue : aucun coup n'en
+ * écrase un autre, et deux joueurs qui posent leur flotte en même temps passent tous les deux.
+ */
 export async function playMove(id: string, memberId: string, move: unknown): Promise<Outcome> {
-  const d = await load(id);
-  if (!d || !isDuelGame(d.game)) return { ok: false, message: "Cette partie n'existe plus." };
-  const side = sideOf(d, memberId);
-  if (!side) return { ok: false, message: "Cette partie n'est pas la tienne." };
-  if (d.status !== "playing") return { ok: false, message: "La partie n'est pas en cours." };
-  if (d.turnId !== memberId) return { ok: false, message: "Ce n'est pas encore ton tour." };
-  const result = ENGINES[d.game].apply(d.state, move, side);
-  if (!result) return { ok: false, message: "Ce coup n'est pas possible." };
-  const opp = otherOf(d, side);
-  const winnerId = result.winner === null ? null : result.winner === side ? memberId : opp;
-  const [row] = await db
-    .update(duel)
-    .set({
-      state: result.state,
-      version: sql`${duel.version} + 1`,
-      updatedAt: new Date(),
-      ...(result.over ? { status: "done", turnId: null, winnerId, finishedAt: new Date() } : { turnId: opp }),
-    })
-    .where(and(eq(duel.id, id), eq(duel.version, d.version), eq(duel.status, "playing")))
-    .returning();
-  if (!row) return { ok: false, message: "L'autre joueur a joué entre-temps : regarde le plateau." };
-  const names = await namesOf([memberId]);
-  const me = names.get(memberId) ?? "Quelqu'un";
-  if (result.over) await tell(opp, "duel.over", row, me, { result: result.winner === null ? "draw" : "lost" });
-  else await tell(opp, "duel.turn", row, me);
-  return { ok: true, id };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const d = await load(id);
+    if (!d || !isDuelGame(d.game)) return { ok: false, message: "Cette partie n'existe plus." };
+    const side = sideOf(d, memberId);
+    if (!side) return { ok: false, message: "Cette partie n'est pas la tienne." };
+    if (d.status !== "playing") return { ok: false, message: "La partie n'est pas en cours." };
+    const engine = ENGINES[d.game];
+    if (!engine.canAct(d.state, side)) return { ok: false, message: "Ce n'est pas encore ton tour." };
+    const result = engine.apply(d.state, move, side);
+    if (!result) return { ok: false, message: "Ce coup n'est pas possible." };
+    const opp = otherOf(d, side);
+    const winnerId = result.winner === null ? null : result.winner === side ? memberId : opp;
+    const [row] = await db
+      .update(duel)
+      .set({
+        state: result.state,
+        version: sql`${duel.version} + 1`,
+        updatedAt: new Date(),
+        ...(result.over ? { status: "done", turnId: null, winnerId, finishedAt: new Date() } : { turnId: turnIdOf(d, result.state) }),
+      })
+      .where(and(eq(duel.id, id), eq(duel.version, d.version), eq(duel.status, "playing")))
+      .returning();
+    if (!row) continue; // l'autre a joué entre-temps : on relit
+    const names = await namesOf([memberId]);
+    const me = names.get(memberId) ?? "Quelqu'un";
+    if (result.over) await tell(opp, "duel.over", row, me, { result: result.winner === null ? "draw" : "lost" });
+    else if (engine.canAct(result.state, side === "host" ? "guest" : "host")) await tell(opp, "duel.turn", row, me);
+    return { ok: true, id };
+  }
+  return { ok: false, message: "L'autre joueur a joué entre-temps : regarde le plateau." };
 }
 
 /** Abandonner : l'adversaire gagne. */
@@ -174,7 +196,7 @@ export async function resign(id: string, memberId: string): Promise<Outcome> {
   const opp = otherOf(d, side);
   const [row] = await db
     .update(duel)
-    .set({ status: "done", turnId: null, winnerId: opp, finishedAt: new Date(), version: sql`${duel.version} + 1`, updatedAt: new Date(), state: { ...(d.state as object), resigned: true } })
+    .set({ status: "done", turnId: null, winnerId: opp, finishedAt: new Date(), version: sql`${duel.version} + 1`, updatedAt: new Date(), state: { ...(ENGINES[d.game as DuelGame].concede(d.state, side) as object), resigned: true } })
     .where(and(eq(duel.id, id), eq(duel.status, "playing")))
     .returning();
   if (!row) return { ok: false, message: "La partie est déjà finie." };
@@ -183,15 +205,27 @@ export async function resign(id: string, memberId: string): Promise<Outcome> {
   return { ok: true, id };
 }
 
-/** Retire un duel de la liste : un défi que j'ai lancé, ou une partie finie ou refusée. Une partie en cours, on l'abandonne d'abord. */
+/**
+ * Retire un duel de MA liste. Un défi que j'ai lancé sans réponse part pour de bon ; une partie finie ou refusée est
+ * seulement masquée pour moi (elle reste dans les bilans, et l'autre la garde) et disparaît quand les deux l'ont retirée.
+ * Une partie en cours, on l'abandonne d'abord.
+ */
 export async function removeDuel(id: string, memberId: string): Promise<Outcome> {
   const d = await load(id);
   const side = d ? sideOf(d, memberId) : null;
   if (!d || !side) return { ok: false, message: "Cette partie n'est pas la tienne." };
-  const mine = d.status === "invited" && side === "host";
-  if (!mine && d.status !== "done" && d.status !== "declined") return { ok: false, message: "Une partie en cours : abandonne-la d'abord." };
-  await db.delete(duel).where(eq(duel.id, id));
-  await db.delete(notification).where(and(sql`${notification.payload}->>'duelId' = ${id}`, inArray(notification.kind, ["duel.invited", "duel.turn", "duel.accepted", "duel.declined", "duel.over"])));
+  const inbox = ["duel.invited", "duel.turn", "duel.accepted", "duel.declined", "duel.over"];
+  const forget = () => db.delete(notification).where(and(eq(notification.memberId, memberId), sql`${notification.payload}->>'duelId' = ${id}`, inArray(notification.kind, inbox)));
+  if (d.status === "invited" && side === "host") {
+    await db.delete(duel).where(eq(duel.id, id));
+    await db.delete(notification).where(and(sql`${notification.payload}->>'duelId' = ${id}`, inArray(notification.kind, inbox)));
+    return { ok: true, id };
+  }
+  if (d.status !== "done" && d.status !== "declined") return { ok: false, message: "Une partie en cours : abandonne-la d'abord." };
+  const bothGone = side === "host" ? d.guestHidden : d.hostHidden;
+  if (bothGone) await db.delete(duel).where(eq(duel.id, id));
+  else await db.update(duel).set(side === "host" ? { hostHidden: true } : { guestHidden: true }).where(eq(duel.id, id));
+  await forget();
   return { ok: true, id };
 }
 
@@ -202,4 +236,57 @@ export async function rematch(id: string, memberId: string): Promise<Outcome> {
   if (!d || !side) return { ok: false, message: "Cette partie n'est pas la tienne." };
   if (d.status !== "done") return { ok: false, message: "La partie n'est pas finie." };
   return challenge(memberId, otherOf(d, side), d.game);
+}
+
+export interface Record3 {
+  won: number;
+  lost: number;
+  draw: number;
+}
+
+/** Le bilan de chacun, jeu par jeu : parties finies seulement (un abandon compte comme une défaite). */
+export async function duelRecords(): Promise<Map<string, Record3>> {
+  const rows = await db.execute(sql`
+    select d.game, v.m as member_id,
+           count(*) filter (where d.winner_id = v.m)::int as won,
+           count(*) filter (where d.winner_id is not null and d.winner_id <> v.m)::int as lost,
+           count(*) filter (where d.winner_id is null)::int as draw
+    from duel d, lateral (values (d.host_id), (d.guest_id)) v(m)
+    where d.status = 'done'
+    group by d.game, v.m
+  `);
+  const out = new Map<string, Record3>();
+  for (const r of rows.rows as { game: string; member_id: string; won: number; lost: number; draw: number }[]) out.set(`${r.game}:${r.member_id}`, { won: r.won, lost: r.lost, draw: r.draw });
+  return out;
+}
+
+/** Le bilan d'une personne tous jeux confondus, pour sa fiche et le Wrapped. */
+export async function recordOf(memberId: string, since?: Date, until?: Date): Promise<Record3> {
+  const rows = await db.execute(sql`
+    select count(*) filter (where winner_id = ${memberId})::int as won,
+           count(*) filter (where winner_id is not null and winner_id <> ${memberId})::int as lost,
+           count(*) filter (where winner_id is null)::int as draw
+    from duel
+    where status = 'done' and (host_id = ${memberId} or guest_id = ${memberId})
+      ${since ? sql`and finished_at >= ${since.toISOString()}` : sql``} ${until ? sql`and finished_at < ${until.toISOString()}` : sql``}
+  `);
+  const r = rows.rows[0] as Record3 | undefined;
+  return { won: r?.won ?? 0, lost: r?.lost ?? 0, draw: r?.draw ?? 0 };
+}
+
+/** Mes confrontations directes, par jeu et par adversaire : `jeu:adversaire` → ce que j'y ai gagné, perdu, fait nul. */
+export async function headToHead(memberId: string): Promise<Map<string, Record3>> {
+  const rows = await db.execute(sql`
+    select d.game,
+           case when d.host_id = ${memberId} then d.guest_id else d.host_id end as other_id,
+           count(*) filter (where d.winner_id = ${memberId})::int as won,
+           count(*) filter (where d.winner_id is not null and d.winner_id <> ${memberId})::int as lost,
+           count(*) filter (where d.winner_id is null)::int as draw
+    from duel d
+    where d.status = 'done' and (d.host_id = ${memberId} or d.guest_id = ${memberId})
+    group by d.game, other_id
+  `);
+  const out = new Map<string, Record3>();
+  for (const r of rows.rows as { game: string; other_id: string; won: number; lost: number; draw: number }[]) out.set(`${r.game}:${r.other_id}`, { won: r.won, lost: r.lost, draw: r.draw });
+  return out;
 }

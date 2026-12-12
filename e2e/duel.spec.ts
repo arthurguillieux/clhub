@@ -19,12 +19,27 @@ test("Duel au morpion : défier, être défié, jouer en direct, abandonner", as
     await page.goto("/jeux/arene");
     await expect(page.getByRole("heading", { name: "Jeux collectifs" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Duel", exact: true })).toBeVisible();
-    await page.getByRole("link", { name: /Morpion/ }).click();
+    await page.getByRole("link", { name: /Les duels/ }).click();
     await expect(page).toHaveURL(/\/jeux\/arene\/duel/);
+
+    // Bilan : Zoé a déjà battu deux fois le membre du test et perdu une fois — on le lit en choisissant qui défier.
+    const done = (winner: string) => db.query("insert into duel (game, host_id, guest_id, status, winner_id, state, finished_at) values ('morpion', $1, $2, 'done', $3, '{}', now())", [zoeId, me, winner]);
+    await done(zoeId);
+    await done(zoeId);
+    await done(me);
+    await page.goto("/jeux/arene/duel");
+    await page.waitForTimeout(800);
+    const row = page.getByRole("radio", { name: new RegExp(zoe) });
+    await expect(row).toBeVisible();
+    const card = page.locator("label", { has: row });
+    await expect(card).toContainText("2 V · 1 D");
+    await expect(card).toContainText("67 %");
+    await expect(card).toContainText("entre vous : 1–2");
+    await expect(card).toContainText("Le plus dangereux");
 
     // Je défie Zoé : elle est prévenue, et je peux retirer mon défi.
     await page.waitForTimeout(800); // hydration
-    await page.getByLabel("Qui défier ?").selectOption({ label: zoe });
+    await row.check();
     await page.getByRole("button", { name: "Lancer le défi" }).click();
     await expect(page.getByTestId("duel-headline")).toHaveText(`En attente de ${zoe}…`);
     expect((await db.query("select count(*)::int as n from notification where member_id = $1 and kind = 'duel.invited'", [zoeId])).rows[0].n).toBe(1);
@@ -67,7 +82,9 @@ test("Duel au morpion : défier, être défié, jouer en direct, abandonner", as
     // La partie finie se retire de ma liste.
     await page.getByRole("button", { name: "Retirer cette partie de ma liste" }).click();
     await expect(page).toHaveURL(/\/jeux\/arene\/duel$/);
-    expect((await db.query("select count(*)::int as n from duel where id = $1", [id])).rows[0].n).toBe(0);
+    // Retirée de MA liste seulement : la partie reste (Zoé la garde, et elle compte dans les bilans).
+    const kept = (await db.query("select guest_hidden, host_hidden from duel where id = $1", [id])).rows[0];
+    expect(kept).toMatchObject({ guest_hidden: true, host_hidden: false });
 
     // Un tiers ne voit pas la partie des autres.
     const other = (await db.query("insert into duel (game, host_id, guest_id, status, state) values ('morpion', $1, $1, 'playing', '{}') returning id", [zoeId])).rows[0].id as string;
@@ -75,6 +92,67 @@ test("Duel au morpion : défier, être défié, jouer en direct, abandonner", as
     await expect(page.getByTestId("duel-headline")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Abandonner|Relever|Retirer/ })).toHaveCount(0);
     await expect(page.getByText(/introuvable|n.existe pas|could not be found|404/i).first()).toBeVisible();
+  } finally {
+    await db.query("delete from notification where member_id = $1", [zoeId]);
+    await db.query("delete from duel where host_id = $1 or guest_id = $1", [zoeId]);
+    const u = (await db.query("select user_id from member where id = $1", [zoeId])).rows[0]?.user_id as string | undefined;
+    await db.query("delete from member where id = $1", [zoeId]);
+    if (u) await db.query('delete from "user" where id = $1', [u]);
+    await db.end();
+  }
+});
+
+/** La bataille navale : placer sa flotte, viser, tirer. Zoé, l'adversaire, joue directement en base. */
+test("Duel à la bataille navale : placer sa flotte, viser, tirer", async ({ page }) => {
+  test.setTimeout(120_000);
+  const stamp = Date.now();
+  const zoe = `Zoé ${stamp}`;
+  const { memberId: zoeId } = await createTestMember(zoe, `e2e-naval-${stamp}@example.test`);
+  const db = new Client({ connectionString: E2E_DB_URL });
+  await db.connect();
+  try {
+    const me = (await db.query(`select m.id from member m join "user" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1`)).rows[0].id as string;
+    // La flotte de Zoé, déjà posée : cinq navires sur les lignes 0, 2, 4, 6, 8.
+    const fleet = [5, 4, 3, 3, 2].map((len, i) => ({ cells: Array.from({ length: len }, (_, k) => i * 20 + k) }));
+    const state = { phase: "placing", fleets: { host: fleet, guest: null }, shots: { host: [], guest: [] }, next: "host", winner: null };
+    const id = (await db.query("insert into duel (game, host_id, guest_id, status, state) values ('bataille', $1, $2, 'invited', $3) returning id", [zoeId, me, JSON.stringify(state)])).rows[0].id as string;
+
+    await page.goto(`/jeux/duel/${id}`);
+    await page.waitForTimeout(800);
+    await expect(page.getByTestId("duel-headline")).toHaveText(`${zoe} te défie à la bataille navale`);
+    await page.getByRole("button", { name: "Relever le défi" }).click();
+    await expect(page.getByTestId("duel-headline")).toHaveText("Place ta flotte");
+
+    // Je déplace un navire : je le choisis, puis je touche une case libre ; un navire qui en chevauche un autre est refusé.
+    const mine = page.getByRole("grid", { name: "Ta flotte" });
+    await mine.getByRole("gridcell", { name: /ligne 1, colonne 1 :/ }).click(); // le navire de 5
+    await page.getByRole("button", { name: "Pivoter le navire" }).click(); // vers le bas, il heurterait le navire de 4 : refusé
+    await expect(page.getByText(/ne peut pas pivoter ici/)).toBeVisible();
+    await mine.getByRole("gridcell", { name: /ligne 10, colonne 8 :/ }).click(); // calé contre le bord, sur la dernière ligne
+    await expect(mine.getByRole("gridcell", { name: /ligne 10, colonne 6 : navire de 5/ })).toBeVisible();
+    await page.getByRole("button", { name: "Pivoter le navire" }).click(); // en bas à droite, il pivote vers le haut
+    await expect(mine.getByRole("gridcell", { name: /ligne 6, colonne 6 : navire de 5/ })).toBeVisible();
+    await page.getByRole("button", { name: "Mélanger" }).click();
+    await expect(page.getByText(/ne tient pas ici|ne peut pas pivoter/)).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Flotte prête" }).click();
+    await expect(page.getByTestId("duel-headline")).toHaveText(`${zoe} vise…`); // l'hôte tire le premier
+
+    // Zoé tire dans l'eau (case 99) : c'est à moi. Elle ne me montre jamais sa flotte.
+    await db.query("update duel set state = jsonb_set(jsonb_set(state, '{shots,host}', '[99]'), '{next}', '\"guest\"'), version = version + 1 where id = $1", [id]);
+    await expect(page.getByTestId("duel-headline")).toHaveText("À toi de tirer", { timeout: 15_000 });
+    const foe = page.getByRole("grid", { name: `Les eaux de ${zoe}` });
+    await expect(foe.getByRole("gridcell", { name: /pas encore visée, navire/ })).toHaveCount(0); // rien de dévoilé
+    await expect(page.getByRole("grid", { name: "Ta flotte" }).getByRole("gridcell", { name: /ligne 10, colonne 10 : eau, dans l'eau/ })).toBeVisible();
+
+    // Je vise la case 1 (un navire de Zoé), je confirme : touché.
+    await expect(page.getByRole("button", { name: "Touche une case pour viser" })).toBeDisabled();
+    await foe.getByRole("gridcell", { name: /ligne 1, colonne 1 :/ }).click();
+    await expect(foe.getByRole("gridcell", { name: /, visée$/ })).toBeVisible();
+    await page.getByRole("button", { name: "Feu !" }).click();
+    await expect(foe.getByRole("gridcell", { name: /ligne 1, colonne 1 : touché/ })).toBeVisible();
+    await expect(page.getByTestId("duel-headline")).toHaveText(`${zoe} vise…`);
+    expect((await db.query("select state->'shots'->'guest' as g from duel where id = $1", [id])).rows[0].g).toEqual([0]);
   } finally {
     await db.query("delete from notification where member_id = $1", [zoeId]);
     await db.query("delete from duel where host_id = $1 or guest_id = $1", [zoeId]);

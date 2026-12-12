@@ -36,7 +36,8 @@ export async function answerAction(id: string, accept: boolean): Promise<DuelSta
   return { status: "idle" };
 }
 
-export async function moveAction(id: string, move: number): Promise<DuelState> {
+/** Un coup : un numéro de case (morpion) ou un objet (bataille navale) ; le moteur du jeu vérifie tout. */
+export async function moveAction(id: string, move: unknown): Promise<DuelState> {
   const who = await me();
   if (!who) return err("Tu dois être connecté.");
   if (!allow(`duel-move:${who}`, 120, 60_000)) return err("Doucement.");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
-import { listMyDuels, type DuelView } from "@/modules/duel/data/duels";
+import { duelRecords, headToHead, listMyDuels, type DuelView } from "@/modules/duel/data/duels";
 import { DUEL_GAMES } from "@/modules/duel/domain/engine";
 import { listMembers } from "@/modules/members/data/members";
 import { Stage } from "../Stage";
@@ -50,7 +50,7 @@ function Row({ d }: { d: DuelView }) {
 /** Les duels : les parties à deux, coup par coup, qui se jouent sur deux téléphones. */
 export default async function DuelHub() {
   const me = (await getSession())!.member.id;
-  const [duels, members] = await Promise.all([listMyDuels(me), listMembers()]);
+  const [duels, members, records, versus] = await Promise.all([listMyDuels(me), listMembers(), duelRecords(), headToHead(me)]);
   const waiting = duels.filter((d) => d.myTurn);
   const others = duels.filter((d) => !d.myTurn && (d.status === "playing" || d.status === "invited"));
   const finished = duels.filter((d) => d.status === "done" || d.status === "declined").slice(0, 10);
@@ -94,7 +94,13 @@ export default async function DuelHub() {
             <h2 className="mb-2 text-sm font-bold uppercase tracking-widest" style={{ color: "#c9a26a" }}>
               Défier quelqu’un
             </h2>
-            <NewDuel games={games} members={members.filter((m) => m.id !== me).map((m) => ({ id: m.id, name: m.name }))} />
+            <NewDuel
+              games={games}
+              members={members.filter((m) => m.id !== me).map((m) => ({ id: m.id, name: m.name }))}
+              records={Object.fromEntries(records)}
+              versus={Object.fromEntries(versus)}
+              mine={Object.fromEntries(games.flatMap((g) => (records.has(`${g.id}:${me}`) ? [[g.id, records.get(`${g.id}:${me}`)!]] : [])))}
+            />
           </section>
 
           {finished.length > 0 && (

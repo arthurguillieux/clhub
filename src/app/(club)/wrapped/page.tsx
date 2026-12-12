@@ -36,6 +36,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
     jouer: [
       loans.quizzes ? `${loans.quizzes.written ? `${loans.quizzes.written} quiz écrit${loans.quizzes.written > 1 ? "s" : ""} par les membres, et ` : ""}${loans.quizzes.played} partie${loans.quizzes.played > 1 ? "s" : ""} de quiz jouée${loans.quizzes.played > 1 ? "s" : ""}.` : null,
       loans.arcade ? `${loans.arcade.plays} partie${loans.arcade.plays > 1 ? "s" : ""} sur la borne d'arcade.` : null,
+      loans.duels ? `${loans.duels.played} duel${loans.duels.played > 1 ? "s" : ""} joué${loans.duels.played > 1 ? "s" : ""} dans l'arène${loans.duels.topName ? `, dont ${loans.duels.topWins} gagné${loans.duels.topWins > 1 ? "s" : ""} par ${loans.duels.topName}, le plus redoutable` : ""}.` : null,
     ].filter((x): x is string => !!x),
     retrouver: club.spentCents > 0 ? [`${euros(club.spentCents)} de dépenses partagées dans les caisses communes.`] : [],
   };

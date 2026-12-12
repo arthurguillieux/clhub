@@ -143,13 +143,13 @@ export function describeNotification(n: Notification): string {
     case "duel.over": {
       const p = n.payload as { by?: string; game?: string; result?: string };
       const by = p.by ?? "Quelqu'un";
-      const game = isDuelGame(p.game) ? DUEL_GAMES[p.game].name.toLowerCase() : "duel";
-      if (n.kind === "duel.invited") return `⚔️ ${by} te défie au ${game}. Relève le défi !`;
-      if (n.kind === "duel.accepted") return `⚔️ ${by} relève ton défi au ${game} : c'est à toi de jouer.`;
-      if (n.kind === "duel.declined") return `⚔️ ${by} a refusé ton défi au ${game}.`;
-      if (n.kind === "duel.turn") return `⚔️ ${by} a joué au ${game} : c'est à toi.`;
-      if (p.result === "won-resigned") return `⚔️ ${by} abandonne le ${game} : tu as gagné !`;
-      return p.result === "draw" ? `⚔️ Match nul au ${game} contre ${by}.` : `⚔️ ${by} remporte le ${game}. La revanche ?`;
+      const game = isDuelGame(p.game) ? DUEL_GAMES[p.game].at : "au duel";
+      if (n.kind === "duel.invited") return `⚔️ ${by} te défie ${game}. Relève le défi !`;
+      if (n.kind === "duel.accepted") return `⚔️ ${by} relève ton défi ${game} : c'est à toi de jouer.`;
+      if (n.kind === "duel.declined") return `⚔️ ${by} a refusé ton défi ${game}.`;
+      if (n.kind === "duel.turn") return `⚔️ ${by} a joué ${game} : c'est à toi.`;
+      if (p.result === "won-resigned") return `⚔️ ${by} abandonne ${game} : tu as gagné !`;
+      return p.result === "draw" ? `⚔️ Match nul ${game} contre ${by}.` : `⚔️ ${by} gagne ${game}. La revanche ?`;
     }
     case "arcade.dethroned": {
       const p = n.payload as { game?: string; byName?: string; score?: string };

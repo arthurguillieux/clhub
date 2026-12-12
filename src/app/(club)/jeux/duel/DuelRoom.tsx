@@ -2,7 +2,10 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { DuelGame } from "@/modules/duel/domain/engine";
 import type { MorpionState } from "@/modules/duel/domain/morpion";
+import type { NavalView } from "@/modules/duel/domain/naval";
+import { NavalBoard } from "./Naval";
 import { answerAction, moveAction, removeAction, rematchAction, resignAction, type DuelState } from "./actions";
 
 const GOLD = "#f0b84a";
@@ -11,11 +14,14 @@ const CREAM = "#f6ead2";
 
 export interface RoomView {
   id: string;
+  game: DuelGame;
   gameName: string;
+  gameAt: string;
   status: "invited" | "playing" | "done" | "declined";
   side: "host" | "guest";
   opponent: string;
-  state: MorpionState;
+  /** Ce que ce joueur a le droit de voir de la partie (propre à chaque jeu). */
+  state: unknown;
   myTurn: boolean;
   result: "won" | "lost" | "draw" | null;
   resigned: boolean;
@@ -106,13 +112,17 @@ export function DuelRoom({ view }: { view: RoomView }) {
 
   const mine = view.side === "host" ? "X" : "O";
   const playing = view.status === "playing";
+  const naval = view.game === "bataille";
+  const nav = naval ? (view.state as NavalView) : null;
+  const morp = naval ? null : (view.state as MorpionState);
 
   let headline = "";
-  if (view.status === "invited") headline = view.side === "guest" ? `${view.opponent} te défie au ${view.gameName.toLowerCase()}` : `En attente de ${view.opponent}…`;
+  if (view.status === "invited") headline = view.side === "guest" ? `${view.opponent} te défie ${view.gameAt}` : `En attente de ${view.opponent}…`;
   else if (view.status === "declined") headline = `${view.opponent} a refusé le défi`;
-  else if (playing) headline = view.myTurn ? "À toi de jouer" : `${view.opponent} réfléchit…`;
-  else if (view.result === "won") headline = view.resigned ? `${view.opponent} abandonne : tu gagnes` : "Gagné !";
-  else if (view.result === "lost") headline = view.resigned ? "Tu as abandonné" : `${view.opponent} gagne`;
+  else if (playing && nav?.phase === "placing") headline = nav.iAmReady ? `${view.opponent} place sa flotte…` : "Place ta flotte";
+  else if (playing) headline = view.myTurn ? (naval ? "À toi de tirer" : "À toi de jouer") : `${view.opponent} ${naval ? "vise" : "réfléchit"}…`;
+  else if (view.result === "won") headline = view.resigned ? `${view.opponent} abandonne : tu gagnes` : naval ? "Flotte ennemie coulée : gagné !" : "Gagné !";
+  else if (view.result === "lost") headline = view.resigned ? "Tu as abandonné" : naval ? `${view.opponent} a coulé ta flotte` : `${view.opponent} gagne`;
   else headline = "Match nul";
 
   return (
@@ -124,14 +134,19 @@ export function DuelRoom({ view }: { view: RoomView }) {
         {headline}
       </h1>
 
-      {(playing || view.status === "done") && (
+      {(playing || view.status === "done") && nav && (
+        <div className="mt-4">
+          <NavalBoard view={nav} canAct={playing && view.myTurn} pending={pending} opponent={view.opponent} onMove={(move) => run(() => moveAction(view.id, move))} />
+        </div>
+      )}
+      {(playing || view.status === "done") && morp && (
         <>
           <p className="mt-1 text-sm" style={{ color: "#d9c9a8" }}>
             Tu joues les <b style={{ color: mine === "X" ? GOLD : TEAL }}>{mine === "X" ? "croix" : "ronds"}</b>
-            {view.state.over ? "" : playing ? ` · ${view.state.next === mine ? "à toi" : `à ${view.opponent}`}` : ""}.
+            {morp.over ? "" : playing ? ` · ${morp.next === mine ? "à toi" : `à ${view.opponent}`}` : ""}.
           </p>
           <div className="mt-4">
-            <Board state={view.state} canPlay={playing && view.myTurn} pending={pending} onPlay={(cell) => run(() => moveAction(view.id, cell))} />
+            <Board state={morp} canPlay={playing && view.myTurn} pending={pending} onPlay={(cell) => run(() => moveAction(view.id, cell))} />
           </div>
         </>
       )}

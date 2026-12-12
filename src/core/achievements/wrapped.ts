@@ -29,6 +29,8 @@ export interface WrappedData {
   quizzes: { written: number; played: number } | null;
   /** Arcade games played this year, and whose name is on a board's first place today. */
   arcade: { plays: number } | null;
+  /** Duels finished this year, and the member who won the most of them. */
+  duels: { played: number; topName: string; topWins: number } | null;
 }
 
 async function memberDisplayName(memberId: string): Promise<string> {
@@ -157,8 +159,22 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   const ar = await db.execute(sql`select count(*)::int as plays from arcade_score where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}`);
   const arcadePlays = Number((ar.rows[0] as { plays: number } | undefined)?.plays ?? 0);
 
+  const du = await db.execute(sql`
+    select count(*)::int as played from duel where status = 'done' and finished_at >= ${yearStartInstant.toISOString()} and finished_at < ${yearEndInstant.toISOString()}
+  `);
+  const duelsPlayed = Number((du.rows[0] as { played: number } | undefined)?.played ?? 0);
+  const dt = duelsPlayed
+    ? await db.execute(sql`
+        select u.name, count(*)::int as wins
+        from duel d join member m on m.id = d.winner_id join "user" u on u.id = m.user_id
+        where d.status = 'done' and d.finished_at >= ${yearStartInstant.toISOString()} and d.finished_at < ${yearEndInstant.toISOString()}
+        group by u.name order by wins desc, u.name limit 1`)
+    : null;
+  const duelTop = dt?.rows[0] as { name: string; wins: number } | undefined;
+
   return {
     year,
+    duels: duelsPlayed > 0 ? { played: duelsPlayed, topName: duelTop?.name ?? "", topWins: duelTop?.wins ?? 0 } : null,
     arcade: arcadePlays > 0 ? { plays: arcadePlays } : null,
     quizzes: quizRow && (Number(quizRow.written) > 0 || Number(quizRow.played) > 0) ? { written: Number(quizRow.written), played: Number(quizRow.played) } : null,
     travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,

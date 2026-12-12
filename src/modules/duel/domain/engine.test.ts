@@ -1,25 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { ENGINES, isDuelGame } from "./engine";
+import { ENGINES, isDuelGame, soleActor } from "./engine";
 
 describe("le moteur des duels", () => {
   const e = ENGINES.morpion;
 
   it("reconnaît les jeux de duel", () => {
     expect(isDuelGame("morpion")).toBe(true);
+    expect(isDuelGame("bataille")).toBe(true);
     expect(isDuelGame("echecs")).toBe(false);
     expect(isDuelGame(undefined)).toBe(false);
   });
 
   it("l'hôte joue les X et commence ; chacun à son tour", () => {
     let s = e.initial();
-    expect(e.turn(s)).toBe("host");
+    expect(soleActor(e, s)).toBe("host");
     expect(e.apply(s, 4, "guest")).toBeNull(); // pas son tour
     s = e.apply(s, 4, "host")!.state;
-    expect(e.turn(s)).toBe("guest");
+    expect(soleActor(e, s)).toBe("guest");
     expect(e.apply(s, 4, "guest")).toBeNull(); // case prise
     expect(e.apply(s, "x", "guest")).toBeNull(); // pas une case
     s = e.apply(s, 0, "guest")!.state;
-    expect(e.turn(s)).toBe("host");
+    expect(soleActor(e, s)).toBe("host");
   });
 
   it("donne le gagnant au côté qui a aligné, puis plus personne ne joue", () => {
@@ -27,8 +28,24 @@ describe("le moteur des duels", () => {
     for (const [m, side] of [[0, "host"], [3, "guest"], [1, "host"], [4, "guest"]] as const) s = e.apply(s, m, side)!.state;
     const last = e.apply(s, 2, "host")!;
     expect(last).toMatchObject({ over: true, winner: "host" });
-    expect(e.turn(last.state)).toBeNull();
+    expect(soleActor(e, last.state)).toBeNull();
     expect(e.apply(last.state, 8, "guest")).toBeNull();
+  });
+
+  it("la bataille navale : les deux placent en même temps, la vue cache la flotte adverse", () => {
+    const b = ENGINES.bataille;
+    let s = b.initial();
+    expect(b.canAct(s, "host") && b.canAct(s, "guest")).toBe(true);
+    expect(soleActor(b, s)).toBeNull(); // les deux à la fois
+    const fleet = [0, 20, 40, 60, 80].map((start, i) => ({ cells: Array.from({ length: [5, 4, 3, 3, 2][i]! }, (_, k) => start + k) }));
+    s = b.apply(s, { t: "ready", ships: fleet }, "guest")!.state;
+    expect(soleActor(b, s)).toBe("host");
+    s = b.apply(s, { t: "ready", ships: fleet }, "host")!.state;
+    expect(soleActor(b, s)).toBe("host"); // l'hôte tire en premier
+    expect(JSON.stringify(b.view(s, "host"))).not.toContain('"guest"');
+    const r = b.apply(s, { t: "fire", cell: 0 }, "host")!;
+    expect(r.over).toBe(false);
+    expect(soleActor(b, r.state)).toBe("guest");
   });
 
   it("un nul n'a pas de gagnant", () => {

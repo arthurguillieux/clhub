@@ -51,9 +51,9 @@ export default async function ArenePage() {
             Duel
           </h2>
           <ul className="mt-2 grid gap-3.5">
-            <Banner href="/jeux/arene/duel" name="Morpion" line="Une partie à deux, coup par coup, chacun sur son téléphone. D’autres duels arrivent." icon="duel" badge={waiting} />
+            <Banner href="/jeux/arene/duel" name="Les duels" line="Morpion, bataille navale : une partie à deux, coup par coup, chacun sur son téléphone. Et on voit qui est le plus dangereux." icon="duel" badge={waiting} />
             <li className="rounded-[1.4rem] border-2 border-dashed p-4 text-center text-sm font-bold" style={{ borderColor: "#6b3b33", color: "#c9a26a" }}>
-              Bataille navale et d’autres duels arriveront ici
+              D’autres duels arriveront ici
             </li>
           </ul>
         </div>

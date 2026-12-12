@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, integer, jsonb, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, integer, jsonb, timestamp, boolean, index } from "drizzle-orm/pg-core";
 import { member } from "./member";
 
 /**
@@ -8,7 +8,8 @@ import { member } from "./member";
  *
  * Status : 'invited' (le défi est lancé, l'invité n'a pas répondu) → 'playing' → 'done' ; ou 'declined'.
  * `turnId` : celui qui doit jouer (null hors partie). `winnerId` : null pour un nul. `state` : propre à chaque jeu.
- * Supprimer un membre emporte ses duels.
+ * Retirer une partie finie la masque pour celui qui la retire (`hostHidden` / `guestHidden`) : elle reste comptée dans
+ * le bilan de chacun, et n'est effacée que quand les deux l'ont retirée. Supprimer un membre emporte ses duels.
  */
 export const duel = pgTable(
   "duel",
@@ -29,6 +30,8 @@ export const duel = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
+    hostHidden: boolean("host_hidden").notNull().default(false),
+    guestHidden: boolean("guest_hidden").notNull().default(false),
   },
   (t) => [index("duel_host_idx").on(t.hostId), index("duel_guest_idx").on(t.guestId)],
 );
