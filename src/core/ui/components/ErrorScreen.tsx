@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Container } from "./Container";
 import { Button, LinkButton } from "./Button";
-import { isStaleDeployError } from "./UpdateBanner";
+import { MINE, isStaleDeployError } from "./UpdateBanner";
 
 /**
  * What a member sees when a page breaks, instead of Next's bare English screen: what happened in
@@ -17,7 +17,24 @@ export function ErrorScreen({ error, reset }: { error: Error & { digest?: string
     console.error(error);
   }, [error]);
 
-  if (isStaleDeployError(error)) {
+  // A page left open across a new version breaks in ways that look like any other error (files of the old build that
+  // the new server no longer matches). When the server runs another version than this page, say so instead of « Oups ».
+  const [newer, setNewer] = useState(false);
+  useEffect(() => {
+    if (!MINE || process.env.NODE_ENV !== "production") return;
+    let stop = false;
+    fetch("/api/version", { cache: "no-store" })
+      .then((r) => r.json() as Promise<{ v?: string }>)
+      .then(({ v }) => {
+        if (!stop && v && v !== MINE) setNewer(true);
+      })
+      .catch(() => {});
+    return () => {
+      stop = true;
+    };
+  }, []);
+
+  if (newer || isStaleDeployError(error)) {
     return (
       <Container size="sm">
         <div role="alert" className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">

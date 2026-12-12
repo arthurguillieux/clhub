@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** This page's version, fixed when the site was built (next.config.ts), the same on the server. */
-const MINE = process.env.CLHUB_BUILD ?? "";
+export const MINE = process.env.CLHUB_BUILD ?? "";
 
 /**
  * « Le CLHUB a été mis à jour » : a page left open across a new version calls buttons the server no
@@ -57,4 +57,4 @@ export function UpdateBanner() {
 }
 
 /** Whether an error comes from a page older than the server (a button the new version doesn't know). */
-export const isStaleDeployError = (error: Error) => /Server Action|older or newer deployment|failed-to-find-server-action/i.test(error.message);
+export const isStaleDeployError = (error: Error) => /Server Action|older or newer deployment|failed-to-find-server-action|Loading chunk|ChunkLoadError|dynamically imported module|Failed to load chunk/i.test(error.message);
