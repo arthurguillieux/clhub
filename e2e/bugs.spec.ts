@@ -89,9 +89,7 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   }).toPass({ timeout: 30_000 });
 
   // As a notification only, to the members ticked: a few words on the home page (the test, to oneself).
-  await page.goto("/admin/annonce");
-  await page.getByText("En notification", { exact: true }).click();
-  await page.getByText("Certains membres", { exact: true }).click();
+  await page.goto("/admin/notification");
   await expect(page.getByLabel("Objet du mail")).toHaveCount(0);
   await page.getByLabel("Le message").fill("Soirée jeux vendredi chez Léa, ramenez vos dés !");
   await page.getByRole("button", { name: "M'envoyer un essai" }).click();

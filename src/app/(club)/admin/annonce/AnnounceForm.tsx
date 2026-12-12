@@ -109,11 +109,10 @@ type Channel = "mail" | "notif" | "both";
 
 const CHANNELS: { id: Channel; label: string; hint: string }[] = [
   { id: "mail", label: "Par mail", hint: "Sauf à ceux qui ont coupé « Les annonces du club »" },
-  { id: "notif", label: "En notification", hint: "Sur l'accueil et le téléphone : quelques mots" },
-  { id: "both", label: "Les deux", hint: "Le mail, et une notification avec son titre" },
+  { id: "both", label: "Mail et notification", hint: "Le mail, et une notification avec son titre" },
 ];
 
-const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-primary ${on ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`;
+export const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center rounded-full px-4 text-sm font-semibold focus-within:ring-2 focus-within:ring-primary ${on ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`;
 
 /**
  * An announcement: how it goes (mail, notification, both), to whom (everyone, or the members

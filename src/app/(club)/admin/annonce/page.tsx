@@ -19,7 +19,7 @@ export default async function AnnouncePage() {
       <div className="mt-4">
         <PageTitle>Envoyer une annonce</PageTitle>
         <p className="mt-1 text-sm text-muted">
-          Un mot à tout le club ou à quelques-uns, par mail, en notification, ou les deux. Envoie-toi d&apos;abord un essai.
+          Un mail à tout le club ou à quelques-uns, avec une notification si tu veux. Pour une notification seule, c&apos;est la page « Envoyer une notification ». Envoie-toi d&apos;abord un essai.
         </p>
       </div>
       <AnnounceForm members={members} mailable={mailable} />

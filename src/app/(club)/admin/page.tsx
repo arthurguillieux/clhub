@@ -39,7 +39,13 @@ export default async function AdminPage() {
         <Link href="/admin/annonce">
           <Card className="h-full p-5 transition-colors hover:border-primary">
             <h2 className="font-display text-base font-extrabold text-ink">Envoyer une annonce</h2>
-            <p className="mt-1 text-sm text-muted">Un mot à tout le club ou à quelques-uns, par mail ou en notification, avec un essai pour toi d&apos;abord.</p>
+            <p className="mt-1 text-sm text-muted">Un mail à tout le club ou à quelques-uns, avec un essai pour toi d&apos;abord.</p>
+          </Card>
+        </Link>
+        <Link href="/admin/notification">
+          <Card className="h-full p-5 transition-colors hover:border-primary">
+            <h2 className="font-display text-base font-extrabold text-ink">Envoyer une notification</h2>
+            <p className="mt-1 text-sm text-muted">Quelques mots sur l&apos;accueil et le téléphone, à un membre ou à plusieurs, sans toucher à l&apos;annonce.</p>
           </Card>
         </Link>
         <a href="/api/admin/livres" download>
