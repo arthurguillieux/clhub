@@ -1,5 +1,5 @@
-// Saute-nuages en mode Noël: a turkey in a Santa hat hops between snow clouds under a night sky with string lights.
-// The sky and every cloud are painted once into sprites; only the turkey, the items and the snowfall move.
+// Saute-nuages en mode Noël: an elf hops between snow clouds under a night sky with string lights.
+// The sky and every cloud are painted once into sprites; only the elf, the items and the snowfall move.
 import { H, HALF, W, type Cloud, type Run } from "@/modules/arcade/domain/saute-nuages";
 
 type Ctx = CanvasRenderingContext2D;
@@ -265,120 +265,151 @@ function storm(c: Ctx, x: number, y: number) {
   c.restore();
 }
 
-/** The turkey. (x, y) is the middle of its feet. `look`: -1 rising, 1 falling. Faces right; `facing` -1 flips it. */
-function turkey(c: Ctx, x: number, y: number, o: { sx: number; sy: number; look: number; wings: number; prop: boolean; t: number; facing: number }) {
+/** The elf. (x, y) is the middle of its feet. `look`: -1 rising, 1 falling; `wings`: how high the arms are. Faces right; `facing` -1 flips it. */
+function elf(c: Ctx, x: number, y: number, o: { sx: number; sy: number; look: number; wings: number; prop: boolean; t: number; facing: number }) {
   c.save();
   c.translate(x, y);
   c.scale(o.facing * o.sx, o.sy);
-  const cols = ["#c0392b", "#e67e22", "#f1c40f", "#27ae60", "#2980b9"];
-  for (let i = 0; i < 5; i++) {
-    c.save();
-    c.translate(-6, -22);
-    c.rotate(-2.55 + i * 0.34);
-    c.fillStyle = cols[i]!;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  const outline = "#173d24";
+  // legs in striped stockings: tucked when rising, spread when falling
+  const spread = o.look > 0 ? 4 : 0;
+  const tuck = o.look < 0 ? -3 : 0;
+  for (const s of [-1, 1]) {
+    const fx = s * (3 + spread);
+    const fy = -2 + tuck;
+    c.lineWidth = 4.4;
+    c.strokeStyle = "#e8e8f4";
     c.beginPath();
-    c.ellipse(0, -13, 5.2, 14, 0, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = "rgba(255,255,255,.55)";
+    c.moveTo(s * 3, -11);
+    c.lineTo(fx, fy);
+    c.stroke();
+    c.strokeStyle = "#d62839";
+    c.setLineDash([3, 3]);
     c.beginPath();
-    c.ellipse(0, -17, 2.2, 4, 0, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = "#4a2a14";
+    c.moveTo(s * 3, -11);
+    c.lineTo(fx, fy);
+    c.stroke();
+    c.setLineDash([]);
+    // a curled shoe with a little bell
+    c.fillStyle = "#1f8a4d";
+    c.strokeStyle = outline;
     c.lineWidth = 1;
     c.beginPath();
-    c.ellipse(0, -13, 5.2, 14, 0, 0, Math.PI * 2);
+    c.moveTo(fx - 3.4, fy - 1);
+    c.lineTo(fx + 3.4, fy - 1);
+    c.quadraticCurveTo(fx + 9, fy + 0.5, fx + 9, fy - 5);
+    c.quadraticCurveTo(fx + 6, fy + 3, fx + 3, fy + 2.4);
+    c.lineTo(fx - 3.4, fy + 2.4);
+    c.closePath();
+    c.fill();
     c.stroke();
-    c.restore();
-  }
-  c.strokeStyle = "#e6a020";
-  c.lineWidth = 2.6;
-  c.lineCap = "round";
-  const tuck = o.look < 0 ? -3 : 0;
-  for (const lx of [-5, 5]) {
-    const out = lx < 0 ? -1 : 1;
-    const fx = lx + (o.look > 0 ? out * 3 : 0);
+    c.fillStyle = "#ffcc29";
     c.beginPath();
-    c.moveTo(lx, -9);
-    c.lineTo(fx, -1 + tuck);
-    c.stroke();
-    c.beginPath();
-    c.moveTo(fx - 3, -1 + tuck);
-    c.lineTo(fx + 3, -1 + tuck);
-    c.stroke();
+    c.arc(fx + 9, fy - 5.6, 1.7, 0, Math.PI * 2);
+    c.fill();
   }
-  const g = c.createRadialGradient(-4, -24, 3, 0, -20, 17);
-  g.addColorStop(0, "#b0703f");
-  g.addColorStop(1, "#6e3f1f");
-  c.fillStyle = g;
-  c.strokeStyle = "#3d2110";
+  // arms
+  const a = o.wings * 1.6 - 0.35;
+  for (const s of [-1, 1]) {
+    const sx = s * 8;
+    const hx = sx + s * Math.cos(a) * 11;
+    const hy = -24 - Math.sin(a) * 11;
+    c.strokeStyle = "#1f8a4d";
+    c.lineWidth = 4.6;
+    c.beginPath();
+    c.moveTo(sx, -24);
+    c.lineTo(hx, hy);
+    c.stroke();
+    c.fillStyle = "#f3c9a0";
+    c.beginPath();
+    c.arc(hx, hy, 2.9, 0, Math.PI * 2);
+    c.fill();
+  }
+  // tunic with a fur hem and a gold belt
+  c.fillStyle = "#26a65b";
+  c.strokeStyle = outline;
   c.lineWidth = 1.2;
   c.beginPath();
-  c.ellipse(0, -19, 13.5, 12, 0, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#d9a066";
-  c.beginPath();
-  c.ellipse(1, -15, 8, 6, 0, 0, Math.PI * 2);
-  c.fill();
-  c.save();
-  c.translate(-3, -20);
-  c.rotate(o.wings * -0.9);
-  c.fillStyle = "#8a5128";
-  c.beginPath();
-  c.ellipse(-3, 4 + o.wings * 2, 8, 4.5, 0.4, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-  c.restore();
-  c.fillStyle = "#9c5e32";
-  c.beginPath();
-  c.ellipse(9, -29, 5, 5.6, 0, 0, Math.PI * 2);
-  c.fill();
-  c.stroke();
-  c.fillStyle = "#f2b21a";
-  c.beginPath();
-  c.moveTo(13, -30);
-  c.lineTo(19, -28);
-  c.lineTo(13, -26.5);
-  c.fill();
-  c.fillStyle = "#d62839";
-  c.beginPath();
-  c.ellipse(13.5, -24.6, 2.2, 3.8, 0.2, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#fff";
-  c.beginPath();
-  c.arc(10.5, -30.5, 2.6, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = "#111";
-  c.beginPath();
-  c.arc(11.2, -30.5 + o.look * 0.9, 1.3, 0, Math.PI * 2);
-  c.fill();
-  // the Santa hat
-  c.save();
-  c.translate(8, -34);
-  c.rotate(0.35);
-  c.fillStyle = "#d62839";
-  c.beginPath();
-  c.moveTo(-6, 0);
-  c.quadraticCurveTo(-4, -12, 8, -11);
-  c.quadraticCurveTo(10, -6, 7, 0);
+  c.moveTo(-7, -27);
+  c.lineTo(7, -27);
+  c.lineTo(10, -10);
+  c.lineTo(-10, -10);
   c.closePath();
   c.fill();
-  c.strokeStyle = "#7f1220";
-  c.lineWidth = 0.8;
   c.stroke();
   c.fillStyle = "#fff";
   c.beginPath();
-  c.roundRect(-7.5, -1.5, 16, 4.2, 2.1);
+  c.roundRect(-11, -12, 22, 4.2, 2.1);
+  c.fill();
+  c.fillStyle = "#6b3a1e";
+  c.fillRect(-8.6, -19.5, 17.2, 3.2);
+  c.fillStyle = "#ffcc29";
+  c.fillRect(-2.4, -20, 4.8, 4.2);
+  // head, big pointy ears, face
+  c.fillStyle = "#f3c9a0";
+  c.strokeStyle = "#8a5a34";
+  c.lineWidth = 1;
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.moveTo(s * 5.6, -33);
+    c.lineTo(s * 13, -39);
+    c.lineTo(s * 7.6, -28.5);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+  c.beginPath();
+  c.arc(0, -32, 7.4, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+  c.fillStyle = "rgba(235,110,110,.5)";
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.arc(s * 4.6, -29.4, 1.7, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = "#fff";
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.arc(s * 2.9, -33, 1.9, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = "#111";
+  for (const s of [-1, 1]) {
+    c.beginPath();
+    c.arc(s * 2.9 + 0.3, -33 + o.look * 0.7, 1, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.strokeStyle = "#8a3a2a";
+  c.lineWidth = 1.1;
+  c.beginPath();
+  c.arc(0, -29.4, 2.2, 0.15 * Math.PI, 0.85 * Math.PI);
+  c.stroke();
+  // the red floppy hat, tip bent back with a pompom, white band
+  c.fillStyle = "#d62839";
+  c.strokeStyle = "#7f1220";
+  c.lineWidth = 1;
+  c.beginPath();
+  c.moveTo(-7.4, -35);
+  c.quadraticCurveTo(-6, -48, -15, -52);
+  c.quadraticCurveTo(-1, -55, 7.4, -35);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = "#fff";
+  c.beginPath();
+  c.roundRect(-8.4, -37, 16.8, 4.4, 2.2);
   c.fill();
   c.beginPath();
-  c.arc(9.5, -10, 2.8, 0, Math.PI * 2);
+  c.arc(-15.5, -51.5, 3, 0, Math.PI * 2);
   c.fill();
-  c.restore();
   if (o.prop) {
     c.fillStyle = "#ff3ec9";
-    c.fillRect(1, -40, 16, 4);
-    c.fillRect(8, -46, 3, 6);
-    c.fillRect(-1 + Math.sin(o.t * 40) * 3, -48, 22 - Math.abs(Math.sin(o.t * 40)) * 6, 2.5);
+    c.fillRect(-2, -61, 14, 3.4);
+    c.fillRect(3.4, -66, 3, 6);
+    c.fillRect(-4 + Math.sin(o.t * 40) * 3, -68, 22 - Math.abs(Math.sin(o.t * 40)) * 6, 2.5);
   }
   c.restore();
 }
@@ -415,13 +446,13 @@ export function drawScene(ctx: Ctx, r: Run, fx: { squash: number; facing: number
     }
   }
   for (const st of r.storms) storm(ctx, st.x, sy(st.y));
-  // The turkey, drawn again on the other side when it wraps.
+  // The elf, drawn again on the other side when it wraps.
   const py = sy(r.y);
   const stretch = Math.max(-0.12, Math.min(0.16, r.vy / 5500));
   const sq = fx.squash;
   const pose = { sx: 1 - stretch * 0.7 + sq * 0.22, sy: 1 + stretch - sq * 0.24, look: r.vy > 0 ? -1 : 1, wings: r.vy > 0 ? 0.8 : r.vy < -300 ? -0.2 : 0.3, prop: r.boost > 0, t: fx.t, facing: fx.facing };
   for (const px of [r.x, r.x - W - HALF * 2, r.x + W + HALF * 2]) {
     if (px < -HALF - 20 || px > W + HALF + 20) continue;
-    turkey(ctx, px, py, pose);
+    elf(ctx, px, py, pose);
   }
 }
