@@ -21,7 +21,6 @@ import { ShootEmUp } from "../games/ShootEmUp";
 import { BeatYourDindon } from "../games/BeatYourDindon";
 import { Hopital } from "../games/Hopital";
 import { Antenne } from "../games/Antenne";
-import { Cube } from "../games/Cube";
 import { MyScores } from "../MyScores";
 import { HashScroll } from "../HashScroll";
 
@@ -45,7 +44,6 @@ const SCREENS: Record<string, (best: number | null) => React.ReactNode> = {
   "beat-your-dindon": (best) => <BeatYourDindon best={best} />,
   hopital: (best) => <Hopital best={best} />,
   antenne: (best) => <Antenne best={best} />,
-  cube: (best) => <Cube best={best} />,
 };
 
 export default async function ArcadeGamePage({ params }: { params: Promise<{ jeu: string }> }) {

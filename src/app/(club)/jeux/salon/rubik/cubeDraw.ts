@@ -1,8 +1,10 @@
-// Le Cube: the neon 3D drawing. Every sticker is a small quad in space, turned by the view and, for the layer that is
+// Rubik’s Clhub: the soft 3D drawing. Every sticker is a small quad in space, turned by the view and, for the layer that is
 // being turned, by the turn under way; the quads facing us are painted far to near.
-import { turnOf, inLayer, type Color, type Cube, type Face, type Move, type Sticker, type Vec } from "@/modules/arcade/domain/cube";
+import { turnOf, inLayer, type Color, type Cube, type Face, type Move, type Sticker, type Vec } from "@/modules/salon/domain/cube";
 
-export const NEON: Record<Color, string> = { W: "#e8e8f4", Y: "#ffcc29", R: "#ff3e5e", O: "#ff8a29", G: "#39ffb0", B: "#29a0ff" };
+/** Pastel stickers on cream plastic. */
+export const PASTEL: Record<Color, string> = { W: "#fffdf6", Y: "#f2d98a", R: "#efb3ad", O: "#f4c39c", G: "#a9c79d", B: "#a9cbe0" };
+const PLASTIC = "#d9cdb4";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -30,7 +32,7 @@ export interface View {
 
 const tangents = (n: Vec): [Vec, Vec] => (n[0] ? [[0, 1, 0], [0, 0, 1]] : n[1] ? [[1, 0, 0], [0, 0, 1]] : [[1, 0, 0], [0, 1, 0]]);
 
-export function drawCube(ctx: Ctx, cube: Cube, view: View, turning: Turning | null, lit: ((s: Sticker) => boolean) | null, glow: number) {
+export function drawCube(ctx: Ctx, cube: Cube, view: View, turning: Turning | null, lit: ((s: Sticker) => boolean) | null) {
   const W = ctx.canvas.width;
   const H = ctx.canvas.height;
   ctx.clearRect(0, 0, W, H);
@@ -65,7 +67,7 @@ export function drawCube(ctx: Ctx, cube: Cube, view: View, turning: Turning | nu
     if (project(n)[2] - origin <= 0.001) continue;
     const [t1, t2] = tangents(s.n);
     const c: Vec = [s.p[0] + s.n[0] * 0.5, s.p[1] + s.n[1] * 0.5, s.p[2] + s.n[2] * 0.5];
-    const face = quad(c, t1, t2, 0.44, moving);
+    const face = quad(c, t1, t2, 0.38, moving);
     items.push({ s, face, body: quad(c, t1, t2, 0.5, moving), depth: face.reduce((a, p) => a + p[2], 0) / 4 });
   }
   items.sort((a, b) => a.depth - b.depth);
@@ -75,21 +77,20 @@ export function drawCube(ctx: Ctx, cube: Cube, view: View, turning: Turning | nu
     ctx.closePath();
   };
   for (const it of items) {
-    ctx.fillStyle = "#0a0a14";
+    // the plastic first, a little wider than the sticker, then the sticker with softened corners
+    ctx.fillStyle = PLASTIC;
+    ctx.lineJoin = "round";
     path(it.body);
     ctx.fill();
     const on = lit ? lit(it.s) : true;
     ctx.save();
-    ctx.shadowColor = on ? NEON[it.s.c] : "transparent";
-    ctx.shadowBlur = on ? glow * (lit ? 2.2 : 1) : 0;
-    ctx.fillStyle = on ? NEON[it.s.c] : "#1a1a2c";
-    ctx.globalAlpha = on ? 1 : 0.55;
+    ctx.globalAlpha = on ? 1 : 0.3;
+    ctx.fillStyle = PASTEL[it.s.c];
+    ctx.strokeStyle = PASTEL[it.s.c];
+    ctx.lineWidth = Math.max(2, S / 7);
     path(it.face);
     ctx.fill();
-    ctx.restore();
-    ctx.strokeStyle = on ? "rgba(255,255,255,.35)" : "rgba(255,255,255,.08)";
-    ctx.lineWidth = Math.max(1, S / 40);
-    path(it.face);
     ctx.stroke();
+    ctx.restore();
   }
 }

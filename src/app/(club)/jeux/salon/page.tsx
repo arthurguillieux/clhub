@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Hanging, MiniCube, Plant, WoolBall } from "./Decor";
+import { P, SERIF } from "./palette";
+import { Room } from "./Room";
+
+export const metadata: Metadata = { title: "Le salon du Clhub" };
+
+const GAMES = [
+  { href: "/jeux/salon/pelote", name: "La pelote de laine", text: "Dégage les fils un par un : un fil ne sort que si rien ne gêne son bout.", border: P.blush, chevron: P.blushD, art: <WoolBall /> },
+  { href: "/jeux/salon/rubik", name: "Rubik’s Clhub", text: "Un tutoriel tout doux pour apprendre à le résoudre, puis le cube du jour.", border: P.sky, chevron: P.skyD, art: <MiniCube /> },
+];
+
+/** The Salon: the quiet side of the games, with no clock and no ranking. */
+export default function SalonPage() {
+  return (
+    <Room back={{ href: "/jouer", label: "Quitter le salon" }}>
+      <svg viewBox="0 0 378 200" className="-mx-4 -mt-4 block w-[calc(100%+2rem)] sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]" role="img" aria-label="Un salon : une fenêtre, des plantes sur le rebord, une suspension">
+        <rect width="378" height="200" fill="#efe6d1" />
+        <rect x="38" y="28" width="140" height="124" rx="10" fill="#dfeaf2" stroke={P.wood} strokeWidth="7" />
+        <line x1="108" y1="28" x2="108" y2="152" stroke={P.wood} strokeWidth="5" />
+        <line x1="38" y1="90" x2="178" y2="90" stroke={P.wood} strokeWidth="5" />
+        <circle cx="150" cy="62" r="14" fill="#fff3b8" opacity=".9" />
+        <Hanging x={300} />
+        <rect x="0" y="168" width="378" height="32" fill={P.wood} />
+        <rect x="0" y="168" width="378" height="6" fill="#c8a97f" />
+        <Plant x={64} y={150} w={46} pot={P.blush} />
+        <Plant x={176} y={156} w={40} pot={P.sky} kind="monstera" />
+        <Plant x={352} y={168} w={36} pot={P.butter} kind="grass" s={0.8} />
+      </svg>
+      <h1 className={`mt-4 text-4xl leading-tight ${SERIF}`} style={{ color: P.sageInk }}>
+        Le salon du Clhub
+      </h1>
+      <p className="mt-1 max-w-prose text-base" style={{ color: P.muted }}>
+        Pour chiller mieux. Pas de chrono, pas de vies, pas de classement : juste le plaisir de dénouer, d’apprendre ou de tourner.
+      </p>
+      <ul className="mt-5 grid gap-3.5">
+        {GAMES.map((g) => (
+          <li key={g.href}>
+            <Link
+              href={g.href}
+              className="flex items-center gap-4 rounded-[1.4rem] border-[1.5px] p-4 shadow-[0_10px_24px_-14px_rgba(90,70,40,.35)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ background: P.paper, borderColor: g.border, outlineColor: P.sageD }}
+            >
+              <span className="shrink-0">{g.art}</span>
+              <span className="min-w-0 flex-1">
+                <b className={`block text-xl ${SERIF}`} style={{ color: P.ink }}>
+                  {g.name}
+                </b>
+                <span className="mt-0.5 block text-sm leading-snug" style={{ color: P.muted }}>
+                  {g.text}
+                </span>
+              </span>
+              <span aria-hidden className="text-2xl" style={{ color: g.chevron }}>
+                ›
+              </span>
+            </Link>
+          </li>
+        ))}
+        <li className="rounded-[1.4rem] border-2 border-dashed p-4 text-center text-sm font-bold" style={{ borderColor: P.sage, color: P.sageD }}>
+          Bientôt d’autres jeux tranquilles 🌱
+        </li>
+      </ul>
+    </Room>
+  );
+}

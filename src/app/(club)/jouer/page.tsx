@@ -38,6 +38,22 @@ export default async function JouerPage() {
           ›
         </span>
       </Link>
+      <Link href="/jeux/salon" className="mt-3 flex items-center gap-3 rounded-card border p-4 hover:brightness-[0.98]" style={{ background: "linear-gradient(135deg, #eef3e6, #f9e8e3)", borderColor: "#b9cdb0", color: "#4a4a40", colorScheme: "light" }}>
+        <span aria-hidden="true" className="text-2xl">
+          🌿
+        </span>
+        <span className="min-w-0 flex-1">
+          <b className="block font-display text-base" style={{ color: "#47624a" }}>
+            Le salon du Clhub
+          </b>
+          <span className="block text-sm" style={{ color: "#7b7a6a" }}>
+            Pour chiller mieux : la pelote de laine, le Rubik’s Clhub. Sans chrono, sans classement.
+          </span>
+        </span>
+        <span aria-hidden="true" style={{ color: "#6f8c68" }}>
+          ›
+        </span>
+      </Link>
       <Link href="/jeux/du-club" className="mt-3 flex items-center gap-3 rounded-card border border-line bg-surface p-4 hover:brightness-110">
         <span aria-hidden="true" className="text-2xl">
           🎲

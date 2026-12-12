@@ -24,7 +24,7 @@ const ARCADE: typeof BIBLIOTHEQUE = {
   heading: "Vos métiers ont envahi la borne",
   body:
     "La borne d'arcade a bien grandi, et surtout : plusieurs jeux parlent maintenant de nos métiers. À vous de trouver le vôtre.\n\n" +
-    "Elle a aussi fait peau neuve : tous les jeux tiennent sur un seul écran, une couronne marque ceux où vous êtes n°1, et « Au hasard » choisit pour les indécis. Posez un score sur chacun d'eux (le Cube excepté) et vous débloquerez des habillages, dont un façon Game Boy.\n\n" +
+    "Elle a aussi fait peau neuve : tous les jeux tiennent sur un seul écran, une couronne marque ceux où vous êtes n°1, et « Au hasard » choisit pour les indécis. Posez un score sur chacun d'eux et vous débloquerez des habillages, dont un façon Game Boy.\n\n" +
     "Shoot'Em Up ! Un mariage dans un jardin à la française. Photographie les invités au plus vite, jamais les serveurs, et feuillette l'album de la noce à la fin.\n\n" +
     "Beat Your Dindon. Le dindon a trouvé les clés d'une voiture électrique : trois voies, une batterie à recharger et un traiteur dans le rétroviseur.\n\n" +
     "Une journée à l'hôpital. Ça sonne de partout : le bon matériel, le bon lit, et le café quand il faut.\n\n" +
@@ -33,7 +33,6 @@ const ARCADE: typeof BIBLIOTHEQUE = {
     "Snake in a boot (l'ancien serpent) : un flash qui s'allonge à chaque goutte d'encre.\n\n" +
     "Fin de mois difficile (l'ancien Déménagement) : des lignes de paie à caser avant le 31.\n\n" +
     "Un service à l'Espiègle : des clients grognons à dérider avant qu'ils ne laissent un mauvais avis.\n\n" +
-    "Le Cube. Un Rubik's cube néon en 3D : un tutoriel en sept étapes pour apprendre à le résoudre (avec le mouvement montré au ralenti), un chrono sur le mélange du jour, le même pour tout le club, et un mode libre pour jouer sans compter.\n\n" +
     "Noël s'est invité : Le Pigeon file entre des cheminées enguirlandées de houx, de sapin et d'ampoules, et dans Saute-nuages un lutin rebondit de nuage de neige en nuage de neige.\n\n" +
     "Et aussi : La Tonte (le démineur, version taupes), La Course du Dindon de Noël, le 2048, Saute-nuages et Le Pigeon (en mode Noël). Les records d'avant sont toujours là.\n\n" +
     "Et si vous voulez ajouter un détail du vôtre à votre jeu (une réplique, un personnage, une galère du quotidien), dites-le : on personnalise.",
@@ -53,8 +52,22 @@ const QUIZ: typeof BIBLIOTHEQUE = {
   cta: "Voir les quiz",
 };
 
+/** Le salon du Clhub: the calm side of the games, with no clock and no ranking. */
+const SALON: typeof BIBLIOTHEQUE = {
+  subject: "Un salon pour chiller, au CLHUB 🌿",
+  heading: "Le salon du Clhub",
+  body:
+    "À côté de la borne d'arcade, il y a maintenant un coin calme : le salon du Clhub. Des couleurs douces, des plantes, et des jeux pour souffler. Pas de chrono, pas de vies, pas de classement : juste le plaisir de jouer.\n\n" +
+    "La pelote de laine. Un casse-tête méditatif : des fils de laine emmêlés, chacun terminé par une flèche. Un fil ne sort que si rien ne gêne son bout. Dégage-les un par un, jusqu'à ce qu'il n'en reste plus.\n\n" +
+    "Rubik's Clhub. Un Rubik's cube en 3D avec un tutoriel en sept étapes pour apprendre à le résoudre (le mouvement est montré au ralenti), le cube du jour, le même mélange pour tout le club, et un mode libre.\n\n" +
+    "D'autres jeux tranquilles arrivent. Si vous avez une idée, dites-la.",
+  path: "/jeux/salon",
+  cta: "Entrer dans le salon",
+};
+
 const TEMPLATES = [
   { id: "arcade", label: "La borne d'arcade", text: ARCADE },
+  { id: "salon", label: "Le salon", text: SALON },
   { id: "quiz", label: "Les quiz", text: QUIZ },
   { id: "bibliotheque", label: "La Bibliothèque", text: BIBLIOTHEQUE },
 ];

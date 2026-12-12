@@ -1,5 +1,5 @@
 /** The arcade's games: what each one is called, how it's scored, and what a believable score looks like. */
-export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement" | "2048" | "saute-nuages" | "dindon" | "pigeon" | "buffet" | "shoot" | "beat-your-dindon" | "hopital" | "antenne" | "cube";
+export type ArcadeGameId = "serpent" | "demineur" | "casse-briques" | "glouton" | "demenagement" | "2048" | "saute-nuages" | "dindon" | "pigeon" | "buffet" | "shoot" | "beat-your-dindon" | "hopital" | "antenne";
 
 export interface ArcadeGame {
   id: ArcadeGameId;
@@ -21,8 +21,6 @@ export interface ArcadeGame {
   max: number;
   /** Raised when a game changes so much that its board starts again: scores from pages still running the old rules are refused. */
   rules?: number;
-  /** Left out of the « a score on every game » tour that unlocks the looks: solving a cube is a feat of its own. */
-  apart?: boolean;
   /** How to play, one line. */
   how: string;
 }
@@ -42,7 +40,6 @@ export const GAMES: ArcadeGame[] = [
   { id: "hopital", since: "2026-12-10", short: "L'hôpital", name: "Une journée à l'hôpital", tagline: "Ça sonne de partout : le bon soin, au bon lit, vite.", color: "#63d3c6", better: "high", unit: "pts", max: 500000, how: "Quand un voyant clignote, la bulle dit ce qu’il faut. Touche le poste de soins en bas pour prendre le matériel (deux objets au plus dans les poches), puis garde le doigt posé sur la chambre jusqu’à la fin du soin. La tension et l’oreiller ne demandent rien. Plus le soin arrive tôt, plus il rapporte ; un voyant rouge est urgent et compte double. Le café fait marcher plus vite un moment, et un visiteur dans le couloir te ralentit. Au troisième patient qu’on n’a pas servi à temps, la relève arrive." },
   { id: "antenne", short: "À l'an-\ntenne !", since: "2026-12-10", name: "À l'antenne !", tagline: "Cinq programmes à livrer avant le direct.", color: "#ff8ad4", better: "high", unit: "pts", max: 500000, how: "Flèches, balayage, ou une touche sur l’écran pour avancer. Traverse les couloirs sans te faire renverser, puis le plateau en direct en sautant d’un praticable roulant à l’autre (le sol, c’est à l’antenne : interdit). Dépose chaque programme dans une case libre de la grille : plus tu arrives tôt, plus ça rapporte. La grille pleine, la soirée suivante commence, plus rapide et avec moins de temps. Trois essais." },
   { id: "buffet", short: "L'Espiègle", name: "Un service à l'Espiègle", tagline: "Des clients grognons, de bons plats, des étoiles à garder.", color: "#f0a060", better: "high", unit: "pts", max: 200000, rules: 3, how: "Les clients entrent grognons : déride-les avant la sortie, sinon ils laissent un mauvais avis et la maison perd une étoile (trois pour un critique !). Le bon mot (jaune) déride un client à la fois, très vite ; la cuisine (rouge) régale tout un groupe ; le bar (bleu) ralentit. Choisis, puis touche une case libre ; touche quelqu'un en place pour l'améliorer ou le retirer. Varie : chaque renfort identique coûte plus cher que le précédent, et tous les clients n'ont pas les mêmes goûts. Les blasés ne rient à rien, les difficiles boudent les plats, les pressés ne s'attardent pas au bar, et les râleurs plombent l'ambiance autour d'eux. La pastille barrée au-dessus d'un client montre la couleur qui ne lui fait rien. La tablée suivante est toujours annoncée. Deux coups de pouce se rechargent : la tournée, à offrir où tu veux dans l'allée, et « Chaud devant ! », qui arrête tout le monde. Le service ne s'arrête jamais : les tablées sont de plus en plus coriaces, jusqu'à ta dernière étoile. Chaque client déridé et chaque tablée servie rapportent des points, et appeler la suivante en avance en ajoute. Le score montre jusqu'où tu as tenu." },
-  { id: "cube", apart: true, since: "2026-12-12", short: "Le\nCube", name: "Le Cube", tagline: "Un Rubik’s cube néon : apprends à le résoudre, puis bats le chrono.", color: "#c04dff", better: "low", unit: "s", max: 3599, how: "Trois façons de jouer. « Apprendre » te guide en sept étapes pour le résoudre toi-même, avec le mouvement montré au ralenti. « Chrono » te donne le mélange du jour, le même pour tout le club : le chrono part au premier quart de tour et ton temps est ton score. « Jouer librement » ne compte pas. Les lettres sont les faces : U haut, D bas, L gauche, R droite, F face, B dos ; Maj (ou la touche ’) pour tourner dans l’autre sens. Glisse sur le cube pour le tourner dans tous les sens." },
 ];
 
 export const gameById = (id: string): ArcadeGame | null => GAMES.find((g) => g.id === id) ?? null;

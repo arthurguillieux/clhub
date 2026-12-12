@@ -18,7 +18,7 @@ test("the arcade: boards and games", async ({ page }) => {
 
     // Hub: every game on one screen; choosing one shows the club's podium.
     await page.goto("/jeux/arcade");
-    for (const name of ["Snake in a boot", "La Tonte", "Casse-briques", "Ça sent le Pathé", "Fin de mois difficile", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !", "Beat Your Dindon", "Une journée à l'hôpital", "À l'antenne !", "Le Cube"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    for (const name of ["Snake in a boot", "La Tonte", "Casse-briques", "Ça sent le Pathé", "Fin de mois difficile", "2048", "Saute-nuages", "La Course du Dindon de Noël", "Le Pigeon", "Un service à l'Espiègle", "Shoot'Em Up !", "Beat Your Dindon", "Une journée à l'hôpital", "À l'antenne !"]) await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     await page.waitForTimeout(1000); // hydration
     await page.getByRole("button", { name: "Casse-briques", exact: true }).click();
     await expect(page.getByText(rival).first()).toBeVisible();
@@ -28,7 +28,7 @@ test("the arcade: boards and games", async ({ page }) => {
     await page.getByRole("button", { name: "Au hasard" }).click();
     await expect(chosen.getByRole("heading", { name: "Casse-briques" })).toHaveCount(0);
     // The looks wait for a score on every game.
-    await expect(page.getByText("un score sur chaque jeu (sauf le Cube) pour les débloquer")).toBeVisible();
+    await expect(page.getByText("un score sur chaque jeu pour les débloquer")).toBeVisible();
     // The old code, played on the deck: joystick up up down down left right left right, then B and A.
     const stick = page.getByRole("button", { name: "Joystick" });
     const box = (await stick.boundingBox())!;

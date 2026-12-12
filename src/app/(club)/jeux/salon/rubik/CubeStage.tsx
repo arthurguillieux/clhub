@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { applyMove, solvedCube, type Cube, type Move } from "@/modules/arcade/domain/cube";
-import { lit as litOf, type Lit } from "@/modules/arcade/domain/cubeTutorial";
+import { applyMove, solvedCube, type Cube, type Move } from "@/modules/salon/domain/cube";
+import { lit as litOf, type Lit } from "@/modules/salon/domain/cubeTutorial";
 import { drawCube, type Turning, type View } from "./cubeDraw";
 
 export interface StageApi {
@@ -76,7 +76,7 @@ export function CubeStage({ ref, lightUp, spin, onTurn, label }: { ref: Ref<Stag
       const ctx = canvas.current?.getContext("2d");
       if (ctx) {
         const kind = props.current.lightUp;
-        drawCube(ctx, cube.current, view.current, turning, kind ? litOf(cube.current, kind) : null, 14);
+        drawCube(ctx, cube.current, view.current, turning, kind ? litOf(cube.current, kind) : null);
       }
       raf = requestAnimationFrame(loop);
     };
