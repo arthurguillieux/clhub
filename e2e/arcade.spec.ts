@@ -73,6 +73,28 @@ test("the arcade: boards and games", async ({ page }) => {
     });
     await expect(page.getByRole("gridcell", { name: "case fermée" })).not.toHaveCount(81);
 
+    // A finger held on a square plants a stake (the phone's right click); a quick tap still opens it; a held finger that slides doesn't.
+    await page.goto("/jeux/arcade/demineur");
+    const touch = (i: number, type: string, extra: Record<string, number> = {}) =>
+      page.getByRole("gridcell").nth(i).evaluate((el, a) => el.dispatchEvent(new PointerEvent(a.type, { pointerType: "touch", bubbles: true, clientX: 10, clientY: 10, ...a.extra })), { type, extra });
+    await page.waitForTimeout(800); // hydration
+    await touch(10, "pointerdown");
+    await page.waitForTimeout(700);
+    await touch(10, "pointerup");
+    await page.getByRole("gridcell").nth(10).evaluate((el) => el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }))); // the click some phones send after a long press
+    await expect(page.getByRole("gridcell", { name: "piquet" })).toHaveCount(1);
+    await expect(page.getByRole("gridcell", { name: "case fermée" })).toHaveCount(80);
+    await touch(20, "pointerdown");
+    await touch(20, "pointermove", { clientX: 40 });
+    await page.waitForTimeout(700);
+    await touch(20, "pointerup");
+    await expect(page.getByRole("gridcell", { name: "piquet" })).toHaveCount(1); // slid away: no stake there
+    await page.waitForTimeout(700);
+    await touch(10, "pointerdown");
+    await page.waitForTimeout(700);
+    await touch(10, "pointerup"); // a second long press pulls the stake back out
+    await expect(page.getByRole("gridcell", { name: "piquet" })).toHaveCount(0);
+
     // Ça sent le Pathé and the breakout open on their screens.
     await page.goto("/jeux/arcade/glouton");
     await expect(page.getByLabel("La salle de cinéma")).toBeVisible();

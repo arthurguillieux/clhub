@@ -41,30 +41,68 @@ const GRASS = "bg-[#7fa35c] bg-[repeating-linear-gradient(75deg,transparent_0_5p
  * answers on the press (not the release), which is what makes it feel instant; a finger keeps the click.
  * The click that follows a mouse press is skipped by remembering the press itself, not by what the click says it
  * is: some iPhones report the click of a tap as coming from a "mouse", and then nothing would answer. */
+const LONG_PRESS_MS = 420;
+
 const Square = memo(function Square({ c, i, boom, act }: { c: Cell; i: number; boom: boolean; act: (i: number, asFlag: boolean) => void }) {
   // Mowed in stripes, like a lawn that is looked after.
   const stripe = (i % 9) % 2 ? "bg-[#efe6cf]" : "bg-[#e6dcc0]";
   const pressedAt = useRef(-Infinity);
+  // A finger held on a square plants (or pulls) a stake: the phone's right click. Moving the finger, or lifting it
+  // early, is just a tap or a scroll. The click that may follow a long press is dropped, whenever it comes.
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const skipClickBefore = useRef(-Infinity);
+  const longPressed = useRef(false);
+  const endHold = () => {
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  useEffect(() => endHold, []);
   return (
     <button
       type="button"
       role="gridcell"
       aria-label={c.open ? (c.mine ? "taupe" : c.n ? `${c.n}` : "vide") : c.flag ? "piquet" : "case fermée"}
       onPointerDown={(e) => {
-        if (e.pointerType !== "mouse") return;
+        if (e.pointerType !== "mouse") {
+          endHold();
+          longPressed.current = false;
+          hold.current = {
+            x: e.clientX,
+            y: e.clientY,
+            timer: window.setTimeout(() => {
+              hold.current = null;
+              longPressed.current = true;
+              act(i, true);
+            }, LONG_PRESS_MS),
+          };
+          return;
+        }
         e.preventDefault();
         if (e.button === 0) {
           pressedAt.current = e.timeStamp;
           act(i, false);
         } else if (e.button === 2) act(i, true);
       }}
+      onPointerMove={(e) => {
+        if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 10) endHold();
+      }}
+      onPointerUp={(e) => {
+        endHold();
+        if (longPressed.current) {
+          longPressed.current = false;
+          skipClickBefore.current = e.timeStamp + 600;
+        }
+      }}
+      onPointerCancel={endHold}
       onClick={(e) => {
         // A click right after a mouse press was handled on the press; everything else (finger, pen, keyboard) lands here.
         if (e.timeStamp - pressedAt.current < 1000) return;
+        // …and the one a long press may leave behind was handled by the long press.
+        if (e.timeStamp < skipClickBefore.current) return;
         act(i, false);
       }}
       onContextMenu={(e) => e.preventDefault()}
-      className={`grid aspect-square select-none place-items-center touch-manipulation rounded-[5px] border text-2xl font-bold leading-none ${c.open ? (boom ? "border-[#8a2a1f] bg-[#c8795a]" : `border-[#cdbf9c] ${stripe}`) : `border-[#5d7f40] ${GRASS} hover:brightness-110 active:brightness-125`}`}
+      className={`grid aspect-square select-none place-items-center touch-manipulation [-webkit-touch-callout:none] rounded-[5px] border text-2xl font-bold leading-none ${c.open ? (boom ? "border-[#8a2a1f] bg-[#c8795a]" : `border-[#cdbf9c] ${stripe}`) : `border-[#5d7f40] ${GRASS} hover:brightness-110 active:brightness-125`}`}
       style={{ color: c.open && !c.mine ? COLORS[c.n] : undefined }}
     >
       {c.open ? c.mine ? <Mole /> : c.n || "" : c.flag ? <Stake /> : ""}
