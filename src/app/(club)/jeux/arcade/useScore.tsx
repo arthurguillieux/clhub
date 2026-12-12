@@ -159,26 +159,33 @@ type Way = "up" | "down" | "left" | "right";
 
 /**
  * A floating joystick: the thumb lands anywhere on the pad, that spot becomes the centre, and sliding the thumb
- * from there gives the direction. Leaving a direction for another needs a clear move, so a wobble doesn't turn.
+ * from there gives the direction. The centre trails the thumb once it goes past the reach, so turning never needs a
+ * long trip back: a short slide is always enough.
  */
 export function Stick({ onDir }: { onDir: (d: Way) => void }) {
   const zone = useRef<HTMLDivElement>(null);
   const origin = useRef<{ x: number; y: number } | null>(null);
   const last = useRef<Way | null>(null);
   const [view, setView] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null);
-  const REACH = 46;
+  const REACH = 22;
   const move = (e: React.PointerEvent) => {
     const o = origin.current;
     const rect = zone.current?.getBoundingClientRect();
     if (!o || !rect) return;
-    const dx = e.clientX - rect.left - o.x;
-    const dy = e.clientY - rect.top - o.y;
+    let dx = e.clientX - rect.left - o.x;
+    let dy = e.clientY - rect.top - o.y;
     const dist = Math.hypot(dx, dy);
-    const k = dist > REACH ? REACH / dist : 1;
-    setView({ ox: o.x, oy: o.y, kx: dx * k, ky: dy * k });
-    if (dist < 14) return;
+    if (dist > REACH) {
+      // the centre follows the thumb, so the thumb stays within one short slide of it
+      o.x += dx * (1 - REACH / dist);
+      o.y += dy * (1 - REACH / dist);
+      dx = e.clientX - rect.left - o.x;
+      dy = e.clientY - rect.top - o.y;
+    }
+    setView({ ox: o.x, oy: o.y, kx: dx, ky: dy });
+    if (Math.hypot(dx, dy) < 8) return;
     const horizontal = last.current === "left" || last.current === "right";
-    const wantsHorizontal = last.current === null ? Math.abs(dx) >= Math.abs(dy) : horizontal ? Math.abs(dx) * 1.25 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.25;
+    const wantsHorizontal = last.current === null ? Math.abs(dx) >= Math.abs(dy) : horizontal ? Math.abs(dx) * 1.05 >= Math.abs(dy) : Math.abs(dx) > Math.abs(dy) * 1.05;
     const d: Way = wantsHorizontal ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
     if (d !== last.current) {
       last.current = d;
@@ -211,8 +218,8 @@ export function Stick({ onDir }: { onDir: (d: Way) => void }) {
       {!view && <p className="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-xl uppercase leading-tight tracking-widest text-[#8a8aa8]">Pose le pouce ici, puis glisse</p>}
       {view && (
         <>
-          <span aria-hidden className="pointer-events-none absolute h-24 w-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff]/50 bg-[#29e0ff]/10" style={{ left: view.ox, top: view.oy }} />
-          <span aria-hidden className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff] bg-[#29e0ff]/30 shadow-[0_0_14px_#29e0ff]" style={{ left: view.ox + view.kx, top: view.oy + view.ky }} />
+          <span aria-hidden className="pointer-events-none absolute h-14 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff]/50 bg-[#29e0ff]/10" style={{ left: view.ox, top: view.oy }} />
+          <span aria-hidden className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#29e0ff] bg-[#29e0ff]/30 shadow-[0_0_14px_#29e0ff]" style={{ left: view.ox + view.kx, top: view.oy + view.ky }} />
         </>
       )}
     </div>
