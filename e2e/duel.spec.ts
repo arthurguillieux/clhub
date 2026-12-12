@@ -143,7 +143,7 @@ test("Duel à la bataille navale : placer sa flotte, viser, tirer", async ({ pag
     await expect(page.getByTestId("duel-headline")).toHaveText("À toi de tirer", { timeout: 15_000 });
     const foe = page.getByRole("grid", { name: `Les eaux de ${zoe}` });
     await expect(foe.getByRole("gridcell", { name: /pas encore visée, navire/ })).toHaveCount(0); // rien de dévoilé
-    await expect(page.getByRole("grid", { name: "Ta flotte" }).getByRole("gridcell", { name: /ligne 10, colonne 10 : eau, dans l'eau/ })).toBeVisible();
+    await expect(page.getByRole("grid", { name: "Ta flotte" }).getByRole("gridcell", { name: /ligne 10, colonne 10 : .*(dans l'eau|touché|coulé)/ })).toBeVisible(); // la flotte est mélangée : la case est de l'eau ou un navire, mais elle est marquée
 
     // Je vise la case 1 (un navire de Zoé), je confirme : touché.
     await expect(page.getByRole("button", { name: "Touche une case pour viser" })).toBeDisabled();
