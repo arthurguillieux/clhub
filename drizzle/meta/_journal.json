@@ -1093,6 +1093,13 @@
       "when": 1796946153272,
       "tag": "0155_records_news",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1797034863775,
+      "tag": "0156_noel_arcade_news",
+      "breakpoints": true
     }
   ]
 }
