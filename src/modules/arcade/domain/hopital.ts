@@ -44,6 +44,8 @@ export interface Ward {
   nurse: { x: number; y: number };
   path: { x: number; y: number }[];
   target: Target | null;
+  /** Where to go once the stock being fetched is in the bag: the last thing asked meanwhile. */
+  next: Target | null;
   bag: Item[];
   calls: Call[];
   nextIn: number;
@@ -64,7 +66,7 @@ export type Event =
   | { type: "unhappy"; room: number }
   | { type: "took"; stock: Stock };
 
-export const newWard = (): Ward => ({ t: 0, nurse: { x: CORRIDOR, y: 490 }, path: [], target: null, bag: [], calls: [], nextIn: 0.8, strikes: 0, score: 0, cares: 0, coffee: 0, coffeeRest: 0, visitor: null, over: false });
+export const newWard = (): Ward => ({ t: 0, nurse: { x: CORRIDOR, y: 490 }, path: [], target: null, next: null, bag: [], calls: [], nextIn: 0.8, strikes: 0, score: 0, cares: 0, coffee: 0, coffeeRest: 0, visitor: null, over: false });
 
 // The curve: calm at first, then calls come closer together, more at once, with less patience.
 export const intervalAt = (t: number) => 2.6 + 3 * Math.exp(-t / 140);
@@ -84,11 +86,14 @@ function route(from: { x: number; y: number }, to: { x: number; y: number }) {
   return [{ x: CORRIDOR, y: from.y }, { x: CORRIDOR, y: to.y }, to];
 }
 
+const spotOf = (target: Target) => (target.type === "room" ? bedside(target.room) : { x: stockX(target.stock), y: STATION_Y + 14 });
+
 export function go(w: Ward, target: Target): Ward {
   if (w.over) return w;
-  const to = target.type === "room" ? bedside(target.room) : { x: stockX(target.stock), y: STATION_Y + 14 };
   const same = w.target && JSON.stringify(w.target) === JSON.stringify(target);
-  return same ? w : { ...w, target, path: route(w.nurse, to) };
+  // On the way to the stock cupboard, the nurse goes all the way: whatever is asked meanwhile waits for her turn.
+  if (w.target?.type === "stock" && w.path.length) return same ? { ...w, next: null } : { ...w, next: target };
+  return same ? w : { ...w, target, next: null, path: route(w.nurse, spotOf(target)) };
 }
 
 export const arrived = (w: Ward, room: number) => w.path.length === 0 && w.target?.type === "room" && w.target.room === room;
@@ -138,6 +143,12 @@ export function step(w: Ward, dt: number, holding: number | null, rand: () => nu
     }
     target = null;
   }
+  let next = w.next;
+  if (!target && !path.length && next) {
+    target = next;
+    path.push(...route(nurse, spotOf(next)));
+    next = null;
+  }
 
   let { score, cares, strikes } = w;
   const here = !path.length && target?.type === "room" ? target.room : null;
@@ -185,5 +196,5 @@ export function step(w: Ward, dt: number, holding: number | null, rand: () => nu
     nextIn = intervalAt(t);
   }
 
-  return { ward: { t, nurse, path, target, bag, calls, nextIn, strikes, score, cares, coffee, coffeeRest, visitor, over: strikes >= STRIKES }, events };
+  return { ward: { t, nurse, path, target, next, bag, calls, nextIn, strikes, score, cares, coffee, coffeeRest, visitor, over: strikes >= STRIKES }, events };
 }

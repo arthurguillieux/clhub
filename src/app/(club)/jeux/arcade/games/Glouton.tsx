@@ -103,6 +103,17 @@ function draw(ctx: CanvasRenderingContext2D, s: GloutonState, now: number, anim:
     ctx.fill();
     ctx.shadowBlur = 0;
     for (const [dx, dy, r] of [[-5, -5, 4], [1, -7, 4.5], [6, -4, 3.5]] as const) puff(cx + dx, cy + dy, r, "#fff4cc");
+    // a pulsing golden ring and sparkles, so it can't be taken for spilt popcorn coming back
+    ctx.strokeStyle = "#ffcc29";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 2, 13 + 3 * Math.sin(now / 150), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    for (let i = 0; i < 4; i++) {
+      const a = now / 500 + (i * Math.PI) / 2;
+      ctx.fillRect(cx + Math.cos(a) * 15 - 1, cy + 2 + Math.sin(a) * 15 - 1, 2.4, 2.4);
+    }
   }
   // the torch: a pool of light nobody dares to cross
   for (const t of s.tables) {

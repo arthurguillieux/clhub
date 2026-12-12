@@ -21,6 +21,26 @@ describe("Une journée à l'hôpital", () => {
     expect(w.score).toBeGreaterThan(100);
   });
 
+  it("goes all the way to the cupboard once asked, then does what was asked meanwhile", () => {
+    let w = go(quiet(), { type: "stock", stock: "medicament" });
+    w = run(w, 0.3);
+    expect(w.bag).toEqual([]);
+    w = go(w, { type: "room", room: 3 });
+    expect(w.target).toEqual({ type: "stock", stock: "medicament" });
+    w = run(w, 4);
+    expect(w.bag).toEqual(["medicament"]);
+    expect(w.target).toEqual({ type: "room", room: 3 });
+    expect(w.next).toBeNull();
+    expect(arrived(w, 3)).toBe(true);
+  });
+
+  it("keeps only the last thing asked while fetching", () => {
+    let w = go(quiet(), { type: "stock", stock: "medicament" });
+    w = go(go(w, { type: "room", room: 1 }), { type: "room", room: 2 });
+    w = run(w, 5);
+    expect(arrived(w, 2)).toBe(true);
+  });
+
   it("needs the right item, fetched at the station, and carries two", () => {
     let w = go(quiet({ calls: [call({ need: "eau" })] }), { type: "room", room: 0 });
     w = run(w, 5, 0);
