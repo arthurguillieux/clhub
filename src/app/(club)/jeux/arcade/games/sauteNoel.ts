@@ -126,20 +126,29 @@ function paintCloud(c: Ctx, kind: Cloud["kind"], w: number, variant: number) {
   }
 }
 
-const clouds = new Map<string, HTMLCanvasElement>();
-function cloudSprite(cl: Cloud): HTMLCanvasElement {
-  const w = Math.round(cl.w);
+/**
+ * The clouds shrink as the hopper climbs, so there were up to a few hundred sprite sizes, each a canvas of its own:
+ * a graphics card only keeps so many accelerated canvases alive, and past that the picture turned to garbage
+ * (Brave, after ten seconds of climbing). So: widths in steps of 4 px (a handful of sizes), and each sprite becomes
+ * an ImageBitmap as soon as it is painted, the canvas being let go.
+ */
+const clouds = new Map<string, CanvasImageSource>();
+function cloudSprite(cl: Cloud): CanvasImageSource {
+  const w = Math.max(44, Math.round(cl.w / 4) * 4);
   const variant = Math.abs(Math.floor(cl.x * 3 + cl.y)) % 3;
   const key = `${cl.kind}-${w}-${variant}`;
-  let cv = clouds.get(key);
-  if (!cv) {
-    cv = document.createElement("canvas");
+  let sprite = clouds.get(key);
+  if (!sprite) {
+    const cv = document.createElement("canvas");
     cv.width = w + PAD * 2;
     cv.height = SPRITE_H;
     paintCloud(cv.getContext("2d")!, cl.kind, w, variant);
     clouds.set(key, cv);
+    // The canvas serves until the bitmap is ready, then goes.
+    if (typeof createImageBitmap === "function") void createImageBitmap(cv).then((bmp) => clouds.set(key, bmp), () => undefined);
+    sprite = cv;
   }
-  return cv;
+  return sprite;
 }
 
 function bulb(c: Ctx, x: number, y: number, hue: string) {
@@ -430,7 +439,11 @@ export function drawScene(ctx: Ctx, r: Run, fx: { squash: number; facing: number
     ctx.fill();
   }
   const sy = (y: number) => H - (y - r.cam);
-  for (const c of r.clouds) ctx.drawImage(cloudSprite(c), c.x - c.w / 2 - PAD, sy(c.y) - ORIGIN + 3);
+  for (const c of r.clouds) {
+    const sprite = cloudSprite(c);
+    const sw = Number((sprite as { width: number }).width);
+    ctx.drawImage(sprite, c.x - sw / 2, sy(c.y) - ORIGIN + 3);
+  }
   for (const it of r.items) {
     const x = it.x;
     const y = sy(it.y);
