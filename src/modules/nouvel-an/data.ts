@@ -1104,7 +1104,7 @@ async function guestOnList(e: NyeEdition, id: string | null): Promise<string | n
 const entrusted = (e: NyeEdition, by: string, label: string) => ({
   subject: `🛏️ ${e.title} : « ${label} », c'est toi qui réponds`,
   heading: `${by} te confie « ${label} »`,
-  lines: ["Les demandes pour ce couchage arriveront chez toi.", "Retrouve-le sur ta page, onglet « Je dors où ? »."],
+  lines: ["Les demandes pour ce couchage arriveront chez toi.", "Retrouve-le sur ta page, onglet « Tu dors où ? »."],
 });
 
 export async function addBed(e: NyeEdition, b: { ownerGuestId: string | null; managerGuestId?: string | null; by?: { guestId: string | null; name: string }; kind: "place" | "gear"; label: string; qty: number; address: string; note: string }): Promise<Result> {
@@ -1165,7 +1165,7 @@ export async function removeBed(e: NyeEdition, id: string): Promise<Result> {
   if (!bed) return OK;
   const waiting = await db.select().from(nyeBedRequest).where(and(eq(nyeBedRequest.bedId, id), eq(nyeBedRequest.status, "accepted")));
   await db.delete(nyeBed).where(eq(nyeBed.id, id));
-  for (const r of waiting) await tellGuest(e, r.guestId, { subject: `🛏️ ${e.title} : « ${bed.label} » n'est plus proposé`, heading: `« ${bed.label} » n'est plus proposé`, lines: ["Retourne sur ta page, onglet « Je dors où ? », pour trouver autre chose."] });
+  for (const r of waiting) await tellGuest(e, r.guestId, { subject: `🛏️ ${e.title} : « ${bed.label} » n'est plus proposé`, heading: `« ${bed.label} » n'est plus proposé`, lines: ["Retourne sur ta page, onglet « Tu dors où ? », pour trouver autre chose."] });
   return OK;
 }
 
@@ -1194,7 +1194,7 @@ export async function answerBed(e: NyeEdition, id: string, guestId: string, acce
   await db.update(nyeBedRequest).set({ status: accept ? "accepted" : "refused" }).where(and(eq(nyeBedRequest.bedId, id), eq(nyeBedRequest.guestId, guestId)));
   await tellGuest(e, guestId, accept
     ? { subject: `🛏️ ${e.title} : c'est oui pour « ${bed.label} »`, heading: `C'est oui pour « ${bed.label} »`, lines: [...(bed.address ? [`L'adresse : ${bed.address}`] : []), ...(bed.note ? [bed.note] : [])] }
-    : { subject: `🛏️ ${e.title} : « ${bed.label} » n'est pas possible`, heading: `« ${bed.label} » n'est pas possible`, lines: ["Retourne sur ta page, onglet « Je dors où ? », pour trouver autre chose."] });
+    : { subject: `🛏️ ${e.title} : « ${bed.label} » n'est pas possible`, heading: `« ${bed.label} » n'est pas possible`, lines: ["Retourne sur ta page, onglet « Tu dors où ? », pour trouver autre chose."] });
   return OK;
 }
 

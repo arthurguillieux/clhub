@@ -7,7 +7,7 @@ import { Input, Select } from "@/core/ui/components/Field";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import type { BedRow, EditionView } from "@/modules/nouvel-an/data";
 import { Remove, TextButton, type Run } from "./kit";
-import { tone } from "./fete";
+import { Quick, tone } from "./fete";
 
 type P = { view: EditionView; run: Run; pending: boolean };
 
@@ -28,19 +28,19 @@ export function Sleep({ view, run, pending, org = false }: P & { org?: boolean }
   ].filter((g) => g.beds.length);
   return (
     <section className="fete flex flex-col gap-3" style={tone("var(--cat-festif)")}>
+      {me && !org && (
+        <div className="mb-2 flex justify-center">
+          <Quick icon="🏠" on={self} disabled={pending} onClick={() => void run({ type: "sleepSelf", on: !self })}>
+            Je me débrouille
+          </Quick>
+        </div>
+      )}
       <SectionTitle>Le couchage</SectionTitle>
       <p className="text-justify text-sm text-muted">
         {org
           ? "Indique ce qui reste (chambre, place au salon, matelas, duvets, un autre lieu). Les invités demandent, tu acceptes ou tu réserves pour eux ; ils peuvent aussi proposer chez eux ou du matériel."
           : "Demande une place ou un duvet : la personne qui le propose donne son accord, et l'adresse ne s'affiche qu'à ce moment-là."}
       </p>
-      {me && !org && (
-        <label className="fete-tile flex-row! gap-3! text-base" style={tone("var(--primary)")}>
-          <input type="checkbox" checked={self} disabled={pending} onChange={(e) => void run({ type: "sleepSelf", on: e.target.checked })} />
-          <span aria-hidden="true">🏠</span>
-          Je me débrouille
-        </label>
-      )}
       {groups.map((g) => (
         <div key={g.title} className="flex flex-col gap-2">
           <h3 className="mt-2 text-lg font-extrabold text-ink">{g.title}</h3>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
@@ -13,7 +13,7 @@ import { quantity } from "@/modules/nouvel-an/domain/menus";
 import { daysOf } from "@/modules/nouvel-an/domain/plan";
 import { LineEdit, ShoppingLines, shoppingOf } from "./Menus";
 import { Remove, TextButton, dayLabel, type Run } from "./kit";
-import { Avatar, Block, DateBadge, dayTone, dishIcon, momentLook, tone } from "./fete";
+import { Avatar, Block, DateBadge, Window, dayTone, dishIcon, momentLook, tone } from "./fete";
 
 type P = { view: EditionView; run: Run; pending: boolean };
 type Meal = EditionView["meals"][number];
@@ -21,54 +21,88 @@ type Meal = EditionView["meals"][number];
 const first = (name: string) => name.split(" ")[0] ?? name;
 const pill = (on: boolean) => `min-h-10 rounded-full border-2 px-3 text-sm font-semibold ${on ? "border-primary bg-primary/15 text-ink" : "border-line text-muted"}`;
 
+type Picked = { meals: Set<string>; alone: Set<string> };
+
 /**
- * A guest says which meals they're at, and that says their days: a day is theirs as soon as one of
- * its meals is lit. A day with no meal for them has its own « Je suis là ».
+ * A guest touches the meals they're at: that says they come, and which days. A day with no meal for
+ * them has its own « Je suis là ». Saved at each touch, however fast they come: the last one wins.
  */
-export function Attendance({ view, run, pending }: P) {
+export function Attendance({ view, run }: Omit<P, "pending">) {
+  const [draft, setDraft] = useState<Picked | null>(null);
+  const [saved, setSaved] = useState(false);
+  const queue = useRef<Picked | null>(null);
+  const busy = useRef(false);
   const me = view.guests.find((g) => g.id === view.me?.guestId);
-  if (!me || me.answer === "no" || !view.modules.includes("presence") || !view.meals.length) return null;
+  if (!me || me.answer === "no") return null;
+  const byMeal = view.modules.includes("presence");
   const days = me.openDays?.length ? view.days.filter((d) => me.openDays!.includes(d)) : view.days;
-  const mine = new Set(daysOf({ days: me.days }, view.days));
-  const invited = view.meals.filter((m) => days.includes(m.day) && me.invitedTo.includes(m.id));
-  const lit = new Set(invited.filter((m) => mine.has(m.day) && (!me.meals || me.meals.includes(m.id))).map((m) => m.id));
-  const bare = days.filter((d) => !invited.some((m) => m.day === d));
-  const say = (meals: Set<string>, alone: Set<string>) => {
-    const there = days.filter((d) => alone.has(d) || invited.some((m) => m.day === d && meals.has(m.id)));
-    // Nothing lit at all says nothing about the days: « Je ne viens pas » is for that.
-    void run({ type: "answer", meals: invited.filter((m) => meals.has(m.id)).map((m) => m.id), ...(there.length ? { days: there } : {}) });
+  const invited = byMeal ? view.meals.filter((m) => days.includes(m.day) && me.invitedTo.includes(m.id)) : [];
+  // Nothing is lit until it is said: by them, or by an organizer who filled their sheet in.
+  const said = me.answer === "yes" || (me.answer === "pending" && me.confirmed);
+  const mine = new Set(said ? daysOf({ days: me.days }, view.days) : []);
+  const stored: Picked = {
+    meals: new Set(invited.filter((m) => mine.has(m.day) && (!me.meals || me.meals.includes(m.id))).map((m) => m.id)),
+    alone: new Set(days.filter((d) => mine.has(d) && !invited.some((m) => m.day === d))),
   };
-  const flip = (set: Set<string>, x: string) => new Set(set.has(x) ? [...set].filter((y) => y !== x) : [...set, x]);
-  const alone = new Set(bare.filter((d) => mine.has(d)));
+  const picked = draft ?? stored;
+  const daysIn = (p: Picked) => days.filter((d) => p.alone.has(d) || invited.some((m) => m.day === d && p.meals.has(m.id)));
+  const save = async (next: Picked) => {
+    setDraft(next);
+    queue.current = next;
+    if (busy.current) return;
+    busy.current = true;
+    let ok = true;
+    while (ok && queue.current) {
+      const p: Picked = queue.current;
+      queue.current = null;
+      const there = daysIn(p);
+      // Nothing left: they haven't answered any more (« Je viens pas » is said apart).
+      ok = await run({ type: "answer", answer: there.length ? "yes" : "pending", ...(byMeal ? { meals: invited.filter((m) => p.meals.has(m.id)).map((m) => m.id) } : {}), ...(there.length ? { days: there } : {}) });
+    }
+    queue.current = null;
+    busy.current = false;
+    setDraft(null);
+    setSaved(ok);
+  };
+  const flip = (set: Set<string>, ids: string[], on: boolean) => new Set(on ? [...set, ...ids] : [...set].filter((x) => !ids.includes(x)));
+  const flipAlone = (d: string) => {
+    const next = { ...picked, alone: flip(picked.alone, [d], !picked.alone.has(d)) };
+    // The last day stays: not coming at all has its own button.
+    if (daysIn(next).length) void save(next);
+  };
+  // Lit by someone else, or before meals were asked: theirs to say it's right.
+  const toSay = !draft && daysIn(stored).length > 0 && (me.answer === "pending" || !me.confirmed);
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>Tes repas</SectionTitle>
-      <p className="text-sm text-muted">Allume ceux où tu es à table : les jours suivent.</p>
+      <h2 className="text-center text-base font-extrabold text-ink">{invited.length ? "Touche les repas où tu seras là" : "Touche les jours où tu seras là"} <span aria-hidden="true">👇</span></h2>
       {days.map((d) => {
         const meals = invited.filter((m) => m.day === d);
-        const on = meals.length ? meals.some((m) => lit.has(m.id)) : alone.has(d);
+        const all = meals.map((m) => m.id);
+        const on = meals.length ? all.some((id) => picked.meals.has(id)) : picked.alone.has(d);
+        const full = all.every((id) => picked.meals.has(id));
         return (
           <div key={d} role="group" aria-label={dayLabel(d)} className="fete-block flex items-center gap-3 p-3" style={tone(dayTone(view.days.indexOf(d)))}>
-            <span className={on ? "" : "opacity-40 grayscale"}>
-              <DateBadge day={d} />
-            </span>
+            <button type="button" aria-label={`Toute la journée : ${dayLabel(d)}`} className="rounded-[14px]" onClick={() => (meals.length ? void save({ ...picked, meals: flip(picked.meals, all, !full) }) : flipAlone(d))}>
+              <DateBadge day={d} off={!on} />
+            </button>
             <span className="sr-only">
               {dayLabel(d)} : {on ? "tu es là" : "tu n'es pas là"}
             </span>
             <div className="grid flex-1 grid-cols-3 gap-2">
               {meals.map((m) => {
                 const look = momentLook(m.label);
+                const lit = picked.meals.has(m.id);
                 return (
-                  <label key={m.id} className="fete-tile" style={tone(look.colour)}>
-                    <input type="checkbox" checked={lit.has(m.id)} disabled={pending} onChange={() => say(flip(lit, m.id), alone)} />
+                  <label key={m.id} className="fete-tile fete-check" style={tone(look.colour)}>
+                    <input type="checkbox" checked={lit} onChange={() => void save({ ...picked, meals: flip(picked.meals, [m.id], !lit) })} />
                     <span aria-hidden="true">{look.icon}</span>
                     {m.label}
                   </label>
                 );
               })}
               {!meals.length && (
-                <label className="fete-tile" style={tone(dayTone(view.days.indexOf(d)))}>
-                  <input type="checkbox" checked={on} disabled={pending} onChange={() => say(lit, flip(alone, d))} />
+                <label className="fete-tile fete-check" style={tone(dayTone(view.days.indexOf(d)))}>
+                  <input type="checkbox" checked={on} onChange={() => flipAlone(d)} />
                   <span aria-hidden="true">🎉</span>
                   Je suis là
                 </label>
@@ -77,6 +111,17 @@ export function Attendance({ view, run, pending }: P) {
           </div>
         );
       })}
+      {toSay && (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <p className="text-sm text-muted">C&apos;est déjà allumé pour toi : corrige, ou</p>
+          <Button type="button" onClick={() => void save(stored)}>
+            C&apos;est bon comme ça
+          </Button>
+        </div>
+      )}
+      <p role="status" className="min-h-5 text-center text-sm font-semibold text-primary">
+        {draft ? "Enregistrement…" : saved ? "✓ Enregistré" : ""}
+      </p>
     </section>
   );
 }
@@ -283,34 +328,15 @@ function Dish({ view, run, pending, dish: d }: P & { dish: DishRow }) {
         )}
       </div>
       {open && (
-        <DishWindow title={d.name} icon={dishIcon(d.category)} onClose={() => setOpen(false)}>
+        <Window title={d.name} icon={dishIcon(d.category)} onClose={() => setOpen(false)}>
           <Sheet view={view} run={run} pending={pending} dish={d} mayEdit={mayEdit} mine={mine} />
-        </DishWindow>
+        </Window>
       )}
     </li>
   );
 }
 
 /** A dish's sheet slides up over the page: one thing to fill at a time, nothing to scroll past. */
-function DishWindow({ title, icon, onClose, children }: { title: string; icon: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border-t-4 border-(--c) bg-surface p-4 pb-8 sm:rounded-[28px]">
-        <div className="mb-3 flex items-center gap-2.5">
-          <span aria-hidden="true" className="fete-icon">
-            {icon}
-          </span>
-          <p className="min-w-0 flex-1 text-lg font-extrabold text-ink">{title}</p>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Fermer
-          </Button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function Sheet({ view, run, pending, dish: d, mayEdit, mine }: P & { dish: DishRow; mayEdit: boolean; mine: boolean }) {
   const saved = { name: d.name, category: d.category, parts: d.parts ? String(d.parts) : "", needs: d.needs, suits: d.suits, note: d.note, steps: d.steps };
   const [f, setF] = useState(saved);

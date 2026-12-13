@@ -12,8 +12,8 @@ import { nyeGuestAction } from "../actions";
 import { Attendance, Courses, MealsBoard } from "./Meals";
 import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
-import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, useNye, type Run } from "./kit";
-import { Avatar, tone } from "./fete";
+import { Chip, Choice, ErrorLine, TextButton, useNye, type Run } from "./kit";
+import { Avatar, Quick, Window, tone } from "./fete";
 
 /**
  * A guest's page (through their personal link, or a member's own page in the club), in the order
@@ -25,31 +25,35 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
   const [chosen, setTab] = useState<GuestTab>("quand");
   if (!me) return null;
   const coming = me.answer !== "no";
+  const brings = view.dishes.some((d) => !d.idea && d.guestId === me.id) || view.tasks.some((t) => t.guestIds.includes(me.id)) || view.lists.some((l) => l.items.some((i) => i.guestId === me.id));
   // Where one stands, tab by tab: the sheet is done when they all are.
   const done = {
-    quand: me.answer === "no" || (me.answer !== "pending" && me.confirmed),
-    quoi: me.bringNothing || view.dishes.some((d) => !d.idea && d.guestId === me.id) || view.tasks.some((t) => t.guestIds.includes(me.id)) || view.lists.some((l) => l.items.some((i) => i.guestId === me.id)),
+    quand: me.answer === "no" || me.answer === "maybe" || (me.answer === "yes" && me.confirmed),
+    quoi: brings || me.bringNothing,
     dodo: view.sleepSelf.includes(me.id) || view.beds.some((b) => b.myRequest === "asked" || b.myRequest === "accepted"),
   };
   const tabs: { id: GuestTab; label: string; icon: string; colour: string }[] = [
-    { id: "quand", label: "Je viens quand\u00a0?", icon: "📅", colour: "var(--cat-menage)" },
-    ...(coming && (view.meals.length > 0 || view.modules.includes("lists") || view.modules.includes("missions")) ? [{ id: "quoi" as const, label: "Je ramène quoi\u00a0?", icon: "🥗", colour: "var(--cat-bricolage)" }] : []),
+    { id: "quand", label: "Tu viens quand\u00a0?", icon: "📅", colour: "var(--cat-menage)" },
+    ...(coming ? [{ id: "quoi" as const, label: "Tu ramènes quoi\u00a0?", icon: "🥗", colour: "var(--cat-bricolage)" }] : []),
     // Who answers for a bed finds it there, even without coming.
-    ...(view.modules.includes("sleep") && (coming || view.beds.some((b) => b.mine)) ? [{ id: "dodo" as const, label: "Je dors où\u00a0?", icon: "🛏️", colour: "var(--cat-festif)" }] : []),
+    ...(view.modules.includes("sleep") && (coming || view.beds.some((b) => b.mine)) ? [{ id: "dodo" as const, label: "Tu dors où\u00a0?", icon: "🛏️", colour: "var(--cat-festif)" }] : []),
   ];
   const tab = tabs.some((t) => t.id === chosen) ? chosen : "quand";
-  const filled = tabs.filter((t) => done[t.id]).length;
+  const left = tabs.filter((t) => !done[t.id]).length;
   return (
     <div className="fete mt-5 flex flex-col gap-7" style={tone(tabs.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
-      {tabs.length > 1 && (
-        <p className="-mb-5 text-sm text-muted">
-          Ta fiche :{" "}
-          <strong className="text-ink">
-            {filled} sur {tabs.length}
-          </strong>
-          {filled === tabs.length ? " · tout est rempli, à la fête ! 🎉" : ""}
-        </p>
-      )}
+      <p className="-mb-5 text-center text-base text-ink">
+        Salut <strong>{me.name.split(" ")[0]}</strong>,{" "}
+        {!coming ? (
+          "c'est noté, tu vas nous manquer."
+        ) : left ? (
+          <>
+            on a <strong>{left > 1 ? `${left} questions` : "une question"}</strong> pour toi !
+          </>
+        ) : (
+          "tout est rempli, ready to party ! 🎉"
+        )}
+      </p>
       {tabs.length > 1 && (
         <nav aria-label="Ma page" className="sticky top-0 z-10 -mx-1 grid auto-cols-fr grid-flow-col gap-2 bg-ground/95 px-1 py-2 backdrop-blur">
           {tabs.map((t) => (
@@ -64,32 +68,23 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
       <ErrorLine error={error} />
       {tab === "quand" && (
         <>
-          <MyAnswer view={view} run={run} pending={pending} />
-          <Attendance view={view} run={run} pending={pending} />
-          {coming && me.answer !== "pending" && (
-            <div>
-              {me.confirmed ? (
-                <p className="text-sm font-semibold text-primary">Jours et repas confirmés ✓</p>
-              ) : (
-                <Button type="button" className="w-full text-base" disabled={pending} onClick={() => void run({ type: "confirm" }, "C'est confirmé")}>
-                  Je confirme mes jours et mes repas ✨
-                </Button>
-              )}
-            </div>
-          )}
-          {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
+          <Away view={view} run={run} pending={pending} />
+          <Attendance view={view} run={run} />
           <WhoComes view={view} />
+          {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
+          <Practical view={view} />
         </>
       )}
       {tab === "quoi" && (
         <>
-          {view.modules.includes("bring") && !view.dishes.some((d) => d.guestId === me.id) && (
-            <label className="fete-tile flex-row! gap-3! text-base">
-              <input type="checkbox" checked={me.bringNothing} disabled={pending} onChange={(e) => void run({ type: "bringNothing", on: e.target.checked })} />
-              <span aria-hidden="true">🙈</span>
-              Je ne ramène rien
-            </label>
+          {(!brings || me.bringNothing) && (
+            <div className="flex justify-center">
+              <Quick icon="🙈" on={me.bringNothing} disabled={pending} onClick={() => void run({ type: "bringNothing", on: !me.bringNothing })}>
+                Je ramène rien
+              </Quick>
+            </div>
           )}
+          <Diet view={view} run={run} pending={pending} />
           {view.meals.length > 0 && (
             <section className="flex flex-col gap-3">
               <SectionTitle>Les repas</SectionTitle>
@@ -109,62 +104,62 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
 
 type GuestTab = "quand" | "quoi" | "dodo";
 
-function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
+/** The two answers of the few: not coming, not sure. Touched again, they are taken back. */
+function Away({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
+  const me = view.guests.find((g) => g.id === view.me?.guestId)!; // the page exists only for a guest
+  // Taken back, what they had lit counts again.
+  const before = me.confirmed && me.meals?.length !== 0 ? "yes" : "pending";
+  const say = (a: "no" | "maybe") => void run({ type: "answer", answer: me.answer === a ? before : a });
+  return (
+    <div role="group" aria-label="Si tu n'es pas sûr de venir" className="-mb-3 flex flex-wrap justify-center gap-2">
+      <Quick icon="🙈" on={me.answer === "no"} disabled={pending} onClick={() => say("no")}>
+        Je viens pas
+      </Quick>
+      <Quick icon="🙊" on={me.answer === "maybe"} disabled={pending} onClick={() => say("maybe")}>
+        Je sais pas si je viens
+      </Quick>
+    </div>
+  );
+}
+
+/** What they don't eat, for the menus: open only for those it concerns. */
+function Diet({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
   const me = view.guests.find((g) => g.id === view.me?.guestId)!; // the page exists only for a guest
   const [diet, setDiet] = useState(me.diet);
   return (
-    <section>
-      <SectionTitle>Et toi ?</SectionTitle>
-      <div className="mt-3 flex flex-col gap-4">
-        <div role="group" aria-label="Ta réponse" className="grid grid-cols-3 gap-2">
-          {ANSWERS.filter((a) => a.id !== "pending").map((a) => (
-            <button key={a.id} type="button" disabled={pending} aria-pressed={me.answer === a.id} className="fete-tile" style={tone("var(--primary)")} onClick={() => void run({ type: "answer", answer: a.id }, a.id === "yes" ? "Super, à bientôt !" : "C'est noté")}>
-              <span aria-hidden="true">{a.id === "yes" ? "🥳" : a.id === "maybe" ? "🤔" : "😢"}</span>
-              {a.label}
-            </button>
-          ))}
-        </div>
-        {me.answer !== "no" && (
-          <>
-            {/* The meals say the days; without them, the days are ticked here. */}
-            {!(view.modules.includes("presence") && view.meals.length > 0) && (view.days.length > 1 || !!me.openDays?.length) && (
-              <div className="flex flex-col gap-1.5">
-                <p className="text-sm text-muted">{view.days.length > 1 ? "Les jours où tu es là :" : "Tu es invité·e le :"}</p>
-                <DayToggles days={view.days} value={me.days} disabled={pending} onChange={(days) => void run({ type: "answer", days })} />
-              </div>
-            )}
-            {view.options.length > 0 && (
-              <label className="flex flex-col gap-1.5 text-sm text-muted">
-                Ton option
-                <Select value={me.optionId ?? ""} disabled={pending} onChange={(e) => void run({ type: "answer", optionId: e.target.value || null })}>
-                  <option value="">Choisis…</option>
-                  {view.options.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label} · {euros(o.priceCents)}
-                    </option>
-                  ))}
-                </Select>
-                {nightsNote(view, me.days) && <span>Prix pour tout le séjour. Tu y passes {nightsNote(view, me.days)} : tu paies en proportion.</span>}
-              </label>
-            )}
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void run({ type: "answer", diet }, "C'est noté pour les menus");
-              }}
-            >
-              <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-sm text-muted">
-                Régime, allergies, ce que tu ne manges pas
-                <Input value={diet} onChange={(e) => setDiet(e.target.value)} maxLength={200} placeholder="Sans gluten, végétarien…" />
-              </label>
-              <Button type="submit" variant="ghost" disabled={pending || diet === me.diet}>
-                Enregistrer
-              </Button>
-            </form>
-          </>
-        )}
-      </div>
+    <details className="fete-block px-4">
+      <summary className="flex min-h-13 cursor-pointer items-center gap-2.5">
+        <span aria-hidden="true">🥜</span>
+        Un régime, une allergie ?{me.diet && <span className="min-w-0 truncate text-sm font-normal text-muted">{me.diet}</span>}
+      </summary>
+      <form
+        className="flex flex-wrap items-end gap-2 pb-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run({ type: "answer", diet }, "C'est noté pour les menus");
+        }}
+      >
+        <label className="flex min-w-56 flex-1 flex-col gap-1.5 text-sm text-muted">
+          Régime, allergies, ce que tu ne manges pas
+          <Input value={diet} onChange={(e) => setDiet(e.target.value)} maxLength={200} placeholder="Sans gluten, végétarien…" />
+        </label>
+        <Button type="submit" variant="ghost" disabled={pending || diet === me.diet}>
+          Enregistrer
+        </Button>
+      </form>
+    </details>
+  );
+}
+
+/** When, where, who to ask, and the organizers' word: at the foot of the page. */
+function Practical({ view }: { view: EditionView }) {
+  return (
+    <section className="border-t border-line-soft pt-4 text-center text-sm text-muted">
+      {view.message && <p className="mb-2 whitespace-pre-wrap text-ink">« {view.message} »</p>}
+      <p>
+        {view.span.charAt(0).toUpperCase() + view.span.slice(1)}
+        {view.place ? ` · ${view.place}` : ""} · organisé par {[view.hostName, ...view.cohosts.map((c) => c.name)].join(", ")}
+      </p>
     </section>
   );
 }
@@ -178,6 +173,7 @@ export function nightsNote(view: EditionView, days: string[] | null): string | n
 
 function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
   const me = view.guests.find((g) => g.id === view.me?.guestId)!; // shown for the guest only
+  const [open, setOpen] = useState(false);
   const acc = view.budget.accounts.find((a) => a.guestId === me.id);
   const lineLabel = new Map(view.budget.lines.map((l) => [l.key, l.label]));
   const mine = view.expenses.filter((x) => x.guestId === me.id);
@@ -185,10 +181,32 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
   const nights = nightsNote(view, me.days);
   // What the group owes them today, before the shopping they haven't done yet.
   const owedNow = acc ? Math.max(0, -(acc.balanceCents + acc.plannedCents)) : 0;
+  const state = view.options.length > 0 && !me.optionId ? "choisis ton option" : !acc || acc.dueCents === 0 ? "bientôt" : acc.balanceCents > 0 ? (me.paidDeclared ? "payé, à vérifier" : euros(acc.balanceCents)) : owedNow > 0 ? `on te doit ${euros(owedNow)}` : acc.plannedCents > 0 ? "rien à verser" : "réglé ✓";
   return (
-    <section>
-      <SectionTitle>Ta participation</SectionTitle>
-      <Card className="mt-3 flex flex-col gap-4 p-5">
+    <section style={tone("var(--cat-jeux)")}>
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="fete-line">
+        <span aria-hidden="true">💶</span>
+        Ta participation
+        <strong>{state}</strong>
+        <span aria-hidden="true">›</span>
+      </button>
+      {open && (
+      <Window title="Ta participation" icon="💶" onClose={() => setOpen(false)}>
+      <div className="flex flex-col gap-4">
+        {view.options.length > 0 && (
+          <label className="flex flex-col gap-1.5 text-sm text-muted">
+            Ton option
+            <Select value={me.optionId ?? ""} disabled={pending} onChange={(e) => void run({ type: "answer", optionId: e.target.value || null })}>
+              <option value="">Choisis…</option>
+              {view.options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label} · {euros(o.priceCents)}
+                </option>
+              ))}
+            </Select>
+            {nights && <span>Prix pour tout le séjour. Tu y passes {nights} : tu paies en proportion.</span>}
+          </label>
+        )}
         {!acc || acc.dueCents === 0 ? (
           <p className="text-sm text-muted">Le budget n&apos;est pas encore prêt : ta part s&apos;affichera ici.</p>
         ) : (
@@ -230,7 +248,12 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
               {acc.balanceCents > 0 ? `Reste à verser : ${euros(acc.balanceCents)}` : owedNow > 0 ? `On te doit ${euros(owedNow)}` : acc.plannedCents > 0 ? "Rien à verser" : "Tout est réglé ✓"}
             </p>
             {acc.plannedCents > 0 && acc.balanceCents < 0 && <p className="text-justify text-sm text-muted">Une fois tes achats faits, on te devra {euros(-acc.balanceCents)}.</p>}
-            {acc.balanceCents > 0 && view.paymentInfo && <p className="text-sm whitespace-pre-wrap text-ink">💸 {view.paymentInfo}</p>}
+            {acc.balanceCents > 0 && view.paymentInfo && (
+              <p className="rounded-2xl bg-ground p-3 text-sm whitespace-pre-wrap text-ink">
+                <strong className="block">Comment payer</strong>
+                {view.paymentInfo}
+              </p>
+            )}
             {acc.balanceCents > 0 && (
               <div className="flex flex-wrap items-center gap-3">
                 {me.paidDeclared ? (
@@ -258,7 +281,9 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
             <ExpenseForm view={view} run={run} pending={pending} />
           </div>
         </details>
-      </Card>
+      </div>
+      </Window>
+      )}
     </section>
   );
 }

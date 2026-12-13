@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Container } from "@/core/ui/components/Container";
 import { buildView, findByToken } from "@/modules/nouvel-an/data";
 import { GuestScreen } from "../../../(club)/celebrer/nouvel-an/_ui/GuestScreen";
-import { Hero } from "../../../(club)/celebrer/nouvel-an/_ui/fete";
+import { Banner } from "../../../(club)/celebrer/nouvel-an/_ui/fete";
 
 // The link is the key to this page: keep it out of search engines and of the Referer sent to other sites.
 export const metadata: Metadata = { title: "Nouvel an", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -21,24 +21,14 @@ export default async function GuestPage({ params }: { params: Promise<{ token: s
       </Container>
     );
   const view = await buildView(found.edition, { organizer: false, memberId: found.guest.memberId, guest: found.guest });
-  const when = view.span.charAt(0).toUpperCase() + view.span.slice(1);
   return (
     <Container size="md">
-      <p className="font-display text-lg font-extrabold tracking-tight text-ink">
-        LE CL<span className="text-primary">HUB</span>
-      </p>
-      <div className="mt-4">
-        <Hero title={view.title} days={view.days}>
-          <p>
-            Bonjour {found.guest.name.split(" ")[0]} ! {when}
-            {view.place ? `, ${view.place}` : ""}. Organisé par {view.hostName}
-            {view.cohosts.length ? `, ${view.cohosts.map((c) => c.name).join(", ")}` : ""}.
-          </p>
-        </Hero>
-      </div>
-      {view.message && <p className="mt-4 text-sm whitespace-pre-wrap text-ink">« {view.message} »</p>}
+      <Banner title={view.title} days={view.days} />
       <div className="pb-20">
         <GuestScreen token={token} initialView={view} />
+        <p className="mt-6 text-center font-display text-lg font-extrabold tracking-tight text-ink">
+          LE CL<span className="text-primary">HUB</span>
+        </p>
       </div>
     </Container>
   );

@@ -4,7 +4,7 @@ export type Step = "answer" | "meals" | "bring" | "sleep";
 
 export const STEPS: { id: Step; label: string; todo: string }[] = [
   { id: "answer", label: "Réponse", todo: "dire si tu viens" },
-  { id: "meals", label: "Jours et repas", todo: "confirmer tes jours et tes repas" },
+  { id: "meals", label: "Jours et repas", todo: "toucher les repas où tu seras là" },
   { id: "bring", label: "Ce qu'on ramène", todo: "dire ce que tu apportes (ou que tu n'apportes rien)" },
   { id: "sleep", label: "Couchage", todo: "dire où tu dors (ou que tu te débrouilles)" },
 ];

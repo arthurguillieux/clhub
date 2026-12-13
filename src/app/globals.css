@@ -2178,35 +2178,124 @@ body {
 .fete input[type="checkbox"] {
   accent-color: var(--c);
 }
-.fete-hero {
+.fete-banner {
   position: relative;
+  display: flex;
   overflow: hidden;
+  min-height: 9.5rem;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
   border: 1px solid color-mix(in srgb, var(--cat-festif) 45%, var(--line));
   border-radius: 26px;
-  padding: 1.25rem 1.1rem;
+  padding: 6.2rem 1.1rem 1.15rem;
   background:
-    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--cat-festif) 38%, transparent) 0%, transparent 65%),
-    radial-gradient(100% 90% at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent) 0%, transparent 60%), var(--surface);
+    radial-gradient(90% 120% at 0% 0%, color-mix(in srgb, var(--cat-festif) 45%, transparent) 0%, transparent 64%),
+    radial-gradient(90% 120% at 100% 0%, color-mix(in srgb, var(--accent) 42%, transparent) 0%, transparent 62%), var(--surface);
 }
-.fete-hero > i {
+/* The fireworks grow with the width: the title stays below them. */
+@media (min-width: 40rem) {
+  .fete-banner {
+    padding-top: 8.9rem;
+  }
+}
+.fete-banner::after {
+  content: "";
   position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 2px;
-  transform: rotate(30deg);
-  background: currentColor;
-  box-shadow: 0 0 10px currentColor;
-  pointer-events: none;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--cat-menage), var(--cat-festif), var(--accent), var(--cat-jeux));
 }
-.fete-count {
-  display: inline-block;
-  border: 1px solid var(--cat-jeux);
-  border-radius: 999px;
-  padding: 3px 12px;
-  font-size: 0.8rem;
+.fete-banner > svg {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: auto;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.fete-banner > h1 {
+  position: relative;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-size: 1.85rem;
   font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  text-shadow:
+    0 0 12px color-mix(in srgb, var(--cat-festif) var(--glow-text), transparent),
+    0 0 34px color-mix(in srgb, var(--accent) var(--glow-text), transparent);
+}
+.fete-banner > p {
+  position: relative;
+  flex: none;
+  border: 2px solid var(--cat-jeux);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  line-height: 1.1;
   color: var(--cat-jeux);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--cat-jeux) var(--glow-box), transparent);
+  background: var(--ground);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--cat-jeux) var(--glow-box), transparent);
+}
+.fete-burst {
+  animation: fete-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes fete-twinkle {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fete-burst {
+    animation: none;
+  }
+}
+/* A small answer for the few it concerns. */
+.fete-quick {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--surface);
+}
+.fete-quick > span {
+  font-size: 1.15rem;
+}
+.fete-quick[aria-pressed="true"] {
+  border-color: var(--cat-jeux);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--cat-jeux) 16%, var(--surface));
+}
+/* One line that opens a window. */
+.fete-line {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 0.6rem;
+  border: 2px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 999px;
+  padding: 0 1rem;
+  text-align: left;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--c) 8%, var(--surface));
+}
+.fete-line > strong {
+  margin-left: auto;
+  color: var(--c);
 }
 /* A big square choice (a tab, an answer, a meal one is at), lit when chosen. */
 .fete-tile {
@@ -2229,6 +2318,31 @@ body {
 }
 .fete-tile > [aria-hidden] {
   font-size: 1.5rem;
+}
+/* To tick: a ring in the corner, a tick once lit. */
+.fete-check {
+  border-color: color-mix(in srgb, var(--c) 60%, var(--line));
+}
+.fete-check::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--c) 70%, transparent);
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ground);
+  pointer-events: none;
+}
+.fete-check:has(input:checked)::after {
+  content: "✓";
+  /* Not read out with the meal's name: the box already says it. */
+  content: "✓" / "";
+  border: 0;
+  background: var(--c);
 }
 .fete-tile[aria-pressed="true"],
 .fete-tile:has(input:checked) {
@@ -2279,6 +2393,12 @@ body {
   background: var(--c);
   color: var(--ground);
   box-shadow: 0 0 16px color-mix(in srgb, var(--c) var(--glow-box), transparent);
+}
+.fete-date.is-off {
+  border: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--surface));
+  color: var(--c);
+  box-shadow: none;
 }
 .fete-rail {
   border-left: 4px solid var(--c);

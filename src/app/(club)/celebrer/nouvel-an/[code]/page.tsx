@@ -5,7 +5,7 @@ import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { buildView, getEditionByCode, guestOfMember, isOrganizer } from "@/modules/nouvel-an/data";
 import { GuestScreen } from "../_ui/GuestScreen";
-import { Hero } from "../_ui/fete";
+import { Banner } from "../_ui/fete";
 import { OrgPanel } from "../_ui/OrgPanel";
 
 export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
@@ -30,12 +30,17 @@ export default async function EditionPage({ params }: { params: Promise<{ code: 
         ← Nouvel an
       </Link>
       <div className="mt-3">
-        <Hero title={view.title} days={view.days}>
-          <p>{about}</p>
-        </Hero>
+        <Banner title={view.title} days={view.days} />
       </div>
-      {view.message && <p className="mt-4 text-sm whitespace-pre-wrap text-ink">« {view.message} »</p>}
-      {organizer || !guest ? <OrgPanel initialView={view} /> : <GuestScreen token={guest.token} initialView={view} />}
+      {organizer || !guest ? (
+        <>
+          <p className="mt-3 text-sm text-muted">{about}</p>
+          {view.message && <p className="mt-2 text-sm whitespace-pre-wrap text-ink">« {view.message} »</p>}
+          <OrgPanel initialView={view} />
+        </>
+      ) : (
+        <GuestScreen token={guest.token} initialView={view} />
+      )}
     </Container>
   );
 }
