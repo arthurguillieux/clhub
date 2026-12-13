@@ -126,7 +126,8 @@ function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending
         </div>
         {me.answer !== "no" && (
           <>
-            {(view.days.length > 1 || !!me.openDays?.length) && (
+            {/* The meals say the days; without them, the days are ticked here. */}
+            {!(view.modules.includes("presence") && view.meals.length > 0) && (view.days.length > 1 || !!me.openDays?.length) && (
               <div className="flex flex-col gap-1.5">
                 <p className="text-sm text-muted">{view.days.length > 1 ? "Les jours où tu es là :" : "Tu es invité·e le :"}</p>
                 <DayToggles days={view.days} value={me.days} disabled={pending} onChange={(days) => void run({ type: "answer", days })} />

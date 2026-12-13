@@ -69,8 +69,7 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await expect(guest.getByText(/Bonjour Camille/)).toBeVisible();
   await guest.getByRole("button", { name: "Je viens", exact: true }).click();
   await expect(guest.getByRole("button", { name: "Je viens", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await guest.getByRole("button", { name: /2 janv/ }).click();
-  await expect(guest.getByRole("button", { name: /2 janv/ })).toHaveAttribute("aria-pressed", "false");
+  await leaveDay(guest, /2 janv/);
   await guest.getByLabel("Ton option").selectOption({ label: "Chambre seule · 76,00 €" });
   await guest.getByLabel(/Régime, allergies/).fill("Végétarienne");
   await guest.getByRole("button", { name: "Enregistrer" }).click();
@@ -117,6 +116,16 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await expect(page.getByRole("button", { name: /^Camille.*pas répondu/ })).toBeVisible();
   await ctx.close();
 });
+
+/** Puts out every meal of a day: the day goes out with them. */
+async function leaveDay(page: Page, day: RegExp) {
+  const row = page.getByRole("group", { name: day });
+  for (const box of await row.getByRole("checkbox").all()) {
+    await box.click();
+    await expect(box).not.toBeChecked();
+  }
+  await expect(row.getByText("tu n'es pas là")).toBeAttached();
+}
 
 /** The meals start folded. */
 const unfold = (page: Page) => page.getByRole("button", { name: "Tout déplier" }).click();
@@ -171,7 +180,7 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   const guest = await ctx.newPage();
   await guest.goto(link);
   await guest.getByRole("button", { name: "Je viens", exact: true }).click();
-  await guest.getByRole("button", { name: /2 janv/ }).click();
+  await leaveDay(guest, /2 janv/);
   await guest.getByLabel("Ton option").selectOption({ index: 1 });
   await expect(guest.getByText("Le lieu (1 nuit sur 2)")).toBeVisible();
   await guest.getByRole("navigation", { name: "Ma page" }).getByRole("button", { name: "Je ramène quoi ?" }).click();
@@ -288,6 +297,11 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await expect(dinner).toBeChecked();
   await dinner.click();
   await expect(dinner).not.toBeChecked();
+  // The meals say the days: none to tick apart.
+  await expect(guest.getByText("Les jours où tu es là :")).toHaveCount(0);
+  await dinner.click();
+  await expect(dinner).toBeChecked();
+  await dinner.click();
   // What she brings, and an idea left for someone else.
   const mine = guest.getByRole("navigation", { name: "Ma page" });
   await mine.getByRole("button", { name: "Je ramène quoi ?" }).click();

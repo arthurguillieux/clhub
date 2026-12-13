@@ -21,46 +21,62 @@ type Meal = EditionView["meals"][number];
 const first = (name: string) => name.split(" ")[0] ?? name;
 const pill = (on: boolean) => `min-h-10 rounded-full border-2 px-3 text-sm font-semibold ${on ? "border-primary bg-primary/15 text-ink" : "border-line text-muted"}`;
 
-/** A guest says which of their meals they're at. */
+/**
+ * A guest says which meals they're at, and that says their days: a day is theirs as soon as one of
+ * its meals is lit. A day with no meal for them has its own « Je suis là ».
+ */
 export function Attendance({ view, run, pending }: P) {
   const me = view.guests.find((g) => g.id === view.me?.guestId);
   if (!me || me.answer === "no" || !view.modules.includes("presence") || !view.meals.length) return null;
-  const mine = daysOf({ days: me.days }, view.days);
-  const attended = new Set(me.meals ?? view.meals.map((m) => m.id));
-  const toggle = (id: string) => {
-    const next = new Set(attended);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    void run({ type: "answer", meals: view.meals.filter((m) => next.has(m.id)).map((m) => m.id) });
+  const days = me.openDays?.length ? view.days.filter((d) => me.openDays!.includes(d)) : view.days;
+  const mine = new Set(daysOf({ days: me.days }, view.days));
+  const invited = view.meals.filter((m) => days.includes(m.day) && me.invitedTo.includes(m.id));
+  const lit = new Set(invited.filter((m) => mine.has(m.day) && (!me.meals || me.meals.includes(m.id))).map((m) => m.id));
+  const bare = days.filter((d) => !invited.some((m) => m.day === d));
+  const say = (meals: Set<string>, alone: Set<string>) => {
+    const there = days.filter((d) => alone.has(d) || invited.some((m) => m.day === d && meals.has(m.id)));
+    // Nothing lit at all says nothing about the days: « Je ne viens pas » is for that.
+    void run({ type: "answer", meals: invited.filter((m) => meals.has(m.id)).map((m) => m.id), ...(there.length ? { days: there } : {}) });
   };
+  const flip = (set: Set<string>, x: string) => new Set(set.has(x) ? [...set].filter((y) => y !== x) : [...set, x]);
+  const alone = new Set(bare.filter((d) => mine.has(d)));
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>Tes repas</SectionTitle>
-      <p className="text-sm text-muted">Allume ceux où tu es à table.</p>
-      {view.days
-        .filter((d) => mine.includes(d))
-        .map((d) => {
-          const meals = view.meals.filter((m) => m.day === d && me.invitedTo.includes(m.id));
-          if (!meals.length) return null;
-          return (
-            <div key={d} className="fete-block flex items-center gap-3 p-3" style={tone(dayTone(view.days.indexOf(d)))}>
+      <p className="text-sm text-muted">Allume ceux où tu es à table : les jours suivent.</p>
+      {days.map((d) => {
+        const meals = invited.filter((m) => m.day === d);
+        const on = meals.length ? meals.some((m) => lit.has(m.id)) : alone.has(d);
+        return (
+          <div key={d} role="group" aria-label={dayLabel(d)} className="fete-block flex items-center gap-3 p-3" style={tone(dayTone(view.days.indexOf(d)))}>
+            <span className={on ? "" : "opacity-40 grayscale"}>
               <DateBadge day={d} />
-              <span className="sr-only">{dayLabel(d)}</span>
-              <div className="grid flex-1 grid-cols-3 gap-2">
-                {meals.map((m) => {
-                  const look = momentLook(m.label);
-                  return (
-                    <label key={m.id} className="fete-tile" style={tone(look.colour)}>
-                      <input type="checkbox" checked={attended.has(m.id)} disabled={pending} onChange={() => toggle(m.id)} />
-                      <span aria-hidden="true">{look.icon}</span>
-                      {m.label}
-                    </label>
-                  );
-                })}
-              </div>
+            </span>
+            <span className="sr-only">
+              {dayLabel(d)} : {on ? "tu es là" : "tu n'es pas là"}
+            </span>
+            <div className="grid flex-1 grid-cols-3 gap-2">
+              {meals.map((m) => {
+                const look = momentLook(m.label);
+                return (
+                  <label key={m.id} className="fete-tile" style={tone(look.colour)}>
+                    <input type="checkbox" checked={lit.has(m.id)} disabled={pending} onChange={() => say(flip(lit, m.id), alone)} />
+                    <span aria-hidden="true">{look.icon}</span>
+                    {m.label}
+                  </label>
+                );
+              })}
+              {!meals.length && (
+                <label className="fete-tile" style={tone(dayTone(view.days.indexOf(d)))}>
+                  <input type="checkbox" checked={on} disabled={pending} onChange={() => say(lit, flip(alone, d))} />
+                  <span aria-hidden="true">🎉</span>
+                  Je suis là
+                </label>
+              )}
             </div>
-          );
-        })}
+          </div>
+        );
+      })}
     </section>
   );
 }
