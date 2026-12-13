@@ -31,6 +31,7 @@ export function Guests({ view, run, pending }: P) {
   const [only, setOnly] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
   const w = waiting(view);
+  const bosses = view.guests.filter((g) => view.memberIds[g.id] === view.hostMemberId || view.cohosts.some((c) => c.memberId === view.memberIds[g.id]));
   const guest = view.guests.find((g) => g.id === opened);
   const unfinished = new Set(view.following.flatMap((f) => f.missing)).size;
   const shown = GROUPS.filter((a) => !only || a.id === only).flatMap((a) => view.guests.filter((g) => g.answer === a.id));
@@ -40,6 +41,7 @@ export function Guests({ view, run, pending }: P) {
         <Opener icon="✉️" title={`${w.toInvite.length} invitation${s(w.toInvite.length)} à envoyer`} end="Envoyer">
           <p className="text-sm text-muted">Chacun reçoit son lien perso, sans compte à créer&nbsp;:</p>
           <p className="font-semibold text-ink">{w.toInvite.map((g) => g.name).join(", ")}</p>
+          {bosses.some((g) => !g.invited) && <p className="text-sm text-muted">Les organisateurs la reçoivent aussi, pour voir ce que les autres voient.</p>}
           <Button type="button" disabled={pending} onClick={() => void run({ type: "invite", guestIds: null })}>
             Envoyer les invitations ({w.toInvite.length})
           </Button>
@@ -299,10 +301,10 @@ function InvitePart({ view, run, pending, guest: g, self }: P & { guest: Guest; 
   return (
     <>
       {!self && <p className="text-sm text-ink first-letter:uppercase">{invitation(g)}</p>}
-      {self ? <p className="text-sm text-muted">C&apos;est toi&nbsp;: rien à envoyer.</p> : <ByHand view={view} run={run} guest={g} />}
-      {!self && reachable(g) && (
+      {self ? <p className="text-sm text-muted">Reçois-la aussi, pour voir ce que les autres voient.</p> : <ByHand view={view} run={run} guest={g} />}
+      {reachable(g) && (
         <Button type="button" variant="ghost" disabled={pending} onClick={() => void run({ type: "invite", guestIds: [g.id] })}>
-          ✉️ {g.invited ? "Renvoyer l'invitation" : "Envoyer l'invitation"}
+          ✉️ {self ? "M'envoyer l'invitation" : g.invited ? "Renvoyer l'invitation" : "Envoyer l'invitation"}
         </Button>
       )}
       {view.modules.includes("presence") && view.meals.length > 1 ? (

@@ -482,7 +482,7 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return removeGuest(e, a.guestId);
       case "invite": {
         const res = await sendInvitations(e, m.name, a.guestIds);
-        if (res.ok) info = res.sent ? `${res.sent} invitation${res.sent > 1 ? "s" : ""} envoyée${res.sent > 1 ? "s" : ""}` : "Tout le monde est déjà invité";
+        if (res.ok) info = res.sent ? `${res.sent} invitation${res.sent > 1 ? "s" : ""} envoyée${res.sent > 1 ? "s" : ""}${res.copies ? ", et aux organisateurs" : ""}` : "Tout le monde est déjà invité";
         return res.ok ? { ok: true } : res;
       }
       case "payMails": {

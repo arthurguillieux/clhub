@@ -65,7 +65,14 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
 
   // A guest outside the club, by email, and the invitation with their personal link.
   await inviteByMail(page, "Camille", "e2e-camille@example.com");
-  await expect(page.getByText("1 invitation envoyée")).toBeVisible();
+  // The organizer gets it too, to see what the others see; and once more when they ask for it.
+  await expect(page.getByText("1 invitation envoyée, et aux organisateurs")).toBeVisible();
+  await waitForLoggedUrl("New Year link for e2e-member1@example.com:");
+  await page.getByRole("button", { name: /^e2e-member1/ }).click();
+  await page.getByRole("button", { name: "L'inviter" }).click();
+  await page.getByRole("button", { name: "M'envoyer l'invitation" }).click();
+  await expect(page.getByText("1 invitation envoyée", { exact: false }).last()).toBeVisible();
+  await close(page);
   const link = await waitForLoggedUrl("New Year link for e2e-camille@example.com:");
 
   // The organizers: how to pay, an option for the place, the place's estimate.

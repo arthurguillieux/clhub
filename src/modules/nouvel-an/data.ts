@@ -1273,20 +1273,28 @@ export async function sendNews(e: NyeEdition, senderId: string, organizer: strin
   return { ok: true, sent, missed: wanted.length - sent };
 }
 
-/** The invitation: everyone not invited yet (or the ones given), with their personal link to answer. */
-export async function sendInvitations(e: NyeEdition, organizer: string, ids: string[] | null): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
+/**
+ * The invitation: everyone not invited yet (or the ones given), with their personal link to answer.
+ * The organizers get theirs along with the first ones, to see what the others see (`copies`: those
+ * who had nothing left to answer, so nobody counted them).
+ */
+export async function sendInvitations(e: NyeEdition, organizer: string, ids: string[] | null): Promise<{ ok: true; sent: number; copies: number } | { ok: false; error: string }> {
   const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
-  const targets = guests.filter((g) => (ids ? ids.includes(g.id) : !g.invitedAt) && g.memberId !== e.hostMemberId && (g.memberId || g.email));
+  const bosses = new Set([e.hostMemberId, ...(await db.select({ id: nyeCohost.memberId }).from(nyeCohost).where(eq(nyeCohost.editionId, e.id))).map((c) => c.id)]);
+  const isCopy = (g: (typeof guests)[number]) => !!g.memberId && bosses.has(g.memberId) && !g.invitedAt && (ids ? !ids.includes(g.id) : g.answer !== "pending");
+  const targets = guests.filter((g) => (isCopy(g) || (ids ? ids.includes(g.id) : !g.invitedAt)) && (g.memberId || g.email));
   let sent = 0;
+  let copies = 0;
   for (const g of targets) {
     const by = await tell(e, g, { kind: "nye.invited", ...invitationFor(e, organizer, g.name, g.openDays) });
     if (by) {
-      sent += 1;
+      if (isCopy(g)) copies += 1;
+      else sent += 1;
       await db.update(nyeGuest).set({ invitedAt: new Date(), invitedBy: by }).where(eq(nyeGuest.id, g.id));
     }
     await gently();
   }
-  return { ok: true, sent };
+  return { ok: true, sent, copies };
 }
 
 async function balances(e: NyeEdition) {
