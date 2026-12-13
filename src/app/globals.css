@@ -2146,6 +2146,180 @@ body {
   }
 }
 
+/*
+ * « Nouvel an » en fête (13/12/2026, Arthur : « le CLHUB est néon, coloré »). Every block takes its
+ * colour from `--c` (a day, a moment, a tab), so light and dark themes follow the club's tokens.
+ */
+.fete {
+  --c: var(--primary);
+}
+.fete-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--cat-festif) 45%, var(--line));
+  border-radius: 26px;
+  padding: 1.25rem 1.1rem;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--cat-festif) 38%, transparent) 0%, transparent 65%),
+    radial-gradient(100% 90% at 100% 0%, color-mix(in srgb, var(--accent) 30%, transparent) 0%, transparent 60%), var(--surface);
+}
+.fete-hero > i {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  transform: rotate(30deg);
+  background: currentColor;
+  box-shadow: 0 0 10px currentColor;
+  pointer-events: none;
+}
+.fete-count {
+  display: inline-block;
+  border: 1px solid var(--cat-jeux);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--cat-jeux);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--cat-jeux) var(--glow-box), transparent);
+}
+/* A big square choice (a tab, an answer, a meal one is at), lit when chosen. */
+.fete-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  border: 2px solid color-mix(in srgb, var(--c) 35%, var(--line));
+  border-radius: 18px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--c) 8%, var(--surface));
+}
+.fete-tile > [aria-hidden] {
+  font-size: 1.5rem;
+}
+.fete-tile[aria-pressed="true"],
+.fete-tile:has(input:checked) {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 22%, var(--surface));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--c) var(--glow-box), transparent);
+}
+.fete-tile > input {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.fete-tile:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+/* A day, a section: a coloured header one folds. */
+.fete-block {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+}
+.fete-head {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  text-align: left;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c) 24%, var(--surface)), var(--surface));
+}
+.fete-date {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 3.1rem;
+  height: 3.35rem;
+  border-radius: 14px;
+  line-height: 1;
+  font-weight: 800;
+  background: var(--c);
+  color: var(--ground);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--c) var(--glow-box), transparent);
+}
+.fete-rail {
+  border-left: 4px solid var(--c);
+  border-radius: 4px;
+  padding-left: 0.65rem;
+}
+.fete-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+  font-size: 1.35rem;
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+}
+.fete-ava {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  background: var(--c);
+  color: var(--ground);
+}
+/* The club's buttons, round and in the block's colour. */
+.fete button.rounded-md,
+.fete a.rounded-md {
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+.fete button.rounded-md.bg-primary {
+  background: var(--c);
+  color: var(--ground);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--c) var(--glow-box), transparent);
+}
+.fete button.rounded-md.border {
+  border-width: 2px;
+  border-color: color-mix(in srgb, var(--c) 60%, transparent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--c) 9%, transparent);
+}
+/* « Retirer » too looks like the button it is. */
+.fete button.text-xs.underline {
+  min-height: 40px;
+  margin: 0;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fete button.rounded-md:active,
+  .fete-tile:active {
+    transform: scale(0.97);
+  }
+}
+
 /* The Toaster's confirmation pill (core/ui/components/Toaster.tsx). */
 @keyframes toast-in {
   from {

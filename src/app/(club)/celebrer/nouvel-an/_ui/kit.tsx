@@ -104,7 +104,7 @@ export function Chip({ children, tone = "plain" }: { children: ReactNode; tone?:
 /** A small text button, for the secondary gestures. */
 export function TextButton({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" className="min-h-10 py-1 text-sm text-muted underline underline-offset-2 hover:text-ink disabled:opacity-50" {...props}>
+    <button type="button" className="inline-flex min-h-10 items-center rounded-full border-2 border-line px-3.5 text-sm font-semibold text-ink hover:bg-surface-raised disabled:opacity-50" {...props}>
       {children}
     </button>
   );

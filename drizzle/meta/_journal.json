@@ -1317,6 +1317,13 @@
       "when": 1797178425517,
       "tag": "0187_nye_repas_apercu_news",
       "breakpoints": true
+    },
+    {
+      "idx": 188,
+      "version": "7",
+      "when": 1797182368961,
+      "tag": "0188_nye_fete_news",
+      "breakpoints": true
     }
   ]
 }

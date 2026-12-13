@@ -13,6 +13,7 @@ import { Attendance, Courses, MealsBoard } from "./Meals";
 import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, useNye, type Run } from "./kit";
+import { Avatar, tone } from "./fete";
 
 /**
  * A guest's page (through their personal link, or a member's own page in the club), in the order
@@ -24,20 +25,38 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
   const [chosen, setTab] = useState<GuestTab>("quand");
   if (!me) return null;
   const coming = me.answer !== "no";
-  const tabs: { id: GuestTab; label: string }[] = [
-    { id: "quand", label: "Je viens quand ?" },
-    ...(coming && (view.meals.length > 0 || view.modules.includes("lists") || view.modules.includes("missions")) ? [{ id: "quoi" as const, label: "Je ramène quoi ?" }] : []),
+  // Where one stands, tab by tab: the sheet is done when they all are.
+  const done = {
+    quand: me.answer === "no" || (me.answer !== "pending" && me.confirmed),
+    quoi: me.bringNothing || view.dishes.some((d) => !d.idea && d.guestId === me.id) || view.tasks.some((t) => t.guestIds.includes(me.id)) || view.lists.some((l) => l.items.some((i) => i.guestId === me.id)),
+    dodo: view.sleepSelf.includes(me.id) || view.beds.some((b) => b.myRequest === "asked" || b.myRequest === "accepted"),
+  };
+  const tabs: { id: GuestTab; label: string; icon: string; colour: string }[] = [
+    { id: "quand", label: "Je viens quand\u00a0?", icon: "📅", colour: "var(--cat-menage)" },
+    ...(coming && (view.meals.length > 0 || view.modules.includes("lists") || view.modules.includes("missions")) ? [{ id: "quoi" as const, label: "Je ramène quoi\u00a0?", icon: "🥗", colour: "var(--cat-bricolage)" }] : []),
     // Who answers for a bed finds it there, even without coming.
-    ...(view.modules.includes("sleep") && (coming || view.beds.some((b) => b.mine)) ? [{ id: "dodo" as const, label: "Je dors où ?" }] : []),
+    ...(view.modules.includes("sleep") && (coming || view.beds.some((b) => b.mine)) ? [{ id: "dodo" as const, label: "Je dors où\u00a0?", icon: "🛏️", colour: "var(--cat-festif)" }] : []),
   ];
   const tab = tabs.some((t) => t.id === chosen) ? chosen : "quand";
+  const filled = tabs.filter((t) => done[t.id]).length;
   return (
-    <div className="mt-6 flex flex-col gap-8" aria-busy={pending}>
+    <div className="fete mt-5 flex flex-col gap-7" style={tone(tabs.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
       {tabs.length > 1 && (
-        <nav aria-label="Ma page" className="sticky top-2 z-10 -mx-1 flex gap-1 rounded-full border border-line bg-ground/95 p-1 backdrop-blur">
+        <p className="-mb-5 text-sm text-muted">
+          Ta fiche :{" "}
+          <strong className="text-ink">
+            {filled} sur {tabs.length}
+          </strong>
+          {filled === tabs.length ? " · tout est rempli, à la fête ! 🎉" : ""}
+        </p>
+      )}
+      {tabs.length > 1 && (
+        <nav aria-label="Ma page" className="sticky top-0 z-10 -mx-1 grid auto-cols-fr grid-flow-col gap-2 bg-ground/95 px-1 py-2 backdrop-blur">
           {tabs.map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={`min-h-11 flex-1 rounded-full px-2 text-sm leading-tight font-semibold ${tab === t.id ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
+            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className="fete-tile" style={tone(t.colour)}>
+              <span aria-hidden="true">{t.icon}</span>
               {t.label}
+              <span className="text-[0.7rem] font-semibold text-muted">{done[t.id] ? "✓ c'est fait" : "à remplir"}</span>
             </button>
           ))}
         </nav>
@@ -52,8 +71,8 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
               {me.confirmed ? (
                 <p className="text-sm font-semibold text-primary">Jours et repas confirmés ✓</p>
               ) : (
-                <Button type="button" disabled={pending} onClick={() => void run({ type: "confirm" }, "C'est confirmé")}>
-                  Je confirme mes jours et mes repas
+                <Button type="button" className="w-full text-base" disabled={pending} onClick={() => void run({ type: "confirm" }, "C'est confirmé")}>
+                  Je confirme mes jours et mes repas ✨
                 </Button>
               )}
             </div>
@@ -65,8 +84,9 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
       {tab === "quoi" && (
         <>
           {view.modules.includes("bring") && !view.dishes.some((d) => d.guestId === me.id) && (
-            <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line-soft px-3 font-semibold text-ink">
+            <label className="fete-tile flex-row! gap-3! text-base">
               <input type="checkbox" checked={me.bringNothing} disabled={pending} onChange={(e) => void run({ type: "bringNothing", on: e.target.checked })} />
+              <span aria-hidden="true">🙈</span>
               Je ne ramène rien
             </label>
           )}
@@ -96,7 +116,14 @@ function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending
     <section>
       <SectionTitle>Et toi ?</SectionTitle>
       <div className="mt-3 flex flex-col gap-4">
-        <Choice label="Ta réponse" value={me.answer} options={ANSWERS.filter((a) => a.id !== "pending")} disabled={pending} onChange={(answer) => void run({ type: "answer", answer }, answer === "yes" ? "Super, à bientôt !" : "C'est noté")} />
+        <div role="group" aria-label="Ta réponse" className="grid grid-cols-3 gap-2">
+          {ANSWERS.filter((a) => a.id !== "pending").map((a) => (
+            <button key={a.id} type="button" disabled={pending} aria-pressed={me.answer === a.id} className="fete-tile" style={tone("var(--primary)")} onClick={() => void run({ type: "answer", answer: a.id }, a.id === "yes" ? "Super, à bientôt !" : "C'est noté")}>
+              <span aria-hidden="true">{a.id === "yes" ? "🥳" : a.id === "maybe" ? "🤔" : "😢"}</span>
+              {a.label}
+            </button>
+          ))}
+        </div>
         {me.answer !== "no" && (
           <>
             {(view.days.length > 1 || !!me.openDays?.length) && (
@@ -361,12 +388,12 @@ function Missions({ view, run, pending }: { view: EditionView; run: Run; pending
   if (!poles.length) return null;
   return (
     <section>
-      <SectionTitle>Qui fait quoi</SectionTitle>
+      <SectionTitle>🎯 Qui fait quoi</SectionTitle>
       <p className="mt-1 text-sm text-muted">Une mission te tente ? « Je m&apos;en charge ».</p>
       <div className="mt-3 flex flex-col gap-3">
         {poles.map((p) => (
-          <Card key={p} className="p-4">
-            <p className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">{p}</p>
+          <Card key={p} className="border-l-4 border-l-(--c) p-4">
+            <p className="text-sm font-extrabold text-ink">{p}</p>
             <ul className="mt-2 divide-y divide-line-soft">
               {view.tasks
                 .filter((t) => t.pole === p)
@@ -414,12 +441,12 @@ function Lists({ view, run, pending }: { view: EditionView; run: Run; pending: b
   if (!view.lists.length) return null;
   return (
     <section>
-      <SectionTitle>Les listes</SectionTitle>
+      <SectionTitle>🛍️ Les listes</SectionTitle>
       <p className="mt-1 text-sm text-muted">Calculées pour {view.headcount.people} personne{view.headcount.people > 1 ? "s" : ""}. Tu peux te proposer pour en ramener une partie.</p>
       <div className="mt-3 flex flex-col gap-3">
         {view.lists.map((l) => (
-          <details key={l.id} className="rounded-xl border border-line bg-surface">
-            <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-2 px-4 font-semibold text-ink">
+          <details key={l.id} className="fete-block">
+            <summary className="fete-head min-h-14 cursor-pointer justify-between font-extrabold text-ink">
               {l.name}
               <span className="text-sm font-normal text-muted">{articles(l.kind === "menus" ? shoppingOf(view, l).length : l.items.filter((it) => it.need.packs > 0).length)}</span>
             </summary>
@@ -479,6 +506,13 @@ function WhoComes({ view }: { view: EditionView }) {
   return (
     <section>
       <SectionTitle>Qui vient</SectionTitle>
+      {coming.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {coming.map((g) => (
+            <Avatar key={g.id} name={g.name} />
+          ))}
+        </div>
+      )}
       <p className="mt-2 text-sm text-ink">
         {coming.length ? coming.map((g) => g.name.split(" ")[0]).join(", ") : "Personne n'a encore dit oui."}
         {maybe.length ? <span className="text-muted"> · peut-être : {maybe.map((g) => g.name.split(" ")[0]).join(", ")}</span> : null}

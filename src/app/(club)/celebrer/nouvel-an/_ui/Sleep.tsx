@@ -7,6 +7,7 @@ import { Input, Select } from "@/core/ui/components/Field";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import type { BedRow, EditionView } from "@/modules/nouvel-an/data";
 import { Remove, TextButton, type Run } from "./kit";
+import { tone } from "./fete";
 
 type P = { view: EditionView; run: Run; pending: boolean };
 
@@ -26,7 +27,7 @@ export function Sleep({ view, run, pending, org = false }: P & { org?: boolean }
     { title: "Matériel", beds: view.beds.filter((b) => b.kind === "gear") },
   ].filter((g) => g.beds.length);
   return (
-    <section className="flex flex-col gap-3">
+    <section className="fete flex flex-col gap-3" style={tone("var(--cat-festif)")}>
       <SectionTitle>Le couchage</SectionTitle>
       <p className="text-justify text-sm text-muted">
         {org
@@ -34,14 +35,15 @@ export function Sleep({ view, run, pending, org = false }: P & { org?: boolean }
           : "Demande une place ou un duvet : la personne qui le propose donne son accord, et l'adresse ne s'affiche qu'à ce moment-là."}
       </p>
       {me && !org && (
-        <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line-soft px-3 font-semibold text-ink">
+        <label className="fete-tile flex-row! gap-3! text-base" style={tone("var(--primary)")}>
           <input type="checkbox" checked={self} disabled={pending} onChange={(e) => void run({ type: "sleepSelf", on: e.target.checked })} />
+          <span aria-hidden="true">🏠</span>
           Je me débrouille
         </label>
       )}
       {groups.map((g) => (
         <div key={g.title} className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">{g.title}</h3>
+          <h3 className="mt-2 text-lg font-extrabold text-ink">{g.title}</h3>
           {g.beds.map((b) => (
             <Bed key={b.id} view={view} run={run} pending={pending} bed={b} org={org} />
           ))}
@@ -131,10 +133,22 @@ function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolea
   const me = view.me?.guestId;
   const theirs = b.ownerGuestId !== me || !me;
   return (
-    <Card className="flex flex-col gap-2 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="font-semibold text-ink">{b.label}</p>
-        <span className="text-xs text-muted">{b.left ? `${b.left} libre${b.left > 1 ? "s" : ""} sur ${b.qty}` : "complet"}</span>
+    <Card className="flex flex-col gap-2 bg-[linear-gradient(140deg,color-mix(in_srgb,var(--cat-festif)_20%,var(--surface)),var(--surface)_65%)]! p-4">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true" className="fete-icon">
+          {b.kind === "gear" ? "🎒" : /canap|salon/i.test(b.label) ? "🛋️" : "🛏️"}
+        </span>
+        <p className="min-w-0 flex-1 font-extrabold text-ink">{b.label}</p>
+        <span className="flex flex-none flex-col items-end gap-1">
+          {b.qty <= 8 && (
+            <span aria-hidden="true" className="flex gap-1">
+              {Array.from({ length: b.qty }, (_, i) => (
+                <span key={i} className={`h-3.5 w-3.5 rounded-full border-2 border-primary ${i < b.qty - b.left ? "bg-primary shadow-[0_0_8px_var(--primary)]" : ""}`} />
+              ))}
+            </span>
+          )}
+          <span className="text-xs text-muted">{b.left ? `${b.left} libre${b.left > 1 ? "s" : ""} sur ${b.qty}` : "complet"}</span>
+        </span>
       </div>
       <p className="text-xs text-muted">
         {b.managerGuestId ? (b.managerGuestId === me ? "C'est toi qui t'en occupes" : `À voir avec ${first(b.managerName ?? "?")}`) : b.ownerGuestId ? (b.ownerGuestId === me ? "Proposé par toi" : `Proposé par ${first(b.ownerName ?? "?")}`) : b.elsewhere ? "Proposé par les organisateurs" : "Sur le lieu de la fête"}
@@ -178,7 +192,7 @@ function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolea
           }}
         >
           <Input aria-label={`Un mot pour : ${b.label}`} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Un mot (les nuits, l'heure…)" className="min-w-40 flex-1" maxLength={200} />
-          <Button type="submit" variant="ghost" disabled={pending}>
+          <Button type="submit" disabled={pending}>
             Demander
           </Button>
         </form>
@@ -211,8 +225,8 @@ function Offer({ view, run, pending, org }: P & { org: boolean }) {
   const [note, setNote] = useState("");
   const [managerId, setManagerId] = useState("");
   return (
-    <details className="rounded-xl border border-line px-4" open={org && !view.beds.length}>
-      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-ink">{org ? "Ajouter un couchage ou du matériel" : "Proposer chez moi, ou prêter du matériel"}</summary>
+    <details className="rounded-3xl border-2 border-dashed border-(--c) px-4" open={org && !view.beds.length}>
+      <summary className="flex min-h-12 cursor-pointer items-center justify-center text-sm font-extrabold text-ink">＋ {org ? "Ajouter un couchage ou du matériel" : "Proposer chez moi, ou prêter du matériel"}</summary>
       <form
         aria-label="Proposer un couchage"
         className="flex flex-col gap-2 pb-3"
