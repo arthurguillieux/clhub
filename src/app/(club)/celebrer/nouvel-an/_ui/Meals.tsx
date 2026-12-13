@@ -21,9 +21,48 @@ const first = (name: string) => name.split(" ")[0] ?? name;
 const pill = (on: boolean) => `min-h-10 rounded-full border px-3 text-sm ${on ? "border-primary/60 bg-primary/15 text-ink" : "border-line text-muted"}`;
 const tag = "rounded-full border border-line px-2 py-0.5 text-xs text-muted";
 
+/** A guest says which of their meals they're at. */
+export function Attendance({ view, run, pending }: P) {
+  const me = view.guests.find((g) => g.id === view.me?.guestId);
+  if (!me || me.answer === "no" || !view.modules.includes("presence") || !view.meals.length) return null;
+  const mine = daysOf({ days: me.days }, view.days);
+  const attended = new Set(me.meals ?? view.meals.map((m) => m.id));
+  const toggle = (id: string) => {
+    const next = new Set(attended);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    void run({ type: "answer", meals: view.meals.filter((m) => next.has(m.id)).map((m) => m.id) });
+  };
+  return (
+    <section className="flex flex-col gap-3">
+      <SectionTitle>Tes repas</SectionTitle>
+      <p className="text-sm text-muted">Coche ceux où tu es à table.</p>
+      {view.days
+        .filter((d) => mine.includes(d))
+        .map((d) => {
+          const meals = view.meals.filter((m) => m.day === d && me.invitedTo.includes(m.id));
+          if (!meals.length) return null;
+          return (
+            <Card key={d} className="p-4">
+              <GroupLabel>{dayLabel(d)}</GroupLabel>
+              <div className="mt-1 flex flex-col">
+                {meals.map((m) => (
+                  <label key={m.id} className="flex min-h-11 items-center gap-2.5 font-semibold text-ink">
+                    <input type="checkbox" checked={attended.has(m.id)} disabled={pending} onChange={() => toggle(m.id)} />
+                    {m.label}
+                  </label>
+                ))}
+              </div>
+            </Card>
+          );
+        })}
+    </section>
+  );
+}
+
 /**
  * Meal by meal, what's on the table: who brings what, the ideas left for whoever wants them, each
- * dish with its sheet. `presence`: a guest's own page, where they also say which meals they come to.
+ * dish with its sheet. `presence`: a guest's own page, with their meals only.
  */
 export function MealsBoard({ view, run, pending, presence = false, manage, meId }: P & { presence?: boolean; manage?: (meal: Meal) => ReactNode; meId?: string }) {
   const me = view.guests.find((g) => g.id === (meId ?? view.me?.guestId));
@@ -31,12 +70,6 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
   const mine = me ? daysOf({ days: me.days }, view.days) : view.days;
   const meals = view.meals.filter((m) => !presence || !me || (mine.includes(m.day) && (!byMeal || me.invitedTo.includes(m.id))));
   const attended = new Set(me?.meals ?? view.meals.map((m) => m.id));
-  const toggle = (id: string) => {
-    const next = new Set(attended);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    void run({ type: "answer", meals: view.meals.filter((m) => next.has(m.id)).map((m) => m.id) });
-  };
   if (!meals.length) return <p className="text-sm text-muted">Pas encore de repas au programme.</p>;
   const toKeep = view.dishes.filter((d) => !d.recipeId && !d.idea).length;
   const total = view.modules.includes("budget") ? view.dishes.reduce((a, d) => a + d.costCents, 0) : 0;
@@ -52,7 +85,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
         </Card>
       )}
       {meals.map((m) => (
-        <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} onHere={byMeal ? () => toggle(m.id) : undefined}>
+        <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)}>
           {manage?.(m)}
         </MealCard>
       ))}
@@ -60,7 +93,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
   );
 }
 
-function MealCard({ view, run, pending, meal: m, here, onHere, children }: P & { meal: Meal; here: boolean; onHere?: () => void; children?: ReactNode }) {
+function MealCard({ view, run, pending, meal: m, here, children }: P & { meal: Meal; here: boolean; children?: ReactNode }) {
   const [name, setName] = useState("");
   const me = view.me?.guestId;
   const dishes = view.dishes.filter((d) => d.mealId === m.id);
@@ -82,14 +115,7 @@ function MealCard({ view, run, pending, meal: m, here, onHere, children }: P & {
           {m.diners} à table{money > 0 ? ` · ${euros(money)}` : ""}
         </span>
       </div>
-      {onHere ? (
-        <label className="flex min-h-11 items-center gap-2.5 font-semibold text-ink">
-          <input type="checkbox" checked={here} disabled={pending} onChange={onHere} />
-          {m.label}
-        </label>
-      ) : (
-        <h3 className="font-semibold text-ink">{m.label}</h3>
-      )}
+      <h3 className="font-semibold text-ink">{m.label}</h3>
       {summary.length > 0 && <p className="text-xs text-muted">{summary.map(([label, n]) => `${label} : ${n}`).join(" · ")}</p>}
       {m.diets.length > 0 && <p className="text-sm text-ink">À prendre en compte : {m.diets.join(" ; ")}</p>}
       {m.menu && <p className="text-sm whitespace-pre-wrap text-muted">{m.menu}</p>}

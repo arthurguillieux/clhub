@@ -83,6 +83,7 @@ export const TEMPLATE_LISTS: TemplateList[] = [
 export const MODULES = [
   { id: "presence", label: "Présence par repas", hint: "Les invités disent à quels repas ils viennent" },
   { id: "bring", label: "Chacun ramène quelque chose", hint: "Plats, boissons, idées à prendre" },
+  { id: "sleep", label: "Couchage", hint: "Chambres, matelas, duvets : chacun demande une place ou en propose" },
   { id: "missions", label: "Missions", hint: "Suggérées, jamais imposées : tu gardes celles qui servent" },
   { id: "lists", label: "Listes de courses", hint: "Quantités calculées selon les présents ; tu peux en faire plusieurs" },
   { id: "budget", label: "Budget et options", hint: "Prix du lieu, avances et remboursements" },

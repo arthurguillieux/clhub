@@ -67,8 +67,8 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   const guest = await ctx.newPage();
   await guest.goto(link);
   await expect(guest.getByText(/Bonjour Camille/)).toBeVisible();
-  await guest.getByRole("button", { name: "Je viens" }).click();
-  await expect(guest.getByRole("button", { name: "Je viens" })).toHaveAttribute("aria-pressed", "true");
+  await guest.getByRole("button", { name: "Je viens", exact: true }).click();
+  await expect(guest.getByRole("button", { name: "Je viens", exact: true })).toHaveAttribute("aria-pressed", "true");
   await guest.getByRole("button", { name: /2 janv/ }).click();
   await expect(guest.getByRole("button", { name: /2 janv/ })).toHaveAttribute("aria-pressed", "false");
   await guest.getByLabel("Ton option").selectOption({ label: "Chambre seule · 76,00 €" });
@@ -76,6 +76,7 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await guest.getByRole("button", { name: "Enregistrer" }).click();
   await expect(guest.getByText("C'est noté pour les menus")).toBeVisible();
   await expect(guest.getByText(/Reste à verser/)).toBeVisible();
+  await guest.getByRole("navigation", { name: "Ma page" }).getByRole("button", { name: "Je ramène quoi ?" }).click();
   await guest.locator("li", { hasText: "Playlist" }).getByRole("button", { name: "Je m'en charge" }).click();
   await expect(guest.locator("li", { hasText: "Playlist" }).getByRole("button", { name: "Je me retire" })).toBeVisible();
   await guest.locator("summary", { hasText: "Boissons" }).click();
@@ -166,10 +167,11 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
   const guest = await ctx.newPage();
   await guest.goto(link);
-  await guest.getByRole("button", { name: "Je viens" }).click();
+  await guest.getByRole("button", { name: "Je viens", exact: true }).click();
   await guest.getByRole("button", { name: /2 janv/ }).click();
   await guest.getByLabel("Ton option").selectOption({ index: 1 });
   await expect(guest.getByText("Le lieu (1 nuit sur 2)")).toBeVisible();
+  await guest.getByRole("navigation", { name: "Ma page" }).getByRole("button", { name: "Je ramène quoi ?" }).click();
   const mission = guest.locator("li", { hasText: "Élaboration des menus" });
   await mission.getByRole("button", { name: "Je m'en charge" }).click();
   const box = guest.getByLabel(/^Un plat pour : Dîner, jeu\. 31/);
@@ -188,6 +190,7 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   await shot(guest, "repas-tel");
 
   // She'll do that shopping: it comes off at once, then for its real amount.
+  await guest.getByRole("navigation", { name: "Ma page" }).getByRole("button", { name: "Je viens quand ?" }).click();
   await guest.locator("summary", { hasText: "je vais le faire" }).click();
   await guest.getByRole("button", { name: "Je vais l'avancer" }).click();
   await guest.getByLabel("Ce que c'était").fill("Le fromage");
@@ -266,13 +269,15 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const guest = await ctx.newPage();
   await guest.goto(link);
-  await guest.getByRole("button", { name: "Je viens" }).click();
-  await expect(guest.getByRole("heading", { name: "Les repas" })).toBeVisible();
+  await guest.getByRole("button", { name: "Je viens", exact: true }).click();
+  await expect(guest.getByRole("heading", { name: "Tes repas" })).toBeVisible();
   const dinner = guest.getByRole("checkbox", { name: "Dîner" }).first();
   await expect(dinner).toBeChecked();
   await dinner.click();
   await expect(dinner).not.toBeChecked();
   // What she brings, and an idea left for someone else.
+  const mine = guest.getByRole("navigation", { name: "Ma page" });
+  await mine.getByRole("button", { name: "Je ramène quoi ?" }).click();
   const box = guest.getByLabel(/^Un plat pour : Petit déjeuner/);
   const form = box.locator("xpath=ancestor::form");
   await box.fill("des viennoiseries");
@@ -301,6 +306,29 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await add.getByRole("button", { name: "Ajouter l'ingrédient" }).click();
   await expect(guest.getByRole("heading", { name: "Les courses communes" })).toBeVisible();
   await guest.screenshot({ path: "test-results/nye-repas-invite.png", fullPage: true });
+
+  // The night: the organizers give a place on the spot, she asks for it.
+  await page.reload();
+  await tabs.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("checkbox", { name: /^Couchage/ }).click();
+  await tabs.getByRole("button", { name: "Couchage" }).click();
+  const offer = page.getByRole("form", { name: "Proposer un couchage" });
+  await offer.getByLabel("Quoi").fill("Chambre du haut");
+  await offer.getByRole("button", { name: "Proposer" }).click();
+  await expect(page.getByText("1 libre sur 1")).toBeVisible();
+  await guest.reload();
+  await mine.getByRole("button", { name: "Je dors où ?" }).click();
+  await expect(guest.getByRole("checkbox", { name: "Je me débrouille" })).not.toBeChecked();
+  await guest.getByRole("button", { name: "Demander" }).click();
+  await expect(guest.getByText("Ta demande attend une réponse")).toBeVisible();
+  await page.reload();
+  await tabs.getByRole("button", { name: "Couchage" }).click();
+  await page.getByRole("button", { name: "Accepter Camille" }).click();
+  await expect(page.getByText("complet")).toBeVisible();
+  await guest.reload();
+  await mine.getByRole("button", { name: "Je dors où ?" }).click();
+  await expect(guest.getByText("C'est pour toi ✓")).toBeVisible();
+  await guest.screenshot({ path: "test-results/nye-dodo-invite.png", fullPage: true });
   await ctx.close();
 
   // The organizers see it on the meal.
@@ -335,7 +363,7 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   const again = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const her = await again.newPage();
   await her.goto(link);
-  await expect(her.getByRole("heading", { name: "Les repas" })).toBeVisible();
+  await expect(her.getByRole("heading", { name: "Tes repas" })).toBeVisible();
   await expect(her.getByRole("checkbox", { name: "Déjeuner", exact: true })).toHaveCount(1); // the 2nd's only
   // Nothing of the closed lunch is left, in the programme either.
   await expect(her.getByText(/1 janv\./).first()).toBeVisible();

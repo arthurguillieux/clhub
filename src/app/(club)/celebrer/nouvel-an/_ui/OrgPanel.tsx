@@ -19,13 +19,15 @@ import { DeleteEditionButton } from "./DeleteEditionButton";
 import { AddGuests } from "./AddGuests";
 import { ExpenseForm, ExpenseRow, nightsNote, packs } from "./GuestScreen";
 import { Courses, MealsBoard } from "./Meals";
+import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, DayToggles, ErrorLine, Remove, TextButton, dayLabel, useNye, type Run } from "./kit";
 
-type Tab = "invites" | "repas" | "missions" | "listes" | "budget" | "reglages";
+type Tab = "invites" | "repas" | "couchage" | "missions" | "listes" | "budget" | "reglages";
 const TABS: { id: Tab; label: string }[] = [
   { id: "invites", label: "Invités" },
   { id: "repas", label: "Les repas" },
+  { id: "couchage", label: "Couchage" },
   { id: "missions", label: "Missions" },
   { id: "listes", label: "Liste de courses" },
   { id: "budget", label: "Budget" },
@@ -38,7 +40,7 @@ type P = { view: EditionView; run: Run; pending: boolean };
 export function OrgPanel({ initialView }: { initialView: EditionView }) {
   const { view, pending, error, run } = useNye(initialView, (input) => nyeOrgAction(initialView.code, input));
   const [chosen, setTab] = useState<Tab>("invites");
-  const shown = TABS.filter((t) => (t.id !== "missions" || view.modules.includes("missions")) && (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
+  const shown = TABS.filter((t) => (t.id !== "couchage" || view.modules.includes("sleep")) && (t.id !== "missions" || view.modules.includes("missions")) && (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
   const tab = shown.some((t) => t.id === chosen) ? chosen : "invites";
   return (
     <div className="mt-6 flex flex-col gap-6" aria-busy={pending}>
@@ -52,6 +54,7 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
       <ErrorLine error={error} />
       {tab === "invites" && <Guests view={view} run={run} pending={pending} />}
       {tab === "repas" && <Meals view={view} run={run} pending={pending} />}
+      {tab === "couchage" && <Sleep view={view} run={run} pending={pending} />}
       {tab === "missions" && <Tasks view={view} run={run} pending={pending} />}
       {tab === "listes" && <ListsTab view={view} run={run} pending={pending} />}
       {tab === "budget" && <BudgetTab view={view} run={run} pending={pending} />}

@@ -108,6 +108,8 @@ export const nyeGuest = pgTable(
     meals: jsonb("meals").$type<string[] | null>(),
     /** Their own shopping list is theirs alone. */
     coursesHidden: boolean("courses_hidden").notNull().default(false),
+    /** « Je me débrouille » : nothing to find them for the night. */
+    sleepSelf: boolean("sleep_self").notNull().default(false),
     optionId: uuid("option_id").references(() => nyeOption.id, { onDelete: "set null" }),
     diet: text("diet").notNull().default(""),
     note: text("note").notNull().default(""),
@@ -341,6 +343,47 @@ export const nyeExpense = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("nye_expense_edition_idx").on(t.editionId)],
+);
+
+/**
+ * Somewhere to sleep, or something to sleep on. `ownerGuestId` null: the organizers' (the venue's
+ * rooms, their mattresses); else a guest's offer to the others. The address is shown to those accepted.
+ */
+export const nyeBed = pgTable(
+  "nye_bed",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    editionId: uuid("edition_id")
+      .notNull()
+      .references(() => nyeEdition.id, { onDelete: "cascade" }),
+    ownerGuestId: uuid("owner_guest_id").references(() => nyeGuest.id, { onDelete: "cascade" }),
+    /** place | gear */
+    kind: text("kind").notNull().default("place"),
+    label: text("label").notNull(),
+    qty: integer("qty").notNull().default(1),
+    address: text("address").notNull().default(""),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("nye_bed_edition_idx").on(t.editionId)],
+);
+
+/** Asking for one: nothing is theirs until whoever offers it says yes. */
+export const nyeBedRequest = pgTable(
+  "nye_bed_request",
+  {
+    bedId: uuid("bed_id")
+      .notNull()
+      .references(() => nyeBed.id, { onDelete: "cascade" }),
+    guestId: uuid("guest_id")
+      .notNull()
+      .references(() => nyeGuest.id, { onDelete: "cascade" }),
+    /** asked | accepted | refused */
+    status: text("status").notNull().default("asked"),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.bedId, t.guestId] })],
 );
 
 export type NyeEdition = typeof nyeEdition.$inferSelect;

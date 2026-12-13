@@ -9,7 +9,8 @@ import { centsForInput, euros } from "@/core/money";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { nightsOf } from "@/modules/nouvel-an/domain/plan";
 import { nyeGuestAction } from "../actions";
-import { Courses, MealsBoard } from "./Meals";
+import { Attendance, Courses, MealsBoard } from "./Meals";
+import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, useNye, type Run } from "./kit";
 
@@ -20,29 +21,55 @@ import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, useNye, type 
 export function GuestScreen({ token, initialView }: { token: string; initialView: EditionView }) {
   const { view, pending, error, run } = useNye(initialView, (input) => nyeGuestAction(token, input));
   const me = view.guests.find((g) => g.id === view.me?.guestId);
+  const [chosen, setTab] = useState<GuestTab>("quand");
   if (!me) return null;
+  const coming = me.answer !== "no";
+  const tabs: { id: GuestTab; label: string }[] = [
+    { id: "quand", label: "Je viens quand ?" },
+    ...(coming && (view.meals.length > 0 || view.modules.includes("lists") || view.modules.includes("missions")) ? [{ id: "quoi" as const, label: "Je ramène quoi ?" }] : []),
+    ...(coming && view.modules.includes("sleep") ? [{ id: "dodo" as const, label: "Je dors où ?" }] : []),
+  ];
+  const tab = tabs.some((t) => t.id === chosen) ? chosen : "quand";
   return (
     <div className="mt-6 flex flex-col gap-8" aria-busy={pending}>
-      <ErrorLine error={error} />
-      <MyAnswer view={view} run={run} pending={pending} />
-      {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
-      {me.answer !== "no" && view.meals.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <SectionTitle>Les repas</SectionTitle>
-          <p className="text-justify text-sm text-muted">
-            {view.modules.includes("presence") ? "Coche les repas où tu es à table. " : ""}
-            {view.modules.includes("bring") ? "Dis ce que tu apportes, ou propose une idée à qui voudra." : ""}
-          </p>
-          <MealsBoard view={view} run={run} pending={pending} presence />
-          <Courses view={view} run={run} pending={pending} />
-        </section>
+      {tabs.length > 1 && (
+        <nav aria-label="Ma page" className="sticky top-2 z-10 -mx-1 flex gap-1 rounded-full border border-line bg-ground/95 p-1 backdrop-blur">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={`min-h-11 flex-1 rounded-full px-2 text-sm leading-tight font-semibold ${tab === t.id ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
+              {t.label}
+            </button>
+          ))}
+        </nav>
       )}
-      {view.modules.includes("missions") && <Missions view={view} run={run} pending={pending} />}
-      {view.modules.includes("lists") && <Lists view={view} run={run} pending={pending} />}
-      <WhoComes view={view} />
+      <ErrorLine error={error} />
+      {tab === "quand" && (
+        <>
+          <MyAnswer view={view} run={run} pending={pending} />
+          <Attendance view={view} run={run} pending={pending} />
+          {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
+          <WhoComes view={view} />
+        </>
+      )}
+      {tab === "quoi" && (
+        <>
+          {view.meals.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <SectionTitle>Les repas</SectionTitle>
+              {view.modules.includes("bring") && <p className="text-sm text-muted">Dis ce que tu apportes, ou propose une idée à qui voudra.</p>}
+              <MealsBoard view={view} run={run} pending={pending} presence />
+              <Courses view={view} run={run} pending={pending} />
+            </section>
+          )}
+          {view.modules.includes("missions") && <Missions view={view} run={run} pending={pending} />}
+          {view.modules.includes("lists") && <Lists view={view} run={run} pending={pending} />}
+        </>
+      )}
+      {tab === "dodo" && <Sleep view={view} run={run} pending={pending} />}
     </div>
   );
 }
+
+type GuestTab = "quand" | "quoi" | "dodo";
 
 function MyAnswer({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
   const me = view.guests.find((g) => g.id === view.me?.guestId)!; // the page exists only for a guest

@@ -65,6 +65,13 @@ import {
   addSuggestedTask,
   addSuggestedList,
   addDish,
+  addBed,
+  bedOf,
+  removeBed,
+  askBed,
+  answerBed,
+  dropBedRequest,
+  setSleepSelf,
   saveSheet,
   takeDish,
   dishOwner,
@@ -126,6 +133,12 @@ const guestMoves = [
   z.object({ type: z.literal("setFood"), id: uuid, guestId: uuid.optional(), scope: z.enum(["common", "mine", "dish"]).optional(), category: text(30).optional(), bought: z.boolean().optional() }),
   z.object({ type: z.literal("removeFood"), id: uuid }),
   z.object({ type: z.literal("coursesHidden"), hidden: z.boolean() }),
+  z.object({ type: z.literal("addBed"), common: z.boolean(), kind: z.enum(["place", "gear"]), label: z.string().trim().min(1, "Dis ce que c'est.").max(80), qty: z.number().int().min(1).max(50), address: text(200), note: text(200) }),
+  z.object({ type: z.literal("removeBed"), id: uuid }),
+  z.object({ type: z.literal("askBed"), id: uuid, guestId: uuid.optional(), note: text(200) }),
+  z.object({ type: z.literal("dropBedRequest"), id: uuid, guestId: uuid.optional() }),
+  z.object({ type: z.literal("answerBed"), id: uuid, askerId: uuid, accept: z.boolean() }),
+  z.object({ type: z.literal("sleepSelf"), guestId: uuid.optional(), on: z.boolean() }),
   z.object({ type: z.literal("dishToRecipes"), id: uuid }),
   z.object({ type: z.literal("taskStatus"), taskId: uuid, status }),
   z.object({ type: z.literal("takeItem"), itemId: uuid, guestId: uuid.nullable().optional(), on: z.boolean() }),
@@ -268,6 +281,24 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
       const dish = line.dishId ? await dishOwner(e, line.dishId) : null;
       if (!organizer && line.guestId !== self && dish?.guestId !== self && !(await mayDoMenus(e, self))) return { ok: false, error: "Ce n'est pas à toi." };
       return a.type === "removeFood" ? removeFood(e, a.id) : setFood(e, a.id, { scope: a.scope, category: a.category, bought: a.bought, guestId: who });
+    }
+    // ── The night: whoever offers decides; the organizers for their own.
+    case "addBed":
+    case "removeBed":
+    case "askBed":
+    case "dropBedRequest":
+    case "answerBed":
+    case "sleepSelf": {
+      if (!organizer && !e.modules.includes("sleep")) return { ok: false, error: "Le couchage n'est pas ouvert." };
+      if (a.type === "addBed") return addBed(e, { ownerGuestId: organizer && a.common ? null : self, kind: a.kind, label: a.label, qty: a.qty, address: a.address, note: a.note });
+      if (a.type === "sleepSelf") return setSleepSelf(e, who, a.on);
+      if (a.type === "askBed") return askBed(e, a.id, who, a.note);
+      const bed = await bedOf(e, a.id);
+      if (!bed) return { ok: false, error: "Ce couchage n'est plus proposé." };
+      const owns = bed.ownerGuestId ? bed.ownerGuestId === self : organizer;
+      if (a.type === "removeBed") return owns || organizer ? removeBed(e, a.id) : { ok: false, error: "Ce n'est pas à toi." };
+      if (a.type === "answerBed") return owns ? answerBed(e, a.id, a.askerId, a.accept) : { ok: false, error: "C'est à la personne qui le propose de répondre." };
+      return dropBedRequest(e, a.id, who);
     }
     case "coursesHidden":
       return setCoursesHidden(e, self, a.hidden);

@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { addBed, askBed, answerBed, dropBedRequest, removeBed, setSleepSelf, addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -262,5 +262,33 @@ describe("a nouvel an with its menus", () => {
     const [row] = await db.select().from(nyeGuest).where(eq(nyeGuest.id, g));
     const hers = await buildView(await edition(), { organizer: false, memberId: null, guest: row! });
     expect(hers.courses.find((c) => c.guestId === g)!.items).toHaveLength(1);
+  });
+  it("gives a bed only with its owner's yes, and its address only then", async () => {
+    const host = await guestId("Camille");
+    const asker = await guestId("Léa");
+    const other = (await look()).guests.find((g) => g.id !== host && g.id !== asker)!.id;
+    await addBed(await edition(), { ownerGuestId: host, kind: "place", label: "Canapé", qty: 1, address: "3 rue des Tests", note: "" });
+    const bed = (await look()).beds.find((b) => b.label === "Canapé")!.id;
+    const seen = async (id: string) => {
+      const [row] = await db.select().from(nyeGuest).where(eq(nyeGuest.id, id));
+      return (await buildView(await edition(), { organizer: false, memberId: null, guest: row! })).beds.find((b) => b.id === bed)!;
+    };
+    await setSleepSelf(await edition(), asker, true);
+    await askBed(await edition(), bed, asker, "le 31 seulement");
+    expect(await seen(asker)).toMatchObject({ address: null, myRequest: "asked", left: 1, requests: [] });
+    expect((await seen(host)).requests.map((r) => [r.name, r.status])).toEqual([["Léa", "asked"]]);
+    expect((await look()).sleepSelf).not.toContain(asker);
+    // The organizers follow the requests of an offer that isn't theirs, without its address.
+    const boss = (await look()).beds.find((b) => b.id === bed)!;
+    expect(boss.requests).toHaveLength(1);
+    expect(boss.address).toBeNull();
+    await answerBed(await edition(), bed, asker, true);
+    expect(await seen(asker)).toMatchObject({ address: "3 rue des Tests", myRequest: "accepted", left: 0 });
+    expect((await seen(other)).address).toBeNull();
+    expect(await askBed(await edition(), bed, other, "")).toEqual({ ok: false, error: "Il n'y a plus de place." });
+    await dropBedRequest(await edition(), bed, asker);
+    expect((await seen(asker)).left).toBe(1);
+    await removeBed(await edition(), bed);
+    expect((await look()).beds.some((b) => b.id === bed)).toBe(false);
   });
 });

@@ -1254,6 +1254,20 @@
       "when": 1797163791239,
       "tag": "0178_nye_meals_news",
       "breakpoints": true
+    },
+    {
+      "idx": 179,
+      "version": "7",
+      "when": 1797163869685,
+      "tag": "0179_nye_beds",
+      "breakpoints": true
+    },
+    {
+      "idx": 180,
+      "version": "7",
+      "when": 1797164349194,
+      "tag": "0180_nye_beds_news",
+      "breakpoints": true
     }
   ]
 }
