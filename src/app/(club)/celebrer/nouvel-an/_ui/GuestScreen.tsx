@@ -13,7 +13,8 @@ import { Attendance, Courses, MealsBoard } from "./Meals";
 import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
 import { Chip, Choice, ErrorLine, TextButton, useNye, type Run } from "./kit";
-import { Avatar, Quick, Window, tone } from "./fete";
+import { Avatar, Quick, tone } from "./fete";
+import { Window } from "./Window";
 
 /**
  * A guest's page (through their personal link, or a member's own page in the club), in the order
@@ -41,8 +42,8 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
   const tab = tabs.some((t) => t.id === chosen) ? chosen : "quand";
   const left = tabs.filter((t) => !done[t.id]).length;
   return (
-    <div className="fete mt-5 flex flex-col gap-7" style={tone(tabs.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
-      <p className="-mb-5 text-center text-base text-ink">
+    <div className={`fete mt-2 flex flex-col sm:mt-5 sm:gap-7 ${tab === "quand" ? "gap-[clamp(5px,1.1dvh,14px)]" : "gap-6"}`} style={tone(tabs.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
+      <p className={`text-center text-[0.95rem] text-balance text-ink sm:-mb-5 sm:text-base ${tab === "quand" ? "" : "-mb-4"}`}>
         Salut <strong>{me.name.split(" ")[0]}</strong>,{" "}
         {!coming ? (
           "c'est noté, tu vas nous manquer."
@@ -51,13 +52,13 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
             on a <strong>{left > 1 ? `${left} questions` : "une question"}</strong> pour toi !
           </>
         ) : (
-          "tout est rempli, ready to party ! 🎉"
+          "tout est rempli, ready to party\u00a0!\u00a0🎉"
         )}
       </p>
       {tabs.length > 1 && (
-        <nav aria-label="Ma page" className="sticky top-0 z-10 -mx-1 grid auto-cols-fr grid-flow-col gap-2 bg-ground/95 px-1 py-2 backdrop-blur">
+        <nav aria-label="Ma page" className="sticky top-0 z-10 -mx-1 grid auto-cols-fr grid-flow-col gap-1.5 bg-ground/95 px-1 backdrop-blur max-sm:pb-0.5 sm:gap-2 sm:py-2">
           {tabs.map((t) => (
-            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className="fete-tile" style={tone(t.colour)}>
+            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className="fete-tile fete-tab" style={tone(t.colour)}>
               <span aria-hidden="true">{t.icon}</span>
               {t.label}
               <span className="text-[0.7rem] font-semibold text-muted">{done[t.id] ? "✓ c'est fait" : "à remplir"}</span>
@@ -111,7 +112,7 @@ function Away({ view, run, pending }: { view: EditionView; run: Run; pending: bo
   const before = me.confirmed && me.meals?.length !== 0 ? "yes" : "pending";
   const say = (a: "no" | "maybe") => void run({ type: "answer", answer: me.answer === a ? before : a });
   return (
-    <div role="group" aria-label="Si tu n'es pas sûr de venir" className="-mb-3 flex flex-wrap justify-center gap-2">
+    <div role="group" aria-label="Si tu n'es pas sûr de venir" className="flex flex-wrap justify-center gap-2 sm:-mb-3">
       <Quick icon="🙈" on={me.answer === "no"} disabled={pending} onClick={() => say("no")}>
         Je viens pas
       </Quick>
@@ -130,7 +131,8 @@ function Diet({ view, run, pending }: { view: EditionView; run: Run; pending: bo
     <details className="fete-block px-4">
       <summary className="flex min-h-13 cursor-pointer items-center gap-2.5">
         <span aria-hidden="true">🥜</span>
-        Un régime, une allergie ?{me.diet && <span className="min-w-0 truncate text-sm font-normal text-muted">{me.diet}</span>}
+        <span className="flex-none">Un régime, une allergie&nbsp;?</span>
+        {me.diet && <span className="min-w-0 truncate text-sm font-normal text-muted">{me.diet}</span>}
       </summary>
       <form
         className="flex flex-wrap items-end gap-2 pb-4"
@@ -451,17 +453,18 @@ const articles = (n: number) => `${n} article${n > 1 ? "s" : ""}`;
 function Lists({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
   const me = view.me?.guestId;
   const name = new Map(view.guests.map((g) => [g.id, g.name.split(" ")[0]]));
-  if (!view.lists.length) return null;
+  // A list with nothing to get has nothing to say yet.
+  const lists = view.lists.map((l) => ({ l, n: l.kind === "menus" ? shoppingOf(view, l).length : l.items.filter((it) => it.need.packs > 0).length })).filter((x) => x.n > 0);
+  if (!lists.length) return null;
   return (
     <section>
       <SectionTitle>🛍️ Les listes</SectionTitle>
-      <p className="mt-1 text-sm text-muted">Calculées pour {view.headcount.people} personne{view.headcount.people > 1 ? "s" : ""}. Tu peux te proposer pour en ramener une partie.</p>
       <div className="mt-3 flex flex-col gap-3">
-        {view.lists.map((l) => (
+        {lists.map(({ l, n }) => (
           <details key={l.id} className="fete-block">
             <summary className="fete-head min-h-14 cursor-pointer justify-between font-extrabold text-ink">
               {l.name}
-              <span className="text-sm font-normal text-muted">{articles(l.kind === "menus" ? shoppingOf(view, l).length : l.items.filter((it) => it.need.packs > 0).length)}</span>
+              <span className="text-sm font-normal text-muted">{articles(n)}</span>
             </summary>
             {l.kind === "menus" && (
               <div className="border-t border-line-soft">
@@ -513,23 +516,45 @@ export function packs(it: EditionView["lists"][number]["items"][number]): string
   return `${n}${it.unit ? ` × ${it.unit}` : ""}`;
 }
 
+/** Who comes, in one line: their badges; touched, their names. */
 function WhoComes({ view }: { view: EditionView }) {
+  const [open, setOpen] = useState(false);
   const coming = view.guests.filter((g) => g.answer === "yes");
   const maybe = view.guests.filter((g) => g.answer === "maybe");
+  if (!coming.length && !maybe.length) return <p className="text-sm text-muted">Personne n&apos;a encore dit oui.</p>;
   return (
     <section>
-      <SectionTitle>Qui vient</SectionTitle>
-      {coming.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {coming.map((g) => (
+      <button type="button" aria-haspopup="dialog" aria-label={`Qui vient : ${coming.length}${maybe.length ? `, peut-être : ${maybe.length}` : ""}`} onClick={() => setOpen(true)} className="flex min-h-9 w-full items-center gap-3 text-left text-sm font-extrabold text-ink sm:text-base">
+        <span className="flex-none">Qui vient</span>
+        <span className="fete-crew">
+          {coming.slice(0, 8).map((g) => (
             <Avatar key={g.id} name={g.name} />
           ))}
-        </div>
+        </span>
+        <span className="ml-auto flex-none font-semibold text-muted">{coming.length} ›</span>
+      </button>
+      {open && (
+        <Window title="Qui vient" icon="🎉" onClose={() => setOpen(false)}>
+          {[
+            { title: "", list: coming },
+            { title: "Peut-être", list: maybe },
+          ]
+            .filter((x) => x.list.length)
+            .map((x) => (
+              <div key={x.title}>
+                {x.title && <p className="mt-4 mb-1 text-sm font-semibold text-muted">{x.title}</p>}
+                <ul className="flex flex-col gap-2">
+                  {x.list.map((g) => (
+                    <li key={g.id} className="flex items-center gap-3 text-ink">
+                      <Avatar name={g.name} />
+                      {g.name}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+        </Window>
       )}
-      <p className="mt-2 text-sm text-ink">
-        {coming.length ? coming.map((g) => g.name.split(" ")[0]).join(", ") : "Personne n'a encore dit oui."}
-        {maybe.length ? <span className="text-muted"> · peut-être : {maybe.map((g) => g.name.split(" ")[0]).join(", ")}</span> : null}
-      </p>
     </section>
   );
 }

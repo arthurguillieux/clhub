@@ -344,7 +344,8 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
       const carer = await itemCarer(e, a.itemId);
       if (carer === undefined) return { ok: false, error: "Article introuvable." };
       if (!organizer && carer && carer !== self) return { ok: false, error: "Quelqu'un s'en occupe déjà." };
-      return setItemCare(e, a.itemId, { guestId: a.on ? (organizer && a.guestId !== undefined ? a.guestId : self) : null });
+      // Let go of, it is to be bought again.
+      return setItemCare(e, a.itemId, a.on ? { guestId: organizer && a.guestId !== undefined ? a.guestId : self } : { guestId: null, bought: false });
     }
     case "itemBought": {
       const carer = await itemCarer(e, a.itemId);
@@ -372,7 +373,7 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
       if (!organizer && a.bought !== undefined && !carers.includes(self)) return { ok: false, error: "Seul celui qui s'en occupe le coche." };
       const carer = a.on === undefined ? (organizer ? undefined : self) : a.on ? (organizer && a.guestId !== undefined ? a.guestId : self) : null;
       for (const id of a.itemIds) {
-        const r = await setItemCare(e, id, { ...(carer === undefined ? {} : { guestId: carer }), ...(a.bought === undefined ? {} : { bought: a.bought }) });
+        const r = await setItemCare(e, id, { ...(carer === undefined ? {} : { guestId: carer }), ...(a.bought === undefined ? (carer === null ? { bought: false } : {}) : { bought: a.bought }) });
         if (!r.ok) return r;
       }
       return { ok: true };

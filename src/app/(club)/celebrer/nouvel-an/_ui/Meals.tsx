@@ -13,7 +13,8 @@ import { quantity } from "@/modules/nouvel-an/domain/menus";
 import { daysOf } from "@/modules/nouvel-an/domain/plan";
 import { LineEdit, ShoppingLines, shoppingOf } from "./Menus";
 import { Remove, TextButton, dayLabel, type Run } from "./kit";
-import { Avatar, Block, DateBadge, Window, dayTone, dishIcon, momentLook, tone } from "./fete";
+import { Avatar, Block, DateBadge, dayTone, dishIcon, momentLook, tone } from "./fete";
+import { Window } from "./Window";
 
 type P = { view: EditionView; run: Run; pending: boolean };
 type Meal = EditionView["meals"][number];
@@ -73,22 +74,30 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
   // Lit by someone else, or before meals were asked: theirs to say it's right.
   const toSay = !draft && daysIn(stored).length > 0 && (me.answer === "pending" || !me.confirmed);
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-center text-base font-extrabold text-ink">{invited.length ? "Touche les repas où tu seras là" : "Touche les jours où tu seras là"} <span aria-hidden="true">👇</span></h2>
+    <section className="flex flex-col gap-[clamp(5px,0.9dvh,10px)] sm:gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 leading-tight">
+        <h2 className="text-[0.92rem] font-extrabold text-ink sm:text-base">
+          {invited.length ? "Touche les repas où tu seras là" : "Touche les jours où tu seras là"}
+          {!draft && !saved && <span aria-hidden="true"> 👇</span>}
+        </h2>
+        <p role="status" className="text-xs font-semibold text-primary">
+          {draft ? "Enregistrement…" : saved ? "✓ Enregistré" : ""}
+        </p>
+      </div>
       {days.map((d) => {
         const meals = invited.filter((m) => m.day === d);
         const all = meals.map((m) => m.id);
         const on = meals.length ? all.some((id) => picked.meals.has(id)) : picked.alone.has(d);
         const full = all.every((id) => picked.meals.has(id));
         return (
-          <div key={d} role="group" aria-label={dayLabel(d)} className="fete-block flex items-center gap-3 p-3" style={tone(dayTone(view.days.indexOf(d)))}>
+          <div key={d} role="group" aria-label={dayLabel(d)} className="fete-block fete-day" style={tone(dayTone(view.days.indexOf(d)))}>
             <button type="button" aria-label={`Toute la journée : ${dayLabel(d)}`} className="rounded-[14px]" onClick={() => (meals.length ? void save({ ...picked, meals: flip(picked.meals, all, !full) }) : flipAlone(d))}>
               <DateBadge day={d} off={!on} />
             </button>
             <span className="sr-only">
               {dayLabel(d)} : {on ? "tu es là" : "tu n'es pas là"}
             </span>
-            <div className="grid flex-1 grid-cols-3 gap-2">
+            <div className={`grid flex-1 gap-1.5 sm:gap-2 ${meals.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
               {meals.map((m) => {
                 const look = momentLook(m.label);
                 const lit = picked.meals.has(m.id);
@@ -96,7 +105,14 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
                   <label key={m.id} className="fete-tile fete-check" style={tone(look.colour)}>
                     <input type="checkbox" checked={lit} onChange={() => void save({ ...picked, meals: flip(picked.meals, [m.id], !lit) })} />
                     <span aria-hidden="true">{look.icon}</span>
-                    {m.label}
+                    {m.label === "Petit déjeuner" ? (
+                      <span>
+                        Petit déj<span className="max-sm:sr-only">euner</span>
+                        <span aria-hidden="true" className="sm:hidden">.</span>
+                      </span>
+                    ) : (
+                      m.label
+                    )}
                   </label>
                 );
               })}
@@ -119,9 +135,6 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
           </Button>
         </div>
       )}
-      <p role="status" className="min-h-5 text-center text-sm font-semibold text-primary">
-        {draft ? "Enregistrement…" : saved ? "✓ Enregistré" : ""}
-      </p>
     </section>
   );
 }
@@ -298,7 +311,7 @@ function Dish({ view, run, pending, dish: d }: P & { dish: DishRow }) {
   return (
     <li className={`rounded-2xl p-2.5 ${d.idea ? "border-2 border-dashed border-[color-mix(in_srgb,var(--cat-jeux)_60%,transparent)]" : "bg-surface-raised"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 basis-44 items-center gap-2.5 text-left">
           <span aria-hidden="true" className="fete-icon">
             {d.idea && !d.kind ? "💡" : dishIcon(d)}
           </span>
@@ -311,7 +324,7 @@ function Dish({ view, run, pending, dish: d }: P & { dish: DishRow }) {
           {!d.idea && d.guestId && <Avatar name={d.guestName ?? "?"} label={mine ? "TOI" : undefined} />}
         </button>
         {d.idea && me && (
-          <Button type="button" disabled={pending} style={tone("var(--cat-jeux)")} onClick={async () => (await run({ type: "takeDish", id: d.id, on: true })) && setOpen(true)}>
+          <Button type="button" disabled={pending} className="ml-auto" style={tone("var(--cat-jeux)")} onClick={async () => (await run({ type: "takeDish", id: d.id, on: true })) && setOpen(true)}>
             Je m&apos;en charge
           </Button>
         )}

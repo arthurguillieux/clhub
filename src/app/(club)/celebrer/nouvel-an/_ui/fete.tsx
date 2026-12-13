@@ -1,6 +1,5 @@
 import { kindOf } from "@/modules/nouvel-an/domain/dish";
 import type { CSSProperties, ReactNode } from "react";
-import { Button } from "@/core/ui/components/Button";
 import { momentRank } from "@/modules/nouvel-an/domain/template";
 
 /** The party's looks (13/12/2026): colours and icons that say which day, which moment, which dish. */
@@ -133,25 +132,5 @@ export function Quick({ icon, on, disabled, onClick, children }: { icon: string;
       <span aria-hidden="true">{icon}</span>
       {children}
     </button>
-  );
-}
-
-/** A small window over the page (from the bottom on a phone). */
-export function Window({ title, icon, onClose, children }: { title: string; icon: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] border-t-4 border-(--c) bg-surface p-4 pb-8 sm:rounded-[28px]">
-        <div className="mb-3 flex items-center gap-2.5">
-          <span aria-hidden="true" className="fete-icon">
-            {icon}
-          </span>
-          <p className="min-w-0 flex-1 text-lg font-extrabold text-ink">{title}</p>
-          <Button type="button" variant="ghost" autoFocus onClick={onClose}>
-            Fermer
-          </Button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }

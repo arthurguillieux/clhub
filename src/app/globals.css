@@ -2433,6 +2433,105 @@ body {
 .fete-ava::before {
   content: attr(data-letters);
 }
+.fete-crew {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 2px 2px 5px;
+}
+.fete-crew > .fete-ava {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-left: -3px;
+  font-size: 0.66rem;
+  box-shadow: 0 0 0 2px var(--ground);
+}
+.fete-day {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+/*
+ * On a phone, the page of the days holds in one screen: everything is tighter, and the tiles take
+ * the height there is (Arthur, on the mock-up of 13/12/2026).
+ */
+@media (max-width: 39.99rem) {
+  .fete-banner {
+    min-height: 0;
+    border-radius: 20px;
+    padding: 2.7rem 0.9rem 0.75rem;
+  }
+  .fete-banner > svg {
+    top: -14px;
+  }
+  .fete-banner > h1 {
+    font-size: 1.35rem;
+  }
+  .fete-banner > p {
+    padding: 3px 11px;
+    font-size: 1rem;
+  }
+  .fete-tab {
+    min-height: clamp(54px, 8dvh, 72px);
+    gap: 0;
+    border-radius: 15px;
+    padding: 4px 2px;
+    font-size: 0.74rem;
+  }
+  .fete-tab > [aria-hidden] {
+    font-size: 1.15rem;
+    line-height: 1.25;
+  }
+  .fete-quick {
+    min-height: 36px;
+    padding: 0 0.7rem;
+    font-size: 0.76rem;
+  }
+  .fete-quick > span {
+    font-size: 1rem;
+  }
+  .fete-day {
+    gap: 8px;
+    border-radius: 17px;
+    padding: 5px 6px;
+  }
+  .fete-day .fete-date {
+    width: 2.7rem;
+    height: clamp(44px, 7dvh, 54px);
+    border-radius: 12px;
+  }
+  .fete-check {
+    min-height: clamp(48px, 7.6dvh, 72px);
+    gap: 0;
+    border-radius: 13px;
+    padding: 3px 2px;
+    font-size: 0.76rem;
+  }
+  .fete-check > [aria-hidden] {
+    font-size: 1.15rem;
+    line-height: 1.3;
+  }
+  .fete-check::after {
+    top: 4px;
+    right: 4px;
+    width: 14px;
+    height: 14px;
+    font-size: 10px;
+    line-height: 14px;
+  }
+  .fete-line {
+    min-height: 42px;
+    font-size: 0.85rem;
+  }
+}
+/* The narrowest phones: each question stays on one line. */
+@media (max-width: 24.2rem) {
+  .fete-tab {
+    font-size: 0.68rem;
+    letter-spacing: -0.015em;
+  }
+}
 /* A tile one reads along: the icon on the left, the words beside it. */
 .fete-tile.fete-row {
   flex-direction: row;
