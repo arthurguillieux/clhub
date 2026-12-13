@@ -39,20 +39,23 @@ export function AddGuests({ view, run, pending }: P) {
 function OneGuest({ run, pending }: Omit<P, "view">) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   return (
     <form
       className="flex flex-wrap gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        const ok = await run(email.trim() ? { type: "addEmail", name, email } : { type: "addPeople", people: [{ name, email: null, memberId: null }] });
+        const ok = await run(email.trim() ? { type: "addEmail", name, email, phone } : { type: "addPeople", people: [{ name, email: null, memberId: null, phone }] });
         if (ok) {
           setName("");
           setEmail("");
+          setPhone("");
         }
       }}
     >
       <Input aria-label="Prénom de l'invité" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom" className="w-36!" maxLength={60} />
       <Input aria-label="Adresse mail de l'invité" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="son@adresse.fr (facultatif)" className="min-w-48 flex-1" />
+      <Input aria-label="Numéro de l'invité" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Son numéro (facultatif)" className="w-48!" maxLength={40} />
       <Button type="submit" variant="ghost" disabled={pending || !name.trim()}>
         {email.trim() || !name.trim() ? "Ajouter par mail" : "Ajouter sans mail"}
       </Button>
@@ -97,6 +100,7 @@ interface Row {
   on: boolean;
   name: string;
   email: string;
+  phone: string;
   /** A member of the club with the same name: theirs, unless the organizer says otherwise. */
   member: { id: string; name: string } | null;
   asMember: boolean;
@@ -111,7 +115,7 @@ function FromExcel({ view, run, pending }: P) {
   if (!rows)
     return (
       <div className="flex flex-col gap-3">
-        <p className="text-justify text-sm text-muted">Dans Excel, sélectionne les cases (prénom, nom, mail si tu l&apos;as), copie-les, puis colle-les ici. Tu vérifies avant d&apos;ajouter.</p>
+        <p className="text-justify text-sm text-muted">Dans Excel, sélectionne les cases (prénom, nom, mail et numéro si tu les as), copie-les, puis colle-les ici. Tu vérifies avant d&apos;ajouter.</p>
         <Textarea aria-label="La liste copiée d'Excel" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={"Camille\tcamille@adresse.fr\nNoé"} className="min-h-32" />
         <Button
           type="button"
@@ -121,7 +125,7 @@ function FromExcel({ view, run, pending }: P) {
             setRows(
               readPeople(pasted).map((p) => {
                 const member = view.invitable.find((m) => plain(m.name) === plain(p.name)) ?? null;
-                return { on: true, name: p.name, email: p.email ?? "", member, asMember: !!member };
+                return { on: true, name: p.name, email: p.email ?? "", phone: p.phone ?? "", member, asMember: !!member };
               }),
             )
           }
@@ -147,6 +151,7 @@ function FromExcel({ view, run, pending }: P) {
             ) : (
               <Input aria-label={`Mail, ligne ${i + 1}`} type="email" value={r.email} onChange={(e) => change(i, { email: e.target.value })} placeholder="sans mail" className="w-52! grow" disabled={!r.on} />
             )}
+            {r.phone && !r.asMember && <span className="text-xs text-muted">{r.phone}</span>}
           </li>
         ))}
       </ul>
@@ -156,7 +161,7 @@ function FromExcel({ view, run, pending }: P) {
           type="button"
           disabled={pending || !chosen.length}
           onClick={async () => {
-            const people = chosen.map((r) => ({ name: r.name, email: r.asMember ? null : r.email.trim() || null, memberId: r.asMember ? (r.member?.id ?? null) : null }));
+            const people = chosen.map((r) => ({ name: r.name, email: r.asMember ? null : r.email.trim() || null, memberId: r.asMember ? (r.member?.id ?? null) : null, phone: r.asMember ? null : r.phone }));
             if (await run({ type: "addPeople", people })) {
               setRows(null);
               setPasted("");

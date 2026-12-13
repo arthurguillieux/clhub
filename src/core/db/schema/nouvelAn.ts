@@ -89,6 +89,8 @@ export const nyeGuest = pgTable(
     memberId: uuid("member_id").references(() => member.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     email: text("email"),
+    /** For the WhatsApp invitation. Null for a member: their profile's number is used. */
+    phone: text("phone"),
     token: text("token").notNull().unique(),
     /** pending | yes | maybe | no */
     answer: text("answer").notNull().default("pending"),
@@ -101,7 +103,7 @@ export const nyeGuest = pgTable(
     diet: text("diet").notNull().default(""),
     note: text("note").notNull().default(""),
     invitedAt: timestamp("invited_at", { withTimezone: true }),
-    /** How the last invitation went: mail | notif (a member who turned these mails off) | link (copied by an organizer). Null: before it was kept. */
+    /** How the last invitation went: mail | notif (a member who turned these mails off) | link (copied by an organizer) | whatsapp (the message opened by an organizer). Null: before it was kept. */
     invitedBy: text("invited_by"),
     mailError: text("mail_error"),
     paidDeclaredAt: timestamp("paid_declared_at", { withTimezone: true }),

@@ -31,6 +31,7 @@ import { createRecipe } from "@/modules/recipes/data/recipes";
 import { dishAsRecipe, dishCost } from "./domain/menus";
 import { DIETARY_TAG_LABELS, type DietaryTag } from "@/core/dietaryTags";
 import { plain } from "./domain/people";
+import { whatsappNumber } from "./domain/phone";
 import { budget, dinersAtMeal, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
 import { MODULES, STARTING_MODULES, TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
 
@@ -152,7 +153,7 @@ export async function createEdition(input: { hostId: string; title: string; star
     if (copy) optionIds.set(o.id, copy.id);
   }
   const oldGuests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, from.id)).orderBy(asc(nyeGuest.createdAt));
-  const guests = oldGuests.some((g) => g.memberId === input.hostId) ? oldGuests : [{ memberId: input.hostId, name: host?.name ?? "Moi", email: null, optionId: null, diet: "" } as Pick<NyeGuest, "memberId" | "name" | "email" | "optionId" | "diet">, ...oldGuests];
+  const guests = oldGuests.some((g) => g.memberId === input.hostId) ? oldGuests : [{ memberId: input.hostId, name: host?.name ?? "Moi", email: null, phone: null, optionId: null, diet: "" } as Pick<NyeGuest, "memberId" | "name" | "email" | "phone" | "optionId" | "diet">, ...oldGuests];
   if (guests.length)
     await db.insert(nyeGuest).values(
       guests.map((g) => ({
@@ -160,6 +161,7 @@ export async function createEdition(input: { hostId: string; title: string; star
         memberId: g.memberId,
         name: g.name,
         email: g.email,
+        phone: g.phone,
         token: newToken(),
         answer: g.memberId === input.hostId ? "yes" : "pending",
         optionId: g.optionId ? (optionIds.get(g.optionId) ?? null) : null,
@@ -260,10 +262,12 @@ export interface GuestRow {
   note: string;
   /** Organizers only. */
   email: string | null;
+  /** Organizers: the number for WhatsApp (their own entry, else the member's profile). */
+  phone: string | null;
   token: string | null;
   invited: boolean;
   invitedAt: string | null;
-  invitedBy: "mail" | "notif" | "link" | null;
+  invitedBy: "mail" | "notif" | "link" | "whatsapp" | null;
   /** A member who turned off the New Year's mails: they only get the notification. */
   mailsOff: boolean;
   mailError: string | null;
@@ -405,8 +409,9 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const mine = viewer.guest?.id ?? null;
   const invitedMembers = new Set(guests.map((g) => g.memberId).filter(Boolean));
   const canMenus = org || (!!mine && tasks.some((t) => t.menus && assigned.some((a) => a.taskId === t.id && a.guestId === mine)));
-  const prefs = org && invitedMembers.size ? await db.select({ id: member.id, prefs: member.notifPrefs }).from(member).where(inArray(member.id, [...invitedMembers] as string[])) : [];
+  const prefs = org && invitedMembers.size ? await db.select({ id: member.id, prefs: member.notifPrefs, phone: member.phone }).from(member).where(inArray(member.id, [...invitedMembers] as string[])) : [];
   const mailsOff = new Set(prefs.filter((p) => !wantsEmail(p.prefs, "nouvelan")).map((p) => p.id));
+  const phones = new Map(prefs.map((p) => [p.id, p.phone]));
   const clubMembers = org ? await listClubMembers() : [];
   const accountOf = new Map(clubMembers.map((m) => [m.id, m.name]));
   return {
@@ -446,6 +451,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       diet: org || g.id === mine ? g.diet : g.diet ? "régime noté" : "",
       note: org || g.id === mine ? g.note : "",
       email: org ? g.email : null,
+      phone: org ? (g.phone ?? (g.memberId ? (phones.get(g.memberId) ?? null) : null)) : null,
       token: org ? g.token : null,
       invited: !!g.invitedAt,
       invitedAt: org ? (g.invitedAt?.toISOString() ?? null) : null,
@@ -586,7 +592,9 @@ export async function unlinkGuest(e: NyeEdition, id: string): Promise<Result> {
 }
 
 /** Someone outside the club, by email; an address that is a member's adds the member. */
-export async function addEmailGuest(e: NyeEdition, name: string, email: string, keepName = false): Promise<Result> {
+export async function addEmailGuest(e: NyeEdition, name: string, email: string, keepName = false, phone: string | null = null): Promise<Result> {
+  const number = readPhone(phone);
+  if (number === undefined) return fail(BAD_PHONE);
   const address = email.trim().toLowerCase();
   const [account] = await db.select({ id: member.id }).from(member).innerJoin(user, eq(user.id, member.userId)).where(sql`lower(${user.email}) = ${address}`).limit(1);
   if (account) return addMemberGuest(e, account.id, keepName ? name : null);
@@ -597,7 +605,7 @@ export async function addEmailGuest(e: NyeEdition, name: string, email: string, 
     .where(and(eq(nyeGuest.editionId, e.id), sql`lower(${nyeGuest.email}) = ${address}`))
     .limit(1);
   if (taken) return fail("Cette adresse est déjà invitée.");
-  await db.insert(nyeGuest).values({ editionId: e.id, name: name.trim(), email: address, token: newToken(), ...startDays(e) });
+  await db.insert(nyeGuest).values({ editionId: e.id, name: name.trim(), email: address, phone: number, token: newToken(), ...startDays(e) });
   return OK;
 }
 
@@ -605,21 +613,43 @@ export async function addEmailGuest(e: NyeEdition, name: string, email: string, 
  * Many at once: ticked in the club's list, or pasted from a spreadsheet (their mail is optional: an
  * organizer then gives them their link). Those already there are left alone, and counted.
  */
-export async function addGuests(e: NyeEdition, people: { name: string; email: string | null; memberId: string | null }[]): Promise<{ added: number; already: number; full: boolean }> {
+export async function addGuests(e: NyeEdition, people: { name: string; email: string | null; memberId: string | null; phone?: string | null }[]): Promise<{ added: number; already: number; full: boolean }> {
   let added = 0;
   for (const p of people) {
     let r: Result;
     if (p.memberId) r = await addMemberGuest(e, p.memberId, p.name);
-    else if (p.email) r = await addEmailGuest(e, p.name, p.email, true);
+    else if (p.email) r = await addEmailGuest(e, p.name, p.email, true, p.phone);
     else {
       const there = await db.select({ name: nyeGuest.name }).from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
       if (there.length >= LIMITS.guests || there.some((g) => plain(g.name) === plain(p.name))) continue;
-      await db.insert(nyeGuest).values({ editionId: e.id, name: p.name, token: newToken(), ...startDays(e) });
+      // A number that can't be read doesn't keep the person off the list.
+      await db.insert(nyeGuest).values({ editionId: e.id, name: p.name, phone: readPhone(p.phone) ?? null, token: newToken(), ...startDays(e) });
       r = OK;
     }
     if (r.ok) added += 1;
   }
   return { added, already: people.length - added, full: added < people.length && (await guestCount(e)) >= LIMITS.guests };
+}
+
+const BAD_PHONE = "Ce numéro ne ressemble pas à un numéro de téléphone (avec +, hors de France).";
+/** As typed when it can be dialled, null when left empty, undefined when it can't be read. */
+function readPhone(raw: string | null | undefined): string | null | undefined {
+  const text = raw?.trim() ?? "";
+  if (!text) return null;
+  return whatsappNumber(text) ? text : undefined;
+}
+
+export async function setPhone(e: NyeEdition, id: string, phone: string): Promise<Result> {
+  const number = readPhone(phone);
+  if (number === undefined) return fail(BAD_PHONE);
+  await db.update(nyeGuest).set({ phone: number }).where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id)));
+  return OK;
+}
+
+/** An organizer opened the invitation in WhatsApp (whether they pressed send there, the club can't know). */
+export async function markWhatsapp(e: NyeEdition, id: string): Promise<Result> {
+  await db.update(nyeGuest).set({ invitedAt: new Date(), invitedBy: "whatsapp", mailError: null }).where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id)));
+  return OK;
 }
 
 /** An organizer copied someone's link to send it themselves: for a guest without a mail, that is the invitation. */

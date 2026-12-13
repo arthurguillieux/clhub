@@ -11,24 +11,28 @@ import { Remove, TextButton, dayLabel, type Run } from "./kit";
 
 type Meal = EditionView["meals"][number];
 
-/** What people bring to one meal, the ideas nobody took yet, and the box to add one. `as`: the guest it is for (an organizer adds ideas). */
-export function BringBox({ view, run, pending, meal, me }: { view: EditionView; run: Run; pending: boolean; meal: Meal; me: string | null }) {
+/**
+ * What people bring to one meal, the ideas nobody took yet, and the box to add one. `me`: whose it is
+ * (null: an organizer adds ideas); `forName`: an organizer filling in someone else's sheet.
+ */
+export function BringBox({ view, run, pending, meal, me, forName }: { view: EditionView; run: Run; pending: boolean; meal: Meal; me: string | null; forName?: string }) {
   const [text, setText] = useState("");
-  const rows = view.bring.filter((b) => b.mealId === meal.id);
+  const rows = view.bring.filter((b) => b.mealId === meal.id && (!forName || !b.guestId || b.guestId === me));
+  const theirs = forName && me ? { guestId: me } : {};
   const add = async (idea: boolean) => {
-    if (await run({ type: "bring", mealId: meal.id, text, idea })) setText("");
+    if (await run({ type: "bring", mealId: meal.id, text, idea, ...theirs })) setText("");
   };
   return (
     <div className="mt-2 flex flex-col gap-1.5 text-sm">
       {rows.map((b) => (
         <div key={b.id} className="flex flex-wrap items-center justify-between gap-2">
           <span className={b.guestId ? "text-ink" : "text-muted"}>
-            {b.guestId ? <strong className="font-semibold">{b.guestId === me ? "Toi" : (b.guestName ?? "?").split(" ")[0]}</strong> : "Idée"} : {b.text}
+            {b.guestId ? <strong className="font-semibold">{b.guestId === me && !forName ? "Toi" : (b.guestName ?? "?").split(" ")[0]}</strong> : "Idée"} : {b.text}
           </span>
           <span className="flex items-center gap-3">
             {!b.guestId && me && (
-              <TextButton disabled={pending} onClick={() => void run({ type: "takeBring", id: b.id, on: true })}>
-                Je m&apos;en charge
+              <TextButton disabled={pending} onClick={() => void run({ type: "takeBring", id: b.id, on: true, ...theirs })}>
+                {forName ? `${forName} s'en charge` : "Je m'en charge"}
               </TextButton>
             )}
             {b.guestId && b.guestId === me && b.text && (
@@ -51,7 +55,7 @@ export function BringBox({ view, run, pending, meal, me }: { view: EditionView; 
         <Input aria-label={`Ce qui est ramené : ${meal.label}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="Une salade de fruits, un paquet de chips…" className="min-w-48 flex-1" maxLength={120} />
         {me && (
           <Button type="submit" variant="ghost" disabled={pending || !text.trim()}>
-            Je ramène
+            {forName ? `${forName} ramène` : "Je ramène"}
           </Button>
         )}
         <Button type="button" variant="ghost" disabled={pending || !text.trim()} onClick={() => void add(true)}>

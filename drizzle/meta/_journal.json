@@ -1198,6 +1198,20 @@
       "when": 1797145826835,
       "tag": "0170_nye_modules_news",
       "breakpoints": true
+    },
+    {
+      "idx": 171,
+      "version": "7",
+      "when": 1797156433212,
+      "tag": "0171_nye_guest_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1797156436666,
+      "tag": "0172_nye_whatsapp_news",
+      "breakpoints": true
     }
   ]
 }

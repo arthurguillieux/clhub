@@ -33,6 +33,8 @@ import {
   itemCarer,
   keepRecipes,
   markLinkCopied,
+  markWhatsapp,
+  setPhone,
   mayDoMenus,
   removeCost,
   removeDish,
@@ -138,8 +140,10 @@ const orgSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("cohost"), memberId: uuid, on: z.boolean() }),
   z.object({ type: z.literal("addMember"), memberId: uuid, name: z.string().trim().max(60).nullish() }),
-  z.object({ type: z.literal("addPeople"), people: z.array(z.object({ name, email: email.nullable(), memberId: uuid.nullable() })).min(1).max(LIMITS.guests) }),
+  z.object({ type: z.literal("addPeople"), people: z.array(z.object({ name, email: email.nullable(), memberId: uuid.nullable(), phone: text(40).nullish() })).min(1).max(LIMITS.guests) }),
   z.object({ type: z.literal("linkCopied"), guestId: uuid }),
+  z.object({ type: z.literal("whatsapp"), guestId: uuid }),
+  z.object({ type: z.literal("phone"), guestId: uuid, phone: text(40) }),
   z.object({ type: z.literal("placeByNights"), on: z.boolean() }),
   z.object({ type: z.literal("moveMeal"), id: uuid, dir: z.union([z.literal(-1), z.literal(1)]) }),
   z.object({ type: z.literal("modules"), modules: z.array(z.string().max(20)).max(10) }),
@@ -152,7 +156,7 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("renameGuest"), guestId: uuid, name }),
   z.object({ type: z.literal("linkMember"), guestId: uuid, memberId: uuid }),
   z.object({ type: z.literal("unlinkMember"), guestId: uuid }),
-  z.object({ type: z.literal("addEmail"), name, email: z.string().trim().email("Cette adresse ne ressemble pas à une adresse mail.").max(200) }),
+  z.object({ type: z.literal("addEmail"), name, email: z.string().trim().email("Cette adresse ne ressemble pas à une adresse mail.").max(200), phone: text(40).optional() }),
   z.object({ type: z.literal("editEmail"), guestId: uuid, name, email: z.string().trim().email("Cette adresse ne ressemble pas à une adresse mail.").max(200) }),
   z.object({ type: z.literal("removeGuest"), guestId: uuid }),
   z.object({ type: z.literal("invite"), guestIds: z.array(uuid).max(LIMITS.guests).nullable() }),
@@ -292,6 +296,10 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
       }
       case "linkCopied":
         return markLinkCopied(e, a.guestId);
+      case "whatsapp":
+        return markWhatsapp(e, a.guestId);
+      case "phone":
+        return setPhone(e, a.guestId, a.phone);
       case "placeByNights":
         return setPlaceByNights(e, a.on);
       case "moveMeal":
@@ -323,7 +331,7 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
       case "unlinkMember":
         return unlinkGuest(e, a.guestId);
       case "addEmail":
-        return addEmailGuest(e, a.name, a.email);
+        return addEmailGuest(e, a.name, a.email, false, a.phone);
       case "editEmail":
         return updateEmailGuest(e, a.guestId, a.name, a.email);
       case "removeGuest":

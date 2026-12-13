@@ -2,9 +2,13 @@
  * A list of people pasted from a spreadsheet (or typed, one per line), read as well as it can be:
  * the organizer sees what was understood, and corrects it, before anyone is added. Pure.
  */
+import { whatsappNumber } from "./phone";
+
 export interface Person {
   name: string;
   email: string | null;
+  /** When the list has a column of numbers. */
+  phone?: string;
 }
 
 const EMAIL = /[^\s@<>;,"']+@[^\s@<>;,"']+\.[^\s@<>;,"']+/;
@@ -46,8 +50,9 @@ export function readPeople(text: string, max = 80): Person[] {
           .slice(0, 2);
     const name = (parts.filter(Boolean).join(" ") || (email?.split("@")[0] ?? "").replace(/[._-]+/g, " ")).replace(/\s+/g, " ").trim().slice(0, 60);
     if (!name) continue;
+    const phone = row.find((c) => whatsappNumber(c));
     if (people.some((p) => (email ? p.email === email : !p.email && plain(p.name) === plain(name)))) continue;
-    people.push({ name, email });
+    people.push({ name, email, ...(phone ? { phone } : {}) });
     if (people.length >= max) break;
   }
   return people;

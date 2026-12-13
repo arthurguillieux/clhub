@@ -10,6 +10,8 @@ import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
 import { MODULES, TEMPLATE_LISTS, TEMPLATE_TASKS } from "@/modules/nouvel-an/domain/template";
 import { BringBox } from "./Bring";
+import { GuestSheet } from "./GuestSheet";
+import { whatsappLink } from "@/modules/nouvel-an/domain/phone";
 import { nyeOrgAction } from "../actions";
 import { DeleteEditionButton } from "./DeleteEditionButton";
 import { AddGuests } from "./AddGuests";
@@ -87,7 +89,7 @@ function Guests({ view, run, pending }: P) {
       <p className="text-sm text-muted">Chacun reçoit son lien perso (sans compte) pour répondre : s&apos;il vient, quels jours, son option, son régime.</p>
       {byHand > 0 && (
         <p className="text-justify text-sm text-ink">
-          {byHand} invité{byHand > 1 ? "s" : ""} sans mail : copie {byHand > 1 ? "leur lien sur leur ligne" : "son lien sur sa ligne"} et envoie-le par message.
+          {byHand} invité{byHand > 1 ? "s" : ""} sans mail : envoie {byHand > 1 ? "leur lien depuis leur ligne" : "son lien depuis sa ligne"}, par WhatsApp ou en le copiant.
         </p>
       )}
 
@@ -113,6 +115,7 @@ function invitation(g: EditionView["guests"][number]): string {
   if (g.mailError) return "le mail n'est pas parti";
   if (!g.invited) return reachable(g) ? "pas encore invité·e" : "envoie-lui son lien";
   if (g.invitedBy === "link") return `lien copié${on}`;
+  if (g.invitedBy === "whatsapp") return `message WhatsApp préparé${on}`;
   if (g.invitedBy === "mail") return `mail parti${on}`;
   if (g.invitedBy === "notif" || g.mailsOff) return `notification du club${on}, sans mail (ses mails du Nouvel an sont coupés)`;
   return `invitation envoyée${on}`;
@@ -130,6 +133,14 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
     await navigator.clipboard?.writeText(`${window.location.origin}/nouvel-an/${g.token}`);
     setCopied(true);
     if (!g.invited && !reachable(g)) await run({ type: "linkCopied", guestId: g.id });
+  };
+  // The message is written by the club, sent by the organizer from their own WhatsApp.
+  const whatsapp = () => {
+    if (!g.token) return;
+    const link = `${window.location.origin}/nouvel-an/${g.token}`;
+    const message = `Salut ${g.name.split(" ")[0]} ! Je t'invite au « ${view.title} », ${view.span}${view.place ? ` (${view.place})` : ""}. Dis-moi si tu viens ici, pas besoin de compte : ${link}`;
+    window.open(whatsappLink(g.phone, message), "_blank", "noopener,noreferrer");
+    void run({ type: "whatsapp", guestId: g.id });
   };
   return (
     <div className="px-4 py-3">
@@ -153,6 +164,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
       {!open && !self && g.answer === "pending" && (
         <div className="flex flex-wrap items-center gap-x-4">
           {g.token && <TextButton onClick={copyLink}>{copied ? "Lien copié ✓" : "Copier son lien"}</TextButton>}
+          {g.token && <TextButton onClick={whatsapp}>Inviter par WhatsApp</TextButton>}
           {g.invited && reachable(g) && (
             <TextButton disabled={pending} onClick={() => void run({ type: "invite", guestIds: [g.id] })}>
               Renvoyer l&apos;invitation
@@ -186,11 +198,13 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
               <DayToggles days={view.days} value={g.openDays} disabled={pending} onChange={(days) => void run({ type: "openDays", guestId: g.id, days })} />
             </div>
           )}
+          <GuestSheet view={view} run={run} pending={pending} guest={g} />
           <GuestIdentity view={view} run={run} pending={pending} guest={g} />
           <div className="flex flex-wrap items-center gap-3">
             {g.token && (
               <TextButton onClick={copyLink}>{copied ? "Lien copié ✓" : "Copier son lien"}</TextButton>
             )}
+            {!self && g.token && <TextButton onClick={whatsapp}>Inviter par WhatsApp</TextButton>}
             {!self && reachable(g) && (
               <TextButton disabled={pending} onClick={() => void run({ type: "invite", guestIds: [g.id] })}>
                 {g.invited ? "Renvoyer l'invitation" : "Envoyer l'invitation"}
@@ -216,6 +230,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
 function GuestIdentity({ view, run, pending, guest: g }: P & { guest: EditionView["guests"][number] }) {
   const [name, setName] = useState(g.name);
   const [email, setEmail] = useState(g.email ?? "");
+  const [phone, setPhone] = useState(g.phone ?? "");
   const [memberId, setMemberId] = useState("");
   const [confirm, setConfirm] = useState(false);
   const chosen = view.invitable.find((m) => m.id === memberId);
@@ -231,6 +246,18 @@ function GuestIdentity({ view, run, pending, guest: g }: P & { guest: EditionVie
         <Input aria-label={`Nom affiché pour ${g.name}`} value={name} onChange={(e) => setName(e.target.value)} className="w-48!" maxLength={60} />
         <Button type="submit" variant="ghost" disabled={pending || !name.trim() || name.trim() === g.name}>
           Renommer
+        </Button>
+      </form>
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void run({ type: "phone", guestId: g.id, phone }, "Numéro enregistré");
+        }}
+      >
+        <Input aria-label={`Numéro de ${g.name}`} type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Son numéro, pour WhatsApp" className="w-56!" maxLength={40} />
+        <Button type="submit" variant="ghost" disabled={pending || phone.trim() === (g.phone ?? "")}>
+          Enregistrer son numéro
         </Button>
       </form>
       {!g.isMember && (

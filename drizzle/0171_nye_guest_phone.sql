@@ -1,0 +1,1 @@
+ALTER TABLE "nye_guest" ADD COLUMN "phone" text;

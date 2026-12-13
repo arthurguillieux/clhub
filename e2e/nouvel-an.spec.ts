@@ -287,4 +287,24 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await page.reload();
   await tabs.getByRole("button", { name: "Programme" }).click();
   await expect(page.getByText("Camille : des viennoiseries")).toBeVisible();
+
+  // What the organizer knows, filled in for her; and the invitation by WhatsApp.
+  await tabs.getByRole("button", { name: "Invités" }).click();
+  await page.getByRole("button", { name: /^Camille/ }).click();
+  await page.getByLabel("Numéro de Camille").fill("06 12 34 56 78");
+  await page.getByRole("button", { name: "Enregistrer son numéro" }).click();
+  await expect(page.getByRole("button", { name: "Enregistrer son numéro" })).toBeDisabled();
+  await page.getByText("Remplir sa fiche à sa place").click();
+  await page.getByLabel("Régime de Camille").fill("sans gluten");
+  await page.getByRole("button", { name: "Enregistrer sa fiche" }).click();
+  await expect(page.getByRole("button", { name: /^Camille.*sans gluten/ })).toBeVisible();
+  // The message opens in WhatsApp: nothing is really opened here.
+  await page.evaluate(() => {
+    window.open = (url) => {
+      document.body.dataset.opened = String(url);
+      return null;
+    };
+  });
+  await page.getByRole("button", { name: "Inviter par WhatsApp" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-opened", /^https:\/\/wa\.me\/33612345678\?text=Salut%20Camille/);
 });

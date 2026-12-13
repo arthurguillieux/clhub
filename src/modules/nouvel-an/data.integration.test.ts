@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { addBring, moveMeal, saveMeal, takeBring, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { addBring, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, takeBring, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -177,5 +177,21 @@ describe("a nouvel an with its menus", () => {
     expect(bring.map((b) => [b.text, b.guestId === g, b.guestId === null])).toEqual([["des viennoiseries", true, false], ["un paquet de chips", false, true]]);
     await takeBring(await edition(), bring[1]!.id, g);
     expect((await look()).bring[1]!.guestId).toBe(g);
+  });
+  it("keeps the numbers for WhatsApp: the profile's for a member, the typed one otherwise, never for guests", async () => {
+    const paul = await someone("Paul");
+    await db.update(member).set({ phone: "06 11 22 33 44" }).where(eq(member.id, paul.memberId));
+    await addGuests(await edition(), [{ name: "Paul", email: null, memberId: paul.memberId }, { name: "Marie", email: null, memberId: null, phone: "+32 470 12 34 56" }]);
+    const phones = async () => Object.fromEntries((await look()).guests.map((g) => [g.name, g.phone]));
+    expect(await phones()).toMatchObject({ Paul: "06 11 22 33 44", Marie: "+32 470 12 34 56" });
+    expect(await addEmailGuest(await edition(), "Zoé", "nye-zoe@example.com", false, "pas un numéro")).toMatchObject({ ok: false });
+    const marie = await guestId("Marie");
+    expect(await setPhone(await edition(), marie, "12")).toMatchObject({ ok: false });
+    await setPhone(await edition(), marie, "");
+    expect((await phones()).Marie).toBeNull();
+    await markWhatsapp(await edition(), marie);
+    expect((await look()).guests.find((g) => g.id === marie)).toMatchObject({ invited: true, invitedBy: "whatsapp" });
+    const asGuest = await buildView(await edition(), { organizer: false, memberId: null, guest: null });
+    expect(asGuest.guests.every((g) => g.phone === null)).toBe(true);
   });
 });
