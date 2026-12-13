@@ -1298,11 +1298,11 @@ async function balances(e: NyeEdition) {
  * The request to pay, or the reminder: to each guest who said yes and still owes something, their
  * amount and how to pay. The reminder skips those who said « j'ai payé » (the organizers check first).
  */
-export async function sendPaymentMails(e: NyeEdition, organizer: string, kind: "request" | "reminder"): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
+export async function sendPaymentMails(e: NyeEdition, organizer: string, kind: "request" | "reminder", only?: string): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
   if (!e.paymentInfo.trim()) return fail("Écris d'abord comment payer (Réglages › Comment payer), par exemple « Wero au 06… ».");
   const owed = await balances(e);
   const guests = await db.select().from(nyeGuest).where(and(eq(nyeGuest.editionId, e.id), eq(nyeGuest.answer, "yes")));
-  const targets = guests.filter((g) => (owed.get(g.id) ?? 0) > 0 && (kind === "request" || !g.paidDeclaredAt));
+  const targets = guests.filter((g) => (owed.get(g.id) ?? 0) > 0 && (only ? g.id === only : kind === "request" || !g.paidDeclaredAt));
   if (!targets.length) return fail(kind === "request" ? "Personne n'a rien à payer pour l'instant." : "Personne à relancer : tout le monde a payé ou dit l'avoir fait.");
   let sent = 0;
   const got: string[] = [];

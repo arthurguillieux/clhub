@@ -1,10 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Textarea } from "@/core/ui/components/Field";
-import { GroupLabel } from "@/core/ui/components/Heading";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { plain, readPeople } from "@/modules/nouvel-an/domain/people";
 import { Choice, TextButton, type Run } from "./kit";
@@ -12,27 +10,30 @@ import { Choice, TextButton, type Run } from "./kit";
 type P = { view: EditionView; run: Run; pending: boolean };
 type From = "one" | "club" | "excel";
 
+const field = "flex flex-col gap-1.5 text-sm text-muted";
+
 /** Adding guests: one by one, by ticking the club's members, or a whole list pasted from a spreadsheet. */
 export function AddGuests({ view, run, pending }: P) {
   const [from, setFrom] = useState<From>("one");
   return (
-    <Card className="flex flex-col gap-4 p-4">
-      <GroupLabel>Ajouter des invités</GroupLabel>
+    <div className="flex flex-col gap-4">
+      <div className="fete-seg">
       <Choice
         label="Comment les ajouter"
         value={from}
         options={[
           { id: "one", label: "Une personne" },
-          { id: "club", label: "Des membres du CLHUB" },
+          { id: "club", label: "Des membres" },
           { id: "excel", label: "Une liste Excel" },
         ]}
         onChange={setFrom}
       />
+      </div>
       {from === "one" && <OneGuest run={run} pending={pending} />}
       {from === "club" && <FromClub view={view} run={run} pending={pending} />}
       {from === "excel" && <FromExcel view={view} run={run} pending={pending} />}
-      <p className="text-xs text-muted">Ajouter n&apos;envoie rien : les invitations partent avec le bouton « Envoyer les invitations ».</p>
-    </Card>
+      <p className="text-center text-xs text-muted">Rien ne part tout de suite&nbsp;: tu envoies l&apos;invitation ensuite.</p>
+    </div>
   );
 }
 
@@ -42,7 +43,7 @@ function OneGuest({ run, pending }: Omit<P, "view">) {
   const [phone, setPhone] = useState("");
   return (
     <form
-      className="flex flex-wrap gap-2"
+      className="flex flex-col gap-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const ok = await run(email.trim() ? { type: "addEmail", name, email, phone } : { type: "addPeople", people: [{ name, email: null, memberId: null, phone }] });
@@ -53,10 +54,19 @@ function OneGuest({ run, pending }: Omit<P, "view">) {
         }
       }}
     >
-      <Input aria-label="Prénom de l'invité" value={name} onChange={(e) => setName(e.target.value)} placeholder="Prénom" className="w-36!" maxLength={60} />
-      <Input aria-label="Adresse mail de l'invité" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="son@adresse.fr (facultatif)" className="min-w-48 flex-1" />
-      <Input aria-label="Numéro de l'invité" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Son numéro (facultatif)" className="w-48!" maxLength={40} />
-      <Button type="submit" variant="ghost" disabled={pending || !name.trim()}>
+      <label className={field}>
+        Prénom
+        <Input aria-label="Prénom de l'invité" value={name} onChange={(e) => setName(e.target.value)} placeholder="Charlie" maxLength={60} />
+      </label>
+      <label className={field}>
+        Son mail (facultatif)
+        <Input aria-label="Adresse mail de l'invité" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="son@adresse.fr" />
+      </label>
+      <label className={field}>
+        Son numéro, pour WhatsApp (facultatif)
+        <Input aria-label="Numéro de l'invité" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="06…" maxLength={40} />
+      </label>
+      <Button type="submit" disabled={pending || !name.trim()}>
         {email.trim() || !name.trim() ? "Ajouter par mail" : "Ajouter sans mail"}
       </Button>
     </form>

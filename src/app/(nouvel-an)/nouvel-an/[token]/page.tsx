@@ -23,11 +23,9 @@ export default async function GuestPage({ params }: { params: Promise<{ token: s
   const view = await buildView(found.edition, { organizer: false, memberId: found.guest.memberId, guest: found.guest });
   return (
     <Container size="md">
-      {/* On a phone, « Tu viens quand ? » holds in one screen, down to the club's name (Arthur, 13/12/2026). */}
-      <div className="-mt-8 sm:mt-0">
+      {/* On a phone, « Tu viens quand ? » fills one screen, down to the club's name (Arthur, 13/12/2026). */}
+      <div className="fete-page sm:pb-20">
         <Banner title={view.title} days={view.days} />
-      </div>
-      <div className="-mb-9 sm:mb-0 sm:pb-20">
         <GuestScreen token={token} initialView={view} />
         <p className="mt-2 text-center font-display text-base leading-tight font-extrabold tracking-tight text-ink sm:mt-6 sm:text-lg">
           LE CL<span className="text-primary">HUB</span>

@@ -1,11 +1,18 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/core/ui/components/Button";
+import { ErrorLine, LastError } from "./kit";
 
 /** A small window over the page (from the bottom on a phone). */
 export function Window({ title, icon, onClose, children }: { title: string; icon: string; onClose: () => void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
+  const { error, clear } = useContext(LastError);
+  // Closed, it takes its error along.
+  useEffect(() => clear, [clear]);
+  // Words being typed aren't lost to a touch beside the window: « Fermer » alone closes it then.
+  const typing = useRef(false);
+  const leave = () => !typing.current && onClose();
   // A finger (or the wheel) on the window moves the window only; beside it, the page. React's own
   // listeners are passive: they couldn't hold the page back.
   useEffect(() => {
@@ -40,7 +47,23 @@ export function Window({ title, icon, onClose, children }: { title: string; icon
     };
   }, []);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center" onClick={(e) => e.target === e.currentTarget && onClose()} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 sm:items-center" onClick={(e) => e.target === e.currentTarget && leave()}
+      onInput={(e) => {
+        const at = e.target as HTMLInputElement;
+        e.stopPropagation();
+        if (at.matches("textarea, input:not([type=checkbox], [type=radio], [type=date])")) typing.current = at.value !== at.defaultValue;
+      }}
+      onSubmit={(e) => {
+        e.stopPropagation();
+        typing.current = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.stopPropagation();
+        leave();
+      }}
+    >
       <div ref={panel} role="dialog" aria-modal="true" aria-label={title} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border-t-4 border-(--c) bg-surface p-4 pb-8 sm:rounded-[28px]">
         <div className="mb-3 flex items-center gap-2.5">
           <span aria-hidden="true" className="fete-icon">
@@ -51,6 +74,11 @@ export function Window({ title, icon, onClose, children }: { title: string; icon
             Fermer
           </Button>
         </div>
+        {error && (
+          <div className="mb-3">
+            <ErrorLine error={error} />
+          </div>
+        )}
         {children}
       </div>
     </div>

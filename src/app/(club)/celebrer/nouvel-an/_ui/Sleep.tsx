@@ -12,13 +12,14 @@ import { Quick, tone } from "./fete";
 type P = { view: EditionView; run: Run; pending: boolean };
 
 const first = (name: string) => name.split(" ")[0] ?? name;
+const field = "flex flex-col gap-1.5 text-sm text-muted";
 const STATUS = { asked: "en attente", accepted: "c'est oui", refused: "pas possible" } as const;
 
 /**
  * The night: « je me débrouille » first, then what's left on the spot and elsewhere, and what one can
  * offer. Nothing is given without the owner's yes, and the address only shows once it is.
  */
-export function Sleep({ view, run, pending, org = false }: P & { org?: boolean }) {
+export function Sleep({ view, run, pending }: P) {
   const me = view.me?.guestId;
   const self = !!me && view.sleepSelf.includes(me);
   const groups: { title: string; beds: BedRow[] }[] = [
@@ -28,7 +29,7 @@ export function Sleep({ view, run, pending, org = false }: P & { org?: boolean }
   ].filter((g) => g.beds.length);
   return (
     <section className="fete flex flex-col gap-3" style={tone("var(--cat-festif)")}>
-      {me && !org && (
+      {me && (
         <div className="mb-2 flex justify-center">
           <Quick icon="🏠" on={self} disabled={pending} onClick={() => void run({ type: "sleepSelf", on: !self })}>
             Je me débrouille
@@ -37,20 +38,23 @@ export function Sleep({ view, run, pending, org = false }: P & { org?: boolean }
       )}
       <SectionTitle>Le couchage</SectionTitle>
       <p className="text-justify text-sm text-muted">
-        {org
-          ? "Indique ce qui reste (chambre, place au salon, matelas, duvets, un autre lieu). Les invités demandent, tu acceptes ou tu réserves pour eux ; ils peuvent aussi proposer chez eux ou du matériel."
-          : "Demande une place ou un duvet : la personne qui le propose donne son accord, et l'adresse ne s'affiche qu'à ce moment-là."}
+        Demande une place ou un duvet&nbsp;: la personne qui le propose donne son accord, et l&apos;adresse ne s&apos;affiche qu&apos;à ce moment-là.
       </p>
       {groups.map((g) => (
         <div key={g.title} className="flex flex-col gap-2">
           <h3 className="mt-2 text-lg font-extrabold text-ink">{g.title}</h3>
           {g.beds.map((b) => (
-            <Bed key={b.id} view={view} run={run} pending={pending} bed={b} org={org} />
+            <Bed key={b.id} view={view} run={run} pending={pending} bed={b} org={false} />
           ))}
         </div>
       ))}
       {!groups.length && <p className="text-sm text-muted">Rien de proposé pour l&apos;instant.</p>}
-      <Offer view={view} run={run} pending={pending} org={org} />
+      <details className="rounded-3xl border-2 border-dashed border-(--c) px-4">
+        <summary className="flex min-h-12 cursor-pointer items-center justify-center text-sm font-extrabold text-ink">＋ Proposer chez moi, ou prêter du matériel</summary>
+        <div className="pb-3">
+          <OfferForm view={view} run={run} pending={pending} org={false} />
+        </div>
+      </details>
     </section>
   );
 }
@@ -127,7 +131,17 @@ function Reserve({ view, run, pending, bed: b }: P & { bed: BedRow }) {
   );
 }
 
-function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolean }) {
+export const bedIcon = (b: BedRow) => (b.kind === "gear" ? "🎒" : /canap|salon/i.test(b.label) ? "🛋️" : "🛏️");
+
+/** Whose it is to give. */
+export function bedOrigin(b: BedRow, me?: string): string {
+  if (b.managerGuestId) return b.managerGuestId === me ? "C'est toi qui t'en occupes" : `À voir avec ${first(b.managerName ?? "?")}`;
+  if (b.ownerGuestId) return b.ownerGuestId === me ? "Proposé par toi" : `Proposé par ${first(b.ownerName ?? "?")}`;
+  return b.elsewhere ? "Proposé par les organisateurs" : "Sur le lieu de la fête";
+}
+
+/** A place or a piece of gear: who asks, who has it, and how to change it. */
+export function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolean }) {
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState(false);
   const me = view.me?.guestId;
@@ -136,7 +150,7 @@ function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolea
     <Card className="flex flex-col gap-2 bg-[linear-gradient(140deg,color-mix(in_srgb,var(--cat-festif)_20%,var(--surface)),var(--surface)_65%)]! p-4">
       <div className="flex items-center gap-3">
         <span aria-hidden="true" className="fete-icon">
-          {b.kind === "gear" ? "🎒" : /canap|salon/i.test(b.label) ? "🛋️" : "🛏️"}
+          {bedIcon(b)}
         </span>
         <p className="min-w-0 flex-1 font-extrabold text-ink">{b.label}</p>
         <span className="flex flex-none flex-col items-end gap-1">
@@ -151,7 +165,7 @@ function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolea
         </span>
       </div>
       <p className="text-xs text-muted">
-        {b.managerGuestId ? (b.managerGuestId === me ? "C'est toi qui t'en occupes" : `À voir avec ${first(b.managerName ?? "?")}`) : b.ownerGuestId ? (b.ownerGuestId === me ? "Proposé par toi" : `Proposé par ${first(b.ownerName ?? "?")}`) : b.elsewhere ? "Proposé par les organisateurs" : "Sur le lieu de la fête"}
+        {bedOrigin(b, me)}
       </p>
       {b.note && <p className="text-sm text-muted">{b.note}</p>}
       {b.address && <p className="text-sm text-ink">📍 {b.address}</p>}
@@ -217,7 +231,8 @@ function Bed({ view, run, pending, bed: b, org }: P & { bed: BedRow; org: boolea
   );
 }
 
-function Offer({ view, run, pending, org }: P & { org: boolean }) {
+/** Something to offer for the night; an organizer also says who answers for it. */
+export function OfferForm({ view, run, pending, org, onDone }: P & { org: boolean; onDone?: () => void }) {
   const [kind, setKind] = useState<"place" | "gear">("place");
   const [label, setLabel] = useState("");
   const [qty, setQty] = useState("1");
@@ -225,37 +240,44 @@ function Offer({ view, run, pending, org }: P & { org: boolean }) {
   const [note, setNote] = useState("");
   const [managerId, setManagerId] = useState("");
   return (
-    <details className="rounded-3xl border-2 border-dashed border-(--c) px-4" open={org && !view.beds.length}>
-      <summary className="flex min-h-12 cursor-pointer items-center justify-center text-sm font-extrabold text-ink">＋ {org ? "Ajouter un couchage ou du matériel" : "Proposer chez moi, ou prêter du matériel"}</summary>
-      <form
-        aria-label="Proposer un couchage"
-        className="flex flex-col gap-2 pb-3"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (await run({ type: "addBed", common: org, managerId: org ? managerId || null : null, kind, label, qty: Math.max(1, Math.round(Number(qty) || 1)), address, note }, "C'est proposé")) {
-            setLabel("");
-            setQty("1");
-            setNote("");
-            setAddress("");
-            setManagerId("");
-          }
-        }}
-      >
-        <div className="grid grid-cols-2 gap-2">
-          <Select aria-label="Une place ou du matériel" value={kind} onChange={(e) => setKind(e.target.value as "place" | "gear")}>
-            <option value="place">Une place pour dormir</option>
-            <option value="gear">Du matériel à prêter</option>
-          </Select>
-          <Input aria-label="Combien" value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" placeholder="Combien" />
-        </div>
-        <Input aria-label="Quoi" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={kind === "place" ? "Chambre du haut, canapé du salon…" : "Matelas gonflable, duvet…"} />
-        {kind === "place" && <Input aria-label="Adresse" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200} placeholder={org ? "Adresse (si ce n'est pas sur le lieu)" : "Ton adresse (montrée après ton accord)"} />}
-        <Input aria-label="Précision" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Une précision (chat dans la maison, à partir de 2 h…)" />
-        {org && <Manager view={view} value={managerId} onChange={setManagerId} />}
-        <Button type="submit" variant="ghost" className="self-start" disabled={pending || !label.trim()}>
-          Proposer
-        </Button>
-      </form>
-    </details>
+    <form
+      aria-label="Proposer un couchage"
+      className="flex flex-col gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await run({ type: "addBed", common: org, managerId: org ? managerId || null : null, kind, label, qty: Math.max(1, Math.round(Number(qty) || 1)), address, note }, "C'est proposé")) {
+          setLabel("");
+          setQty("1");
+          setNote("");
+          setAddress("");
+          setManagerId("");
+          onDone?.();
+        }
+      }}
+    >
+      <label className={field}>
+        C&apos;est
+        <Select aria-label="Une place ou du matériel" value={kind} onChange={(e) => setKind(e.target.value as "place" | "gear")}>
+          <option value="place">Une place pour dormir</option>
+          <option value="gear">Du matériel à prêter</option>
+        </Select>
+      </label>
+      <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+        <label className={field}>
+          Quoi&nbsp;?
+          <Input aria-label="Quoi" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder={kind === "place" ? "Chambre du haut…" : "Matelas, duvet…"} />
+        </label>
+        <label className={field}>
+          {kind === "place" ? "Pour combien" : "Combien"}
+          <Input aria-label="Combien" value={qty} onChange={(e) => setQty(e.target.value)} inputMode="numeric" />
+        </label>
+      </div>
+      {kind === "place" && <Input aria-label="Adresse" value={address} onChange={(e) => setAddress(e.target.value)} maxLength={200} placeholder={org ? "Adresse (si ce n'est pas sur le lieu)" : "Ton adresse (montrée après ton accord)"} />}
+      <Input aria-label="Précision" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Une précision (un chat, à partir de 2 h…)" />
+      {org && <Manager view={view} value={managerId} onChange={setManagerId} />}
+      <Button type="submit" disabled={pending || !label.trim()}>
+        Proposer
+      </Button>
+    </form>
   );
 }

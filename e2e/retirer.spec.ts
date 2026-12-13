@@ -12,7 +12,7 @@ test("deleting a nouvel an, from the list", async ({ page }) => {
   await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
   await expect(page.getByRole("heading", { name: `Essai ${stamp}` })).toBeVisible();
   // It's in the Réglages…
-  await page.getByRole("navigation", { name: "Organisation" }).getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Réglages" }).click();
   await expect(page.getByRole("button", { name: "Supprimer ce nouvel an" })).toBeVisible();
   // …and on the list.
   await page.goto("/celebrer/nouvel-an");

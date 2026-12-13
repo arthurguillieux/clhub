@@ -215,7 +215,7 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("editEmail"), guestId: uuid, name, email: z.string().trim().email("Cette adresse ne ressemble pas à une adresse mail.").max(200) }),
   z.object({ type: z.literal("removeGuest"), guestId: uuid }),
   z.object({ type: z.literal("invite"), guestIds: z.array(uuid).max(LIMITS.guests).nullable() }),
-  z.object({ type: z.literal("payMails"), kind: z.enum(["request", "reminder"]) }),
+  z.object({ type: z.literal("payMails"), kind: z.enum(["request", "reminder"]), guestId: uuid.optional() }),
   z.object({ type: z.literal("nudge"), step: z.enum(["answer", "meals", "bring", "sleep", "all"]), target: uuid.nullable() }),
   z.object({ type: z.literal("received"), guestId: uuid, cents }),
   z.object({ type: z.literal("option"), id: uuid.nullable(), label: name, priceCents: cents }),
@@ -486,7 +486,7 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return res.ok ? { ok: true } : res;
       }
       case "payMails": {
-        const res = await sendPaymentMails(e, m.name, a.kind);
+        const res = await sendPaymentMails(e, m.name, a.kind, a.guestId);
         if (res.ok) info = `${res.sent} ${a.kind === "request" ? "demande" : "relance"}${res.sent > 1 ? "s" : ""} envoyée${res.sent > 1 ? "s" : ""}`;
         return res.ok ? { ok: true } : res;
       }

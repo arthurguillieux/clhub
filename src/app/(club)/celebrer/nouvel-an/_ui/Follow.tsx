@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
-import { SectionTitle } from "@/core/ui/components/Heading";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { STEPS } from "@/modules/nouvel-an/domain/follow";
 import { TextButton, type Run } from "./kit";
@@ -23,8 +22,7 @@ export function Follow({ view, run, pending }: P) {
   const several = new Set([...missing].filter((id) => view.following.filter((f) => f.missing.includes(id)).length > 1));
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>📊 Le suivi</SectionTitle>
-      <p className="text-justify text-sm text-muted">Ce que chacun a rempli. Touche une jauge pour voir qui manque et lui envoyer un rappel par mail (les membres sont aussi prévenus dans le CLHUB). Après un rappel groupé, les organisateurs reçoivent la liste de ce qui est parti.</p>
+      <p className="text-sm text-muted">Touche une jauge pour voir qui manque et lui envoyer un rappel.</p>
       {view.following.map((f, n) => (
         <div key={f.step} style={tone(dayTone(n))} className="fete">
           <Gauge run={run} pending={pending} line={f} me={me} several={several} />
@@ -101,7 +99,7 @@ function Confirm({ label, confirm, pending, onConfirm }: { label: string; confir
   const [asked, setAsked] = useState(false);
   if (!asked)
     return (
-      <Button type="button" variant="ghost" className="self-start" disabled={pending} onClick={() => setAsked(true)}>
+      <Button type="button" disabled={pending} onClick={() => setAsked(true)}>
         {label}
       </Button>
     );

@@ -12,7 +12,7 @@ import { nyeGuestAction } from "../actions";
 import { Attendance, Courses, MealsBoard } from "./Meals";
 import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
-import { Chip, Choice, ErrorLine, TextButton, useNye, type Run } from "./kit";
+import { Chip, Choice, ErrorLine, LastError, TextButton, useNye, type Run } from "./kit";
 import { Avatar, Quick, tone } from "./fete";
 import { Window } from "./Window";
 
@@ -21,7 +21,7 @@ import { Window } from "./Window";
  * things happen: am I coming, what I owe, the programme, who does what, the lists, who's coming.
  */
 export function GuestScreen({ token, initialView }: { token: string; initialView: EditionView }) {
-  const { view, pending, error, run } = useNye(initialView, (input) => nyeGuestAction(token, input));
+  const { view, pending, error, clear, run } = useNye(initialView, (input) => nyeGuestAction(token, input));
   const me = view.guests.find((g) => g.id === view.me?.guestId);
   const [chosen, setTab] = useState<GuestTab>("quand");
   if (!me) return null;
@@ -42,7 +42,8 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
   const tab = tabs.some((t) => t.id === chosen) ? chosen : "quand";
   const left = tabs.filter((t) => !done[t.id]).length;
   return (
-    <div className={`fete mt-2 flex flex-col sm:mt-5 sm:gap-7 ${tab === "quand" ? "gap-[clamp(5px,1.1dvh,14px)]" : "gap-6"}`} style={tone(tabs.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
+    <LastError value={{ error, clear }}>
+    <div className={`fete mt-2 flex flex-col sm:mt-5 sm:gap-7 ${tab === "quand" ? "fete-fill gap-[clamp(5px,calc(4svh-21px),14px)]" : "gap-6"}`} style={tone(tabs.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
       <p className={`text-center text-[0.95rem] text-balance text-ink sm:-mb-5 sm:text-base ${tab === "quand" ? "" : "-mb-4"}`}>
         Salut <strong>{me.name.split(" ")[0]}</strong>,{" "}
         {!coming ? (
@@ -100,6 +101,7 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
       )}
       {tab === "dodo" && <Sleep view={view} run={run} pending={pending} />}
     </div>
+    </LastError>
   );
 }
 
@@ -346,7 +348,7 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
   const lines = view.budget.lines.filter((l) => l.key !== "other");
   return (
     <form
-      className="flex flex-wrap items-end gap-2"
+      className="grid grid-cols-2 gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
         if (await run({ type: "addExpense", label, cents: amount, lineKey: line || null, planned, ...(who ? { guestId } : {}) }, planned ? "C'est noté, et déjà retiré de ce qu'il reste à verser" : "Dépense notée : elle compte dans les parts")) {
@@ -355,7 +357,7 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
         }
       }}
     >
-      <div className="w-full">
+      <div className="fete-seg col-span-2">
         <Choice
           label="Déjà payé ou pas encore"
           value={planned ? "planned" : "paid"}
@@ -368,7 +370,7 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
         {planned && <p className="mt-2 text-justify text-sm text-muted">Le montant prévu se retire tout de suite de ce qu&apos;il reste à verser. Après l&apos;achat, « C&apos;est payé » demande le montant exact.</p>}
       </div>
       {who && (
-        <Select aria-label="Qui a payé" value={guestId} onChange={(e) => setGuestId(e.target.value)} className="w-40!" required>
+        <Select aria-label="Qui a payé" value={guestId} onChange={(e) => setGuestId(e.target.value)} className="col-span-2" required>
           <option value="">{planned ? "Qui va payer ?" : "Qui a payé ?"}</option>
           {who.map((g) => (
             <option key={g.id} value={g.id}>
@@ -377,9 +379,9 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
           ))}
         </Select>
       )}
-      <Input aria-label="Ce que c'était" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={planned ? "Les courses du réveillon" : "Les courses du Drive"} className="min-w-40 flex-1" maxLength={200} />
-      <Input aria-label={planned ? "Montant de l'avance" : "Montant payé"} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="97,89" inputMode="decimal" className="w-28!" />
-      <Select aria-label="Pour quoi" value={line} onChange={(e) => setLine(e.target.value)} className="w-44!">
+      <Input aria-label="Ce que c'était" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={planned ? "Les courses du réveillon" : "Les courses du Drive"} className="col-span-2" maxLength={200} />
+      <Input aria-label={planned ? "Montant de l'avance" : "Montant payé"} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="97,89 €" inputMode="decimal" />
+      <Select aria-label="Pour quoi" value={line} onChange={(e) => setLine(e.target.value)}>
         <option value="">Pour quoi ?</option>
         {lines.map((l) => (
           <option key={l.key} value={l.key}>
@@ -387,7 +389,7 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
           </option>
         ))}
       </Select>
-      <Button type="submit" variant="ghost" disabled={pending || !label.trim() || !amount.trim() || (!!who && !guestId)}>
+      <Button type="submit" className="col-span-2" disabled={pending || !label.trim() || !amount.trim() || (!!who && !guestId)}>
         {planned ? "Noter l'avance prévue" : "Noter la dépense"}
       </Button>
     </form>

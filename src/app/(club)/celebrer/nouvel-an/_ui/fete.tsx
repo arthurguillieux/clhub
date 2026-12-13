@@ -93,8 +93,8 @@ const CONFETTI: [x: number, y: number, turn: number, colour: string][] = [
   [212, 14, 40, "var(--cat-bricolage)"],
 ];
 
-/** The head of the party's pages: its name, how long to wait, and fireworks. */
-export function Banner({ title, days }: { title: string; days: string[] }) {
+/** The head of the party's pages: its name, how long to wait, and fireworks; `children`, at its end. */
+export function Banner({ title, days, children }: { title: string; days: string[]; children?: ReactNode }) {
   const left = countdown(days);
   return (
     <header className="fete-banner">
@@ -121,6 +121,7 @@ export function Banner({ title, days }: { title: string; days: string[] }) {
       </svg>
       <h1>{title}</h1>
       {left && <p>{left}</p>}
+      {children}
     </header>
   );
 }

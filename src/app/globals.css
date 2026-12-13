@@ -2216,6 +2216,7 @@ body {
 }
 .fete-banner > h1 {
   position: relative;
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--font-display);
@@ -2473,7 +2474,7 @@ body {
     font-size: 1rem;
   }
   .fete-tab {
-    min-height: clamp(54px, 8dvh, 72px);
+    min-height: clamp(54px, 8svh, 72px);
     gap: 0;
     border-radius: 15px;
     padding: 4px 2px;
@@ -2498,11 +2499,11 @@ body {
   }
   .fete-day .fete-date {
     width: 2.7rem;
-    height: clamp(44px, 7dvh, 54px);
+    height: clamp(44px, 7svh, 58px);
     border-radius: 12px;
   }
   .fete-check {
-    min-height: clamp(48px, 7.6dvh, 72px);
+    min-height: clamp(48px, 7.6svh, 72px);
     gap: 0;
     border-radius: 13px;
     padding: 3px 2px;
@@ -2525,12 +2526,223 @@ body {
     font-size: 0.85rem;
   }
 }
+/*
+ * A taller phone, or fewer days, gives its room to the days: they grow to fill the screen, and what
+ * they hold grows with them. « --h » is about the height of a day's row, from the screen and the
+ * number of days (a container unit reads 0 on a row that flex makes grow). In « svh », so nothing
+ * moves when the browser's bar comes and goes.
+ */
+@media (max-width: 39.99rem) {
+  .fete-page {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100svh - 12px);
+    margin-block: -2rem -2.25rem;
+  }
+  .fete-page > .fete-banner {
+    flex: none;
+    padding-top: clamp(2.7rem, calc(10svh - 23px), 4rem);
+  }
+  .fete-page > .fete-fill,
+  .fete-page .fete-days {
+    flex: 1 0 auto;
+  }
+  .fete-page .fete-quick {
+    min-height: clamp(36px, calc(4svh + 9px), 44px);
+  }
+  .fete-page .fete-days {
+    --h: clamp(60px, calc((61svh - 90px) / var(--days, 4) - 8px), 360px);
+    justify-content: center;
+  }
+  .fete-page .fete-day {
+    flex: 1 0 auto;
+    max-height: 360px;
+  }
+  .fete-page .fete-day > .grid {
+    align-self: stretch;
+  }
+  .fete-page .fete-day .fete-date {
+    width: clamp(2.7rem, calc(var(--h) * 0.2 + 1.5rem), 4rem);
+    height: clamp(44px, calc(var(--h) * 0.6), 100px);
+  }
+  .fete-page .fete-day .fete-date > :first-child {
+    font-size: clamp(0.7rem, calc(var(--h) * 0.13), 0.95rem);
+  }
+  .fete-page .fete-day .fete-date > :last-child {
+    font-size: clamp(1.25rem, calc(var(--h) * 0.22), 2.1rem);
+    line-height: 1.15;
+  }
+  .fete-page .fete-check {
+    gap: calc(var(--h) * 0.03);
+    font-size: clamp(0.76rem, min(var(--h) * 0.04 + 0.6rem, 4vw), 1.2rem);
+  }
+  .fete-page .fete-check > [aria-hidden] {
+    font-size: clamp(1.15rem, calc(var(--h) * 0.27), 4.2rem);
+  }
+  .fete-page .fete-check::after {
+    --s: clamp(14px, calc(var(--h) * 0.11 + 5px), 24px);
+    width: var(--s);
+    height: var(--s);
+    font-size: calc(var(--s) * 0.7);
+    line-height: var(--s);
+  }
+}
 /* The narrowest phones: each question stays on one line. */
 @media (max-width: 24.2rem) {
   .fete-tab {
     font-size: 0.68rem;
     letter-spacing: -0.015em;
   }
+}
+/* The organizers' side: six tiles on a line, and the number of things waiting behind each. */
+.fete-nav {
+  min-height: 54px;
+  gap: 0;
+  border-radius: 14px;
+  padding: 4px 1px;
+  font-size: 0.65rem;
+  letter-spacing: -0.015em;
+}
+.fete-nav > [aria-hidden] {
+  font-size: 1.15rem;
+  line-height: 1.25;
+}
+.fete-nav[data-todo]::after {
+  content: attr(data-todo);
+  content: attr(data-todo) / "";
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  min-width: 18px;
+  border-radius: 999px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: 0;
+  color: var(--ground);
+  background: var(--c);
+}
+@media (min-width: 40rem) {
+  .fete-nav {
+    min-height: 66px;
+    font-size: 0.8rem;
+  }
+  .fete-nav > [aria-hidden] {
+    font-size: 1.4rem;
+  }
+}
+.fete-gear {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -6px -4px -6px -2px;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  font-size: 1.15rem;
+  background: var(--ground);
+}
+.fete-gear[aria-pressed="true"] {
+  border-color: var(--ink);
+}
+/* How many of each, and only those once touched. */
+.fete-count {
+  min-height: 50px;
+  gap: 0;
+  border-radius: 14px;
+  padding: 3px 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.fete-count > strong {
+  font-size: 1.2rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.fete-meal {
+  min-width: 0;
+  min-height: 60px;
+  gap: 0;
+  border-radius: 13px;
+  padding: 4px 2px;
+  font-size: 0.76rem;
+}
+.fete-meal > [aria-hidden] {
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+/* A short line of a card, which opens its window. */
+.fete-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 7px 12px;
+  text-align: left;
+}
+.fete-pill {
+  flex: none;
+  border: 1.5px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--c) 88%, var(--ink));
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+}
+/* Where something stands, as a round to touch: empty, half, ticked. */
+.fete-step {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+.fete-step::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--c);
+  border-radius: 999px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 22px;
+  color: var(--ground);
+}
+.fete-step[data-step="doing"]::before {
+  border-color: var(--cat-jeux);
+  background: linear-gradient(90deg, var(--cat-jeux) 50%, transparent 50%);
+}
+.fete-step[data-step="done"]::before {
+  content: "✓";
+  content: "✓" / "";
+  border-color: var(--primary);
+  background: var(--primary);
+}
+/* A choice among a few, side by side over the whole width. */
+.fete-seg > [role="group"] {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 6px;
+}
+.fete-seg button {
+  border: 0;
+  padding: 0 6px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--muted);
+  background: var(--surface-raised);
+}
+.fete-seg button[aria-pressed="true"] {
+  color: var(--ground);
+  background: var(--c);
 }
 /* A tile one reads along: the icon on the left, the words beside it. */
 .fete-tile.fete-row {

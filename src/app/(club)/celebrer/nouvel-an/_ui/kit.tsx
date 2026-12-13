@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useState, useTransition, type ReactNode } from "react";
 import { toast } from "@/core/ui/components/Toaster";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import type { EditionView } from "@/modules/nouvel-an/data";
@@ -29,7 +29,8 @@ export function useNye(initial: EditionView, call: (input: Record<string, unknow
         resolve(true);
       }),
     );
-  return { view, pending, error, run };
+  const clear = useCallback(() => setError(null), []);
+  return { view, pending, error, clear, run };
 }
 
 export const ANSWERS: { id: Answer; label: string; short: string }[] = [
@@ -42,6 +43,9 @@ export const ANSWERS: { id: Answer; label: string; short: string }[] = [
 const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 /** « mer. 31 déc. » */
 export const dayLabel = (d: string) => DAY.format(new Date(`${d}T12:00:00Z`));
+
+/** What went wrong last, for the windows too: the page behind them can't be read. */
+export const LastError = createContext<{ error: string | null; clear: () => void }>({ error: null, clear: () => undefined });
 
 export function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;

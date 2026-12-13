@@ -3,7 +3,7 @@
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { dayLabel } from "./kit";
 
-const pill = (on: boolean) => `min-h-10 rounded-full border px-3 text-sm ${on ? "border-primary/60 bg-primary/15 text-ink" : "border-line text-muted line-through"}`;
+const pill = (on: boolean) => `min-h-10 rounded-full border px-2.5 text-[0.8rem] sm:px-3 sm:text-sm ${on ? "border-primary/60 bg-primary/15 text-ink" : "border-line text-muted line-through"}`;
 
 /**
  * Meal by meal, what someone is invited to: a row a day, a toggle a meal. A day without any meal is
@@ -19,8 +19,9 @@ export function InviteGrid({ view, invited, openDays, disabled, onChange }: { vi
       {view.days.map((d) => {
         const meals = view.meals.filter((m) => m.day === d);
         return (
-          <div key={d} className="flex flex-wrap items-center gap-2">
-            <span className="w-24 shrink-0 text-sm text-ink">{dayLabel(d)}</span>
+          <div key={d} className="grid grid-cols-[5.2rem_1fr] items-center gap-1.5 sm:grid-cols-[6rem_1fr]">
+            <span className=" text-sm text-ink">{dayLabel(d)}</span>
+            <div className="flex flex-wrap gap-1.5">
             {meals.length ? (
               meals.map((m) => (
                 <button key={m.id} type="button" disabled={disabled} aria-pressed={on.has(m.id)} aria-label={`${dayLabel(d)} : ${m.label}`} onClick={() => toggleMeal(m.id)} className={pill(on.has(m.id))}>
@@ -32,6 +33,7 @@ export function InviteGrid({ view, invited, openDays, disabled, onChange }: { vi
                 La journée
               </button>
             )}
+            </div>
           </div>
         );
       })}

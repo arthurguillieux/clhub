@@ -10,22 +10,46 @@ import { waitForLoggedUrl } from "./helpers/log";
 /** A new party starts light: switch on what these journeys use, and take the suggested drinks list and menus mission. */
 async function switchOn(page: Page) {
   const tabs = page.getByRole("navigation", { name: "Organisation" });
-  await tabs.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Ce qu'on utilise cette année" }).click();
   for (const name of ["Missions", "Listes de courses", "Budget et options"]) {
     const box = page.getByRole("checkbox", { name: new RegExp(`^${name}`) });
     await box.click();
     await expect(box).toBeChecked();
   }
   await expect(page.getByText("Budget et options : allumé")).toBeVisible();
-  await tabs.getByRole("button", { name: "Liste de courses" }).click();
-  await page.locator("summary", { hasText: "Listes suggérées" }).click();
+  await close(page);
+  await tabs.getByRole("button", { name: "Courses" }).click();
+  await page.getByRole("button", { name: "＋ Une liste" }).click();
+  await page.locator("summary", { hasText: "Listes toutes prêtes" }).click();
   await page.locator("li", { hasText: "Boissons" }).getByRole("button", { name: "Ajouter" }).click();
-  await expect(page.getByText("Boissons").first()).toBeVisible();
+  await close(page);
+  await expect(page.getByRole("button", { name: /^Boissons \d+ articles/ })).toBeVisible();
   await tabs.getByRole("button", { name: "Missions" }).click();
-  await page.locator("summary", { hasText: "Missions suggérées" }).click();
-  await page.locator("li", { hasText: "Élaboration des menus" }).getByRole("button", { name: "Ajouter" }).click();
-  await page.locator("li", { hasText: "Playlist" }).getByRole("button", { name: "Ajouter" }).click();
+  await page.getByRole("button", { name: "＋ Une mission" }).click();
+  await page.locator("summary", { hasText: "Missions toutes prêtes" }).click();
+  for (const name of ["Élaboration des menus", "Playlist"]) {
+    await page.locator("li", { hasText: name }).getByRole("button", { name: "Ajouter" }).click();
+    await expect(page.locator("li", { hasText: name }).getByRole("button", { name: "Ajouter" })).toHaveCount(0);
+  }
+  await close(page);
   await tabs.getByRole("button", { name: "Invités" }).click();
+}
+
+/** Closes the window on top. */
+const close = (page: Page) => page.getByRole("button", { name: "Fermer" }).last().click();
+
+/** A guest by mail, then their invitation sent. */
+async function inviteByMail(page: Page, name: string, email: string) {
+  await page.getByRole("button", { name: "＋ Ajouter des invités" }).click();
+  await page.getByLabel("Prénom de l'invité").fill(name);
+  await page.getByLabel("Adresse mail de l'invité").fill(email);
+  await page.getByRole("button", { name: "Ajouter par mail" }).click();
+  await expect(page.getByLabel("Prénom de l'invité")).toHaveValue("");
+  await close(page);
+  await expect(page.getByRole("button", { name: new RegExp(`^${name}.*à inviter`) })).toBeVisible();
+  await page.getByRole("button", { name: /^1 invitation à envoyer/ }).click();
+  await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
 }
 
 test("nouvel an: invite by mail, answer without an account, quantities, budget, payments, next year", async ({ page, browser, baseURL }) => {
@@ -40,26 +64,29 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await switchOn(page);
 
   // A guest outside the club, by email, and the invitation with their personal link.
-  await page.getByLabel("Prénom de l'invité").fill("Camille");
-  await page.getByLabel("Adresse mail de l'invité").fill("e2e-camille@example.com");
-  await page.getByRole("button", { name: "Ajouter par mail" }).click();
-  await expect(page.getByRole("button", { name: /^Camille/ })).toBeVisible();
-  await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
+  await inviteByMail(page, "Camille", "e2e-camille@example.com");
   await expect(page.getByText("1 invitation envoyée")).toBeVisible();
   const link = await waitForLoggedUrl("New Year link for e2e-camille@example.com:");
 
   // The organizers: how to pay, an option for the place, the place's estimate.
   const tabs = page.getByRole("navigation", { name: "Organisation" });
-  await tabs.getByRole("button", { name: "Réglages" }).click();
-  await page.getByLabel("Comment payer").fill("Wero au 06 00 00 00 00 (Justine)");
-  await page.getByRole("button", { name: "Enregistrer les réglages" }).click();
-  await expect(page.getByText("Réglages enregistrés")).toBeVisible();
+  await page.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: /^Comment payer/ }).click();
+  await page.getByRole("textbox", { name: "Comment payer" }).fill("Wero au 06 00 00 00 00 (Justine)");
+  await page.getByRole("button", { name: "Enregistrer comment payer" }).click();
+  await expect(page.getByText("C'est enregistré")).toBeVisible();
   await tabs.getByRole("button", { name: "Budget" }).click();
-  await page.getByLabel("Nouvelle option").fill("Chambre seule");
+  await page.getByRole("button", { name: /^Les options/ }).click();
+  await page.getByRole("button", { name: "＋ Une option" }).click();
+  await page.getByLabel("Nom de l'option").fill("Chambre seule");
   await page.getByLabel("Prix de l'option").fill("76");
   await page.getByRole("button", { name: "Ajouter l'option" }).click();
+  await expect(page.getByRole("button", { name: /^Chambre seule/ })).toBeVisible();
+  await close(page);
+  await page.getByRole("button", { name: /^Les postes/ }).click();
+  await page.getByRole("button", { name: /^Le lieu/ }).click();
   await page.getByLabel("Prévision : Le lieu").fill("150");
-  await page.getByRole("button", { name: "Enregistrer" }).first().click();
+  await page.getByRole("button", { name: "Enregistrer le poste" }).click();
   await expect(page.getByText("Poste enregistré")).toBeVisible();
 
   // Camille, without an account: she comes (two days of three), takes the single room, a mission, the beers.
@@ -85,15 +112,21 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
 
   // The quantities follow who comes and for how long: 3 days + 2 days = 5 days × 3,5 beers = 17,5 → one pack of 20.
   await page.goto(editionUrl);
-  await tabs.getByRole("button", { name: "Liste de courses" }).click();
-  await expect(page.getByText(/^Bières · 1 lot de 20/)).toBeVisible();
-  await expect(page.getByText(/Camille s'en occupe/)).toBeVisible();
+  await tabs.getByRole("button", { name: "Courses" }).click();
+  await page.getByRole("button", { name: /^Compté pour/ }).click();
   await expect(page.getByText(/soit 5 journées de présence/)).toBeVisible();
+  await close(page);
+  await page.getByRole("button", { name: /^Boissons/ }).click();
+  await expect(page.getByRole("button", { name: /^Bières 1 lot de 20.*Camille s'en occupe/ })).toBeVisible();
+  await close(page);
 
   // The budget: Camille's part, the request to pay, « j'ai payé », « reçu ».
   await tabs.getByRole("button", { name: "Budget" }).click();
+  await page.getByRole("button", { name: /^Les options/ }).click();
   await expect(page.getByText(/il manque 74,00/)).toBeVisible(); // 150 € for the place, 76 € through Camille's option
-  await page.getByRole("button", { name: "Envoyer la demande de participation" }).click();
+  await close(page);
+  await page.getByRole("button", { name: "Demander la participation" }).click();
+  await page.getByRole("button", { name: /^Envoyer la demande/ }).click();
   await expect(page.getByText(/demandes? envoyées?/)).toBeVisible();
   await waitForLoggedUrl("New Year link for e2e-camille@example.com:");
   await guest.reload();
@@ -102,10 +135,9 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await expect(guest.getByText(/Tu as dit avoir payé/)).toBeVisible();
   await page.reload();
   await tabs.getByRole("button", { name: "Budget" }).click();
-  const camille = page.locator("div.px-4", { hasText: /^Camille/ }).filter({ hasText: "dit avoir payé" });
-  await expect(camille).toBeVisible();
-  await camille.getByRole("button", { name: "Tout reçu" }).click();
-  await expect(camille.getByText("réglé ✓")).toBeVisible();
+  await page.getByRole("button", { name: /^Camille dit avoir payé/ }).click();
+  await page.getByRole("button", { name: "Tout reçu" }).click();
+  await expect(page.getByRole("button", { name: /^Camille.*réglé ✓/ })).toBeVisible();
   await guest.reload();
   await expect(guest.getByRole("button", { name: /^Ta participation réglé ✓/ })).toBeVisible();
 
@@ -115,7 +147,7 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await expect(page.getByLabel("À partir de")).toHaveValue(/[A-Z0-9]{6}/);
   await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
   await expect(page.getByRole("heading", { name: "Nouvel an 2027" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Camille.*pas répondu/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Camille.*à inviter/ })).toBeVisible();
   await ctx.close();
 });
 
@@ -153,6 +185,7 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   await switchOn(page);
 
   // Pasted from a spreadsheet: read, corrected, added.
+  await page.getByRole("button", { name: "＋ Ajouter des invités" }).click();
   await page.getByRole("button", { name: "Une liste Excel" }).click();
   await page.getByLabel("La liste copiée d'Excel").fill("Prénom\tMail\nCamille\te2e-menus@example.com\nNoé\t\nTotal\t");
   await page.getByRole("button", { name: "Lire la liste" }).click();
@@ -161,7 +194,9 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   await shot(page, "excel");
   await page.getByRole("button", { name: "Ajouter 2 invités" }).click();
   await expect(page.getByText("2 ajoutés")).toBeVisible();
+  await close(page);
   await expect(page.getByRole("button", { name: /^Noé.*envoie-lui son lien/ })).toBeVisible();
+  await page.getByRole("button", { name: /^1 invitation à envoyer/ }).click();
   await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
   await expect(page.getByRole("button", { name: /^Camille.*mail parti le/ })).toBeVisible();
   await shot(page, "invites");
@@ -170,10 +205,12 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   // The place: an option, by the nights.
   const tabs = page.getByRole("navigation", { name: "Organisation" });
   await tabs.getByRole("button", { name: "Budget" }).click();
-  await page.getByLabel("Nouvelle option").fill("Chambre double");
+  await page.getByRole("button", { name: /^Les options/ }).click();
+  await page.getByRole("button", { name: "＋ Une option" }).click();
+  await page.getByLabel("Nom de l'option").fill("Chambre double");
   await page.getByLabel("Prix de l'option").fill("80");
   await page.getByRole("button", { name: "Ajouter l'option" }).click();
-  await expect(page.getByLabel("Prix : Chambre double")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Chambre double/ })).toBeVisible();
   await page.getByLabel("Payer le lieu selon les nuits passées").click();
   await expect(page.getByText(/en paie la moitié/)).toBeVisible();
 
@@ -230,19 +267,22 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
 
   // The organizers see it all.
   await page.reload();
-  await tabs.getByRole("button", { name: "Les repas" }).click();
-  await unfold(page);
-  await expect(page.getByRole("button", { name: /^Raclette/ })).toBeVisible();
+  await tabs.getByRole("button", { name: "Repas" }).click();
   await shot(page, "repas");
-  await tabs.getByRole("button", { name: "Liste de courses" }).click();
-  await expect(page.getByLabel("Qui s'occupe de : Fromage")).toBeVisible();
+  await page.getByRole("button", { name: /^Dîner, jeu\. 31 déc\. : 1 prévu/ }).click();
+  await expect(page.getByRole("button", { name: /^Raclette/ })).toBeVisible();
+  await close(page);
+  await tabs.getByRole("button", { name: "Courses" }).click();
   await shot(page, "listes");
+  await page.getByRole("button", { name: /^Courses des repas/ }).click();
+  await expect(page.getByLabel("Qui s'occupe de : Fromage")).toBeVisible();
+  await close(page);
   await tabs.getByRole("button", { name: "Budget" }).click();
   await expect(page.getByText(/1 nuit sur 2 · a avancé 7,50/)).toBeVisible();
   await shot(page, "budget");
   await ctx.close();
 
-  await tabs.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Réglages" }).click();
   await page.getByRole("button", { name: "Supprimer ce nouvel an" }).click();
   await page.getByRole("button", { name: "Supprimer le nouvel an", exact: true }).click();
   await expect(page.getByText(`« ${title} » supprimé`)).toBeVisible();
@@ -262,24 +302,31 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   const tabs = page.getByRole("navigation", { name: "Organisation" });
 
   // A light start: no budget to take out; the shopping has its tab as soon as there are meals.
-  await expect(tabs.getByRole("button", { name: "Liste de courses" })).toHaveCount(1);
+  await expect(tabs.getByRole("button", { name: "Courses" })).toHaveCount(1);
   await expect(tabs.getByRole("button", { name: "Budget" })).toHaveCount(0);
 
   // The meals: three a day to begin with; one is unticked, one with its own name is added and moved up.
-  await tabs.getByRole("button", { name: "Les repas" }).click();
-  await expect(page.getByText("Qui fait quoi")).toHaveCount(0);
+  await tabs.getByRole("button", { name: "Repas" }).click();
+  await page.getByRole("button", { name: "📅 Les repas prévus" }).click();
   const lunchOfThe31st = page.getByRole("checkbox", { name: /^Prévu : Déjeuner, .*31/ });
   await expect(page.getByRole("checkbox", { name: /^Prévu : / })).toHaveCount(9);
   await expect(lunchOfThe31st).toBeChecked();
   await lunchOfThe31st.click();
   await expect(lunchOfThe31st).not.toBeChecked();
+  await close(page);
+  await expect(page.getByRole("button", { name: /^Déjeuner, jeu\. 31/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "＋ Un autre repas" }).click();
   await page.getByLabel("Jour du repas").selectOption({ index: 1 });
-  await page.getByLabel("Nom du repas").last().fill("Galette");
-  await page.getByRole("button", { name: "Ajouter un repas" }).click();
-  await expect(page.getByRole("heading", { name: "Galette" })).toBeVisible();
-  await unfold(page);
-  for (const s of await page.locator("summary", { hasText: "Modifier ce repas" }).all()) await s.click();
+  await page.getByLabel("Moment du repas").selectOption("Autre");
+  await page.getByLabel("Nom du repas").fill("Galette");
+  await page.getByRole("button", { name: "Ajouter ce repas" }).click();
+  const edit = page.locator("summary", { hasText: "le renommer" });
+  await page.getByRole("button", { name: /^Petit déjeuner, ven/ }).click();
+  await edit.click();
   await expect(page.getByRole("button", { name: /^Monter : Petit déjeuner, ven/ })).toBeDisabled(); // placed at its moment
+  await close(page);
+  await page.getByRole("button", { name: /^Galette, ven/ }).click();
+  await edit.click();
   const up = page.getByRole("button", { name: /^Monter : Galette/ });
   await expect(up).toBeEnabled(); // not while the new meal is still being saved
   for (let i = 0; i < 3 && (await up.isEnabled()); i++) {
@@ -287,13 +334,11 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   }
   await expect(up).toBeDisabled(); // first of its day
+  await close(page);
 
   // A guest comes by mail, and answers on her own page.
   await tabs.getByRole("button", { name: "Invités" }).click();
-  await page.getByLabel("Prénom de l'invité").fill("Camille");
-  await page.getByLabel("Adresse mail de l'invité").fill("e2e-camille2@example.com");
-  await page.getByRole("button", { name: "Ajouter par mail" }).click();
-  await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
+  await inviteByMail(page, "Camille", "e2e-camille2@example.com");
   const link = await waitForLoggedUrl("New Year link for e2e-camille2@example.com:");
   const ctx = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const guest = await ctx.newPage();
@@ -383,13 +428,17 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
 
   // The night: the organizers give a place on the spot, she asks for it.
   await page.reload();
-  await tabs.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: "Ce qu'on utilise cette année" }).click();
   await page.getByRole("checkbox", { name: /^Couchage/ }).click();
+  await expect(page.getByRole("checkbox", { name: /^Couchage/ })).toBeChecked();
+  await close(page);
   await tabs.getByRole("button", { name: "Couchage" }).click();
+  await page.getByRole("button", { name: "＋ Proposer un couchage" }).click();
   const offer = page.getByRole("form", { name: "Proposer un couchage" });
   await offer.getByLabel("Quoi").fill("Chambre du haut");
   await offer.getByRole("button", { name: "Proposer" }).click();
-  await expect(page.getByText("1 libre sur 1")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Chambre du haut.*1 libre/ })).toBeVisible();
   await guest.reload();
   await mine.getByRole("button", { name: "Tu dors où ?" }).click();
   await expect(guest.getByRole("button", { name: "Je me débrouille" })).toHaveAttribute("aria-pressed", "false");
@@ -397,8 +446,10 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await expect(guest.getByText("Ta demande attend une réponse")).toBeVisible();
   await page.reload();
   await tabs.getByRole("button", { name: "Couchage" }).click();
+  await page.getByRole("button", { name: /^Camille demande.*Chambre du haut/ }).click();
   await page.getByRole("button", { name: "Accepter Camille" }).click();
-  await expect(page.getByText("complet")).toBeVisible();
+  await close(page);
+  await expect(page.getByRole("button", { name: /^Chambre du haut Camille complet/ })).toBeVisible();
   await guest.reload();
   await mine.getByRole("button", { name: "Tu dors où ?" }).click();
   await expect(guest.getByText("C'est pour toi ✓")).toBeVisible();
@@ -407,7 +458,7 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   // Nothing to confirm: all three are answered, and the organizers see where everyone stands.
   await expect(guest.getByText(/Salut Camille, tout est rempli/)).toBeVisible();
   await page.reload();
-  await tabs.getByRole("button", { name: "Suivi" }).click();
+  await page.getByRole("button", { name: /^Qui a tout rempli/ }).click();
   await page.getByRole("button", { name: /^Jours et repas/ }).click();
   await expect(page.getByRole("button", { name: /^Couchage/ }).last()).toContainText("sur 2");
   await page.screenshot({ path: "test-results/nye-suivi.png", fullPage: true });
@@ -415,27 +466,32 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
 
   // The organizers see it on the meal.
   await page.reload();
-  await tabs.getByRole("button", { name: "Les repas" }).click();
-  await unfold(page);
+  await tabs.getByRole("button", { name: "Repas" }).click();
+  await page.getByRole("button", { name: /^Petit déjeuner, ven/ }).click();
   await expect(page.getByRole("button", { name: /^des viennoiseries Camille/ })).toBeVisible();
+  await close(page);
   // An organizer can write a dish down in someone's name.
+  await page.getByRole("button", { name: /^Dîner, jeu\. 31/ }).click();
   await page.getByRole("button", { name: /^Pour quelqu'un : Dîner, jeu\. 31/ }).click();
   await page.getByRole("combobox", { name: /^Au nom de qui/ }).selectOption({ label: "Camille" });
   await page.getByLabel("C'est quoi ?").fill("un gratin");
   await page.getByLabel("Plutôt…").selectOption("dish");
   await page.getByRole("button", { name: "Ajouter à son nom" }).click();
   await expect(page.getByRole("button", { name: /^un gratin Camille/ })).toBeVisible();
+  await close(page);
 
   // What the organizer knows, filled in for her; and the invitation by WhatsApp.
   await tabs.getByRole("button", { name: "Invités" }).click();
   await page.getByRole("button", { name: /^Camille/ }).click();
+  await page.getByRole("button", { name: "Ses infos" }).click();
   await page.getByLabel("Numéro de Camille").fill("06 12 34 56 78");
-  await page.getByRole("button", { name: "Enregistrer son numéro" }).click();
-  await expect(page.getByRole("button", { name: "Enregistrer son numéro" })).toBeDisabled();
-  await page.getByText("Remplir sa fiche à sa place").click();
+  await page.getByRole("button", { name: "Enregistrer ses infos" }).click();
+  await expect(page.getByRole("button", { name: "Enregistrer ses infos" })).toBeDisabled();
+  await page.getByRole("button", { name: "Sa réponse" }).click();
   await page.getByLabel("Régime de Camille").fill("sans gluten");
   await page.getByRole("button", { name: "Enregistrer sa fiche" }).click();
   await expect(page.getByRole("button", { name: /^Camille.*sans gluten/ })).toBeVisible();
+  await page.getByRole("button", { name: "L'inviter" }).click();
   // The message opens in WhatsApp: nothing is really opened here.
   await page.evaluate(() => {
     window.open = (url) => {
@@ -443,10 +499,11 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
       return null;
     };
   });
-  await page.getByRole("button", { name: "Inviter par WhatsApp" }).click();
+  await page.getByRole("button", { name: "💬 WhatsApp" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-opened", /^https:\/\/wa\.me\/33612345678\?text=Salut%20Camille/);
 
   // Invited meal by meal: what is closed to her leaves her page.
+  await page.locator("summary", { hasText: "À quels repas inviter Camille" }).click();
   const lunch = page.getByRole("button", { name: /1 janv\. : Déjeuner$/ });
   await lunch.click();
   await expect(lunch).toHaveAttribute("aria-pressed", "false");
@@ -461,21 +518,26 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
 
   // The invitation in the organizers' own words, and a word to the guests.
   await page.reload();
-  await tabs.getByRole("button", { name: "Réglages" }).click();
-  await page.locator("summary", { hasText: "Le mail d'invitation" }).click();
+  await page.getByRole("button", { name: "Réglages" }).click();
+  await page.getByRole("button", { name: /^Le mail d'invitation/ }).click();
+  const line = (name: string) => page.getByRole("button", { name: `Changer : ${name}` }).click();
+  await line("Texte");
   await page.getByRole("textbox", { name: "Texte", exact: true }).fill("Salut {prénom}, on remet ça !");
   await expect(page.getByText(/^Salut \S+, on remet ça !$/).last()).toBeVisible();
-  // Every line is theirs: one rewritten, one taken out; the preview follows.
+  // Every line is theirs: one rewritten, one taken out; the preview follows the list.
+  await line("Phrase d'invitation");
   await page.getByRole("textbox", { name: "Phrase d'invitation" }).fill("{prénom}, {orga} compte sur toi !");
   await expect(page.getByText(/^\S+, \S+ compte sur toi !$/).last()).toBeVisible();
-  await expect(page.getByText(/^Ce lien est le tien/)).toHaveCount(1);
+  await expect(page.getByText(/^Ce lien est le tien/)).toHaveCount(2);
+  await line("Petite ligne du bas");
   await page.getByRole("button", { name: "Retirer : Petite ligne du bas" }).click();
   await expect(page.getByText(/^Ce lien est le tien/)).toHaveCount(0);
   await page.getByRole("button", { name: "Enregistrer le mail" }).click();
   await expect(page.getByRole("button", { name: "Reprendre le mail du CLHUB" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Enregistrer le mail" })).toBeDisabled();
-  if (process.env.SHOTS) await page.locator("details", { hasText: "Le mail d'invitation" }).first().screenshot({ path: `${process.env.SHOTS}/nye-mail.png`, caret: "initial" });
-  await page.locator("summary", { hasText: "Envoyer une info aux invités" }).click();
+  if (process.env.SHOTS) await page.getByRole("dialog").screenshot({ path: `${process.env.SHOTS}/nye-mail.png`, caret: "initial" });
+  await close(page);
+  await page.getByRole("button", { name: /^Envoyer une info aux invités/ }).click();
   await page.getByRole("textbox", { name: "Objet", exact: true }).fill("L'heure");
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("On commence à 19 h.");
   await page.getByRole("button", { name: "Envoyer le message" }).click();

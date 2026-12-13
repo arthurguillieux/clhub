@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
@@ -27,13 +27,14 @@ type Picked = { meals: Set<string>; alone: Set<string> };
 /**
  * A guest touches the meals they're at: that says they come, and which days. A day with no meal for
  * them has its own « Je suis là ». Saved at each touch, however fast they come: the last one wins.
+ * `guestId`: an organizer fills it in for someone.
  */
-export function Attendance({ view, run }: Omit<P, "pending">) {
+export function Attendance({ view, run, guestId }: Omit<P, "pending"> & { guestId?: string }) {
   const [draft, setDraft] = useState<Picked | null>(null);
   const [saved, setSaved] = useState(false);
   const queue = useRef<Picked | null>(null);
   const busy = useRef(false);
-  const me = view.guests.find((g) => g.id === view.me?.guestId);
+  const me = view.guests.find((g) => g.id === (guestId ?? view.me?.guestId));
   if (!me || me.answer === "no") return null;
   const byMeal = view.modules.includes("presence");
   const days = me.openDays?.length ? view.days.filter((d) => me.openDays!.includes(d)) : view.days;
@@ -58,7 +59,7 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
       queue.current = null;
       const there = daysIn(p);
       // Nothing left: they haven't answered any more (« Je viens pas » is said apart).
-      ok = await run({ type: "answer", answer: there.length ? "yes" : "pending", ...(byMeal ? { meals: invited.filter((m) => p.meals.has(m.id)).map((m) => m.id) } : {}), ...(there.length ? { days: there } : {}) });
+      ok = await run({ type: "answer", ...(guestId ? { guestId } : {}), answer: there.length ? "yes" : "pending", ...(byMeal ? { meals: invited.filter((m) => p.meals.has(m.id)).map((m) => m.id) } : {}), ...(there.length ? { days: there } : {}) });
     }
     queue.current = null;
     busy.current = false;
@@ -72,12 +73,14 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
     if (daysIn(next).length) void save(next);
   };
   // Lit by someone else, or before meals were asked: theirs to say it's right.
-  const toSay = !draft && daysIn(stored).length > 0 && (me.answer === "pending" || !me.confirmed);
+  // Invited to a meal or two a day: their tiles share the whole width.
+  const widest = Math.max(1, ...days.map((d) => invited.filter((m) => m.day === d).length));
+  const toSay = !guestId && !draft && daysIn(stored).length > 0 && (me.answer === "pending" || !me.confirmed);
   return (
-    <section className="flex flex-col gap-[clamp(5px,0.9dvh,10px)] sm:gap-3">
+    <section className="fete-days flex flex-col gap-[clamp(5px,calc(3.4svh-17px),12px)] sm:gap-3" style={{ "--days": days.length } as CSSProperties}>
       <div className="flex flex-wrap items-center justify-center gap-x-2 leading-tight">
         <h2 className="text-[0.92rem] font-extrabold text-ink sm:text-base">
-          {invited.length ? "Touche les repas où tu seras là" : "Touche les jours où tu seras là"}
+          Touche les {invited.length ? "repas" : "jours"} où {guestId ? `${first(me.name)} sera` : "tu seras"} là
           {!draft && !saved && <span aria-hidden="true"> 👇</span>}
         </h2>
         <p role="status" className="text-xs font-semibold text-primary">
@@ -95,9 +98,9 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
               <DateBadge day={d} off={!on} />
             </button>
             <span className="sr-only">
-              {dayLabel(d)} : {on ? "tu es là" : "tu n'es pas là"}
+              {dayLabel(d)} : {guestId ? (on ? "présent·e" : "absent·e") : on ? "tu es là" : "tu n'es pas là"}
             </span>
-            <div className={`grid flex-1 gap-1.5 sm:gap-2 ${meals.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+            <div className={`grid flex-1 gap-1.5 sm:gap-2 ${meals.length === 4 ? "grid-cols-4" : widest > 2 ? "grid-cols-3" : widest === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
               {meals.map((m) => {
                 const look = momentLook(m.label);
                 const lit = picked.meals.has(m.id);
@@ -120,7 +123,7 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
                 <label className="fete-tile fete-check" style={tone(dayTone(view.days.indexOf(d)))}>
                   <input type="checkbox" checked={on} onChange={() => flipAlone(d)} />
                   <span aria-hidden="true">🎉</span>
-                  Je suis là
+                  {guestId ? "Est là" : "Je suis là"}
                 </label>
               )}
             </div>
@@ -143,12 +146,12 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
  * Meal by meal, what's on the table: who brings what, the ideas left for whoever wants them, each
  * dish with its sheet. `presence`: a guest's own page, with their meals only.
  */
-export function MealsBoard({ view, run, pending, presence = false, manage, meId }: P & { presence?: boolean; manage?: (meal: Meal) => ReactNode; meId?: string }) {
+export function MealsBoard({ view, run, pending, presence = false }: P & { presence?: boolean }) {
   // Everything starts folded, days and meals: one opens what one came for.
   const [opened, setOpened] = useState<Set<string>>(new Set());
   /** A day opens with all its meals open. */
   const withMeals = (day: string) => [day, ...view.meals.filter((m) => m.day === day).map((m) => m.id)];
-  const me = view.guests.find((g) => g.id === (meId ?? view.me?.guestId));
+  const me = view.guests.find((g) => g.id === view.me?.guestId);
   const byMeal = presence && view.modules.includes("presence");
   const mine = me ? daysOf({ days: me.days }, view.days) : view.days;
   const meals = view.meals.filter((m) => !presence || !me || (mine.includes(m.day) && (!byMeal || me.invitedTo.includes(m.id))));
@@ -197,9 +200,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
             onFlip={() => setOpened(new Set(opened.has(day) ? [...opened].filter((x) => !withMeals(day).includes(x)) : [...opened, ...withMeals(day)]))}
           >
             {ofDay.map((m) => (
-              <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} open={opened.has(m.id)} onFlip={() => flip(m.id)}>
-                {manage?.(m)}
-              </MealCard>
+              <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} open={opened.has(m.id)} onFlip={() => flip(m.id)} />
             ))}
           </Block>
         );
@@ -208,27 +209,11 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
   );
 }
 
-function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }: P & { meal: Meal; here: boolean; open: boolean; onFlip: () => void; children?: ReactNode }) {
-  const [name, setName] = useState("");
-  const [adding, setAdding] = useState<"idea" | "menu" | null>(null);
-  /** The window of something new: for themselves, or (an organizer) in someone's name. */
-  const [bringing, setBringing] = useState<"mine" | "other" | null>(null);
+function MealCard({ view, run, pending, meal: m, here, open, onFlip }: P & { meal: Meal; here: boolean; open: boolean; onFlip: () => void }) {
   const look = momentLook(m.label);
-  const where = `${m.label}, ${dayLabel(m.day)}`;
-  const me = view.me?.guestId;
   const dishes = view.dishes.filter((d) => d.mealId === m.id);
   const taken = dishes.filter((d) => !d.idea);
-  const summary = [
-    ...SUITS.slice(0, 2).map((s) => [s.label.toLowerCase(), taken.filter((d) => d.suits.includes(s.id)).length] as const),
-    ...NEEDS.slice(0, 2).map((n) => [n.label.toLowerCase(), taken.filter((d) => d.needs.includes(n.id)).length] as const),
-  ].filter(([, n]) => n > 0);
-  const bring = view.modules.includes("bring");
   const money = view.modules.includes("budget") ? dishes.reduce((a, d) => a + d.costCents, 0) : 0;
-  const add = async (menu: boolean) => {
-    if (!(await run({ type: "addDish", mealId: m.id, name, idea: !menu, menu }))) return;
-    setName("");
-    setAdding(null);
-  };
   return (
     <div className="fete-rail flex flex-col gap-2" style={tone(look.colour)}>
       <h3 className="font-extrabold text-ink">
@@ -242,63 +227,96 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
         </button>
       </h3>
       {!open && <p className="text-xs text-muted">{taken.length ? `Prévu : ${taken.map((d) => d.name).join(", ")}` : "Rien de prévu pour l'instant"}</p>}
-      {open && (
+      {open && <MealBody view={view} run={run} pending={pending} meal={m} here={here} />}
+    </div>
+  );
+}
+
+/** What's on a meal's table, and how to add to it. `here`: they are at that meal. */
+export function MealBody({ view, run, pending, meal: m, here }: P & { meal: Meal; here: boolean }) {
+  const [name, setName] = useState("");
+  const [adding, setAdding] = useState<"idea" | "menu" | null>(null);
+  /** The window of something new: for themselves, or (an organizer) in someone's name. */
+  const [bringing, setBringing] = useState<"mine" | "other" | null>(null);
+  const where = `${m.label}, ${dayLabel(m.day)}`;
+  const me = view.me?.guestId;
+  const dishes = view.dishes.filter((d) => d.mealId === m.id);
+  const taken = dishes.filter((d) => !d.idea);
+  const summary = [
+    ...SUITS.slice(0, 2).map((s) => [s.label.toLowerCase(), taken.filter((d) => d.suits.includes(s.id)).length] as const),
+    ...NEEDS.slice(0, 2).map((n) => [n.label.toLowerCase(), taken.filter((d) => d.needs.includes(n.id)).length] as const),
+  ].filter(([, n]) => n > 0);
+  const bring = view.modules.includes("bring");
+  const add = async (menu: boolean) => {
+    if (!(await run({ type: "addDish", mealId: m.id, name, idea: !menu, menu }))) return;
+    setName("");
+    setAdding(null);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      {summary.length > 0 && <p className="text-xs text-muted">{summary.map(([label, n]) => `${label} : ${n}`).join(" · ")}</p>}
+      {m.diets.length > 0 && <p className="text-sm text-ink">À prendre en compte : {m.diets.join(" ; ")}</p>}
+      {m.menu && <p className="text-sm whitespace-pre-wrap text-muted">{m.menu}</p>}
+      {dishes.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {dishes.map((d) => (
+            <Dish key={d.id} view={view} run={run} pending={pending} dish={d} />
+          ))}
+        </ul>
+      )}
+      {(view.canMenus || (bring && here)) && (
         <>
-          {summary.length > 0 && <p className="text-xs text-muted">{summary.map(([label, n]) => `${label} : ${n}`).join(" · ")}</p>}
-          {m.diets.length > 0 && <p className="text-sm text-ink">À prendre en compte : {m.diets.join(" ; ")}</p>}
-          {m.menu && <p className="text-sm whitespace-pre-wrap text-muted">{m.menu}</p>}
-          {dishes.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {dishes.map((d) => (
-                <Dish key={d.id} view={view} run={run} pending={pending} dish={d} />
-              ))}
-            </ul>
+          <div className="flex flex-wrap gap-2">
+            {bring && me && (
+              <Button type="button" aria-label={`J'apporte quelque chose : ${where}`} aria-haspopup="dialog" onClick={() => setBringing("mine")}>
+                ＋ J&apos;apporte quelque chose
+              </Button>
+            )}
+            {bring && view.organizer && (
+              <Button type="button" variant="ghost" aria-label={`Pour quelqu'un : ${where}`} aria-haspopup="dialog" onClick={() => setBringing("other")}>
+                👤 Pour quelqu&apos;un
+              </Button>
+            )}
+            {bring && (
+              <Button type="button" variant="ghost" aria-label={`Une idée : ${where}`} aria-expanded={adding === "idea"} onClick={() => setAdding(adding === "idea" ? null : "idea")}>
+                💡 Une idée
+              </Button>
+            )}
+            {view.canMenus && (
+              <Button type="button" variant="ghost" aria-label={`Mettre un plat au menu : ${where}`} aria-expanded={adding === "menu"} onClick={() => setAdding(adding === "menu" ? null : "menu")}>
+                📋 Au menu
+              </Button>
+            )}
+          </div>
+          {adding && (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void add(adding === "menu");
+              }}
+            >
+              <Input autoFocus aria-label={`${adding === "idea" ? "Ton idée" : "Un plat"} pour : ${where}`} value={name} onChange={(e) => setName(e.target.value)} placeholder={adding === "idea" ? "Une bûche, un karaoké…" : "Une raclette, une salade de fruits…"} className="min-w-48 flex-1" maxLength={120} />
+              <Button type="submit" disabled={pending || !name.trim()}>
+                {adding === "idea" ? "Proposer une idée" : "Mettre au menu"}
+              </Button>
+            </form>
           )}
-          {(view.canMenus || (bring && here)) && (
-            <>
-              <div className="flex flex-wrap gap-2">
-                {bring && me && (
-                  <Button type="button" aria-label={`J'apporte quelque chose : ${where}`} aria-haspopup="dialog" onClick={() => setBringing("mine")}>
-                    ＋ J&apos;apporte quelque chose
-                  </Button>
-                )}
-                {bring && view.organizer && (
-                  <Button type="button" variant="ghost" aria-label={`Pour quelqu'un : ${where}`} aria-haspopup="dialog" onClick={() => setBringing("other")}>
-                    👤 Pour quelqu&apos;un
-                  </Button>
-                )}
-                {bring && (
-                  <Button type="button" variant="ghost" aria-label={`Une idée : ${where}`} aria-expanded={adding === "idea"} onClick={() => setAdding(adding === "idea" ? null : "idea")}>
-                    💡 Une idée
-                  </Button>
-                )}
-                {view.canMenus && (
-                  <Button type="button" variant="ghost" aria-label={`Mettre un plat au menu : ${where}`} aria-expanded={adding === "menu"} onClick={() => setAdding(adding === "menu" ? null : "menu")}>
-                    📋 Au menu
-                  </Button>
-                )}
-              </div>
-              {adding && (
-                <form
-                  className="flex flex-wrap gap-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void add(adding === "menu");
-                  }}
-                >
-                  <Input autoFocus aria-label={`${adding === "idea" ? "Ton idée" : "Un plat"} pour : ${where}`} value={name} onChange={(e) => setName(e.target.value)} placeholder={adding === "idea" ? "Une bûche, un karaoké…" : "Une raclette, une salade de fruits…"} className="min-w-48 flex-1" maxLength={120} />
-                  <Button type="submit" disabled={pending || !name.trim()}>
-                    {adding === "idea" ? "Proposer une idée" : "Mettre au menu"}
-                  </Button>
-                </form>
-              )}
-              {bringing && <Bringing view={view} run={run} pending={pending} mealId={m.id} who={bringing === "mine" ? { id: me ?? "", name: "" } : null} mine={bringing === "mine"} onClose={() => setBringing(null)} />}
-            </>
-          )}
-          {children}
+          {bringing && <Bringing view={view} run={run} pending={pending} mealId={m.id} who={bringing === "mine" ? { id: me ?? "", name: "" } : null} mine={bringing === "mine"} onClose={() => setBringing(null)} />}
         </>
       )}
     </div>
+  );
+}
+
+/** Things brought or imagined, a line each; touched, its sheet opens. */
+export function DishList({ view, run, pending, dishes }: P & { dishes: DishRow[] }) {
+  return (
+    <ul className="flex flex-col gap-2">
+      {dishes.map((d) => (
+        <Dish key={d.id} view={view} run={run} pending={pending} dish={d} />
+      ))}
+    </ul>
   );
 }
 
@@ -763,16 +781,7 @@ function DishPrice({ run, pending, dish: d }: { run: Run; pending: boolean; dish
 /** My own shopping, then the others' (unless they keep theirs to themselves). */
 export function Courses({ view, run, pending }: P) {
   const me = view.me?.guestId;
-  const own = view.courses.find((c) => c.guestId === me);
   const others = view.courses.filter((c) => c.guestId !== me && c.items.length);
-  const [name, setName] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
-  const line = (i: FoodRow & { dish: string }) => (
-    <>
-      <span className={i.bought ? "text-muted line-through" : "text-ink"}>{i.name}</span> <span className="text-muted">· {quantity(i.units, i.unit)}</span>
-      {i.dish && <span className="text-xs text-muted"> · {i.dish}</span>}
-    </>
-  );
   const shared = view.modules.includes("lists") ? undefined : view.lists.find((l) => l.kind === "menus");
   const sharedLines = shared ? shoppingOf(view, shared) : [];
   return (
@@ -788,48 +797,8 @@ export function Courses({ view, run, pending }: P) {
       {me && (
         <section className="flex flex-col gap-2">
           <SectionTitle>🧺 Mes courses</SectionTitle>
-          <Card className="flex flex-col gap-2 border-l-4 border-l-accent p-4">
-            {own?.items.length ? (
-              <ul className="divide-y divide-line-soft">
-                {own.items.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
-                    <label className="flex min-h-10 items-center gap-2">
-                      <input type="checkbox" checked={i.bought} disabled={pending} onChange={(e) => void run({ type: "setFood", id: i.id, bought: e.target.checked })} />
-                      <span>{line(i)}</span>
-                    </label>
-                    <span className="flex flex-wrap items-center gap-3">
-                      <TextButton onClick={() => setEditing(editing === i.id ? null : i.id)}>{editing === i.id ? "Ne rien changer" : "Modifier"}</TextButton>
-                      <Remove label="Retirer" confirmLabel={`Retirer « ${i.name} »`} onConfirm={() => void run({ type: "removeFood", id: i.id })} />
-                    </span>
-                    {editing === i.id && (
-                      <div className="w-full">
-                        <LineEdit run={run} pending={pending} id={i.id} name={i.name} quantity={i.ratio} unit={i.unit} onDone={() => setEditing(null)} />
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">Rien pour l&apos;instant. Les ingrédients d&apos;un plat peuvent arriver ici.</p>
-            )}
-            <form
-              className="flex flex-wrap gap-2"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (await run({ type: "addFood", dishId: null, name, quantity: 1, unit: "", scope: "mine", category: "", price: "" })) setName("");
-              }}
-            >
-              <Input aria-label="Ajouter à mes courses" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Du pain, des bougies…" className="min-w-40 flex-1" />
-              <Button type="submit" variant="ghost" disabled={pending || !name.trim()}>
-                Ajouter à mes courses
-              </Button>
-            </form>
-            {!view.organizer && (
-              <label className="flex min-h-10 items-center gap-2 text-sm text-muted">
-                <input type="checkbox" checked={own?.hidden ?? false} disabled={pending} onChange={(e) => void run({ type: "coursesHidden", hidden: e.target.checked })} />
-                Cachée pour les autres
-              </label>
-            )}
+          <Card className="border-l-4 border-l-accent p-4">
+            <MyShopping view={view} run={run} pending={pending} />
           </Card>
         </section>
       )}
@@ -840,15 +809,87 @@ export function Courses({ view, run, pending }: P) {
             {others.map((c) => (
               <Card key={c.guestId} className="p-4">
                 <GroupLabel>{first(c.name)}</GroupLabel>
-                <ul className="mt-1 flex flex-col gap-1 text-sm">
-                  {c.items.map((i) => (
-                    <li key={i.id}>{line(i)}</li>
-                  ))}
-                </ul>
+                <ShoppingOf items={c.items} />
               </Card>
             ))}
           </div>
         </details>
+      )}
+    </div>
+  );
+}
+
+type ShoppingItem = FoodRow & { dish: string };
+
+function ShoppingLine({ item: i }: { item: ShoppingItem }) {
+  return (
+    <>
+      <span className={i.bought ? "text-muted line-through" : "text-ink"}>{i.name}</span> <span className="text-muted">· {quantity(i.units, i.unit)}</span>
+      {i.dish && <span className="text-xs text-muted"> · {i.dish}</span>}
+    </>
+  );
+}
+
+/** Someone else's shopping, to read. */
+export function ShoppingOf({ items }: { items: ShoppingItem[] }) {
+  return (
+    <ul className="mt-1 flex flex-col gap-1 text-sm">
+      {items.map((i) => (
+        <li key={i.id}>
+          <ShoppingLine item={i} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One's own shopping: ticked, corrected, added to. */
+export function MyShopping({ view, run, pending }: P) {
+  const own = view.courses.find((c) => c.guestId === view.me?.guestId);
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-2">
+      {own?.items.length ? (
+        <ul className="divide-y divide-line-soft">
+          {own.items.map((i) => (
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
+              <label className="flex min-h-10 items-center gap-2">
+                <input type="checkbox" checked={i.bought} disabled={pending} onChange={(e) => void run({ type: "setFood", id: i.id, bought: e.target.checked })} />
+                <span><ShoppingLine item={i} /></span>
+              </label>
+              <span className="flex flex-wrap items-center gap-3">
+                <TextButton onClick={() => setEditing(editing === i.id ? null : i.id)}>{editing === i.id ? "Ne rien changer" : "Modifier"}</TextButton>
+                <Remove label="Retirer" confirmLabel={`Retirer « ${i.name} »`} onConfirm={() => void run({ type: "removeFood", id: i.id })} />
+              </span>
+              {editing === i.id && (
+                <div className="w-full">
+                  <LineEdit run={run} pending={pending} id={i.id} name={i.name} quantity={i.ratio} unit={i.unit} onDone={() => setEditing(null)} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Rien pour l&apos;instant. Les ingrédients d&apos;un plat peuvent arriver ici.</p>
+      )}
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run({ type: "addFood", dishId: null, name, quantity: 1, unit: "", scope: "mine", category: "", price: "" })) setName("");
+        }}
+      >
+        <Input aria-label="Ajouter à mes courses" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Du pain, des bougies…" className="min-w-40 flex-1" />
+        <Button type="submit" variant="ghost" disabled={pending || !name.trim()}>
+          Ajouter à mes courses
+        </Button>
+      </form>
+      {!view.organizer && (
+        <label className="flex min-h-10 items-center gap-2 text-sm text-muted">
+          <input type="checkbox" checked={own?.hidden ?? false} disabled={pending} onChange={(e) => void run({ type: "coursesHidden", hidden: e.target.checked })} />
+          Cachée pour les autres
+        </label>
       )}
     </div>
   );
