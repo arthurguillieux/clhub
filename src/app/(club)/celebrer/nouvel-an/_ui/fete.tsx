@@ -1,3 +1,4 @@
+import { kindOf } from "@/modules/nouvel-an/domain/dish";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { momentRank } from "@/modules/nouvel-an/domain/template";
@@ -25,8 +26,8 @@ export function momentLook(label: string): { icon: string; colour: string } {
   return look ? { icon: look[0], colour: look[1] } : { icon: "🍽️", colour: "var(--primary)" };
 }
 
-const DISH_ICONS: Record<string, string> = { Apéro: "🫒", Entrée: "🥗", Plat: "🍲", Accompagnement: "🥔", Fromage: "🧀", Dessert: "🍰", Boisson: "🍾" };
-export const dishIcon = (category: string) => DISH_ICONS[category] ?? "🍴";
+const DISH_ICONS: Record<string, string> = { Apéro: "🫒", Entrée: "🥗", Plat: "🍲", Accompagnement: "🥔", Fromage: "🧀", Dessert: "🍰" };
+export const dishIcon = (d: { kind: string; category: string }) => DISH_ICONS[d.category] ?? kindOf(d.kind)?.icon ?? "🎁";
 
 /** A person's round badge: their initials, always in the same colour. */
 export function Avatar({ name, label }: { name: string; label?: string }) {

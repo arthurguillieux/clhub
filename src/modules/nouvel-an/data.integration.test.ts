@@ -249,7 +249,7 @@ describe("a nouvel an with its menus", () => {
     const meal = (await look()).meals.find((m) => m.day === "2026-12-31")!.id;
     await addDish(await edition(), { mealId: meal, name: "Gratin", guestId: g, idea: false });
     const gratin = (await look()).dishes.find((d) => d.name === "Gratin")!.id;
-    await saveSheet(await edition(), gratin, { name: "Gratin", category: "Plat", parts: 6, needs: ["oven", "inconnu"], suits: ["vegetarian"], note: "", steps: "Au four." });
+    await saveSheet(await edition(), gratin, { name: "Gratin", kind: "dish", amount: "", duration: "", category: "Plat", parts: 6, needs: ["oven", "inconnu"], suits: ["vegetarian"], note: "", steps: "Au four." });
     for (const name of ["Courgettes", "Crème"]) await addFood(await edition(), { dishId: gratin, guestId: g, name, quantity: 2, unit: "", scope: "dish", category: "", priceCents: null });
     const lines = async () => (await look()).dishes.find((d) => d.id === gratin)!.ingredients;
     expect((await look()).dishes.find((d) => d.id === gratin)).toMatchObject({ parts: 6, needs: ["oven"], suits: ["vegetarian"] });

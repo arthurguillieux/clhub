@@ -323,25 +323,47 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   const mine = guest.getByRole("navigation", { name: "Ma page" });
   await mine.getByRole("button", { name: "Tu ramènes quoi ?" }).click();
   // Days start folded; one opens with all its meals open.
-  await expect(guest.getByRole("button", { name: /^J'apporte un plat/ })).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: /^J'apporte quelque chose/ })).toHaveCount(0);
   await guest.getByRole("button", { name: /1 janv\./ }).click();
-  await expect(guest.getByRole("button", { name: /^J'apporte un plat : .*1 janv/ })).toHaveCount(4);
-  await guest.getByRole("button", { name: /^J'apporte un plat : Petit déjeuner, ven\. 1/ }).click();
-  const box = guest.getByLabel(/^Un plat pour : Petit déjeuner, ven\. 1/);
-  const form = box.locator("xpath=ancestor::form");
-  await box.fill("des viennoiseries");
-  await form.getByRole("button", { name: "J'apporte ça" }).click();
-  await expect(guest.getByRole("button", { name: /^des viennoiseries toi/ })).toBeVisible();
+  await expect(guest.getByRole("button", { name: /^J'apporte quelque chose : .*1 janv/ })).toHaveCount(4);
+  const sheet = guest.getByRole("dialog");
+  const bring = guest.getByRole("button", { name: /^J'apporte quelque chose : Petit déjeuner, ven\. 1/ });
+  // A game: its window opens at once, on a name and a kind; the rest follows.
+  await bring.click();
+  await expect(sheet.getByRole("button", { name: "J'apporte ça" })).toBeDisabled();
+  await sheet.getByLabel("C'est quoi ?").fill("un jeu de cartes");
+  await expect(sheet.getByLabel("Joueurs")).toHaveCount(0);
+  await sheet.getByLabel("Plutôt…").selectOption("game");
+  await expect(sheet.getByText("2 · Ingrédients")).toHaveCount(0);
+  await sheet.getByLabel("Joueurs").fill("4 à 8");
+  await sheet.getByLabel("Durée").fill("30 min");
+  if (process.env.SHOTS) await guest.screenshot({ path: `${process.env.SHOTS}/apporte-jeu.png`, caret: "initial" });
+  await sheet.getByRole("button", { name: "J'apporte ça" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(guest.getByRole("button", { name: /^un jeu de cartes toi · Jeu · 4 à 8 joueurs · 30 min/ })).toBeVisible();
+  // A dish: the whole sheet, its ingredients from the same window.
+  await bring.click();
+  await sheet.getByLabel("C'est quoi ?").fill("des viennoiseries");
+  await sheet.getByLabel("Plutôt…").selectOption("dish");
+  if (process.env.SHOTS) await guest.screenshot({ path: `${process.env.SHOTS}/apporte-plat.png`, caret: "initial" });
+  await sheet.getByRole("button", { name: "2 · Ingrédients" }).click();
+  await expect(sheet.getByRole("form", { name: "Nouvel ingrédient : des viennoiseries" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Fermer" }).click();
+  await expect(guest.getByRole("button", { name: /^des viennoiseries toi/ })).toHaveCount(1);
+  // An idea stays light; taking one on opens its sheet.
   await guest.getByRole("button", { name: /^Une idée : Petit déjeuner, ven\. 1/ }).click();
-  await box.fill("un paquet de chips");
-  await form.getByRole("button", { name: "Proposer une idée" }).click();
+  await guest.getByLabel(/^Ton idée pour : Petit déjeuner, ven\. 1/).fill("un paquet de chips");
+  await guest.getByRole("button", { name: "Proposer une idée" }).click();
   await expect(guest.getByRole("button", { name: /^un paquet de chips idée/ })).toBeVisible();
   await guest.getByRole("button", { name: "Je m'en charge" }).click();
-  await expect(guest.getByRole("button", { name: /^un paquet de chips toi/ })).toBeVisible();
+  await sheet.getByLabel("Plutôt…").selectOption("ready");
+  await sheet.getByLabel("Combien ?").fill("3 paquets");
+  await sheet.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await expect(guest.getByRole("button", { name: /^un paquet de chips toi · À manger · 3 paquets/ })).toBeVisible();
 
   // The dish's sheet: its parts, the oven, an ingredient on her own shopping and one on the shared one.
   await guest.getByRole("button", { name: /^des viennoiseries/ }).click();
-  await guest.getByLabel("Nombre de parts : des viennoiseries").fill("8");
+  await sheet.getByLabel("Parts").fill("8");
   await guest.getByRole("button", { name: "Four", exact: true }).click();
   await guest.getByRole("button", { name: "Enregistrer la fiche" }).click();
   await expect(guest.getByText("four : 1")).toBeVisible();
@@ -397,9 +419,10 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await unfold(page);
   await expect(page.getByRole("button", { name: /^des viennoiseries Camille/ })).toBeVisible();
   // An organizer can write a dish down in someone's name.
-  await page.getByRole("button", { name: /^Un plat au nom de quelqu'un : Dîner, jeu\. 31/ }).click();
+  await page.getByRole("button", { name: /^Pour quelqu'un : Dîner, jeu\. 31/ }).click();
   await page.getByRole("combobox", { name: /^Au nom de qui/ }).selectOption({ label: "Camille" });
-  await page.getByRole("textbox", { name: /^Un plat pour/ }).fill("un gratin");
+  await page.getByLabel("C'est quoi ?").fill("un gratin");
+  await page.getByLabel("Plutôt…").selectOption("dish");
   await page.getByRole("button", { name: "Ajouter à son nom" }).click();
   await expect(page.getByRole("button", { name: /^un gratin Camille/ })).toBeVisible();
 

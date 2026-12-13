@@ -359,7 +359,7 @@ function Meals({ view, run, pending }: P) {
       <div>
         <SectionTitle>🍽️ Les repas</SectionTitle>
         <p className="mt-1 text-justify text-sm text-muted">
-          Repas par repas : ce que chacun apporte, les idées à prendre et le menu. Ouvre un plat pour sa fiche : parts, ce qu&apos;il faut sur place, ingrédients et recette.
+          Repas par repas : ce que chacun apporte, les idées à prendre et le menu. Touche une ligne pour ouvrir sa fiche : un plat a ses parts, ses ingrédients et sa recette, un jeu son nombre de joueurs.
         </p>
       </div>
       <DayMeals view={view} run={run} pending={pending} />

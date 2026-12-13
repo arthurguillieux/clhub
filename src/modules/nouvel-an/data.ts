@@ -32,7 +32,7 @@ import { createRecipe } from "@/modules/recipes/data/recipes";
 import { dishAsRecipe, dishCost } from "./domain/menus";
 import { DIETARY_TAG_LABELS, type DietaryTag } from "@/core/dietaryTags";
 import { plain } from "./domain/people";
-import { AISLES, DISH_CATEGORIES, NEEDS, SUITS, known, type Scope } from "./domain/dish";
+import { AISLES, isCooked, tidySheet, type Kind, type Scope, type SheetFields } from "./domain/dish";
 import { STEPS, follow, type Follow, type Step } from "./domain/follow";
 import { defaultInviteText, defaultSubject, forGuest, invitation, ownLines, paragraphs, type InviteLines } from "./domain/invite";
 import { whatsappNumber } from "./domain/phone";
@@ -203,7 +203,7 @@ export async function createEdition(input: { hostId: string; title: string; star
   for (const b of places) await db.insert(nyeBed).values({ editionId: e.id, kind: b.kind, label: b.label, qty: b.qty, address: b.address, note: b.note });
   const dishes = mealIds.size ? await db.select().from(nyeDish).where(and(inArray(nyeDish.mealId, [...mealIds.keys()]), sql`${nyeDish.guestId} is null and not ${nyeDish.idea}`)).orderBy(asc(nyeDish.sort), asc(nyeDish.createdAt)) : [];
   for (const d of dishes) {
-    const [copy] = await db.insert(nyeDish).values({ mealId: mealIds.get(d.mealId)!, name: d.name, pricing: d.pricing, priceCents: d.priceCents, pricePerPerson: d.pricePerPerson, recipeId: d.recipeId, sort: d.sort, category: d.category, parts: d.parts, needs: d.needs, suits: d.suits, note: d.note, steps: d.steps }).returning({ id: nyeDish.id });
+    const [copy] = await db.insert(nyeDish).values({ mealId: mealIds.get(d.mealId)!, name: d.name, pricing: d.pricing, priceCents: d.priceCents, pricePerPerson: d.pricePerPerson, recipeId: d.recipeId, sort: d.sort, kind: d.kind, amount: d.amount, duration: d.duration, category: d.category, parts: d.parts, needs: d.needs, suits: d.suits, note: d.note, steps: d.steps }).returning({ id: nyeDish.id });
     if (copy) dishIds.set(d.id, copy.id);
   }
   const tasks = await db.select().from(nyeTask).where(eq(nyeTask.editionId, from.id)).orderBy(asc(nyeTask.sort));
@@ -335,6 +335,9 @@ export interface DishRow {
   guestId: string | null;
   guestName: string | null;
   idea: boolean;
+  kind: Kind | "";
+  amount: string;
+  duration: string;
   category: string;
   parts: number | null;
   needs: string[];
@@ -491,7 +494,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const foodRow = (it: (typeof allItems)[number]): FoodRow => ({ id: it.id, name: it.name, ratio: it.ratio, unit: it.unit, rule: it.rule as Rule, scope: it.scope as Scope, category: it.category, units: itemNeed({ rule: it.rule as Rule, ratio: it.ratio, perPack: it.perPack, packPriceCents: it.packPriceCents, stock: it.stock, overridePacks: it.overridePacks, priceFor: it.priceFor as PriceFor, diners: atDish(it.dishId) }, hc).units, priceCents: it.packPriceCents, priceFor: it.priceFor as PriceFor, bought: it.bought });
   const dishRows: DishRow[] = dishes.map((d) => {
     const price = { pricing: d.pricing as "ingredient" | "dish", priceCents: d.priceCents, pricePerPerson: d.pricePerPerson };
-    return { id: d.id, mealId: d.mealId, name: d.name, ...price, costCents: dishCost(price, ingredients.filter((i) => i.dishId === d.id), diners.get(d.mealId) ?? 0), recipeId: d.recipeId, guestId: d.guestId, guestName: d.guestId ? (guestName.get(d.guestId) ?? null) : null, idea: d.idea, category: d.category, parts: d.parts, needs: d.needs, suits: d.suits, note: d.note, steps: d.steps, ingredients: allItems.filter((it) => it.dishId === d.id && seen(it)).map(foodRow) };
+    return { id: d.id, mealId: d.mealId, name: d.name, ...price, costCents: dishCost(price, ingredients.filter((i) => i.dishId === d.id), diners.get(d.mealId) ?? 0), recipeId: d.recipeId, guestId: d.guestId, guestName: d.guestId ? (guestName.get(d.guestId) ?? null) : null, idea: d.idea, kind: d.kind as Kind | "", amount: d.amount, duration: d.duration, category: d.category, parts: d.parts, needs: d.needs, suits: d.suits, note: d.note, steps: d.steps, ingredients: allItems.filter((it) => it.dishId === d.id && seen(it)).map(foodRow) };
   });
   const dishName = new Map(dishes.map((d) => [d.id, d.name]));
   const bedRows = await db.select().from(nyeBed).where(eq(nyeBed.editionId, e.id)).orderBy(asc(nyeBed.createdAt));
@@ -1563,8 +1566,8 @@ export async function removeIngredient(e: NyeEdition, id: string): Promise<Resul
 
 // ───────── A dish's sheet, and the shopping that comes from it ─────────
 
-/** A dish someone brings (`guestId`), an idea for whoever takes it, or a line of the organizers' menu (both null / false). */
-export async function addDish(e: NyeEdition, d: { mealId: string; name: string; guestId: string | null; idea: boolean }): Promise<Result> {
+/** What someone brings (`guestId`) with its sheet, an idea for whoever takes it, or a dish of the organizers' menu (both null / false). */
+export async function addDish(e: NyeEdition, d: { mealId: string; name: string; guestId: string | null; idea: boolean; sheet?: Omit<SheetFields, "name"> }): Promise<Result> {
   const name = d.name.trim();
   if (!name) return fail("Dis ce que c'est.");
   const [m] = await db.select({ id: nyeMeal.id }).from(nyeMeal).where(and(eq(nyeMeal.id, d.mealId), eq(nyeMeal.editionId, e.id))).limit(1);
@@ -1574,29 +1577,16 @@ export async function addDish(e: NyeEdition, d: { mealId: string; name: string; 
     if (!g) return fail("Cette personne n'est pas invitée.");
   }
   const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(nyeDish).innerJoin(nyeMeal, eq(nyeMeal.id, nyeDish.mealId)).where(eq(nyeMeal.editionId, e.id));
-  if ((n?.n ?? 0) >= 400) return fail("C'est déjà beaucoup de plats.");
-  await db.insert(nyeDish).values({ mealId: d.mealId, name: name.slice(0, 120), guestId: d.idea ? null : d.guestId, idea: d.idea });
+  if ((n?.n ?? 0) >= 400) return fail("C'est déjà beaucoup de choses.");
+  const menu = !d.idea && !d.guestId;
+  await db.insert(nyeDish).values({ mealId: d.mealId, ...(d.sheet ? tidySheet({ ...d.sheet, name }) : { name: name.slice(0, 120), kind: menu ? "dish" : "" }), guestId: d.idea ? null : d.guestId, idea: d.idea });
   return OK;
 }
 
-export interface Sheet {
-  name: string;
-  category: string;
-  parts: number | null;
-  needs: string[];
-  suits: string[];
-  note: string;
-  steps: string;
-}
-
-export async function saveSheet(e: NyeEdition, id: string, s: Sheet): Promise<Result> {
-  if (!(await dishOf(e, id))) return fail("Ce plat n'existe plus.");
-  const name = s.name.trim();
-  if (!name) return fail("Dis ce que c'est.");
-  await db
-    .update(nyeDish)
-    .set({ name: name.slice(0, 120), category: (DISH_CATEGORIES as readonly string[]).includes(s.category) ? s.category : "", parts: s.parts, needs: known(NEEDS, s.needs), suits: known(SUITS, s.suits), note: s.note.trim(), steps: s.steps.trim() })
-    .where(eq(nyeDish.id, id));
+export async function saveSheet(e: NyeEdition, id: string, s: SheetFields): Promise<Result> {
+  if (!(await dishOf(e, id))) return fail("Ça n'existe plus.");
+  if (!s.name.trim()) return fail("Dis ce que c'est.");
+  await db.update(nyeDish).set(tidySheet(s)).where(eq(nyeDish.id, id));
   return OK;
 }
 
@@ -1713,7 +1703,7 @@ export async function keepRecipes(e: NyeEdition, memberId: string): Promise<{ ok
   const view = await buildView(e, { organizer: true, memberId, guest: null });
   if (!view.over) return fail("Les plats iront dans les recettes une fois la fête passée.");
   let kept = 0;
-  for (const d of view.dishes.filter((x) => !x.recipeId && !x.idea)) {
+  for (const d of view.dishes.filter((x) => !x.recipeId && !x.idea && isCooked(x))) {
     const r = asRecipe(d, view.meals.find((m) => m.id === d.mealId)?.diners ?? 0, e.title);
     const made = await createRecipe(memberId, { ...r, equipment: null, prepMinutes: null, cookMinutes: null, gfIngredients: null, gfInstructions: null, dietaryTags: [], newYear: e.title });
     await db.update(nyeDish).set({ recipeId: made.id }).where(eq(nyeDish.id, d.id));

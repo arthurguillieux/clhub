@@ -253,6 +253,11 @@ export const nyeDish = pgTable(
     /** Who brings it. Null: on the organizers' menu, or an idea nobody took (`idea`). */
     guestId: uuid("guest_id").references(() => nyeGuest.id, { onDelete: "cascade" }),
     idea: boolean("idea").notNull().default(false),
+    /** dish | ready | drink | game | other (domain/dish), or "" while nobody said (an idea). */
+    kind: text("kind").notNull().default(""),
+    /** In their words: « 6 bouteilles », « 4 à 8 » players; and how long a game lasts. */
+    amount: text("amount").notNull().default(""),
+    duration: text("duration").notNull().default(""),
     /** Apéro, Entrée, Plat… (domain/dish). */
     category: text("category").notNull().default(""),
     parts: integer("parts"),

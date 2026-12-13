@@ -7,6 +7,7 @@ import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
 import { typedEuros } from "@/core/money";
 import { flash } from "@/core/ui/flash";
+import { KIND_IDS } from "@/modules/nouvel-an/domain/dish";
 import { INVITE_LINES } from "@/modules/nouvel-an/domain/invite";
 import {
   LIMITS,
@@ -130,12 +131,14 @@ const lineKey = z.string().regex(/^(cost|list):[0-9a-f-]{36}$/);
 const email = z.string().trim().toLowerCase().email("Une adresse ne ressemble pas à une adresse mail.").max(200);
 const paid = cents.refine((c) => c > 0, "Écris le montant.");
 
+const sheetFields = { kind: z.enum(["", ...KIND_IDS]), category: text(30), parts: z.number().int().min(1).max(500).nullable(), needs: z.array(z.string().max(20)).max(10), suits: z.array(z.string().max(20)).max(10), amount: text(60), duration: text(60), note: text(LIMITS.short), steps: text(LIMITS.text) };
+
 // What a guest may do on their own page (and an organizer for them).
 const guestMoves = [
   z.object({ type: z.literal("answer"), guestId: uuid.optional(), answer: answer.optional(), meals: z.array(uuid).max(200).nullable().optional(), days: z.array(day).max(31).nullable().optional(), optionId: uuid.nullable().optional(), diet: text(LIMITS.short).optional(), note: text(LIMITS.short).optional() }),
   z.object({ type: z.literal("takeTask"), taskId: uuid, guestId: uuid.optional(), on: z.boolean() }),
-  z.object({ type: z.literal("addDish"), guestId: uuid.optional(), mealId: uuid, name: z.string().trim().min(1, "Dis ce que c'est.").max(120), idea: z.boolean(), menu: z.boolean().optional() }),
-  z.object({ type: z.literal("sheet"), id: uuid, name: z.string().trim().min(1, "Dis ce que c'est.").max(120), category: text(30), parts: z.number().int().min(1).max(500).nullable(), needs: z.array(z.string().max(20)).max(10), suits: z.array(z.string().max(20)).max(10), note: text(LIMITS.short), steps: text(LIMITS.text) }),
+  z.object({ type: z.literal("addDish"), guestId: uuid.optional(), mealId: uuid, name: z.string().trim().min(1, "Dis ce que c'est.").max(120), idea: z.boolean(), menu: z.boolean().optional(), sheet: z.object(sheetFields).optional() }),
+  z.object({ type: z.literal("sheet"), id: uuid, name: z.string().trim().min(1, "Dis ce que c'est.").max(120), ...sheetFields }),
   z.object({ type: z.literal("takeDish"), id: uuid, guestId: uuid.optional(), on: z.boolean() }),
   z.object({ type: z.literal("dropDish"), id: uuid }),
   z.object({ type: z.literal("addFood"), dishId: uuid.nullable(), guestId: uuid.optional(), name: z.string().trim().min(1, "Dis ce qu'il faut.").max(80), quantity: z.number().min(0).max(100000), unit: text(30), scope: z.enum(["common", "mine", "dish"]), category: text(30), price: text(20), rule: z.enum(["fixed", "person"]).optional(), priceFor: z.enum(["unit", "total"]).optional() }),
@@ -261,14 +264,14 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
     case "addDish": {
       const chef = organizer || (await mayDoMenus(e, self));
       if (!chef && (a.menu || !e.modules.includes("bring"))) return { ok: false, error: "Ce n'est pas ouvert aux invités." };
-      return addDish(e, { mealId: a.mealId, name: a.name, guestId: a.menu ? null : who, idea: a.idea });
+      return addDish(e, { mealId: a.mealId, name: a.name, guestId: a.menu ? null : who, idea: a.idea, sheet: a.sheet });
     }
     case "sheet":
     case "takeDish":
     case "dropDish":
     case "dishToRecipes": {
       const dish = await dishOwner(e, a.id);
-      if (!dish) return { ok: false, error: "Ce plat n'existe plus." };
+      if (!dish) return { ok: false, error: "Ça n'existe plus." };
       const chef = organizer || (await mayDoMenus(e, self));
       const mine = dish.guestId === self;
       if (a.type === "takeDish") {
@@ -276,15 +279,15 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
         return takeDish(e, a.id, a.on ? who : null);
       }
       if (a.type === "dropDish") return chef || mine || dish.idea ? removeDish(e, a.id) : { ok: false, error: "Ce n'est pas à toi." };
-      if (!chef && !mine) return { ok: false, error: "Ce n'est pas ton plat." };
+      if (!chef && !mine) return { ok: false, error: "Ce n'est pas à toi." };
       if (a.type === "sheet") return saveSheet(e, a.id, a);
       return memberId ? dishToRecipes(e, a.id, memberId) : { ok: false, error: "Les recettes du CLHUB sont à ses membres." };
     }
     case "addFood": {
       if (a.dishId) {
         const dish = await dishOwner(e, a.dishId);
-        if (!dish) return { ok: false, error: "Ce plat n'existe plus." };
-        if (!organizer && dish.guestId !== self && !(await mayDoMenus(e, self))) return { ok: false, error: "Ce n'est pas ton plat." };
+        if (!dish) return { ok: false, error: "Ça n'existe plus." };
+        if (!organizer && dish.guestId !== self && !(await mayDoMenus(e, self))) return { ok: false, error: "Ce n'est pas à toi." };
       }
       const typed = a.price ? Number(typedEuros(a.price)) : 0;
       const price = typed > 0 && typed <= 100000 ? Math.round(typed * 100) : null;

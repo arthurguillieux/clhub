@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
 import { GroupLabel, SectionTitle } from "@/core/ui/components/Heading";
 import { centsForInput, euros } from "@/core/money";
 import type { DishRow, EditionView, FoodRow } from "@/modules/nouvel-an/data";
-import { AISLES, DISH_CATEGORIES, NEEDS, SUITS, type Scope } from "@/modules/nouvel-an/domain/dish";
+import { AISLES, DISH_CATEGORIES, KINDS, NEEDS, SUITS, isCooked, kindOf, sheetLine, type Kind, type Scope } from "@/modules/nouvel-an/domain/dish";
 import { quantity } from "@/modules/nouvel-an/domain/menus";
 import { daysOf } from "@/modules/nouvel-an/domain/plan";
 import { LineEdit, ShoppingLines, shoppingOf } from "./Menus";
@@ -148,7 +148,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
     setOpened(new Set([...opened, ...fresh.flatMap((m) => withMeals(m.day))]));
   }
   if (!meals.length) return <p className="text-sm text-muted">Pas encore de repas au programme.</p>;
-  const toKeep = view.dishes.filter((d) => !d.recipeId && !d.idea).length;
+  const toKeep = view.dishes.filter((d) => !d.recipeId && !d.idea && isCooked(d)).length;
   const total = view.modules.includes("budget") ? view.dishes.reduce((a, d) => a + d.costCents, 0) : 0;
   const days = view.days.filter((d) => meals.some((m) => m.day === d));
   const everything = [...days, ...meals.map((m) => m.id)];
@@ -179,7 +179,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
             colour={dayTone(view.days.indexOf(day))}
             lead={<DateBadge day={day} />}
             title={dayLabel(day)}
-            sub={`${ofDay.length} repas · ${plates ? `${plates} plat${plates > 1 ? "s" : ""}` : "rien encore"}`}
+            sub={`${ofDay.length} repas · ${plates ? `${plates} chose${plates > 1 ? "s" : ""} prévue${plates > 1 ? "s" : ""}` : "rien encore"}`}
             open={opened.has(day)}
             onFlip={() => setOpened(new Set(opened.has(day) ? [...opened].filter((x) => !withMeals(day).includes(x)) : [...opened, ...withMeals(day)]))}
           >
@@ -197,9 +197,9 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
 
 function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }: P & { meal: Meal; here: boolean; open: boolean; onFlip: () => void; children?: ReactNode }) {
   const [name, setName] = useState("");
-  const [adding, setAdding] = useState<"mine" | "other" | "idea" | "menu" | null>(null);
-  /** For an organizer: whose name the dish goes under. */
-  const [forWhom, setForWhom] = useState("");
+  const [adding, setAdding] = useState<"idea" | "menu" | null>(null);
+  /** The window of something new: for themselves, or (an organizer) in someone's name. */
+  const [bringing, setBringing] = useState<"mine" | "other" | null>(null);
   const look = momentLook(m.label);
   const where = `${m.label}, ${dayLabel(m.day)}`;
   const me = view.me?.guestId;
@@ -211,9 +211,10 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
   ].filter(([, n]) => n > 0);
   const bring = view.modules.includes("bring");
   const money = view.modules.includes("budget") ? dishes.reduce((a, d) => a + d.costCents, 0) : 0;
-  const add = async (idea: boolean, menu = false) => {
-    const guestId = adding === "other" ? forWhom : undefined;
-    if (await run({ type: "addDish", mealId: m.id, name, idea, menu, ...(guestId ? { guestId } : {}) })) setName("");
+  const add = async (menu: boolean) => {
+    if (!(await run({ type: "addDish", mealId: m.id, name, idea: !menu, menu }))) return;
+    setName("");
+    setAdding(null);
   };
   return (
     <div className="fete-rail flex flex-col gap-2" style={tone(look.colour)}>
@@ -227,7 +228,7 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
           </span>
         </button>
       </h3>
-      {!open && <p className="text-xs text-muted">{taken.length ? `${taken.length} plat${taken.length > 1 ? "s" : ""} : ${taken.map((d) => d.name).join(", ")}` : "Rien de prévu pour l'instant"}</p>}
+      {!open && <p className="text-xs text-muted">{taken.length ? `Prévu : ${taken.map((d) => d.name).join(", ")}` : "Rien de prévu pour l'instant"}</p>}
       {open && (
         <>
           {summary.length > 0 && <p className="text-xs text-muted">{summary.map(([label, n]) => `${label} : ${n}`).join(" · ")}</p>}
@@ -244,12 +245,12 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
             <>
               <div className="flex flex-wrap gap-2">
                 {bring && me && (
-                  <Button type="button" aria-label={`J'apporte un plat : ${where}`} aria-expanded={adding === "mine"} onClick={() => setAdding(adding === "mine" ? null : "mine")}>
-                    ＋ J&apos;apporte un plat
+                  <Button type="button" aria-label={`J'apporte quelque chose : ${where}`} aria-haspopup="dialog" onClick={() => setBringing("mine")}>
+                    ＋ J&apos;apporte quelque chose
                   </Button>
                 )}
                 {bring && view.organizer && (
-                  <Button type="button" variant="ghost" aria-label={`Un plat au nom de quelqu'un : ${where}`} aria-expanded={adding === "other"} onClick={() => setAdding(adding === "other" ? null : "other")}>
+                  <Button type="button" variant="ghost" aria-label={`Pour quelqu'un : ${where}`} aria-haspopup="dialog" onClick={() => setBringing("other")}>
                     👤 Pour quelqu&apos;un
                   </Button>
                 )}
@@ -269,27 +270,16 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
                   className="flex flex-wrap gap-2"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void add(adding === "idea", adding === "menu");
+                    void add(adding === "menu");
                   }}
                 >
-                  {adding === "other" && (
-                    <Select aria-label={`Au nom de qui : ${where}`} value={forWhom} onChange={(e) => setForWhom(e.target.value)} className="w-52!">
-                      <option value="">Qui l&apos;apporte ?</option>
-                      {view.guests
-                        .filter((g) => g.answer !== "no")
-                        .map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                    </Select>
-                  )}
-                  <Input autoFocus aria-label={`Un plat pour : ${where}`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Une salade de fruits, un paquet de chips…" className="min-w-48 flex-1" maxLength={120} />
-                  <Button type="submit" disabled={pending || !name.trim() || (adding === "other" && !forWhom)}>
-                    {adding === "mine" ? "J'apporte ça" : adding === "other" ? "Ajouter à son nom" : adding === "idea" ? "Proposer une idée" : "Mettre au menu"}
+                  <Input autoFocus aria-label={`${adding === "idea" ? "Ton idée" : "Un plat"} pour : ${where}`} value={name} onChange={(e) => setName(e.target.value)} placeholder={adding === "idea" ? "Une bûche, un karaoké…" : "Une raclette, une salade de fruits…"} className="min-w-48 flex-1" maxLength={120} />
+                  <Button type="submit" disabled={pending || !name.trim()}>
+                    {adding === "idea" ? "Proposer une idée" : "Mettre au menu"}
                   </Button>
                 </form>
               )}
+              {bringing && <Bringing view={view} run={run} pending={pending} mealId={m.id} who={bringing === "mine" ? { id: me ?? "", name: "" } : null} mine={bringing === "mine"} onClose={() => setBringing(null)} />}
             </>
           )}
           {children}
@@ -310,51 +300,117 @@ function Dish({ view, run, pending, dish: d }: P & { dish: DishRow }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
           <span aria-hidden="true" className="fete-icon">
-            {dishIcon(d.category)}
+            {d.idea && !d.kind ? "💡" : dishIcon(d)}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold text-ink">{d.name}</span>
             <span className="block text-xs text-muted">
-              {who}
-              {d.parts ? ` · ${d.parts} parts` : ""}
-              {d.category ? ` · ${d.category}` : ""}
-              {d.needs.map((id) => ` · ${NEEDS.find((n) => n.id === id)?.label}`).join("")}
+              {[who, ...sheetLine(d)].join(" · ")}
             </span>
           </span>
           {!d.idea && d.guestId && <Avatar name={d.guestName ?? "?"} label={mine ? "TOI" : undefined} />}
         </button>
         {d.idea && me && (
-          <Button type="button" disabled={pending} style={tone("var(--cat-jeux)")} onClick={() => void run({ type: "takeDish", id: d.id, on: true })}>
+          <Button type="button" disabled={pending} style={tone("var(--cat-jeux)")} onClick={async () => (await run({ type: "takeDish", id: d.id, on: true })) && setOpen(true)}>
             Je m&apos;en charge
           </Button>
         )}
       </div>
       {open && (
-        <Window title={d.name} icon={dishIcon(d.category)} onClose={() => setOpen(false)}>
-          <Sheet view={view} run={run} pending={pending} dish={d} mayEdit={mayEdit} mine={mine} />
+        <Window title={d.name} icon={dishIcon(d)} onClose={() => setOpen(false)}>
+          <Sheet view={view} run={run} pending={pending} dish={d} mayEdit={mayEdit} mine={mine} onDone={() => setOpen(false)} />
         </Window>
       )}
     </li>
   );
 }
 
-/** A dish's sheet slides up over the page: one thing to fill at a time, nothing to scroll past. */
-function Sheet({ view, run, pending, dish: d, mayEdit, mine }: P & { dish: DishRow; mayEdit: boolean; mine: boolean }) {
-  const saved = { name: d.name, category: d.category, parts: d.parts ? String(d.parts) : "", needs: d.needs, suits: d.suits, note: d.note, steps: d.steps };
-  const [f, setF] = useState(saved);
+/**
+ * Something new to bring: its window opens on a name and « what is it », and the sheet follows from
+ * that. It exists from the first save (the main button, or going on to its ingredients).
+ */
+export function Bringing({ view, run, pending, mealId, who, mine, onClose }: P & { mealId: string; who: { id: string; name: string } | null; mine: boolean; onClose: () => void }) {
+  const [guestId, setGuestId] = useState(who?.id ?? "");
+  const [before] = useState(() => new Set(view.dishes.map((d) => d.id)));
+  const [made, setMade] = useState(false);
+  const dish = made ? (view.dishes.find((d) => !before.has(d.id) && d.mealId === mealId && !d.idea && d.guestId === guestId) ?? null) : null;
+  const title = mine ? "J'apporte…" : who ? `${who.name} apporte…` : "Pour quelqu'un";
+  return (
+    <Window title={title} icon={dish ? dishIcon(dish) : "🎁"} onClose={onClose}>
+      {!who && !dish && (
+        <label className="mb-3 flex flex-col gap-1 text-sm text-muted">
+          Au nom de qui ?
+          <Select value={guestId} onChange={(e) => setGuestId(e.target.value)}>
+            <option value="">Choisis…</option>
+            {view.guests
+              .filter((g) => g.answer !== "no")
+              .map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+          </Select>
+        </label>
+      )}
+      <Sheet
+        view={view}
+        run={run}
+        pending={pending}
+        dish={dish}
+        mayEdit
+        mine={mine}
+        onDone={onClose}
+        create={{
+          label: mine ? "J'apporte ça" : "Ajouter à son nom",
+          ready: !!guestId,
+          save: async ({ name, ...sheet }) => {
+            const ok = await run({ type: "addDish", mealId, name, idea: false, ...(mine ? {} : { guestId }), sheet }, "C'est noté");
+            if (ok) setMade(true);
+            return ok;
+          },
+        }}
+      />
+    </Window>
+  );
+}
+
+function Pills({ title, list, value, onChange }: { title: string; list: readonly { id: string; label: string }[]; value: string[]; onChange: (id: string) => void }) {
+  if (!list.length) return null;
+  return (
+    <div role="group" aria-label={title} className="flex flex-col gap-2">
+      <p className="text-sm text-muted">{title}</p>
+      <div className="flex flex-wrap gap-2">
+        {list.map((x) => (
+          <button key={x.id} type="button" aria-pressed={value.includes(x.id)} onClick={() => onChange(x.id)} className={pill(value.includes(x.id))}>
+            {x.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Draft = { name: string; kind: Kind | ""; category: string; parts: number | null; needs: string[]; suits: string[]; amount: string; duration: string; note: string; steps: string };
+const said = "flex flex-col gap-1 text-sm text-muted";
+
+/** The sheet of what someone brings, in a window: a name, what it is, then only what that kind asks. */
+function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P & { dish: DishRow | null; mayEdit: boolean; mine: boolean; onDone: () => void; create?: { label: string; ready: boolean; save: (s: Draft) => Promise<boolean> } }) {
+  const saved = { name: d?.name ?? "", kind: d?.kind ?? ("" as const), category: d?.category ?? "", parts: d?.parts ? String(d.parts) : "", needs: d?.needs ?? [], suits: d?.suits ?? [], amount: d?.amount ?? "", duration: d?.duration ?? "", note: d?.note ?? "", steps: d?.steps ?? "" };
+  const [f, setF] = useState<Omit<Draft, "parts"> & { parts: string }>(saved);
   const [step, setStep] = useState(0);
+  const formId = useId();
   const changed = JSON.stringify(f) !== JSON.stringify(saved);
   const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-  const save = (said: string) => run({ type: "sheet", id: d.id, ...f, parts: f.parts.trim() ? Math.max(1, Math.round(Number(f.parts) || 1)) : null }, said);
 
-  if (!mayEdit)
+  if (d && !mayEdit)
     return (
       <div className="flex flex-col gap-2 text-sm">
-        {d.suits.length > 0 && <p className="text-muted">{d.suits.map((id) => SUITS.find((s) => s.id === id)?.label).join(", ")}</p>}
+        {sheetLine(d).length > 0 && <p className="text-ink">{sheetLine(d).join(" · ")}</p>}
+        {SUITS.some((s) => d.suits.includes(s.id)) && <p className="text-muted">{SUITS.filter((s) => d.suits.includes(s.id)).map((s) => s.label).join(", ")}</p>}
         {d.note && <p className="text-ink">{d.note}</p>}
         {d.ingredients.length > 0 && <p className="text-muted">Ingrédients : {d.ingredients.map((i) => i.name).join(", ")}</p>}
         {d.steps && <p className="whitespace-pre-wrap text-ink">{d.steps}</p>}
-        {!d.suits.length && !d.note && !d.ingredients.length && !d.steps && <p className="text-muted">Rien de plus pour l&apos;instant.</p>}
+        {!sheetLine(d).length && !d.suits.length && !d.note && !d.ingredients.length && !d.steps && <p className="text-muted">Rien de plus pour l&apos;instant.</p>}
         {d.idea && (
           <div>
             <Remove label="Retirer l'idée" confirmLabel={`Retirer « ${d.name} »`} onConfirm={() => void run({ type: "dropDish", id: d.id })} />
@@ -363,103 +419,157 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine }: P & { dish: DishR
       </div>
     );
 
+  const kind = kindOf(f.kind);
+  // Whatever already has ingredients, a recipe or a price keeps its tabs, even turned into something else.
+  const cooked = f.kind === "dish" || (!!d && (isCooked(d) || d.priceCents !== null));
+  const at = cooked ? step : 0;
+  const full = !!f.name.trim() && (!!d || (!!f.kind && !!create?.ready));
+  const save = async () => {
+    const s: Draft = { ...f, parts: f.parts.trim() ? Math.min(500, Math.max(1, Math.round(Number(f.parts) || 1))) : null };
+    return d ? run({ type: "sheet", id: d.id, ...s }, "Fiche enregistrée") : create!.save(s);
+  };
+  // Its ingredients need it to exist: going to them notes it down first.
+  const go = async (i: number) => {
+    if (i === 1 && !d && !(await save())) return;
+    setStep(i);
+  };
+
   return (
-    <div className="flex flex-col gap-4">
-      <div role="group" aria-label="La fiche" className="grid grid-cols-3 gap-2">
-        {["1 · Le plat", "2 · Ingrédients", "3 · Recette"].map((label, i) => (
-          <button key={label} type="button" aria-pressed={step === i} onClick={() => setStep(i)} className={`min-h-11 rounded-full text-xs font-extrabold ${step === i ? "bg-(--c) text-ground" : "bg-surface-raised text-muted"}`}>
-            {label}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-3">
+      <label className={said}>
+        C&apos;est quoi ?
+        <Input form={formId} autoFocus={!d} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Un gratin, des chips, un jeu de cartes…" maxLength={120} />
+      </label>
+      <label className={said}>
+        Plutôt…
+        <Select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind | "" })}>
+          <option value="">Choisis…</option>
+          {KINDS.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.icon} {k.label}
+            </option>
+          ))}
+        </Select>
+      </label>
+      {!kind && !cooked && <p className="py-1 text-center text-sm text-muted">La suite s&apos;adapte à ce que tu choisis.</p>}
+      {cooked && (
+        <div role="group" aria-label="La fiche" className="grid grid-cols-3 gap-2">
+          {[f.kind === "dish" ? "1 · Le plat" : "1 · La fiche", "2 · Ingrédients", "3 · Recette"].map((label, i) => (
+            <button key={label} type="button" aria-pressed={at === i} disabled={pending || (i === 1 && !full)} onClick={() => void go(i)} className={`min-h-11 rounded-full text-xs font-extrabold disabled:opacity-50 ${at === i ? "bg-(--c) text-ground" : "bg-surface-raised text-muted"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <form
-        className={step === 0 ? "flex flex-col gap-2" : "hidden"}
-        onSubmit={(e) => {
+        id={formId}
+        className="contents"
+        onSubmit={async (e) => {
           e.preventDefault();
-          void save("Fiche enregistrée");
+          if (!full || pending) return;
+          const fresh = !d;
+          if ((await save()) && (fresh || !cooked)) onDone();
         }}
       >
-        <Input aria-label={`Nom du plat : ${d.name}`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} />
-        <div className="grid grid-cols-2 gap-2">
-          <Select aria-label={`Catégorie : ${d.name}`} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
-            <option value="">Catégorie…</option>
-            {DISH_CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </Select>
-          <Input aria-label={`Nombre de parts : ${d.name}`} value={f.parts} onChange={(e) => setF({ ...f, parts: e.target.value })} inputMode="numeric" placeholder="Nombre de parts" />
-        </div>
-        <p className="text-xs text-muted">Il faut sur place</p>
-        <div className="flex flex-wrap gap-2">
-          {NEEDS.map((n) => (
-            <button key={n.id} type="button" aria-pressed={f.needs.includes(n.id)} onClick={() => setF({ ...f, needs: flip(f.needs, n.id) })} className={pill(f.needs.includes(n.id))}>
-              {n.label}
-            </button>
-          ))}
-        </div>
-        <p className="text-xs text-muted">Convient à</p>
-        <div className="flex flex-wrap gap-2">
-          {SUITS.map((s) => (
-            <button key={s.id} type="button" aria-pressed={f.suits.includes(s.id)} onClick={() => setF({ ...f, suits: flip(f.suits, s.id) })} className={pill(f.suits.includes(s.id))}>
-              {s.label}
-            </button>
-          ))}
-        </div>
-        <Input aria-label={`Précision : ${d.name}`} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={200} placeholder="Une précision (contient des œufs, à sortir une heure avant…)" />
-        <Button type="submit" variant="ghost" className="self-start" disabled={pending || !changed || !f.name.trim()}>
-          Enregistrer la fiche
-        </Button>
+        {kind && at === 0 && (
+          <>
+            {kind.id === "dish" ? (
+              <div className="grid grid-cols-2 gap-2">
+                <label className={said}>
+                  Moment
+                  <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+                    <option value="">Choisis…</option>
+                    {DISH_CATEGORIES.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </Select>
+                </label>
+                <label className={said}>
+                  Parts
+                  <Input value={f.parts} onChange={(e) => setF({ ...f, parts: e.target.value })} inputMode="numeric" placeholder="8" />
+                </label>
+              </div>
+            ) : (
+              <div className={kind.id === "game" ? "grid grid-cols-2 gap-2" : "contents"}>
+                <label className={said}>
+                  {kind.amount}
+                  <Input value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder={kind.amountHint} maxLength={60} />
+                </label>
+                {kind.id === "game" && (
+                  <label className={said}>
+                    Durée
+                    <Input value={f.duration} onChange={(e) => setF({ ...f, duration: e.target.value })} placeholder="30 min" maxLength={60} />
+                  </label>
+                )}
+              </div>
+            )}
+            <Pills title={kind.needsTitle} list={kind.needs} value={f.needs} onChange={(id) => setF({ ...f, needs: flip(f.needs, id) })} />
+            <Pills title={kind.suitsTitle} list={kind.suits} value={f.suits} onChange={(id) => setF({ ...f, suits: kind.id === "drink" ? (f.suits.includes(id) ? [] : [id]) : flip(f.suits, id) })} />
+            <label className={said}>
+              Une précision
+              <Input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} maxLength={200} placeholder={kind.noteHint} />
+            </label>
+          </>
+        )}
+        {at === 2 && (
+          <label className={said}>
+            La recette, si tu veux la partager
+            <Textarea value={f.steps} onChange={(e) => setF({ ...f, steps: e.target.value })} maxLength={2000} placeholder="Les étapes…" />
+          </label>
+        )}
       </form>
 
-      <div className={step === 1 ? "flex flex-col gap-3" : "hidden"}>
-        <Ingredients view={view} run={run} pending={pending} dish={d} />
-        {view.canMenus && view.modules.includes("budget") && <DishPrice run={run} pending={pending} dish={d} />}
-      </div>
-
-      <form
-        className={step === 2 ? "flex flex-col gap-2" : "hidden"}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save("Recette enregistrée");
-        }}
-      >
-        <Textarea aria-label={`Recette : ${d.name}`} value={f.steps} onChange={(e) => setF({ ...f, steps: e.target.value })} maxLength={2000} placeholder="Les étapes, si tu veux les partager." />
-        <Button type="submit" variant="ghost" className="self-start" disabled={pending || f.steps === d.steps || !f.name.trim()}>
-          Enregistrer la recette
-        </Button>
-        {d.recipeId ? (
+      {at === 1 && d && (
+        <div className="flex flex-col gap-3">
+          <Ingredients view={view} run={run} pending={pending} dish={d} />
+          {view.canMenus && view.modules.includes("budget") && <DishPrice run={run} pending={pending} dish={d} />}
+        </div>
+      )}
+      {at === 2 &&
+        d &&
+        (d.recipeId ? (
           <Link href={`/recettes/${d.recipeId}`} className="text-sm font-semibold text-primary underline underline-offset-2">
             Dans les recettes du CLHUB ✓
           </Link>
         ) : (
           view.canKeep && (
-            <TextButton disabled={pending || changed} onClick={() => void run({ type: "dishToRecipes", id: d.id }, "Ajouté aux recettes du CLHUB")}>
-              Ajouter aux recettes du CLHUB
-            </TextButton>
+            <div>
+              <TextButton disabled={pending || changed} onClick={() => void run({ type: "dishToRecipes", id: d.id }, "Ajouté aux recettes du CLHUB")}>
+                Ajouter aux recettes du CLHUB
+              </TextButton>
+            </div>
           )
-        )}
-      </form>
+        ))}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-3">
-        {view.organizer && (
-          <Select aria-label={`Qui apporte : ${d.name}`} value={d.guestId ?? ""} disabled={pending} onChange={(e) => void run({ type: "takeDish", id: d.id, on: !!e.target.value, ...(e.target.value ? { guestId: e.target.value } : {}) })} className="w-52!">
-            <option value="">Personne (une idée)</option>
-            {view.guests
-              .filter((g) => g.answer !== "no" || g.id === d.guestId)
-              .map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-          </Select>
-        )}
-        {mine && (
-          <TextButton disabled={pending} onClick={() => void run({ type: "takeDish", id: d.id, on: false })}>
-            Le laisser à quelqu&apos;un
-          </TextButton>
-        )}
-        <Remove label="Retirer le plat" confirmLabel={`Retirer « ${d.name} » et ses ingrédients`} onConfirm={() => void run({ type: "dropDish", id: d.id })} />
-      </div>
+      {(at !== 1 || changed) && (
+        <Button type="submit" form={formId} disabled={pending || !full || (!!d && !changed)}>
+          {d ? "Enregistrer la fiche" : create?.label}
+        </Button>
+      )}
+
+      {d && !create && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-3">
+          {view.organizer && (
+            <Select aria-label={`Qui apporte : ${d.name}`} value={d.guestId ?? ""} disabled={pending} onChange={(e) => void run({ type: "takeDish", id: d.id, on: !!e.target.value, ...(e.target.value ? { guestId: e.target.value } : {}) })} className="w-52!">
+              <option value="">Personne (une idée)</option>
+              {view.guests
+                .filter((g) => g.answer !== "no" || g.id === d.guestId)
+                .map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+            </Select>
+          )}
+          {mine && (
+            <TextButton disabled={pending} onClick={() => void run({ type: "takeDish", id: d.id, on: false })}>
+              Le laisser à quelqu&apos;un
+            </TextButton>
+          )}
+          <Remove label={cooked ? "Retirer le plat" : "Retirer"} confirmLabel={d.ingredients.length ? `Retirer « ${d.name} » et ses ingrédients` : `Retirer « ${d.name} »`} onConfirm={async () => (await run({ type: "dropDish", id: d.id })) && onDone()} />
+        </div>
+      )}
     </div>
   );
 }
