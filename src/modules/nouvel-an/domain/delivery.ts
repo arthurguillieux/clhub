@@ -7,10 +7,13 @@ export interface Sent {
   mailError: string | null;
   /** The sending service's last word on the mail; null when unknown. */
   event: string | null;
+  /** Their page was opened, on that day (« 13 déc. »). */
+  opened?: string | null;
 }
 
 /** Null: nothing was ever sent to them. */
 export function deliveryOf(s: Sent & { invited: boolean }): Delivery | null {
+  if (s.opened) return { state: "arrived", words: "a ouvert 👀", detail: `Page ouverte le ${s.opened}` };
   if (s.mailError) return { state: "failed", words: "pas parti", detail: s.mailError };
   if (!s.invited) return null;
   if (s.invitedBy === "notif") return { state: "other", words: "notification", detail: "Pas de mail : ses mails du Nouvel an sont coupés dans ses paramètres" };

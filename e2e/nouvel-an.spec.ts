@@ -154,6 +154,11 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await page.getByRole("button", { name: /^Camille dit avoir payé/ }).click();
   await page.getByRole("button", { name: "Tout reçu" }).click();
   await expect(page.getByRole("button", { name: /^Camille.*réglé ✓/ })).toBeVisible();
+  // Her link was opened, the organizer's own page wasn't: the organizers see it.
+  await tabs.getByRole("button", { name: "Invités" }).click();
+  await page.getByRole("button", { name: /^Qui a ouvert son invitation.*1 sur 2/ }).click();
+  await expect(page.getByRole("dialog", { name: "Les invitations" }).getByText(/^Page ouverte le/)).toHaveCount(1);
+  await close(page);
   await guest.reload();
   await expect(guest.getByRole("button", { name: /^Ta participation réglé ✓/ })).toBeVisible();
 

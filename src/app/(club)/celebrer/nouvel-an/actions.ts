@@ -58,6 +58,7 @@ import {
   saveOption,
   saveTask,
   invitationEvents,
+  markOpened,
   sendInvitations,
   sendPaymentMails,
   setCohost,
@@ -533,6 +534,12 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
   if (!r.ok) return r;
   const fresh = (await getEditionByCode(code))!; // just read above: the edition is there
   return { ok: true, view: await buildView(fresh, { organizer: true, memberId: m.id, guest: await guestOfMember(fresh, m.id) }), info };
+}
+
+/** Their page is on a screen. Told by the browser, not by the page's address: mail apps and WhatsApp read addresses too. */
+export async function nyeOpened(token: string): Promise<void> {
+  const found = await findByToken(token);
+  if (found) await markOpened(found.edition, found.guest, (await me())?.id ?? null);
 }
 
 /** A guest's page, through their personal link: no account needed. */

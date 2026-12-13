@@ -39,7 +39,8 @@ export function Guests({ view, run, pending }: P) {
   const w = waiting(view);
   const bosses = view.guests.filter((g) => view.memberIds[g.id] === view.hostMemberId || view.cohosts.some((c) => c.memberId === view.memberIds[g.id]));
   const guest = view.guests.find((g) => g.id === opened);
-  const lost = view.guests.filter((g) => g.mailError).length;
+  const lost = view.guests.filter((g) => g.mailError && !g.openedAt).length;
+  const sent = view.guests.filter((g) => g.invited);
   const unfinished = new Set(view.following.flatMap((f) => f.missing)).size;
   const shown = GROUPS.filter((a) => !only || a.id === only).flatMap((a) => view.guests.filter((g) => g.answer === a.id));
   return (
@@ -52,6 +53,7 @@ export function Guests({ view, run, pending }: P) {
           <Button type="button" disabled={pending} onClick={() => void invite(null)}>
             Envoyer les invitations ({w.toInvite.length})
           </Button>
+          {pending && <p role="status" className="text-center text-sm text-ink">Envoi en cours, une seconde ou deux par personne… Garde la page ouverte.</p>}
         </Opener>
       )}
       {w.byHand.length > 0 && (
@@ -72,11 +74,11 @@ export function Guests({ view, run, pending }: P) {
           <Follow view={view} run={run} pending={pending} />
         </Opener>
       )}
-      {(lost > 0 || view.guests.some((g) => g.invitedBy === "mail" || g.invitedBy === "notif")) && (
+      {(lost > 0 || sent.length > 0) && (
         <button type="button" aria-haspopup="dialog" onClick={() => setReport(true)} className="fete-line" style={lost ? tone("var(--accent)") : undefined}>
           <span aria-hidden="true">📬</span>
-          <span className="min-w-0">Les mails sont-ils arrivés&nbsp;?</span>
-          <strong>{lost ? `${lost} pas parti${s(lost)}` : "Vérifier"}</strong>
+          <span className="min-w-0">Qui a ouvert son invitation&nbsp;?</span>
+          <strong>{lost ? `${lost} pas parti${s(lost)}` : `${sent.filter((g) => g.openedAt).length} sur ${sent.length}`}</strong>
           <span aria-hidden="true">›</span>
         </button>
       )}
@@ -137,6 +139,7 @@ function state(view: EditionView, g: Guest): { words: string; colour: string } {
   if (g.answer === "maybe") return { words: "peut-être", colour: "var(--cat-jeux)" };
   if (g.answer === "pending") {
     if (g.mailError) return { words: "mail non parti", colour: "var(--accent)" };
+    if (g.openedAt && g.token !== view.me?.token) return { words: "vu, pas répondu", colour: "var(--cat-jeux)" };
     return { words: g.invited || g.token === view.me?.token ? "pas répondu" : "à inviter", colour: "var(--cat-menage)" };
   }
   const left = view.following.filter((f) => f.step !== "answer" && f.missing.includes(g.id));

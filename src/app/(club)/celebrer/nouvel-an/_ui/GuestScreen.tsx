@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select } from "@/core/ui/components/Field";
@@ -8,7 +8,7 @@ import { SectionTitle } from "@/core/ui/components/Heading";
 import { centsForInput, euros } from "@/core/money";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { nightsOf } from "@/modules/nouvel-an/domain/plan";
-import { nyeGuestAction } from "../actions";
+import { nyeGuestAction, nyeOpened } from "../actions";
 import { Attendance, Courses, MealsBoard } from "./Meals";
 import { Sleep } from "./Sleep";
 import { ShoppingLines, shoppingOf } from "./Menus";
@@ -22,6 +22,9 @@ import { Window } from "./Window";
  */
 export function GuestScreen({ token, initialView }: { token: string; initialView: EditionView }) {
   const { view, pending, error, clear, run } = useNye(initialView, (input) => nyeGuestAction(token, input));
+  useEffect(() => {
+    nyeOpened(token).catch(() => {}); // only a courtesy to the organizers
+  }, [token]);
   const me = view.guests.find((g) => g.id === view.me?.guestId);
   const [chosen, setTab] = useState<GuestTab>("quand");
   if (!me) return null;

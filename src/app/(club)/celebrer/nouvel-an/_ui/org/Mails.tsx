@@ -10,6 +10,7 @@ import { Avatar } from "../fete";
 import { Pill, rows } from "./bits";
 
 const COLOURS: Record<Delivery["state"], string> = { failed: "var(--accent)", left: "var(--cat-jeux)", other: "var(--cat-menage)", arrived: "var(--primary)" };
+const DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "short" });
 const ORDER: Delivery["state"][] = ["failed", "left", "other", "arrived"];
 
 /** Person by person, what became of the invitation: what didn't leave comes first. */
@@ -31,7 +32,7 @@ export function Mails({ view }: { view: EditionView }) {
     void ask();
   }, [ask]);
   const list = view.guests
-    .map((g) => ({ g, d: deliveryOf({ ...g, event: events?.[g.id] ?? null }) }))
+    .map((g) => ({ g, d: deliveryOf({ ...g, event: events?.[g.id] ?? null, opened: g.openedAt && DAY.format(new Date(g.openedAt)) }) }))
     .filter((x): x is { g: (typeof view.guests)[number]; d: Delivery } => !!x.d)
     .sort((a, b) => ORDER.indexOf(a.d.state) - ORDER.indexOf(b.d.state));
   return (

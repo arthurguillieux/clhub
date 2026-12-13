@@ -127,6 +127,8 @@ export const nyeGuest = pgTable(
     mailError: text("mail_error"),
     /** The last invitation's mail at the sending service, to ask whether it arrived. */
     mailId: text("mail_id"),
+    /** When their page was first opened, by them: told to the organizers only. */
+    openedAt: timestamp("opened_at", { withTimezone: true }),
     paidDeclaredAt: timestamp("paid_declared_at", { withTimezone: true }),
     receivedCents: integer("received_cents").notNull().default(0),
     receivedAt: timestamp("received_at", { withTimezone: true }),

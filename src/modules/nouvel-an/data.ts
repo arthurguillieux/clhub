@@ -302,6 +302,8 @@ export interface GuestRow {
   /** A member who turned off the New Year's mails: they only get the notification. */
   mailsOff: boolean;
   mailError: string | null;
+  /** Their page was opened, first on that day (organizers only). */
+  openedAt: string | null;
   paidDeclared: boolean;
   receivedCents: number;
   reminded: string | null;
@@ -619,6 +621,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       invitedBy: org ? (g.invitedBy as GuestRow["invitedBy"]) : null,
       mailsOff: !!g.memberId && mailsOff.has(g.memberId),
       mailError: org ? g.mailError : null,
+      openedAt: org ? (g.openedAt?.toISOString() ?? null) : null,
       paidDeclared: !!g.paidDeclaredAt,
       receivedCents: org || g.id === mine ? g.receivedCents : 0,
       reminded: org ? (g.remindedAt?.toISOString() ?? null) : null,
@@ -1283,7 +1286,7 @@ export async function sendNews(e: NyeEdition, senderId: string, organizer: strin
 export async function sendInvitations(e: NyeEdition, organizer: string, ids: string[] | null): Promise<{ ok: true; sent: number; copies: number; failed: number } | { ok: false; error: string }> {
   const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
   const bosses = new Set([e.hostMemberId, ...(await db.select({ id: nyeCohost.memberId }).from(nyeCohost).where(eq(nyeCohost.editionId, e.id))).map((c) => c.id)]);
-  const isCopy = (g: (typeof guests)[number]) => !!g.memberId && bosses.has(g.memberId) && !g.invitedAt && (ids ? !ids.includes(g.id) : g.answer !== "pending");
+  const isCopy = (g: NyeGuest) => !!g.memberId && bosses.has(g.memberId) && !g.invitedAt && (ids ? !ids.includes(g.id) : g.answer !== "pending");
   const targets = guests.filter((g) => (isCopy(g) || (ids ? ids.includes(g.id) : !g.invitedAt)) && (g.memberId || g.email));
   let sent = 0;
   let copies = 0;
@@ -1297,6 +1300,12 @@ export async function sendInvitations(e: NyeEdition, organizer: string, ids: str
     await gently();
   }
   return { ok: true, sent, copies, failed: targets.length - sent - copies };
+}
+
+/** Their page has just been opened: the first time is kept. An organizer looking at someone else's page doesn't count. */
+export async function markOpened(e: NyeEdition, guest: NyeGuest, memberId: string | null): Promise<void> {
+  if (guest.openedAt || (memberId && memberId !== guest.memberId && (await isOrganizer(e, memberId)))) return;
+  await db.update(nyeGuest).set({ openedAt: new Date() }).where(and(eq(nyeGuest.id, guest.id), sql`${nyeGuest.openedAt} is null`));
 }
 
 /** Guest by guest, the sending service's last word on their invitation; null when it can't be read. */
