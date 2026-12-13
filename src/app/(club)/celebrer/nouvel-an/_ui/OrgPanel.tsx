@@ -154,7 +154,7 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
     if (!g.token) return;
     const link = `${window.location.origin}/nouvel-an/${g.token}`;
     const message = view.inviteText
-      ? `${forGuest(view.inviteText, g.name, g.when)}\n\n${link}`
+      ? [forGuest(view.inviteText, g.name, g.when), /\{dates\}/i.test(view.inviteText) ? "" : `📅 ${g.when}${view.place ? `\n📍 ${view.place}` : ""}`, link].filter(Boolean).join("\n\n")
       : `Salut ${g.name.split(" ")[0]} ! Je t'invite au « ${view.title} », ${g.when}${view.place ? ` (${view.place})` : ""}. Dis-moi si tu viens ici, pas besoin de compte : ${link}`;
     window.open(whatsappLink(g.phone, message), "_blank", "noopener,noreferrer");
     void run({ type: "whatsapp", guestId: g.id });

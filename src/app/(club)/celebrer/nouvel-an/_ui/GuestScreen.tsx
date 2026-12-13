@@ -72,7 +72,7 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
           <Attendance view={view} run={run} />
           <WhoComes view={view} />
           {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
-          <Practical view={view} />
+          {view.message && <p className="text-center text-sm whitespace-pre-wrap text-ink">« {view.message} »</p>}
         </>
       )}
       {tab === "quoi" && (
@@ -148,19 +148,6 @@ function Diet({ view, run, pending }: { view: EditionView; run: Run; pending: bo
         </Button>
       </form>
     </details>
-  );
-}
-
-/** When, where, who to ask, and the organizers' word: at the foot of the page. */
-function Practical({ view }: { view: EditionView }) {
-  return (
-    <section className="border-t border-line-soft pt-4 text-center text-sm text-muted">
-      {view.message && <p className="mb-2 whitespace-pre-wrap text-ink">« {view.message} »</p>}
-      <p>
-        {view.span.charAt(0).toUpperCase() + view.span.slice(1)}
-        {view.place ? ` · ${view.place}` : ""} · organisé par {[view.hostName, ...view.cohosts.map((c) => c.name)].join(", ")}
-      </p>
-    </section>
   );
 }
 

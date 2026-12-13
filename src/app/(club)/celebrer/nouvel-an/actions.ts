@@ -7,6 +7,7 @@ import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
 import { typedEuros } from "@/core/money";
 import { flash } from "@/core/ui/flash";
+import { INVITE_LINES } from "@/modules/nouvel-an/domain/invite";
 import {
   LIMITS,
   addEmailGuest,
@@ -199,7 +200,7 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("invitedMeals"), guestId: uuid, mealIds: z.array(uuid).max(200), days: z.array(day).max(31) }),
   z.object({ type: z.literal("coreMeals"), mealIds: z.array(uuid).max(200), days: z.array(day).max(31) }),
   z.object({ type: z.literal("applyCore") }),
-  z.object({ type: z.literal("inviteMail"), subject: text(150), text: text(LIMITS.text) }),
+  z.object({ type: z.literal("inviteMail"), subject: text(150), text: text(LIMITS.text), lines: z.partialRecord(z.enum(INVITE_LINES.map((l) => l.id)), text(200)).optional() }),
   z.object({ type: z.literal("testInvite") }),
   z.object({ type: z.literal("news"), subject: z.string().trim().min(1, "Écris un objet.").max(120), text: z.string().trim().min(1, "Écris le message.").max(LIMITS.text), to: z.enum(["all", "coming", "pending"]) }),
   z.object({ type: z.literal("moreToBuy"), lineKey, on: z.boolean() }),
@@ -433,7 +434,7 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
       case "coreMeals":
         return setCoreMeals(e, a.mealIds, a.days);
       case "inviteMail":
-        return saveInvite(e, a.subject, a.text);
+        return saveInvite(e, a.subject, a.text, a.lines);
       case "testInvite": {
         const res = await testInvite(e, m.id, m.name);
         if (res.ok) info = `Essai envoyé à ${res.email}`;

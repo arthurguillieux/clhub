@@ -29,6 +29,8 @@ export const nyeEdition = pgTable("nye_edition", {
   /** The invitation mail as the organizers wrote it; empty: the club's own words. */
   inviteSubject: text("invite_subject").notNull().default(""),
   inviteText: text("invite_text").notNull().default(""),
+  /** The mail's other lines they changed, or took out (""): see domain/invite. */
+  inviteLines: jsonb("invite_lines").$type<Partial<Record<string, string>>>().notNull().default({}),
   /** How to pay, as written in the request: « Wero au 06 12 34 56 78, ou virement à Justine ». */
   paymentInfo: text("payment_info").notNull().default(""),
   /** When the lists should be computed on another headcount than the guests who said yes. */

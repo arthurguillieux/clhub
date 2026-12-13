@@ -7,7 +7,7 @@ import { Input, Select, Textarea } from "@/core/ui/components/Field";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { NyeEmail } from "@/core/mail/templates/NyeEmail";
-import { defaultInviteText, defaultSubject, forGuest, paragraphs } from "@/modules/nouvel-an/domain/invite";
+import { INVITE_LINES, defaultInviteText, defaultSubject, forGuest, invitation, ownLines, paragraphs, type Invitation as InviteMail, type InviteLine, type InviteLines } from "@/modules/nouvel-an/domain/invite";
 import { TextButton, type Run } from "./kit";
 
 type P = { view: EditionView; run: Run; pending: boolean };
@@ -38,60 +38,102 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** The mail as it will arrive: the real template, filled with what is being typed. */
-function Preview({ to, subject, heading, text, cta }: { to: string; subject: string; heading: string; text: string; cta: string }) {
+function Preview({ to, mail }: { to: string; mail: Omit<InviteMail, "look"> & Partial<Pick<InviteMail, "look">> }) {
   return (
     <figure className="flex flex-col gap-1.5">
       <figcaption className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">Aperçu du mail, pour {to}</figcaption>
       <p className="text-sm text-ink">
         <span className="text-muted">Objet : </span>
-        {subject}
+        {mail.subject}
       </p>
       {/* A picture of the mail: its button leads nowhere here. */}
       <div inert className="overflow-hidden rounded-xl border border-line">
-        <NyeEmail heading={heading} lines={paragraphs(text)} link="#" cta={cta} />
+        <NyeEmail heading={mail.heading} lines={mail.lines} link="#" cta={mail.cta} look={mail.look} />
       </div>
     </figure>
   );
 }
 
+/** One line of the mail: its words, or taken out (and put back as it was). */
+function MailLine({ label, value, onChange, keep, children }: { label: string; value: string | null; onChange: (out: boolean) => void; keep?: boolean; children: React.ReactNode }) {
+  const out = value === null;
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-line-soft pt-3">
+      <div className="flex min-h-9 items-center justify-between gap-3">
+        <span className={`text-sm font-semibold ${out ? "text-muted line-through" : "text-ink"}`}>{label}</span>
+        {keep ? (
+          <span className="text-xs text-muted">toujours là</span>
+        ) : (
+          <button type="button" aria-label={`${out ? "Remettre" : "Retirer"} : ${label}`} onClick={() => onChange(!out)} className="text-xs text-ink underline underline-offset-4">
+            {out ? "Remettre" : "Retirer"}
+          </button>
+        )}
+      </div>
+      {!out && children}
+    </div>
+  );
+}
+
 function Invitation({ view, run, pending }: P) {
-  const usual = defaultInviteText({ place: view.place, message: view.message });
+  const usualText = defaultInviteText(view);
+  const usual = Object.fromEntries(INVITE_LINES.map((l) => [l.id, l.usual])) as Record<InviteLine, string>;
+  const taken = INVITE_LINES.filter((l) => view.inviteLines[l.id] === "").map((l) => l.id);
   const [subject, setSubject] = useState(view.inviteSubject || defaultSubject(view.title));
-  const [text, setText] = useState(view.inviteText || usual);
-  const changed = subject !== (view.inviteSubject || defaultSubject(view.title)) || text !== (view.inviteText || usual);
+  const [text, setText] = useState(view.inviteText || usualText);
+  // The words stay while a line is out, to put it back as it was.
+  const [words, setWords] = useState<Record<InviteLine, string>>(() => ({ ...usual, ...Object.fromEntries(Object.entries(view.inviteLines).filter(([, v]) => v)) }));
+  const [out, setOut] = useState<InviteLine[]>(taken);
+  const lines: InviteLines = ownLines({ ...words, text: undefined, ...Object.fromEntries(out.map((id) => [id, ""])) });
+  const same = (a: InviteLines, b: InviteLines) => INVITE_LINES.every((l) => a[l.id] === b[l.id]);
+  const changed = subject !== (view.inviteSubject || defaultSubject(view.title)) || text !== (view.inviteText || usualText) || !same(lines, view.inviteLines);
+  const own = !!view.inviteText || !!view.inviteSubject || Object.keys(view.inviteLines).length > 0;
   const mine = view.guests.find((g) => g.id === view.me?.guestId);
   const me = mine?.name ?? "Camille";
-  const when = mine?.when ?? view.span;
+  const mail = invitation({ title: view.title, place: view.place, message: view.message, subject, text, lines }, { name: me, dates: mine?.when ?? view.span, organizer: mine?.name ?? view.hostName });
   return (
     <Panel title="Le mail d'invitation">
-      <p className="text-justify text-sm text-muted">Le titre « … t&apos;invite au {view.title} », le bouton « Répondre » et le lien perso sont ajoutés tout seuls. Écris {"{prénom}"} et {"{dates}"} : chacun lit son prénom et ses jours à lui, pas ceux des autres. Ce texte sert aussi au message WhatsApp.</p>
+      <p className="text-justify text-sm text-muted">Chaque ligne du mail, dans l&apos;ordre : change-la ou retire-la, l&apos;aperçu suit en dessous. Le texte sert aussi au message WhatsApp.</p>
+      <p className="text-sm text-muted">
+        À écrire tel quel, chacun lit le sien : {"{prénom}"}, {"{dates}"} (ses jours à lui), {"{lieu}"}, {"{titre}"}, {"{orga}"} (qui envoie).
+      </p>
       <label className={field}>
         Objet du mail
         <Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={150} />
       </label>
-      <label className={field}>
-        Texte
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-40" />
-      </label>
-      <Preview to={me.split(" ")[0]!} subject={forGuest(subject, me, when)} heading={`${mine?.name ?? view.hostName} t'invite au ${view.title}`} text={forGuest(text, me, when)} cta="Répondre" />
+      {INVITE_LINES.map((l) => (
+        <MailLine key={l.id} label={l.label} value={out.includes(l.id) ? null : words[l.id]} keep={"keep" in l} onChange={(gone) => setOut(gone ? [...out, l.id] : out.filter((x) => x !== l.id))}>
+          {l.id === "text" ? (
+            <>
+              <Textarea aria-label="Texte" value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-40" />
+              <p className="text-xs text-muted">Une ligne vide commence un nouveau paragraphe.</p>
+            </>
+          ) : (
+            <Input aria-label={l.label} value={words[l.id]} onChange={(e) => setWords({ ...words, [l.id]: e.target.value })} maxLength={200} />
+          )}
+          {l.id === "where" && !view.place && <p className="text-xs text-muted">Pas encore de lieu dans les réglages : cette ligne ne s&apos;affiche pas.</p>}
+        </MailLine>
+      ))}
+      <Preview to={me.split(" ")[0]!} mail={mail} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={pending || !changed} onClick={() => void run({ type: "inviteMail", subject, text }, "Invitation enregistrée")}>
+        <Button type="button" disabled={pending || !changed} onClick={() => void run({ type: "inviteMail", subject, text, lines }, "Invitation enregistrée")}>
           Enregistrer le mail
         </Button>
         <Button type="button" variant="ghost" disabled={pending || changed} onClick={() => void run({ type: "testInvite" })}>
           M&apos;envoyer un essai
         </Button>
-        {(view.inviteText || view.inviteSubject) && (
+        {own && (
           <TextButton
             disabled={pending}
             onClick={async () => {
-              if (await run({ type: "inviteMail", subject: "", text: "" }, "Texte du CLHUB repris")) {
+              if (await run({ type: "inviteMail", subject: "", text: "", lines: {} }, "Mail du CLHUB repris")) {
                 setSubject(defaultSubject(view.title));
-                setText(usual);
+                setText(usualText);
+                setWords(usual);
+                setOut([]);
               }
             }}
           >
-            Reprendre le texte du CLHUB
+            Reprendre le mail du CLHUB
           </TextButton>
         )}
       </div>
@@ -129,7 +171,7 @@ function News({ view, run, pending }: P) {
         <Textarea value={text} onChange={(e) => { setText(e.target.value); setSure(false); }} maxLength={2000} placeholder="Salut {prénom}, …" className="min-h-32" />
       </label>
       {(subject.trim() || text.trim()) && (
-        <Preview to={(wanted[0]?.name ?? "Camille").split(" ")[0]!} subject={`🥂 ${view.title} : ${forGuest(subject, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)}`} heading={`${mine?.name ?? view.hostName} : ${forGuest(subject, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)}`} text={forGuest(text, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)} cta="Ouvrir ma page" />
+        <Preview to={(wanted[0]?.name ?? "Camille").split(" ")[0]!} mail={{ subject: `🥂 ${view.title} : ${forGuest(subject, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)}`, heading: `${mine?.name ?? view.hostName} : ${forGuest(subject, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)}`, lines: paragraphs(forGuest(text, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)), cta: "Ouvrir ma page" }} />
       )}
       <p className="text-justify text-sm text-muted">
         Un mail à qui a une adresse, et une notification aux membres.

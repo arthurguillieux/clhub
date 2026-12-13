@@ -322,7 +322,10 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   // What she brings, and an idea left for someone else.
   const mine = guest.getByRole("navigation", { name: "Ma page" });
   await mine.getByRole("button", { name: "Tu ramènes quoi ?" }).click();
-  await unfold(guest);
+  // Days start folded; one opens with all its meals open.
+  await expect(guest.getByRole("button", { name: /^J'apporte un plat/ })).toHaveCount(0);
+  await guest.getByRole("button", { name: /1 janv\./ }).click();
+  await expect(guest.getByRole("button", { name: /^J'apporte un plat : .*1 janv/ })).toHaveCount(4);
   await guest.getByRole("button", { name: /^J'apporte un plat : Petit déjeuner, ven\. 1/ }).click();
   const box = guest.getByLabel(/^Un plat pour : Petit déjeuner, ven\. 1/);
   const form = box.locator("xpath=ancestor::form");
@@ -439,8 +442,16 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await page.locator("summary", { hasText: "Le mail d'invitation" }).click();
   await page.getByRole("textbox", { name: "Texte", exact: true }).fill("Salut {prénom}, on remet ça !");
   await expect(page.getByText(/^Salut \S+, on remet ça !$/).last()).toBeVisible();
+  // Every line is theirs: one rewritten, one taken out; the preview follows.
+  await page.getByRole("textbox", { name: "Phrase d'invitation" }).fill("{prénom}, {orga} compte sur toi !");
+  await expect(page.getByText(/^\S+, \S+ compte sur toi !$/).last()).toBeVisible();
+  await expect(page.getByText(/^Ce lien est le tien/)).toHaveCount(1);
+  await page.getByRole("button", { name: "Retirer : Petite ligne du bas" }).click();
+  await expect(page.getByText(/^Ce lien est le tien/)).toHaveCount(0);
   await page.getByRole("button", { name: "Enregistrer le mail" }).click();
-  await expect(page.getByRole("button", { name: "Reprendre le texte du CLHUB" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reprendre le mail du CLHUB" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enregistrer le mail" })).toBeDisabled();
+  if (process.env.SHOTS) await page.locator("details", { hasText: "Le mail d'invitation" }).first().screenshot({ path: `${process.env.SHOTS}/nye-mail.png`, caret: "initial" });
   await page.locator("summary", { hasText: "Envoyer une info aux invités" }).click();
   await page.getByRole("textbox", { name: "Objet", exact: true }).fill("L'heure");
   await page.getByRole("textbox", { name: "Message", exact: true }).fill("On commence à 19 h.");

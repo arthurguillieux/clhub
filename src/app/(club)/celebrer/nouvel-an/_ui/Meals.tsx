@@ -133,6 +133,8 @@ export function Attendance({ view, run }: Omit<P, "pending">) {
 export function MealsBoard({ view, run, pending, presence = false, manage, meId }: P & { presence?: boolean; manage?: (meal: Meal) => ReactNode; meId?: string }) {
   // Everything starts folded, days and meals: one opens what one came for.
   const [opened, setOpened] = useState<Set<string>>(new Set());
+  /** A day opens with all its meals open. */
+  const withMeals = (day: string) => [day, ...view.meals.filter((m) => m.day === day).map((m) => m.id)];
   const me = view.guests.find((g) => g.id === (meId ?? view.me?.guestId));
   const byMeal = presence && view.modules.includes("presence");
   const mine = me ? daysOf({ days: me.days }, view.days) : view.days;
@@ -143,7 +145,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
   const fresh = meals.filter((m) => !known.has(m.id));
   if (fresh.length) {
     setKnown(new Set([...known, ...fresh.map((m) => m.id)]));
-    setOpened(new Set([...opened, ...fresh.map((m) => m.day)]));
+    setOpened(new Set([...opened, ...fresh.flatMap((m) => withMeals(m.day))]));
   }
   if (!meals.length) return <p className="text-sm text-muted">Pas encore de repas au programme.</p>;
   const toKeep = view.dishes.filter((d) => !d.recipeId && !d.idea).length;
@@ -179,7 +181,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
             title={dayLabel(day)}
             sub={`${ofDay.length} repas · ${plates ? `${plates} plat${plates > 1 ? "s" : ""}` : "rien encore"}`}
             open={opened.has(day)}
-            onFlip={() => flip(day)}
+            onFlip={() => setOpened(new Set(opened.has(day) ? [...opened].filter((x) => !withMeals(day).includes(x)) : [...opened, ...withMeals(day)]))}
           >
             {ofDay.map((m) => (
               <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} open={opened.has(m.id)} onFlip={() => flip(m.id)}>

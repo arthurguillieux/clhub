@@ -23,7 +23,7 @@ import {
 } from "@/core/db/schema";
 import { euros } from "@/core/money";
 import { sendMail } from "@/core/mail/send";
-import { NyeEmail } from "@/core/mail/templates/NyeEmail";
+import { NyeEmail, type NyeLook } from "@/core/mail/templates/NyeEmail";
 import { createNotification } from "@/core/notifications";
 import { afterRemoval } from "@/core/notifications/removed";
 import { today } from "@/core/date";
@@ -34,7 +34,7 @@ import { DIETARY_TAG_LABELS, type DietaryTag } from "@/core/dietaryTags";
 import { plain } from "./domain/people";
 import { AISLES, DISH_CATEGORIES, NEEDS, SUITS, known, type Scope } from "./domain/dish";
 import { STEPS, follow, type Follow, type Step } from "./domain/follow";
-import { defaultInviteText, defaultSubject, forGuest, paragraphs } from "./domain/invite";
+import { defaultInviteText, defaultSubject, forGuest, invitation, ownLines, paragraphs, type InviteLines } from "./domain/invite";
 import { whatsappNumber } from "./domain/phone";
 import { budget, dinersAtMeal, invitedMeals, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
 import { MODULES, STARTING_MODULES, TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, MAIN_MOMENTS, momentRank, placeFor, templateMeals } from "./domain/template";
@@ -419,6 +419,7 @@ export interface EditionView {
   /** Organizers: the invitation as they wrote it (empty: the club's words). */
   inviteSubject: string;
   inviteText: string;
+  inviteLines: InviteLines;
   hostMemberId: string;
   hostName: string;
   cohosts: { memberId: string; name: string }[];
@@ -571,6 +572,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     coreMeals: invitedMeals(meals, e.coreDays, e.coreClosed),
     inviteSubject: org ? e.inviteSubject : "",
     inviteText: org ? e.inviteText : "",
+    inviteLines: org ? e.inviteLines : {},
     modules: e.modules,
     courses,
     beds,
@@ -976,11 +978,11 @@ async function addressOf(g: NyeGuest): Promise<{ email: string | null; prefs: un
  * off these mails still gets the notification; a guest from outside always gets the mail (it's all
  * they have). Answers how it went, or null when nothing reached them.
  */
-async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: string; heading: string; lines: string[]; amountCents?: number | null; cta: string }): Promise<"mail" | "notif" | null> {
+async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: string; heading: string; lines: string[]; amountCents?: number | null; cta: string; look?: NyeLook }): Promise<"mail" | "notif" | null> {
   const { email, prefs } = await addressOf(g);
   if (g.memberId) {
     try {
-      await createNotification({ memberId: g.memberId, kind: m.kind, entityRef: `nye:${e.id}`, payload: { code: e.code, title: e.title, text: m.heading } });
+      await createNotification({ memberId: g.memberId, kind: m.kind, entityRef: `nye:${e.id}`, payload: { code: e.code, title: e.title, text: m.heading || m.subject } });
     } catch (error) {
       console.error("New Year notification failed", error);
     }
@@ -991,7 +993,7 @@ async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: stri
     await sendMail({
       to: email,
       subject: m.subject,
-      react: NyeEmail({ heading: m.heading, lines: m.lines, amount: m.amountCents ? euros(m.amountCents) : null, payment: m.amountCents ? e.paymentInfo : null, link, cta: m.cta }),
+      react: NyeEmail({ heading: m.heading, lines: m.lines, amount: m.amountCents ? euros(m.amountCents) : null, payment: m.amountCents ? e.paymentInfo : null, link, cta: m.cta, site: appUrl(), look: m.look }),
       devFallbackMessage: `New Year link for ${email}:\n${link}`,
     });
     await db.update(nyeGuest).set({ mailError: null }).where(eq(nyeGuest.id, g.id));
@@ -1217,24 +1219,17 @@ export async function setSleepSelf(e: NyeEdition, guestId: string, on: boolean):
 const gently = () => (process.env.RESEND_API_KEY ? new Promise((r) => setTimeout(r, 600)) : Promise.resolve());
 
 /** The invitation to one guest, in the organizers' words when they wrote some. */
-function invitationFor(e: NyeEdition, organizer: string, name: string, openDays: string[] | null) {
-  const text = e.inviteText.trim() || defaultInviteText({ place: e.place, message: e.message });
-  const dates = spanFor(e, openDays);
-  return {
-    subject: forGuest(e.inviteSubject.trim() || defaultSubject(e.title), name, dates),
-    heading: `${organizer} t'invite au ${e.title}`,
-    lines: paragraphs(forGuest(text, name, dates)),
-    cta: "Répondre",
-  };
-}
+const invitationFor = (e: NyeEdition, organizer: string, name: string, openDays: string[] | null) =>
+  invitation({ title: e.title, place: e.place, message: e.message, subject: e.inviteSubject, text: e.inviteText, lines: e.inviteLines }, { name, dates: spanFor(e, openDays), organizer });
 
-
-/** The organizers' own invitation; what is the same as the club's words is not kept, so it keeps following the dates. */
-export async function saveInvite(e: NyeEdition, subject: string, text: string): Promise<Result> {
-  const usual = defaultInviteText({ place: e.place, message: e.message });
+/** The organizers' own invitation; what is the same as the club's words is not kept, so it keeps following the settings. */
+export async function saveInvite(e: NyeEdition, subject: string, text: string, lines: InviteLines = {}): Promise<Result> {
   const s = subject.trim();
   const t = text.replace(/\r\n/g, "\n").trim();
-  await db.update(nyeEdition).set({ inviteSubject: s === defaultSubject(e.title) ? "" : s, inviteText: t === usual ? "" : t }).where(eq(nyeEdition.id, e.id));
+  await db
+    .update(nyeEdition)
+    .set({ inviteSubject: s === defaultSubject(e.title) ? "" : s, inviteText: t === defaultInviteText(e) ? "" : t, inviteLines: ownLines(lines) })
+    .where(eq(nyeEdition.id, e.id));
   return OK;
 }
 
@@ -1247,7 +1242,7 @@ export async function testInvite(e: NyeEdition, memberId: string, organizer: str
   const m = invitationFor(now, organizer, mine?.name ?? me.name, mine?.openDays ?? null);
   const link = mine ? guestLink(mine.token) : `${appUrl()}${editionPath(now.code)}`;
   try {
-    await sendMail({ to: me.email, subject: `[Essai] ${m.subject}`, react: NyeEmail({ heading: m.heading, lines: m.lines, amount: null, payment: null, link, cta: m.cta }), devFallbackMessage: `New Year test for ${me.email}:\n${link}` });
+    await sendMail({ to: me.email, subject: `[Essai] ${m.subject}`, react: NyeEmail({ heading: m.heading, lines: m.lines, link, cta: m.cta, site: appUrl(), look: m.look }), devFallbackMessage: `New Year test for ${me.email}:\n${link}` });
   } catch (error) {
     console.error("New Year test mail not sent", error);
     return fail("Le mail d'essai n'est pas parti.");
