@@ -57,6 +57,7 @@ import {
   saveMeal,
   saveOption,
   saveTask,
+  invitationEvents,
   sendInvitations,
   sendPaymentMails,
   setCohost,
@@ -390,6 +391,14 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
   }
 }
 
+/** What became of each guest's invitation, asked to the sending service; null when it can't be read. */
+export async function nyeMailEvents(code: string): Promise<Record<string, string> | null> {
+  const m = await me();
+  const e = await getEditionByCode(code);
+  if (!m || !e || !(await isOrganizer(e, m.id))) return null;
+  return invitationEvents(e);
+}
+
 /** Everything the organizers do; each call answers with the edition as it now is. */
 export async function nyeOrgAction(code: string, input: unknown): Promise<NyeResult> {
   const m = await me();
@@ -482,7 +491,8 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return removeGuest(e, a.guestId);
       case "invite": {
         const res = await sendInvitations(e, m.name, a.guestIds);
-        if (res.ok) info = res.sent ? `${res.sent} invitation${res.sent > 1 ? "s" : ""} envoyée${res.sent > 1 ? "s" : ""}${res.copies ? ", et aux organisateurs" : ""}` : "Tout le monde est déjà invité";
+        // A failure is not a « ✓ »: the report that opens says it.
+        if (res.ok && !res.failed) info = res.sent ? `${res.sent} invitation${res.sent > 1 ? "s" : ""} envoyée${res.sent > 1 ? "s" : ""}${res.copies ? ", et aux organisateurs" : ""}` : "Tout le monde est déjà invité";
         return res.ok ? { ok: true } : res;
       }
       case "payMails": {

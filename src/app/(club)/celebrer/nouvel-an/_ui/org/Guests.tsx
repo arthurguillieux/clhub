@@ -17,6 +17,7 @@ import { Attendance, Bringing } from "../Meals";
 import { Window } from "../Window";
 import { Avatar, tone } from "../fete";
 import { ANSWERS, Choice, DayToggles, Remove, TextButton, dayLabel, type Run } from "../kit";
+import { Mails } from "./Mails";
 import { More, Opener, Pill, Row, field, first, reachable, rows, s, type Guest, type P } from "./bits";
 
 const GROUPS = [
@@ -30,9 +31,15 @@ const GROUPS = [
 export function Guests({ view, run, pending }: P) {
   const [only, setOnly] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
+  const [report, setReport] = useState(false);
+  /** What was sent, and what wasn't, shows itself right after. */
+  const invite = async (guestIds: string[] | null) => {
+    if (await run({ type: "invite", guestIds })) setReport(true);
+  };
   const w = waiting(view);
   const bosses = view.guests.filter((g) => view.memberIds[g.id] === view.hostMemberId || view.cohosts.some((c) => c.memberId === view.memberIds[g.id]));
   const guest = view.guests.find((g) => g.id === opened);
+  const lost = view.guests.filter((g) => g.mailError).length;
   const unfinished = new Set(view.following.flatMap((f) => f.missing)).size;
   const shown = GROUPS.filter((a) => !only || a.id === only).flatMap((a) => view.guests.filter((g) => g.answer === a.id));
   return (
@@ -42,7 +49,7 @@ export function Guests({ view, run, pending }: P) {
           <p className="text-sm text-muted">Chacun reçoit son lien perso, sans compte à créer&nbsp;:</p>
           <p className="font-semibold text-ink">{w.toInvite.map((g) => g.name).join(", ")}</p>
           {bosses.some((g) => !g.invited) && <p className="text-sm text-muted">Les organisateurs la reçoivent aussi, pour voir ce que les autres voient.</p>}
-          <Button type="button" disabled={pending} onClick={() => void run({ type: "invite", guestIds: null })}>
+          <Button type="button" disabled={pending} onClick={() => void invite(null)}>
             Envoyer les invitations ({w.toInvite.length})
           </Button>
         </Opener>
@@ -64,6 +71,14 @@ export function Guests({ view, run, pending }: P) {
         <Opener icon="📊" title="Qui a tout rempli ?" end={w.late.length ? `${w.late.length} à relancer` : unfinished ? `${view.guests.length - unfinished} sur ${view.guests.length}` : "tout le monde ✓"} colour="var(--cat-jeux)">
           <Follow view={view} run={run} pending={pending} />
         </Opener>
+      )}
+      {(lost > 0 || view.guests.some((g) => g.invitedBy === "mail" || g.invitedBy === "notif")) && (
+        <button type="button" aria-haspopup="dialog" onClick={() => setReport(true)} className="fete-line" style={lost ? tone("var(--accent)") : undefined}>
+          <span aria-hidden="true">📬</span>
+          <span className="min-w-0">Les mails sont-ils arrivés&nbsp;?</span>
+          <strong>{lost ? `${lost} pas parti${s(lost)}` : "Vérifier"}</strong>
+          <span aria-hidden="true">›</span>
+        </button>
       )}
       <div role="group" aria-label="Ne voir que" className="grid grid-cols-4 gap-1.5">
         {GROUPS.map((a) => {
@@ -88,7 +103,14 @@ export function Guests({ view, run, pending }: P) {
       <Opener look="solid" icon="👥" title="＋ Ajouter des invités">
         <AddGuests view={view} run={run} pending={pending} />
       </Opener>
-      {guest && <GuestWindow key={guest.id} view={view} run={run} pending={pending} guest={guest} onClose={() => setOpened(null)} />}
+      {guest && <GuestWindow key={guest.id} view={view} run={run} pending={pending} guest={guest} onInvite={() => void invite([guest.id])} onClose={() => setOpened(null)} />}
+      {report && (
+        <Window title="Les invitations" icon="📬" onClose={() => setReport(false)}>
+          <div className="flex flex-col gap-3">
+            <Mails view={view} />
+          </div>
+        </Window>
+      )}
     </section>
   );
 }
@@ -98,7 +120,7 @@ const SHORT_DATE = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", 
 /** What became of their invitation, said in full: « invité·e » alone didn't tell whether a mail had left. */
 function invitation(g: Guest): string {
   const on = g.invitedAt ? ` le ${SHORT_DATE.format(new Date(g.invitedAt))}` : "";
-  if (g.mailError) return "le mail n'est pas parti";
+  if (g.mailError) return `le mail n'est pas parti : ${g.mailError}`;
   if (!g.invited) return reachable(g) ? "pas encore invité·e" : "envoie-lui son lien";
   if (g.invitedBy === "link") return `lien copié${on}`;
   if (g.invitedBy === "whatsapp") return `message WhatsApp préparé${on}`;
@@ -144,7 +166,7 @@ function GuestLine({ view, guest: g, onOpen }: { view: EditionView; guest: Guest
 type Part = "answer" | "invite" | "about";
 
 /** All there is about a guest, in three parts: their answer, how they are invited, who they are. */
-function GuestWindow({ view, run, pending, guest: g, onClose }: P & { guest: Guest; onClose: () => void }) {
+function GuestWindow({ view, run, pending, guest: g, onInvite, onClose }: P & { guest: Guest; onInvite: () => void; onClose: () => void }) {
   const self = g.token === view.me?.token;
   const [part, setPart] = useState<Part>(g.answer === "pending" && !self ? "invite" : "answer");
   return (
@@ -163,7 +185,7 @@ function GuestWindow({ view, run, pending, guest: g, onClose }: P & { guest: Gue
           />
         </div>
         {part === "answer" && <AnswerPart view={view} run={run} pending={pending} guest={g} />}
-        {part === "invite" && <InvitePart view={view} run={run} pending={pending} guest={g} self={self} />}
+        {part === "invite" && <InvitePart view={view} run={run} pending={pending} guest={g} self={self} onInvite={onInvite} />}
         {part === "about" && <AboutPart view={view} run={run} pending={pending} guest={g} self={self} onGone={onClose} />}
       </div>
     </Window>
@@ -296,14 +318,14 @@ function ByHand({ view, run, guest: g }: { view: EditionView; run: Run; guest: G
   );
 }
 
-function InvitePart({ view, run, pending, guest: g, self }: P & { guest: Guest; self: boolean }) {
+function InvitePart({ view, run, pending, guest: g, self, onInvite }: P & { guest: Guest; self: boolean; onInvite: () => void }) {
   const name = first(g.name);
   return (
     <>
       {!self && <p className="text-sm text-ink first-letter:uppercase">{invitation(g)}</p>}
       {self ? <p className="text-sm text-muted">Reçois-la aussi, pour voir ce que les autres voient.</p> : <ByHand view={view} run={run} guest={g} />}
       {reachable(g) && (
-        <Button type="button" variant="ghost" disabled={pending} onClick={() => void run({ type: "invite", guestIds: [g.id] })}>
+        <Button type="button" variant="ghost" disabled={pending} onClick={onInvite}>
           ✉️ {self ? "M'envoyer l'invitation" : g.invited ? "Renvoyer l'invitation" : "Envoyer l'invitation"}
         </Button>
       )}

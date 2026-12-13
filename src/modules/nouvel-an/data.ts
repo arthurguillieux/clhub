@@ -27,6 +27,8 @@ import { NyeEmail, type NyeLook } from "@/core/mail/templates/NyeEmail";
 import { createNotification } from "@/core/notifications";
 import { afterRemoval } from "@/core/notifications/removed";
 import { today } from "@/core/date";
+import { whyNotSent } from "@/core/mail/failure";
+import { mailEvents } from "@/core/mail/status";
 import { wantsEmail } from "@/core/notifications/preferences";
 import { createRecipe } from "@/modules/recipes/data/recipes";
 import { dishAsRecipe, dishCost } from "./domain/menus";
@@ -993,17 +995,17 @@ async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: stri
   if (!email || (g.memberId && !wantsEmail(prefs, "nouvelan"))) return g.memberId ? "notif" : null;
   const link = guestLink(g.token);
   try {
-    await sendMail({
+    const mailId = await sendMail({
       to: email,
       subject: m.subject,
       react: NyeEmail({ heading: m.heading, lines: m.lines, amount: m.amountCents ? euros(m.amountCents) : null, payment: m.amountCents ? e.paymentInfo : null, link, cta: m.cta, site: appUrl(), look: m.look }),
       devFallbackMessage: `New Year link for ${email}:\n${link}`,
     });
-    await db.update(nyeGuest).set({ mailError: null }).where(eq(nyeGuest.id, g.id));
+    await db.update(nyeGuest).set({ mailError: null, ...(m.kind === "nye.invited" ? { mailId } : {}) }).where(eq(nyeGuest.id, g.id));
     return "mail";
   } catch (error) {
     console.error("New Year mail not sent", error);
-    await db.update(nyeGuest).set({ mailError: "Le mail n'est pas parti" }).where(eq(nyeGuest.id, g.id));
+    await db.update(nyeGuest).set({ mailError: whyNotSent(error) }).where(eq(nyeGuest.id, g.id));
     return null;
   }
 }
@@ -1278,7 +1280,7 @@ export async function sendNews(e: NyeEdition, senderId: string, organizer: strin
  * The organizers get theirs along with the first ones, to see what the others see (`copies`: those
  * who had nothing left to answer, so nobody counted them).
  */
-export async function sendInvitations(e: NyeEdition, organizer: string, ids: string[] | null): Promise<{ ok: true; sent: number; copies: number } | { ok: false; error: string }> {
+export async function sendInvitations(e: NyeEdition, organizer: string, ids: string[] | null): Promise<{ ok: true; sent: number; copies: number; failed: number } | { ok: false; error: string }> {
   const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
   const bosses = new Set([e.hostMemberId, ...(await db.select({ id: nyeCohost.memberId }).from(nyeCohost).where(eq(nyeCohost.editionId, e.id))).map((c) => c.id)]);
   const isCopy = (g: (typeof guests)[number]) => !!g.memberId && bosses.has(g.memberId) && !g.invitedAt && (ids ? !ids.includes(g.id) : g.answer !== "pending");
@@ -1294,7 +1296,15 @@ export async function sendInvitations(e: NyeEdition, organizer: string, ids: str
     }
     await gently();
   }
-  return { ok: true, sent, copies };
+  return { ok: true, sent, copies, failed: targets.length - sent - copies };
+}
+
+/** Guest by guest, the sending service's last word on their invitation; null when it can't be read. */
+export async function invitationEvents(e: NyeEdition): Promise<Record<string, string> | null> {
+  const events = await mailEvents();
+  if (!events) return null;
+  const guests = await db.select({ id: nyeGuest.id, mailId: nyeGuest.mailId }).from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
+  return Object.fromEntries(guests.flatMap((g) => (g.mailId && events.has(g.mailId) ? [[g.id, events.get(g.mailId)!]] : [])));
 }
 
 async function balances(e: NyeEdition) {

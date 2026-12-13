@@ -52,6 +52,9 @@ async function inviteByMail(page: Page, name: string, email: string) {
   await expect(page.getByRole("button", { name: new RegExp(`^${name}.*à inviter`) })).toBeVisible();
   await page.getByRole("button", { name: /^1 invitation à envoyer/ }).click();
   await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
+  // What became of each invitation shows itself.
+  await expect(page.getByRole("dialog", { name: "Les invitations" }).getByText("parti", { exact: true }).first()).toBeVisible();
+  await close(page);
 }
 
 test("nouvel an: invite by mail, answer without an account, quantities, budget, payments, next year", async ({ page, browser, baseURL }) => {
@@ -75,6 +78,9 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   const before = logLength();
   await page.getByRole("button", { name: "M'envoyer l'invitation" }).click();
   await expect.poll(() => readFileSync(LOG_FILE, "utf-8").slice(before)).toContain("New Year link for e2e-member1@example.com:");
+  const report = page.getByRole("dialog", { name: "Les invitations" });
+  await expect(report.getByText("parti", { exact: true })).toHaveCount(2);
+  await close(page);
   await close(page);
   const link = await waitForLoggedUrl("New Year link for e2e-camille@example.com:");
 
@@ -208,6 +214,9 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   await expect(page.getByRole("button", { name: /^Noé.*envoie-lui son lien/ })).toBeVisible();
   await page.getByRole("button", { name: /^1 invitation à envoyer/ }).click();
   await page.getByRole("button", { name: "Envoyer les invitations (1)" }).click();
+  // What became of each invitation shows itself.
+  await expect(page.getByRole("dialog", { name: "Les invitations" }).getByText("parti", { exact: true }).first()).toBeVisible();
+  await close(page);
   await expect(page.getByRole("button", { name: /^Camille.*mail parti le/ })).toBeVisible();
   await shot(page, "invites");
   const link = await waitForLoggedUrl("New Year link for e2e-menus@example.com:");

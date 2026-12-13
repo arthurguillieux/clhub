@@ -125,6 +125,8 @@ export const nyeGuest = pgTable(
     /** How the last invitation went: mail | notif (a member who turned these mails off) | link (copied by an organizer) | whatsapp (the message opened by an organizer). Null: before it was kept. */
     invitedBy: text("invited_by"),
     mailError: text("mail_error"),
+    /** The last invitation's mail at the sending service, to ask whether it arrived. */
+    mailId: text("mail_id"),
     paidDeclaredAt: timestamp("paid_declared_at", { withTimezone: true }),
     receivedCents: integer("received_cents").notNull().default(0),
     receivedAt: timestamp("received_at", { withTimezone: true }),
