@@ -13,18 +13,19 @@ type Line = EditionView["following"][number];
 
 const when = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
-/** Where everyone stands, one gauge per step: open it for the names, remind one or all. */
+/** Where everyone stands, one gauge per step: open it for the names, remind one (of that step or of everything) or all. */
 export function Follow({ view, run, pending }: P) {
   // A reminder to many never goes to whoever sends it.
   const me = view.me?.guestId;
   const missing = new Set(view.following.flatMap((f) => f.missing));
   const late = [...missing].filter((id) => id !== me).length;
+  const several = new Set([...missing].filter((id) => view.following.filter((f) => f.missing.includes(id)).length > 1));
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>Le suivi</SectionTitle>
-      <p className="text-justify text-sm text-muted">Ce que chacun a rempli. Touche une jauge pour voir qui manque et lui envoyer un rappel par mail (les membres sont aussi prévenus dans le CLHUB).</p>
+      <p className="text-justify text-sm text-muted">Ce que chacun a rempli. Touche une jauge pour voir qui manque et lui envoyer un rappel par mail (les membres sont aussi prévenus dans le CLHUB). Après un rappel groupé, les organisateurs reçoivent la liste de ce qui est parti.</p>
       {view.following.map((f) => (
-        <Gauge key={f.step} run={run} pending={pending} line={f} me={me} />
+        <Gauge key={f.step} run={run} pending={pending} line={f} me={me} several={several} />
       ))}
       {late > 0 && <Confirm label={`Rappeler tout ce qui manque (${late})`} confirm={`Oui, envoyer à ${late} personne${late > 1 ? "s" : ""}`} pending={pending} onConfirm={() => void run({ type: "nudge", step: "all", target: null })} />}
       {missing.size === 0 && <p className="text-sm font-semibold text-primary">Tout le monde a tout rempli ✓</p>}
@@ -32,7 +33,7 @@ export function Follow({ view, run, pending }: P) {
   );
 }
 
-function Gauge({ run, pending, line: f, me }: { run: Run; pending: boolean; line: Line; me?: string }) {
+function Gauge({ run, pending, line: f, me, several }: { run: Run; pending: boolean; line: Line; me?: string; several: Set<string> }) {
   const others = f.people.filter((p) => p.id !== me).length;
   const [open, setOpen] = useState(false);
   const label = STEPS.find((s) => s.id === f.step)!.label; // every step has its words
@@ -66,9 +67,16 @@ function Gauge({ run, pending, line: f, me }: { run: Run; pending: boolean; line
                     {p.id === me ? (
                       <span className="text-xs text-muted">c&apos;est toi</span>
                     ) : p.reachable ? (
-                      <TextButton disabled={pending} onClick={() => void run({ type: "nudge", step: f.step, target: p.id })}>
-                        Rappeler {p.name.split(" ")[0]}
-                      </TextButton>
+                      <span className="flex flex-wrap gap-x-4">
+                        <TextButton disabled={pending} onClick={() => void run({ type: "nudge", step: f.step, target: p.id })}>
+                          Rappeler {p.name.split(" ")[0]}
+                        </TextButton>
+                        {several.has(p.id) && (
+                          <TextButton disabled={pending} onClick={() => void run({ type: "nudge", step: "all", target: p.id })}>
+                            Tout ce qui lui manque
+                          </TextButton>
+                        )}
+                      </span>
                     ) : (
                       <span className="text-xs text-muted">sans mail</span>
                     )}

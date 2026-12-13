@@ -301,6 +301,14 @@ describe("a nouvel an with its menus", () => {
     const sender = (await edition()).hostMemberId;
     expect(await nudge(await edition(), sender, "Zoé", "meals", id)).toMatchObject({ ok: true, sent: 1 });
     expect((await look()).following.find((f) => f.step === "meals")!.people.find((p) => p.id === id)!.nudgedAt).not.toBeNull();
+    // A reminder to many is reported to the organizers (the sender too); one to one person isn't.
+    const host = (await edition()).hostMemberId;
+    const reports = async () => (await db.select().from(notification).where(eq(notification.memberId, host))).filter((n) => JSON.stringify(n.payload).includes("a envoyé un rappel")).length;
+    const before = await reports();
+    await nudge(await edition(), sender, "Zoé", "meals", id);
+    expect(await reports()).toBe(before);
+    expect(await nudge(await edition(), sender, "Zoé", "meals", null)).toMatchObject({ ok: true });
+    expect(await reports()).toBe(before + 1);
     await confirmPresence(await edition(), id);
     expect(await missing("meals")).toBe(false);
     expect(await nudge(await edition(), sender, "Zoé", "meals", id)).toEqual({ ok: false, error: "Il ne manque rien à personne pour ça." });

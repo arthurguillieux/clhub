@@ -459,7 +459,7 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return res.ok ? { ok: true } : res;
       }
       case "payMails": {
-        const res = await sendPaymentMails(e, a.kind);
+        const res = await sendPaymentMails(e, m.name, a.kind);
         if (res.ok) info = `${res.sent} ${a.kind === "request" ? "demande" : "relance"}${res.sent > 1 ? "s" : ""} envoyée${res.sent > 1 ? "s" : ""}`;
         return res.ok ? { ok: true } : res;
       }

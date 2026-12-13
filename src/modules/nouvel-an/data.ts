@@ -987,6 +987,16 @@ async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: stri
 
 // ───────── Suivi ─────────
 
+/** After a reminder to many, every organizer (the sender too) gets who received it and what it asked of them. */
+async function recap(e: NyeEdition, organizer: string, what: string, got: string[], unreached: string[]) {
+  const heading = `${organizer} a envoyé ${what} à ${got.length} personne${got.length > 1 ? "s" : ""}`;
+  await tellOwner(e, null, {
+    subject: `📋 ${e.title} : ${heading}`,
+    heading,
+    lines: ["Pour information, voici ce qui est parti :", ...got, ...(unreached.length ? [`Sans mail, à prévenir autrement : ${unreached.join(", ")}.`] : [])],
+  });
+}
+
 function standings(e: NyeEdition, guests: NyeGuest[], dishes: { guestId: string | null }[], beds: { id: string; ownerGuestId: string | null }[], asked: { bedId: string; guestId: string; status: string }[]) {
   return guests.map((g) => ({
     id: g.id,
@@ -1007,16 +1017,21 @@ export async function nudge(e: NyeEdition, senderId: string, organizer: string, 
   const wanted = guests.filter((g) => (guestId ? g.id === guestId : g.memberId !== senderId) && lines.some((f) => f.missing.includes(g.id)));
   if (!wanted.length) return fail("Il ne manque rien à personne pour ça.");
   let sent = 0;
+  const got: string[] = [];
+  const unreached: string[] = [];
   for (const g of wanted) {
-    if (!g.memberId && !g.email) continue;
-    const todo = STEPS.filter((st) => lines.some((f) => f.step === st.id && f.missing.includes(g.id))).map((st) => `• ${st.todo}`);
+    const steps = STEPS.filter((st) => lines.some((f) => f.step === st.id && f.missing.includes(g.id)));
+    const todo = steps.map((st) => `• ${st.todo}`);
     const by = await tell(e, g, { kind: "nye.reminder", subject: `🥂 ${e.title} : il manque quelques réponses`, heading: `${organizer} attend tes réponses pour ${e.title}`, lines: ["Il reste à :", ...todo], cta: "Ouvrir ma page" });
-    if (by) {
+    if (!by) unreached.push(g.name);
+    else {
       sent += 1;
+      got.push(`• ${g.name} : ${steps.map((st) => st.todo).join(" ; ")}`);
       await db.update(nyeGuest).set({ nudgedAt: new Date() }).where(eq(nyeGuest.id, g.id));
     }
     await gently();
   }
+  if (!guestId && sent) await recap(e, organizer, "un rappel", got, unreached);
   return { ok: true, sent, missed: wanted.length - sent };
 }
 
@@ -1036,7 +1051,10 @@ export async function confirmPresence(e: NyeEdition, guestId: string): Promise<R
 async function tellOwner(e: NyeEdition, ownerGuestId: string | null, m: { subject: string; heading: string; lines: string[] }): Promise<void> {
   const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
   const bosses = new Set([e.hostMemberId, ...(await db.select({ id: nyeCohost.memberId }).from(nyeCohost).where(eq(nyeCohost.editionId, e.id))).map((c) => c.id)]);
-  for (const g of guests.filter((x) => (ownerGuestId ? x.id === ownerGuestId : !!x.memberId && bosses.has(x.memberId)))) await tell(e, g, { kind: "nye.news", ...m, cta: "Ouvrir ma page" });
+  for (const g of guests.filter((x) => (ownerGuestId ? x.id === ownerGuestId : !!x.memberId && bosses.has(x.memberId)))) {
+    await tell(e, g, { kind: "nye.news", ...m, cta: "Ouvrir ma page" });
+    await gently();
+  }
 }
 
 async function tellGuest(e: NyeEdition, guestId: string, m: { subject: string; heading: string; lines: string[] }): Promise<void> {
@@ -1203,13 +1221,15 @@ async function balances(e: NyeEdition) {
  * The request to pay, or the reminder: to each guest who said yes and still owes something, their
  * amount and how to pay. The reminder skips those who said « j'ai payé » (the organizers check first).
  */
-export async function sendPaymentMails(e: NyeEdition, kind: "request" | "reminder"): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
+export async function sendPaymentMails(e: NyeEdition, organizer: string, kind: "request" | "reminder"): Promise<{ ok: true; sent: number } | { ok: false; error: string }> {
   if (!e.paymentInfo.trim()) return fail("Écris d'abord comment payer (Réglages › Comment payer), par exemple « Wero au 06… ».");
   const owed = await balances(e);
   const guests = await db.select().from(nyeGuest).where(and(eq(nyeGuest.editionId, e.id), eq(nyeGuest.answer, "yes")));
   const targets = guests.filter((g) => (owed.get(g.id) ?? 0) > 0 && (kind === "request" || !g.paidDeclaredAt));
   if (!targets.length) return fail(kind === "request" ? "Personne n'a rien à payer pour l'instant." : "Personne à relancer : tout le monde a payé ou dit l'avoir fait.");
   let sent = 0;
+  const got: string[] = [];
+  const unreached: string[] = [];
   for (const g of targets) {
     const cents = owed.get(g.id) ?? 0;
     const ok = await tell(e, g, {
@@ -1220,12 +1240,15 @@ export async function sendPaymentMails(e: NyeEdition, kind: "request" | "reminde
       amountCents: cents,
       cta: "Voir le détail",
     });
-    if (ok) {
+    if (!ok) unreached.push(g.name);
+    else {
       sent += 1;
+      got.push(`• ${g.name} : ${euros(cents)}`);
       if (kind === "reminder") await db.update(nyeGuest).set({ remindedAt: new Date() }).where(eq(nyeGuest.id, g.id));
     }
     await gently();
   }
+  if (sent) await recap(e, organizer, kind === "request" ? "la demande de participation" : "une relance de paiement", got, unreached);
   if (kind === "request") await db.update(nyeEdition).set({ requestSentAt: new Date() }).where(eq(nyeEdition.id, e.id));
   return { ok: true, sent };
 }
