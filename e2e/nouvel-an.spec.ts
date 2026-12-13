@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
-import { waitForLoggedUrl } from "./helpers/log";
+import { readFileSync } from "node:fs";
+import { LOG_FILE } from "./global-setup";
+import { logLength, waitForLoggedUrl } from "./helpers/log";
 
 /**
  * « Nouvel an », the whole year: an edition from the spreadsheet's lists, a guest by email who answers
@@ -70,8 +72,9 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
   await waitForLoggedUrl("New Year link for e2e-member1@example.com:");
   await page.getByRole("button", { name: /^e2e-member1/ }).click();
   await page.getByRole("button", { name: "L'inviter" }).click();
+  const before = logLength();
   await page.getByRole("button", { name: "M'envoyer l'invitation" }).click();
-  await expect(page.getByText("1 invitation envoyée", { exact: false }).last()).toBeVisible();
+  await expect.poll(() => readFileSync(LOG_FILE, "utf-8").slice(before)).toContain("New Year link for e2e-member1@example.com:");
   await close(page);
   const link = await waitForLoggedUrl("New Year link for e2e-camille@example.com:");
 
