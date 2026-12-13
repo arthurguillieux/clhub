@@ -156,15 +156,16 @@ describe("a nouvel an with its menus", () => {
   it("moves a meal within its day, and keeps who comes to which meal and what they bring", async () => {
     const e0 = await edition();
     await updateSettings(e0, { title: e0.title, startsOn: "2026-12-31", endsOn: "2027-01-02", place: "", message: "", paymentInfo: "", headcountOverride: null });
-    const names = async () => (await look()).meals.filter((m) => m.day === "2027-01-01").map((m) => m.label);
-    for (const label of ["Déjeuner", "Dîner", "Petit déjeuner"]) expect(await saveMeal(await edition(), { id: null, day: "2027-01-01", label, menu: "" })).toEqual({ ok: true });
-    expect((await names()).at(-1)).toBe("Petit déjeuner");
-    const id = (await look()).meals.find((m) => m.label === "Petit déjeuner")!.id;
-    await moveMeal(await edition(), id, -1);
-    await moveMeal(await edition(), id, -1);
-    expect((await names())[0]).toBe("Petit déjeuner");
-    await moveMeal(await edition(), id, 1);
-    expect((await names())[1]).toBe("Petit déjeuner");
+    const names = async () => (await look()).meals.filter((m) => m.day === "2027-01-02").map((m) => m.label);
+    // The day that just appeared comes with its three meals.
+    expect(await names()).toEqual(["Petit déjeuner", "Déjeuner", "Dîner"]);
+    for (const label of ["Apéro", "Galette"]) expect(await saveMeal(await edition(), { id: null, day: "2027-01-02", label, menu: "" })).toEqual({ ok: true });
+    // A moment places itself; a meal with its own name arrives last and is moved by hand.
+    expect(await names()).toEqual(["Petit déjeuner", "Déjeuner", "Apéro", "Dîner", "Galette"]);
+    const galette = (await look()).meals.find((m) => m.label === "Galette")!.id;
+    await moveMeal(await edition(), galette, -1);
+    expect(await names()).toEqual(["Petit déjeuner", "Déjeuner", "Apéro", "Galette", "Dîner"]);
+    const id = (await look()).meals.find((m) => m.day === "2027-01-02" && m.label === "Petit déjeuner")!.id;
 
     const g = await guestId("Camille");
     await updateAnswer(await edition(), g, { answer: "yes", days: null });

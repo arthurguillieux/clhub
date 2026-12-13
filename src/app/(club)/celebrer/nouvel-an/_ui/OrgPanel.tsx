@@ -8,7 +8,7 @@ import { GroupLabel, SectionTitle } from "@/core/ui/components/Heading";
 import { centsForInput, euros } from "@/core/money";
 import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
-import { MODULES, TEMPLATE_LISTS, TEMPLATE_TASKS } from "@/modules/nouvel-an/domain/template";
+import { MAIN_MOMENTS, MODULES, MOMENTS, TEMPLATE_LISTS, TEMPLATE_TASKS } from "@/modules/nouvel-an/domain/template";
 import { GuestSheet } from "./GuestSheet";
 import { InviteGrid } from "./InviteGrid";
 import { Messages } from "./Messages";
@@ -350,6 +350,7 @@ function Meals({ view, run, pending }: P) {
           Repas par repas : ce que chacun apporte, les idées à prendre et le menu. Ouvre un plat pour sa fiche : parts, ce qu&apos;il faut sur place, ingrédients et recette.
         </p>
       </div>
+      <DayMeals view={view} run={run} pending={pending} />
       <MealsBoard view={view} run={run} pending={pending} manage={(m) => {
         const sameDay = view.meals.filter((x) => x.day === m.day);
         return (
@@ -391,7 +392,65 @@ function Meals({ view, run, pending }: P) {
   );
 }
 
-const MOMENTS = ["Petit déjeuner", "Brunch", "Déjeuner", "Goûter", "Apéro", "Dîner", "Soirée"];
+/** Each day's breakfast, lunch and dinner: one unticks what isn't planned. */
+function DayMeals({ view, run, pending }: P) {
+  // Unticking a meal that has a menu or dishes asks first.
+  const [drop, setDrop] = useState<string | null>(null);
+  const filled = (m: EditionView["meals"][number]) => !!m.menu.trim() || view.dishes.some((d) => d.mealId === m.id);
+  return (
+    <Card className="flex flex-col gap-2 p-4">
+      <GroupLabel>Les repas prévus</GroupLabel>
+      <p className="text-justify text-sm text-muted">Décoche ce qui n&apos;est pas prévu. Les repas se rangent tout seuls dans l&apos;ordre de la journée.</p>
+      {view.days.map((day) => {
+        const asked = view.meals.find((m) => m.id === drop && m.day === day);
+        return (
+          <div key={day} role="group" aria-label={dayLabel(day)} className="border-t border-line-soft pt-2">
+            <p className="text-sm font-semibold text-ink">{dayLabel(day)}</p>
+            <div className="flex flex-wrap gap-x-5">
+              {MAIN_MOMENTS.map((label) => {
+                const meal = view.meals.find((m) => m.day === day && m.label === label);
+                return (
+                  <label key={label} className="flex min-h-11 items-center gap-2 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-primary"
+                      aria-label={`Prévu : ${label}, ${dayLabel(day)}`}
+                      checked={!!meal}
+                      disabled={pending}
+                      onChange={() => {
+                        if (!meal) void run({ type: "meal", id: null, day, label, menu: "" });
+                        else if (filled(meal)) setDrop(meal.id);
+                        else void run({ type: "removeMeal", id: meal.id });
+                      }}
+                    />
+                    {label}
+                  </label>
+                );
+              })}
+            </div>
+            {asked && (
+              <div className="flex flex-wrap items-center gap-3 pb-1">
+                <p className="text-sm text-ink">« {asked.label} » a déjà un menu ou des plats, qui partiront avec.</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => {
+                    setDrop(null);
+                    void run({ type: "removeMeal", id: asked.id });
+                  }}
+                >
+                  Retirer ce repas
+                </Button>
+                <TextButton onClick={() => setDrop(null)}>Le garder</TextButton>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
 
 function MealRow({ meal, first, last, run, pending }: { meal: EditionView["meals"][number]; first: boolean; last: boolean; run: Run; pending: boolean }) {
   const [label, setLabel] = useState(meal.label);
@@ -409,14 +468,15 @@ function MealRow({ meal, first, last, run, pending }: { meal: EditionView["meals
           <option value="Autre">Autre…</option>
         </Select>
         {!MOMENTS.includes(label) && <Input aria-label="Nom du repas" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nom du repas" className="min-w-40 flex-1 font-semibold" maxLength={60} />}
-        <span className="ml-auto flex gap-1">
+        {/* A meal named after a moment places itself; one with its own name is moved by hand. */}
+        {!MOMENTS.includes(meal.label) && <span className="ml-auto flex gap-1">
           <Button type="button" variant="ghost" aria-label={`Monter : ${meal.label}`} disabled={pending || first} onClick={() => void run({ type: "moveMeal", id: meal.id, dir: -1 })}>
             ↑
           </Button>
           <Button type="button" variant="ghost" aria-label={`Descendre : ${meal.label}`} disabled={pending || last} onClick={() => void run({ type: "moveMeal", id: meal.id, dir: 1 })}>
             ↓
           </Button>
-        </span>
+        </span>}
       </div>
       <Textarea aria-label={`Menu : ${meal.label}`} value={menu} onChange={(e) => setMenu(e.target.value)} placeholder="Le menu, qui cuisine…" className="min-h-16" />
       <div className="flex flex-wrap items-center gap-3">
@@ -1168,6 +1228,8 @@ function Settings({ view, run, pending }: P) {
           Enregistrer les réglages
         </Button>
       </form>
+
+      <DayMeals view={view} run={run} pending={pending} />
 
       <div className="flex flex-col gap-2">
         <SectionTitle>Ce que ce nouvel an utilise</SectionTitle>

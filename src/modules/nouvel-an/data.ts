@@ -37,7 +37,7 @@ import { STEPS, follow, type Follow, type Step } from "./domain/follow";
 import { defaultInviteText, defaultSubject, forGuest } from "./domain/invite";
 import { whatsappNumber } from "./domain/phone";
 import { budget, dinersAtMeal, invitedMeals, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
-import { MODULES, STARTING_MODULES, TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
+import { MODULES, STARTING_MODULES, TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, inDayOrder, MAIN_MOMENTS, templateMeals } from "./domain/template";
 
 /*
  * « Nouvel an »: the organizers (the creator and their co-organizers) change everything; a guest —
@@ -442,7 +442,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   // A member who said nothing here eats what their profile says: it is there already, not to be typed again.
   const profiles = await profileDiets(rawGuests.flatMap((g) => (g.memberId && !g.diet.trim() ? [g.memberId] : [])));
   const guests = rawGuests.map((g) => (g.memberId && !g.diet.trim() ? { ...g, diet: profiles.get(g.memberId) ?? "" } : g));
-  const meals = await db.select().from(nyeMeal).where(eq(nyeMeal.editionId, e.id)).orderBy(asc(nyeMeal.day), asc(nyeMeal.sort));
+  const meals = inDayOrder(await db.select().from(nyeMeal).where(eq(nyeMeal.editionId, e.id)).orderBy(asc(nyeMeal.day), asc(nyeMeal.sort)));
   const tasks = await db.select().from(nyeTask).where(eq(nyeTask.editionId, e.id)).orderBy(asc(nyeTask.sort), asc(nyeTask.createdAt));
   const assigned = tasks.length ? await db.select().from(nyeTaskGuest).where(inArray(nyeTaskGuest.taskId, tasks.map((t) => t.id))) : [];
   const allLists = await db.select().from(nyeList).where(eq(nyeList.editionId, e.id)).orderBy(asc(nyeList.sort));
@@ -632,6 +632,11 @@ export async function updateSettings(e: NyeEdition, s: { title: string; startsOn
   const days = eventDays(s.startsOn, s.endsOn);
   if (days.length > 14) return fail("Deux semaines au plus.");
   await db.update(nyeEdition).set(s).where(eq(nyeEdition.id, e.id));
+  // A day that appears comes with its three meals, to untick if they aren't planned.
+  const before = new Set(eventDays(e.startsOn, e.endsOn));
+  const already = new Set((await db.select({ day: nyeMeal.day }).from(nyeMeal).where(eq(nyeMeal.editionId, e.id))).map((m) => m.day));
+  const added = days.filter((d) => !before.has(d) && !already.has(d)).flatMap((day) => MAIN_MOMENTS.map((label, n) => ({ editionId: e.id, day, label, sort: n })));
+  if (added.length) await db.insert(nyeMeal).values(added);
   // The days that went away take their empty meals with them (a meal with a menu or dishes stays, nothing filled in is lost),
   // and the guests who were « there some days » keep only the days that are left.
   const outside = await db.select({ id: nyeMeal.id, menu: nyeMeal.menu }).from(nyeMeal).where(and(eq(nyeMeal.editionId, e.id), sql`${nyeMeal.day} not in (${sql.join(days.map((d) => sql`${d}`), sql`, `)})`));
@@ -1296,7 +1301,12 @@ export async function saveMeal(e: NyeEdition, m: { id: string | null; day: strin
       .update(nyeMeal)
       .set({ day: m.day, label: m.label, menu: m.menu })
       .where(and(eq(nyeMeal.id, m.id), eq(nyeMeal.editionId, e.id)));
-  else await db.insert(nyeMeal).values({ editionId: e.id, day: m.day, label: m.label, menu: m.menu, sort: Date.now() % 1_000_000 });
+  else {
+    // The new one goes after what is shown (its moment then places it): the day is renumbered first.
+    const day = inDayOrder(await db.select().from(nyeMeal).where(and(eq(nyeMeal.editionId, e.id), eq(nyeMeal.day, m.day))).orderBy(asc(nyeMeal.sort), asc(nyeMeal.id)));
+    for (const [n, x] of day.entries()) await db.update(nyeMeal).set({ sort: n }).where(eq(nyeMeal.id, x.id));
+    await db.insert(nyeMeal).values({ editionId: e.id, day: m.day, label: m.label, menu: m.menu, sort: day.length });
+  }
   return OK;
 }
 
@@ -1304,7 +1314,7 @@ export async function saveMeal(e: NyeEdition, m: { id: string | null; day: strin
 export async function moveMeal(e: NyeEdition, id: string, dir: -1 | 1): Promise<Result> {
   const [m] = await db.select().from(nyeMeal).where(and(eq(nyeMeal.id, id), eq(nyeMeal.editionId, e.id))).limit(1);
   if (!m) return fail("Ce repas n'existe plus.");
-  const day = await db.select().from(nyeMeal).where(and(eq(nyeMeal.editionId, e.id), eq(nyeMeal.day, m.day))).orderBy(asc(nyeMeal.sort), asc(nyeMeal.id));
+  const day = inDayOrder(await db.select().from(nyeMeal).where(and(eq(nyeMeal.editionId, e.id), eq(nyeMeal.day, m.day))).orderBy(asc(nyeMeal.sort), asc(nyeMeal.id)));
   const at = day.findIndex((x) => x.id === id);
   const to = at + dir;
   if (to < 0 || to >= day.length) return OK;

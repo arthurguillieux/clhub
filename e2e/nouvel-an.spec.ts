@@ -241,17 +241,21 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await expect(tabs.getByRole("button", { name: "Liste de courses" })).toHaveCount(0);
   await expect(tabs.getByRole("button", { name: "Budget" })).toHaveCount(0);
 
-  // The meals: a new one from the menu of moments, then moved up in its day.
+  // The meals: three a day to begin with; one is unticked, one with its own name is added and moved up.
   await tabs.getByRole("button", { name: "Les repas" }).click();
   await expect(page.getByText("Qui fait quoi")).toHaveCount(0);
+  const lunchOfThe31st = page.getByRole("checkbox", { name: /^Prévu : Déjeuner, .*31/ });
+  await expect(page.getByRole("checkbox", { name: /^Prévu : / })).toHaveCount(9);
+  await expect(lunchOfThe31st).toBeChecked();
+  await lunchOfThe31st.click();
+  await expect(lunchOfThe31st).not.toBeChecked();
   await page.getByLabel("Jour du repas").selectOption({ index: 1 });
-  await page.getByLabel("Moment du repas").last().selectOption("Petit déjeuner");
+  await page.getByLabel("Nom du repas").last().fill("Galette");
   await page.getByRole("button", { name: "Ajouter un repas" }).click();
-  await page.locator("summary", { hasText: "Modifier ce repas" }).first().waitFor();
+  await expect(page.getByRole("heading", { name: "Galette" })).toBeVisible();
   for (const s of await page.locator("summary", { hasText: "Modifier ce repas" }).all()) await s.click();
-  const breakfast = page.getByLabel("Moment du repas").filter({ has: page.locator("option:checked", { hasText: "Petit déjeuner" }) });
-  await expect(breakfast).toHaveCount(1);
-  const up = page.getByRole("button", { name: "Monter : Petit déjeuner" });
+  await expect(page.getByRole("button", { name: "Monter : Petit déjeuner" })).toHaveCount(0); // places itself
+  const up = page.getByRole("button", { name: "Monter : Galette" });
   await expect(up).toBeEnabled(); // not while the new meal is still being saved
   for (let i = 0; i < 3 && (await up.isEnabled()); i++) {
     await up.click();
@@ -278,7 +282,7 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   // What she brings, and an idea left for someone else.
   const mine = guest.getByRole("navigation", { name: "Ma page" });
   await mine.getByRole("button", { name: "Je ramène quoi ?" }).click();
-  const box = guest.getByLabel(/^Un plat pour : Petit déjeuner/);
+  const box = guest.getByLabel(/^Un plat pour : Petit déjeuner, ven\. 1/);
   const form = box.locator("xpath=ancestor::form");
   await box.fill("des viennoiseries");
   await form.getByRole("button", { name: "J'apporte ça" }).click();

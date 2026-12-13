@@ -12,6 +12,7 @@ test("À l'antenne !: from the first hop to the end of the evening", async ({ pa
   await page.keyboard.press("p");
   await expect(page.getByRole("button", { name: "Reprendre" })).toBeVisible();
   await page.getByRole("button", { name: "Recommencer" }).click();
+  await page.getByRole("button", { name: "Oui, recommencer" }).click();
   await expect(page.getByTestId("antenne-score")).toHaveText("0");
   await expect(page.getByText("Touche pour avancer")).toBeVisible();
   await page.keyboard.press("ArrowUp");

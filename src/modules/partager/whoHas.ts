@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { donListing, item, member, reco, recoVoice, shelfEntry, user } from "@/core/db/schema";
+import { donListing, item, member, recipe, reco, recoVoice, shelfEntry, user } from "@/core/db/schema";
 import { fold, matches } from "@/modules/search/search";
 import { shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { homesByMember } from "@/modules/household/data";
@@ -9,7 +9,7 @@ import { genreName } from "@/modules/recos/domain/genres";
 
 /** One way to get hold of a thing: borrow it, take it, ask the one who has it, or hear who loved it. */
 export interface WhoLine {
-  kind: "emprunter" | "don" | "chez" | "reco";
+  kind: "emprunter" | "don" | "chez" | "reco" | "recette";
   /** « Léa », « toi », « Léa et Sam »… */
   who: string;
   href: string | null;
@@ -38,8 +38,9 @@ const names = (all: string[]) => {
 };
 
 /**
- * « Qui l'a ? » — across Partager: the Prêtothèque (who lends it), the Cabanes à dons (who gives
- * it), the Bibliothèques (who has the book at home, lent or not) and the Recos (who recommends it).
+ * « Que cherchez-vous ? » — across Partager: the Prêtothèque (who lends it), the Cabanes à dons (who
+ * gives it), the Bibliothèques (who has the book at home, lent or not), the Recos (who recommends it)
+ * and the Recettes (whose it is).
  * One card per thing: a lent book shows once, with everyone who has it. Discreet entries stay
  * hidden from others, like on their shelves.
  */
@@ -48,7 +49,7 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
   if (q.length < 2) return [];
   const whoIs = (id: string | null, name: string | null) => (id === viewerId ? "toi" : name || "un membre");
 
-  const [homes, items, dons, works, owners, voices] = await Promise.all([
+  const [homes, items, dons, works, owners, voices, recipes] = await Promise.all([
     homesByMember(),
     db
       .select({ id: item.id, slug: item.slug, name: item.name, description: item.description, brand: item.brand, model: item.model, category: item.category, photo: item.photoPath, status: item.status, ownerId: item.ownerId, owner: user.name })
@@ -70,6 +71,11 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
       .innerJoin(user, eq(user.id, member.userId))
       .where(and(eq(shelfEntry.owned, true), or(eq(shelfEntry.discreet, false), eq(shelfEntry.memberId, viewerId)))),
     db.select({ recoId: recoVoice.recoId, memberId: recoVoice.memberId, name: user.name }).from(recoVoice).innerJoin(member, eq(member.id, recoVoice.memberId)).innerJoin(user, eq(user.id, member.userId)),
+    db
+      .select({ id: recipe.id, title: recipe.title, ingredients: recipe.ingredients, authorId: recipe.createdById, author: user.name })
+      .from(recipe)
+      .innerJoin(member, eq(member.id, recipe.createdById))
+      .innerJoin(user, eq(user.id, member.userId)),
   ]);
 
   // A thing of the Prêtothèque is lent by the whole home.
@@ -133,6 +139,21 @@ export async function whoHas(query: string, viewerId: string): Promise<WhoThing[
       href: `/dons/${d.id}`,
       lines: [{ kind: "don", who: whoIs(d.giverId, d.giver), href: `/dons/${d.id}`, note: d.status === "reserved" ? "réservé" : d.free ? "gratuit" : d.price || "prix à discuter" }],
       score: exact(d.title) + (d.status === "reserved" ? 1 : 1.8),
+    });
+  }
+
+  // The club's recipes, by their name or an ingredient (after what carries the word in its name).
+  for (const r of recipes) {
+    if (!matches(q, r.title, r.ingredients)) continue;
+    const named = matches(q, r.title);
+    things.push({
+      key: `recipe:${r.id}`,
+      title: r.title,
+      detail: named ? "Recette" : "Recette · dans les ingrédients",
+      image: null,
+      href: `/recettes/${r.id}`,
+      lines: [{ kind: "recette", who: whoIs(r.authorId, r.author), href: `/recettes/${r.id}` }],
+      score: exact(r.title) + (named ? 1.6 : 0.5),
     });
   }
 

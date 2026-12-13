@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { budget, dinersAtMeal, eventDays, headcount, itemNeed, ruleSentence, splitByWeight, type BudgetGuest } from "./plan";
-import { nextNewYear, nextTitle, templateMeals } from "./template";
+import { inDayOrder, nextNewYear, nextTitle, templateMeals } from "./template";
 
 const DAYS = eventDays("2026-12-31", "2027-01-02");
-const MEALS = templateMeals("2026-12-31", "2027-01-02");
+// An evening's meals: the 31st's dinner, the 1st, and lunch on the 2nd.
+const MEALS = [
+  { day: "2026-12-31", label: "Dîner" },
+  { day: "2027-01-01", label: "Déjeuner" },
+  { day: "2027-01-01", label: "Dîner" },
+  { day: "2027-01-02", label: "Déjeuner" },
+];
 
 describe("the evening's days and meals", () => {
   it("counts the first and the last day, across the new year", () => {
@@ -12,9 +18,16 @@ describe("the evening's days and meals", () => {
     expect(eventDays("2027-01-02", "2026-12-31")).toEqual([]);
   });
 
-  it("starts with the evening of the first day and ends with lunch on the last", () => {
-    expect(MEALS.map((m) => `${m.day.slice(5)} ${m.label}`)).toEqual(["12-31 Dîner", "01-01 Déjeuner", "01-01 Dîner", "01-02 Déjeuner"]);
-    expect(templateMeals("2026-12-31", "2026-12-31")).toEqual([{ day: "2026-12-31", label: "Dîner" }]);
+  it("plans breakfast, lunch and dinner every day", () => {
+    expect(templateMeals("2026-12-31", "2027-01-01").map((m) => `${m.day.slice(5)} ${m.label}`)).toEqual(["12-31 Petit déjeuner", "12-31 Déjeuner", "12-31 Dîner", "01-01 Petit déjeuner", "01-01 Déjeuner", "01-01 Dîner"]);
+    expect(templateMeals("2026-12-31", "2026-12-31").map((m) => m.label)).toEqual(["Petit déjeuner", "Déjeuner", "Dîner"]);
+  });
+
+  it("puts a day's meals in the order of the day, a named one staying behind the one it followed", () => {
+    const day = (...labels: string[]) => inDayOrder(labels.map((label) => ({ day: "2026-12-31", label }))).map((m) => m.label);
+    expect(day("Déjeuner", "Dîner", "Petit déjeuner")).toEqual(["Petit déjeuner", "Déjeuner", "Dîner"]);
+    expect(day("Dîner", "Galette", "Petit déjeuner")).toEqual(["Petit déjeuner", "Dîner", "Galette"]);
+    expect(day("Raclette", "Dîner", "Apéro")).toEqual(["Raclette", "Apéro", "Dîner"]);
   });
 
   it("next year's title and dates", () => {

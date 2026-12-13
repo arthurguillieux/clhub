@@ -75,6 +75,9 @@ export function Rubik() {
   const phaseRef = useRef<Phase>("ready");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [step, setStep] = useState(0);
+  // Free play: once turned by hand and not solved, mixing or putting it back asks first.
+  const started = useRef(false);
+  const [asked, setAsked] = useState<"mix" | "reset" | null>(null);
   const [demo, setDemo] = useState<{ at: number; done: boolean }>({ at: -1, done: false });
 
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
@@ -97,6 +100,8 @@ export function Rubik() {
   }, []);
 
   function enter(next: Mode) {
+    started.current = false;
+    setAsked(null);
     clearTimers();
     stage.current?.stop();
     stage.current?.set(solvedCube());
@@ -129,6 +134,14 @@ export function Rubik() {
     const moves = scrambleOf(dailySeed(new Date()));
     stage.current?.play(moves, MIX_MS);
     later(() => setPhaseBoth("playing"), moves.length * MIX_MS + 300);
+  }
+
+  function restart(how: "mix" | "reset") {
+    started.current = false;
+    setAsked(null);
+    stage.current?.stop();
+    stage.current?.set(solvedCube());
+    if (how === "mix") stage.current?.play(scrambleOf(Math.floor(Math.random() * 1e9)), MIX_MS);
   }
 
   const turn = useCallback(
@@ -192,6 +205,7 @@ export function Rubik() {
           spin={mode === "home"}
           lightUp={mode === "learn" ? s.lit : null}
           onTurn={(cube: CubeState) => {
+            started.current = !isSolved(cube);
             if (mode === "daily" && phaseRef.current === "playing" && isSolved(cube)) setPhaseBoth("done");
           }}
         />
@@ -288,27 +302,25 @@ export function Rubik() {
           <div className="mx-auto grid max-w-[22rem] grid-cols-4 gap-2" role="group" aria-label="Quarts de tour">
             {FACES.flatMap(({ face, name }) => ([1, -1] as const).map((turns) => <TurnButton key={`${face}${turns}`} face={face} name={name} turns={turns} disabled={mode === "daily" && phase !== "playing"} onTurn={turn} />))}
           </div>
-          {mode === "free" && (
+          {mode === "free" && asked && (
+            <div role="group" aria-label="Abandonner ce cube" className="mx-auto mt-3 flex max-w-[22rem] flex-wrap justify-center gap-2">
+              <p className="w-full text-center text-sm font-bold" style={{ color: P.muted }}>
+                Ce que tu as tourné sera perdu.
+              </p>
+              <button type="button" className={BLUSH} onClick={() => restart(asked)}>
+                {asked === "mix" ? "Oui, mélanger" : "Oui, remettre"}
+              </button>
+              <button type="button" className={SKY} onClick={() => setAsked(null)}>
+                Continuer
+              </button>
+            </div>
+          )}
+          {mode === "free" && !asked && (
             <div className="mx-auto mt-3 flex max-w-[22rem] justify-center gap-2">
-              <button
-                type="button"
-                className={BLUSH}
-                onClick={() => {
-                  stage.current?.stop();
-                  stage.current?.set(solvedCube());
-                  stage.current?.play(scrambleOf(Math.floor(Math.random() * 1e9)), MIX_MS);
-                }}
-              >
+              <button type="button" className={BLUSH} onClick={() => (started.current ? setAsked("mix") : restart("mix"))}>
                 Mélanger
               </button>
-              <button
-                type="button"
-                className={SKY}
-                onClick={() => {
-                  stage.current?.stop();
-                  stage.current?.set(solvedCube());
-                }}
-              >
+              <button type="button" className={SKY} onClick={() => (started.current ? setAsked("reset") : restart("reset"))}>
                 Remettre
               </button>
             </div>

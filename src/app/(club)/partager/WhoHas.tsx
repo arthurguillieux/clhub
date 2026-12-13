@@ -10,13 +10,14 @@ const VERB: Record<WhoLine["kind"], (who: string) => string> = {
   don: (who) => (who === "toi" ? "Tu le donnes" : `Donné par ${who}`),
   chez: (who) => (who === "toi" ? "Tu l'as à la maison" : who.endsWith(" et toi") ? `${who}, vous l'avez à la maison` : `${who} ${/ et /.test(who) ? "l'ont" : "l'a"} à la maison`),
   reco: (who) => `Recommandé par ${who}`,
+  recette: (who) => (who === "toi" ? "Ta recette" : `La recette de ${who}`),
 };
 
-const ICON: Record<WhoLine["kind"], string> = { emprunter: "🤝", don: "🎁", chez: "🏠", reco: "💬" };
+const ICON: Record<WhoLine["kind"], string> = { emprunter: "🤝", don: "🎁", chez: "🏠", reco: "💬", recette: "🍲" };
 
 /**
- * « Qui l'a ? » at the top of Partager: one types a book, a tool, a game… and the club answers in
- * plain words — to borrow from Léa, given by Sam, at Arthur's and Vak's, recommended by three.
+ * « Que cherchez-vous ? » at the top of Partager: one types a book, a tool, a dish… and the club
+ * answers in plain words — to borrow from Léa, given by Sam, at two people's home, recommended by three.
  */
 export function WhoHas({ color }: { color: string }) {
   const [q, setQ] = useState("");
@@ -48,9 +49,9 @@ export function WhoHas({ color }: { color: string }) {
   const waiting = query.length >= 2 && result?.q !== query && !failed;
 
   return (
-    <section aria-label="Qui l'a ?" className="mt-6">
+    <section aria-label="Que cherchez-vous ?" className="mt-6">
       <label htmlFor="qui-l-a" className="font-display text-lg font-extrabold text-ink">
-        Qui l&apos;a ?
+        Que cherchez-vous ?
       </label>
       <div className="relative mt-2">
         <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted">
@@ -61,17 +62,17 @@ export function WhoHas({ color }: { color: string }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Un livre, un outil, un jeu, un pull…"
+          placeholder="Un livre, une perceuse, un pull, un gratin dauphinois…"
           autoComplete="off"
           className="min-h-12 w-full rounded-full border bg-surface pr-4 pl-11 text-base text-ink placeholder:text-muted focus:ring-2 focus:outline-none"
           style={{ borderColor: `color-mix(in srgb, ${color} 40%, var(--line))`, ["--tw-ring-color" as string]: color }}
         />
       </div>
-      <p className="mt-1.5 text-xs text-muted">Dans la Prêtothèque, les Cabanes à dons, les bibliothèques et les recos de tout le club.</p>
+      <p className="mt-1.5 text-xs text-muted">Dans la Prêtothèque, les Cabanes à dons, les bibliothèques, les recos et les recettes de tout le club.</p>
 
       {failed && query.length >= 2 && <p className="mt-3 text-sm text-red-600 dark:text-red-400">La recherche n&apos;a pas répondu : réessaie dans un instant.</p>}
       {shown && !waiting && shown.things.length === 0 && (
-        <p className="mt-3 text-sm text-muted">Personne au club n&apos;a « {query} » pour l&apos;instant. Tu peux le demander au club avec « Besoin d&apos;un coup de main ? » dans la Prêtothèque.</p>
+        <p className="mt-3 text-sm text-muted">Rien au club pour « {query} » pour l&apos;instant. Tu peux le demander au club avec « Besoin d&apos;un coup de main ? » dans la Prêtothèque.</p>
       )}
       {shown && shown.things.length > 0 && (
         <ul aria-busy={waiting} className={`mt-3 flex flex-col gap-2 transition-opacity ${waiting ? "opacity-60" : ""}`}>

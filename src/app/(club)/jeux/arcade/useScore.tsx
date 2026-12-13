@@ -352,12 +352,31 @@ export function PauseCurtain({ paused, onResume, onRestart }: { paused: boolean;
       <button type="button" onClick={onResume} className="min-h-12 rounded-md border-2 border-[#29e0ff] px-6 text-2xl uppercase tracking-widest text-[#29e0ff] hover:bg-[#29e0ff]/15" style={{ textShadow: "0 0 8px #29e0ff" }}>
         Reprendre
       </button>
-      {onRestart && (
-        <button type="button" onClick={onRestart} className="min-h-11 rounded-md border-2 border-[#2d2d52] px-5 text-xl uppercase tracking-widest text-[#e8e8f4] hover:bg-white/10">
-          Recommencer
-        </button>
-      )}
+      {onRestart && <Restart onRestart={onRestart} />}
       <p className="text-lg text-[#8a8aa8]">ou Espace</p>
+    </div>
+  );
+}
+
+/** « Recommencer » on the pause screen asks first: the game under way would be lost. */
+function Restart({ onRestart }: { onRestart: () => void }) {
+  const [asked, setAsked] = useState(false);
+  const plain = "min-h-11 rounded-md border-2 border-[#2d2d52] px-5 text-xl uppercase tracking-widest text-[#e8e8f4] hover:bg-white/10";
+  if (!asked)
+    return (
+      <button type="button" onClick={() => setAsked(true)} className={plain}>
+        Recommencer
+      </button>
+    );
+  return (
+    <div role="group" aria-label="Recommencer la partie" className="flex flex-col items-center gap-2">
+      <p className="text-xl text-[#ffcc29]">Cette partie sera perdue.</p>
+      <button type="button" onClick={onRestart} className="min-h-11 rounded-md border-2 border-[#ff4d5e] px-5 text-xl uppercase tracking-widest text-[#ff4d5e] hover:bg-[#ff4d5e]/15">
+        Oui, recommencer
+      </button>
+      <button type="button" onClick={() => setAsked(false)} className={plain}>
+        Garder ma partie
+      </button>
     </div>
   );
 }

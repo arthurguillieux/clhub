@@ -21,17 +21,21 @@ test("qui l'a ? finds who lends, gives, has or recommends a thing", async ({ pag
   await db.query("insert into reco_voice (reco_id, member_id) values ($1, $2)", [book.rows[0].id, memberId]);
   const hidden = await db.query("insert into reco (shelf, title) values ('roman', $1) returning id", [`Secret qla ${stamp}`]);
   await db.query("insert into shelf_entry (reco_id, member_id, status, owned, discreet) values ($1, $2, 'lu', true, true)", [hidden.rows[0].id, memberId]);
+  await db.query("insert into recipe (created_by_id, title, ingredients, instructions) values ($1, $2, 'pommes de terre', 'Au four.')", [memberId, `Gratin qla ${stamp}`]);
   await db.end();
 
   await page.goto("/partager");
-  const search = page.getByRole("searchbox", { name: "Qui l'a ?" });
-  const results = page.getByRole("region", { name: "Qui l'a ?" });
+  const search = page.getByRole("searchbox", { name: "Que cherchez-vous ?" });
+  const results = page.getByRole("region", { name: "Que cherchez-vous ?" });
 
   await search.fill(`perceuse qla ${stamp}`);
   await expect(results.getByRole("link", { name: `À emprunter chez ${lea}` })).toBeVisible();
 
   await search.fill(`pull qla ${stamp}`);
   await expect(results.getByRole("link", { name: `Donné par ${lea} · gratuit` })).toBeVisible();
+
+  await search.fill(`gratin qla ${stamp}`);
+  await expect(results.getByRole("link", { name: `La recette de ${lea}` })).toBeVisible();
 
   await search.fill(`dune qla ${stamp}`);
   await expect(results.getByText(`${lea} l'a à la maison`)).toBeVisible();
@@ -41,6 +45,6 @@ test("qui l'a ? finds who lends, gives, has or recommends a thing", async ({ pag
 
   // Kept to herself: nobody else finds it.
   await page.goto("/partager");
-  await page.getByRole("searchbox", { name: "Qui l'a ?" }).fill(`secret qla ${stamp}`);
-  await expect(page.getByText(/Personne au club n'a « secret qla/)).toBeVisible();
+  await page.getByRole("searchbox", { name: "Que cherchez-vous ?" }).fill(`secret qla ${stamp}`);
+  await expect(page.getByText(/Rien au club pour « secret qla/)).toBeVisible();
 });

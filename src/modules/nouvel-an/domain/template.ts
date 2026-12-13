@@ -119,9 +119,30 @@ export const TEMPLATE_TASKS: { pole: string; title: string; due: string; menus?:
 
 /** The meals of a stay: the evening of the first day, lunch and dinner in between, lunch on the last. */
 export function templateMeals(startsOn: string, endsOn: string): { day: string; label: string }[] {
-  const days = eventDays(startsOn, endsOn);
-  if (days.length === 1) return [{ day: days[0]!, label: "Dîner" }];
-  return days.flatMap((day, n) => (n === 0 ? [{ day, label: "Dîner" }] : n === days.length - 1 ? [{ day, label: "Déjeuner" }] : [{ day, label: "Déjeuner" }, { day, label: "Dîner" }]));
+  return eventDays(startsOn, endsOn).flatMap((day) => MAIN_MOMENTS.map((label) => ({ day, label })));
+}
+
+/** The moments of a day, in order. */
+export const MOMENTS = ["Petit déjeuner", "Brunch", "Déjeuner", "Goûter", "Apéro", "Dîner", "Soirée"];
+/** Planned every day until unticked. */
+export const MAIN_MOMENTS = ["Petit déjeuner", "Déjeuner", "Dîner"];
+
+/**
+ * The meals of one or more days, already sorted by day and place: those named after a moment take the
+ * order of the day; one with its own name stays behind the meal it followed.
+ */
+export function inDayOrder<T extends { day: string; label: string }>(meals: T[]): T[] {
+  const days = [...new Set(meals.map((m) => m.day))];
+  return days.flatMap((day) => {
+    const lead: T[] = [];
+    const groups: T[][] = [];
+    for (const m of meals.filter((x) => x.day === day)) {
+      if (MOMENTS.includes(m.label)) groups.push([m]);
+      else (groups.at(-1) ?? lead).push(m);
+    }
+    const rank = (g: T[]) => MOMENTS.indexOf(g[0]!.label);
+    return [...lead, ...groups.sort((a, b) => rank(a) - rank(b)).flat()];
+  });
 }
 
 /** « Nouvel an 2025 » → « Nouvel an 2026 »; a title without a year gets next year's. */

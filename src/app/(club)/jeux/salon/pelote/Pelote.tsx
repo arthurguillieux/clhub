@@ -169,6 +169,8 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
   const [offs, setOffs] = useState<Record<number, { off: number; road: Pt[]; len: number }>>({});
   const [shake, setShake] = useState<{ id: number; at: number } | null>(null);
   const [hint, setHint] = useState<number | null>(null);
+  // « Recommencer » asks first: a press by mistake would tangle everything again.
+  const [asked, setAsked] = useState(false);
   const [pitch, setPitch] = useState(18);
   const starts = useRef(new Map<number, Motion>());
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -369,6 +371,26 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
           </div>
         )}
       </div>
+      {asked ? (
+        <div role="group" aria-label="Recommencer la pelote" className="mt-2 flex flex-wrap items-center justify-center gap-2">
+          <p className="w-full text-center text-sm font-bold" style={{ color: P.muted }}>
+            Recommencer cette pelote depuis le début ?
+          </p>
+          <button
+            type="button"
+            className={`${pill("bg-[#f2c9c4]", "text-[#7a3f3a]")} px-4`}
+            onClick={() => {
+              setAsked(false);
+              again();
+            }}
+          >
+            Oui, recommencer
+          </button>
+          <button type="button" className={`${pill("bg-[#c4d9e8]", "text-[#2f4d63]")} px-4`} onClick={() => setAsked(false)}>
+            Continuer
+          </button>
+        </div>
+      ) : (
       <div className="mt-2 grid grid-cols-3 gap-2">
         <button type="button" className={`${pill("bg-[#c4d9e8]", "text-[#2f4d63]")} px-2`} disabled={history.length === 0 || cleared} onClick={undo}>
           Annuler
@@ -376,10 +398,11 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
         <button type="button" className={`${pill("bg-[#f5e2a8]", "text-[#6b5416]")} px-2`} disabled={cleared} onClick={help}>
           Un indice
         </button>
-        <button type="button" className={`${pill("bg-[#f2c9c4]", "text-[#7a3f3a]")} px-2`} disabled={history.length === 0} onClick={again}>
+        <button type="button" className={`${pill("bg-[#f2c9c4]", "text-[#7a3f3a]")} px-2`} disabled={history.length === 0} onClick={() => setAsked(true)}>
           Recommencer
         </button>
       </div>
+      )}
       <p className="mt-2 hidden text-center text-sm leading-snug sm:block" style={{ color: P.muted }}>
         Touche un fil : il file dans le sens de sa flèche si rien ne gêne son bout. Sinon il tremble : c’est à toi de trouver ce qui le retient. Fais glisser pour te déplacer, zoome avec les boutons.
       </p>

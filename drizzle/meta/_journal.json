@@ -1282,6 +1282,13 @@
       "when": 1797164501777,
       "tag": "0182_nye_follow_news",
       "breakpoints": true
+    },
+    {
+      "idx": 183,
+      "version": "7",
+      "when": 1797173248630,
+      "tag": "0183_recherche_repas_news",
+      "breakpoints": true
     }
   ]
 }
