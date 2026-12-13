@@ -7,7 +7,13 @@ export const metadata: Metadata = { title: "Partager" };
 
 export default function Page() {
   return (
-    <PolePage pole="partager">
+    <PolePage
+      pole="partager"
+      groups={[
+        { label: "Les objets", ids: ["pretotheque", "dons"] },
+        { label: "À se transmettre", ids: ["bibliotheque", "recos", "recettes"] },
+      ]}
+    >
       <WhoHas color={poleById("partager").color} />
     </PolePage>
   );

@@ -11,6 +11,9 @@ import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan
 import { MODULES, TEMPLATE_LISTS, TEMPLATE_TASKS } from "@/modules/nouvel-an/domain/template";
 import { BringBox } from "./Bring";
 import { GuestSheet } from "./GuestSheet";
+import { InviteGrid } from "./InviteGrid";
+import { Messages } from "./Messages";
+import { forGuest } from "@/modules/nouvel-an/domain/invite";
 import { whatsappLink } from "@/modules/nouvel-an/domain/phone";
 import { nyeOrgAction } from "../actions";
 import { DeleteEditionButton } from "./DeleteEditionButton";
@@ -24,7 +27,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "invites", label: "Invités" },
   { id: "programme", label: "Programme" },
   { id: "menus", label: "Menus" },
-  { id: "listes", label: "Listes" },
+  { id: "listes", label: "Liste de courses" },
   { id: "budget", label: "Budget" },
   { id: "reglages", label: "Réglages" },
 ];
@@ -138,7 +141,9 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
   const whatsapp = () => {
     if (!g.token) return;
     const link = `${window.location.origin}/nouvel-an/${g.token}`;
-    const message = `Salut ${g.name.split(" ")[0]} ! Je t'invite au « ${view.title} », ${view.span}${view.place ? ` (${view.place})` : ""}. Dis-moi si tu viens ici, pas besoin de compte : ${link}`;
+    const message = view.inviteText
+      ? `${forGuest(view.inviteText, g.name, g.when)}\n\n${link}`
+      : `Salut ${g.name.split(" ")[0]} ! Je t'invite au « ${view.title} », ${g.when}${view.place ? ` (${view.place})` : ""}. Dis-moi si tu viens ici, pas besoin de compte : ${link}`;
     window.open(whatsappLink(g.phone, message), "_blank", "noopener,noreferrer");
     void run({ type: "whatsapp", guestId: g.id });
   };
@@ -192,11 +197,18 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
               ))}
             </Select>
           )}
-          {view.days.length > 1 && (
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-muted">Invité pour (les autres jours, {g.name} ne peut pas les choisir)</span>
-              <DayToggles days={view.days} value={g.openDays} disabled={pending} onChange={(days) => void run({ type: "openDays", guestId: g.id, days })} />
+          {view.modules.includes("presence") && view.meals.length > 1 ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-muted">Invité à (ce qui est barré, {g.name} ne le voit pas)</span>
+              <InviteGrid view={view} invited={g.invitedTo} openDays={g.openDays} disabled={pending} onChange={(mealIds, days) => void run({ type: "invitedMeals", guestId: g.id, mealIds, days })} />
             </div>
+          ) : (
+            view.days.length > 1 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-xs text-muted">Invité pour (les autres jours, {g.name} ne peut pas les choisir)</span>
+                <DayToggles days={view.days} value={g.openDays} disabled={pending} onChange={(days) => void run({ type: "openDays", guestId: g.id, days })} />
+              </div>
+            )
           )}
           <GuestSheet view={view} run={run} pending={pending} guest={g} />
           <GuestIdentity view={view} run={run} pending={pending} guest={g} />
@@ -1092,6 +1104,8 @@ function Settings({ view, run, pending }: P) {
   const field = "flex flex-col gap-1.5 text-sm text-muted";
   return (
     <section className="flex flex-col gap-6">
+      <Messages view={view} run={run} pending={pending} />
+
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -1129,12 +1143,23 @@ function Settings({ view, run, pending }: P) {
           Calculer les listes pour (personnes)
           <Input value={s.headcountOverride} onChange={set("headcountOverride")} inputMode="numeric" placeholder={`ceux qui ont dit oui (${view.guests.filter((g) => g.answer === "yes").length})`} className="w-56!" />
         </label>
-        {view.days.length > 2 && (
+        {view.modules.includes("presence") && view.meals.length > 1 ? (
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm text-ink">Les jours où presque tous sont invités</span>
-            <span className="text-xs text-muted">Les invités ajoutés ensuite ne pourront choisir que ces jours-là ; tu en ouvres d&apos;autres, invité par invité.</span>
-            <DayToggles days={view.days} value={view.coreDays} disabled={pending} onChange={(days) => void run({ type: "coreDays", days })} />
+            <span className="text-sm text-ink">Les repas où presque tous sont invités</span>
+            <span className="text-justify text-xs text-muted">Les invités ajoutés ensuite n&apos;auront que ceux-là ; tu en ouvres d&apos;autres, invité par invité. Pour ceux qui sont déjà sur la liste, applique-le d&apos;un bouton.</span>
+            <InviteGrid view={view} invited={view.coreMeals} openDays={view.coreDays} disabled={pending} onChange={(mealIds, days) => void run({ type: "coreMeals", mealIds, days })} />
+            <Button type="button" variant="ghost" disabled={pending} className="self-start" onClick={() => void run({ type: "applyCore" }, "Invitations mises à jour")}>
+              Appliquer aux {view.guests.length} invités déjà sur la liste
+            </Button>
           </div>
+        ) : (
+          view.days.length > 2 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm text-ink">Les jours où presque tous sont invités</span>
+              <span className="text-xs text-muted">Les invités ajoutés ensuite ne pourront choisir que ces jours-là ; tu en ouvres d&apos;autres, invité par invité.</span>
+              <DayToggles days={view.days} value={view.coreDays} disabled={pending} onChange={(days) => void run({ type: "coreDays", days })} />
+            </div>
+          )
         )}
         <Button type="submit" disabled={pending} className="self-start">
           Enregistrer les réglages

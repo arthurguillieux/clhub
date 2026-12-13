@@ -49,6 +49,11 @@ export function nightsOf(g: Pick<GuestPresence, "days">, all: string[]): number 
 export const dinersOf = (guests: GuestPresence[], all: string[], day: string, override: number | null) => (override !== null && override > 0 ? override : guests.filter((g) => g.answer === "yes" && daysOf(g, all).includes(day)).length);
 
 /** How many sit at one meal: with presence by meal, those who ticked it; otherwise, those there that day. */
+/** The meals someone is invited to: on an open day, and not closed to them. */
+export function invitedMeals(meals: { id: string; day: string }[], openDays: string[] | null, closed: string[] | null): string[] {
+  return meals.filter((m) => (!openDays?.length || openDays.includes(m.day)) && !closed?.includes(m.id)).map((m) => m.id);
+}
+
 export function dinersAtMeal(guests: GuestPresence[], all: string[], meal: { id: string; day: string }, override: number | null, byMeal: boolean): number {
   if (override !== null && override > 0) return override;
   return guests.filter((g) => g.answer === "yes" && daysOf(g, all).includes(meal.day) && (!byMeal || !g.meals || g.meals.includes(meal.id))).length;

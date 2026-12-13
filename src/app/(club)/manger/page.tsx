@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
-import { PolePage } from "@/core/ui/components/PolePage";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Manger" };
-
+/** « Manger » went (13/12/2026): its potlucks are in Se retrouver, its recipes in Partager. Old bookmarks land here. */
 export default function Page() {
-  return <PolePage pole="manger" />;
+  redirect("/se-retrouver");
 }

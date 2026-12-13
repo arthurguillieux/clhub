@@ -70,6 +70,12 @@ import {
   removeBring,
   setOpenDays,
   setCoreDays,
+  setCoreMeals,
+  setInvitedMeals,
+  applyCore,
+  saveInvite,
+  testInvite,
+  sendNews,
   setReceived,
   setTaskStatus,
   updateAnswer,
@@ -151,6 +157,12 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("suggestList"), name: z.string().max(200) }),
   z.object({ type: z.literal("openDays"), guestId: uuid, days: z.array(day).max(31).nullable() }),
   z.object({ type: z.literal("coreDays"), days: z.array(day).max(31).nullable() }),
+  z.object({ type: z.literal("invitedMeals"), guestId: uuid, mealIds: z.array(uuid).max(200), days: z.array(day).max(31) }),
+  z.object({ type: z.literal("coreMeals"), mealIds: z.array(uuid).max(200), days: z.array(day).max(31) }),
+  z.object({ type: z.literal("applyCore") }),
+  z.object({ type: z.literal("inviteMail"), subject: text(150), text: text(LIMITS.text) }),
+  z.object({ type: z.literal("testInvite") }),
+  z.object({ type: z.literal("news"), subject: z.string().trim().min(1, "Écris un objet.").max(120), text: z.string().trim().min(1, "Écris le message.").max(LIMITS.text), to: z.enum(["all", "coming", "pending"]) }),
   z.object({ type: z.literal("moreToBuy"), lineKey, on: z.boolean() }),
   z.object({ type: z.literal("keepRecipes") }),
   z.object({ type: z.literal("renameGuest"), guestId: uuid, name }),
@@ -312,6 +324,24 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return addSuggestedList(e, a.name);
       case "openDays":
         return setOpenDays(e, a.guestId, a.days);
+      case "invitedMeals":
+        return setInvitedMeals(e, a.guestId, a.mealIds, a.days);
+      case "coreMeals":
+        return setCoreMeals(e, a.mealIds, a.days);
+      case "inviteMail":
+        return saveInvite(e, a.subject, a.text);
+      case "testInvite": {
+        const res = await testInvite(e, m.id, m.name);
+        if (res.ok) info = `Essai envoyé à ${res.email}`;
+        return res.ok ? { ok: true } : res;
+      }
+      case "news": {
+        const res = await sendNews(e, m.id, m.name, a);
+        if (res.ok) info = `Message envoyé à ${res.sent} invité${res.sent > 1 ? "s" : ""}${res.missed ? ` (${res.missed} sans mail ne l'${res.missed > 1 ? "ont" : "a"} pas reçu)` : ""}`;
+        return res.ok ? { ok: true } : res;
+      }
+      case "applyCore":
+        return applyCore(e);
       case "coreDays":
         return setCoreDays(e, a.days);
       case "moreToBuy":

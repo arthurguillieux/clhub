@@ -91,7 +91,7 @@ export function MyMeals({ view, run, pending }: { view: EditionView; run: Run; p
         {view.days
           .filter((d) => mine.includes(d))
           .map((d) => {
-            const meals = view.meals.filter((m) => m.day === d);
+            const meals = view.meals.filter((m) => m.day === d && (!byMeal || me.invitedTo.includes(m.id)));
             if (!meals.length) return null;
             return (
               <Card key={d} className="p-4">

@@ -239,6 +239,7 @@ export function describeNotification(n: Notification): string {
       return `🎂 ${p.text ?? `Anniversaire de ${p.name ?? "?"}`}`;
     }
     case "nye.invited":
+    case "nye.news":
     case "nye.request":
     case "nye.reminder": {
       const p = n.payload as { text?: string; title?: string };

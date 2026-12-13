@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { addBring, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, takeBring, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { addBring, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, takeBring, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -193,5 +193,51 @@ describe("a nouvel an with its menus", () => {
     expect((await look()).guests.find((g) => g.id === marie)).toMatchObject({ invited: true, invitedBy: "whatsapp" });
     const asGuest = await buildView(await edition(), { organizer: false, memberId: null, guest: null });
     expect(asGuest.guests.every((g) => g.phone === null)).toBe(true);
+  });
+  it("invites meal by meal: nobody sits at a meal they aren't invited to, and the usual meals apply to all", async () => {
+    const meals = async () => (await look()).meals;
+    const id = async (day: string, label: string) => (await meals()).find((m) => m.day === day && m.label === label)!.id;
+    const eve = (await meals()).find((m) => m.day === "2026-12-31")!.id;
+    const breakfast = await id("2027-01-01", "Petit déjeuner");
+    const lunch = await id("2027-01-01", "Déjeuner");
+    const g = await guestId("Camille");
+    await updateAnswer(await edition(), g, { answer: "yes", meals: null, days: null });
+    const before = (await meals()).find((m) => m.id === breakfast)!.diners;
+    expect(await setInvitedMeals(await edition(), g, [eve, lunch], [])).toEqual({ ok: true });
+    const camille = async () => (await look()).guests.find((x) => x.id === g)!;
+    expect((await camille()).invitedTo).toEqual([eve, lunch]);
+    expect((await camille()).openDays).toEqual(["2026-12-31", "2027-01-01"]);
+    expect((await meals()).find((m) => m.id === breakfast)!.diners).toBe(before - 1);
+    expect(await setInvitedMeals(await edition(), g, [], [])).toMatchObject({ ok: false });
+
+    // What most are invited to: new guests start with it, and it can be applied to everyone.
+    await setCoreMeals(await edition(), [eve, lunch], []);
+    await addGuests(await edition(), [{ name: "Alix", email: null, memberId: null }]);
+    expect((await look()).guests.find((x) => x.name === "Alix")!.invitedTo).toEqual([eve, lunch]);
+    expect(await applyCore(await edition())).toEqual({ ok: true });
+    expect((await look()).guests.every((x) => x.invitedTo.join() === [eve, lunch].join())).toBe(true);
+  });
+  it("keeps the organizers' invitation, and sends a word to the guests who can be reached", async () => {
+    await saveInvite(await edition(), "Viens {prénom} !", "Salut {prénom}, on fête ça.");
+    expect(await look()).toMatchObject({ inviteSubject: "Viens {prénom} !", inviteText: "Salut {prénom}, on fête ça." });
+    await saveInvite(await edition(), "", "");
+    expect(await look()).toMatchObject({ inviteSubject: "", inviteText: "" });
+    expect(await sendNews(await edition(), members[0]!, "Léa", { subject: "", text: "x", to: "all" })).toMatchObject({ ok: false });
+    const res = await sendNews(await edition(), members[0]!, "Léa", { subject: "L'heure", text: "Salut {prénom}, on commence à 19 h.", to: "all" });
+    const guests = (await look()).guests.filter((g) => g.answer !== "no");
+    expect(res).toEqual({ ok: true, sent: guests.filter((g) => (g.isMember || g.email) && g.name !== "Léa").length, missed: guests.filter((g) => !g.isMember && !g.email).length });
+    expect((await db.select().from(notification).where(inArray(notification.memberId, members))).some((n) => n.kind === "nye.news")).toBe(true);
+  }, 60_000);
+  it("never sends a guest the days and meals they aren't invited to", async () => {
+    const all = (await look()).meals;
+    const eve = all.find((m) => m.day === "2026-12-31")!.id;
+    const id = await guestId("Camille");
+    await setInvitedMeals(await edition(), id, [eve], []);
+    const [row] = await db.select().from(nyeGuest).where(eq(nyeGuest.id, id));
+    const hers = await buildView(await edition(), { organizer: false, memberId: null, guest: row! });
+    expect(hers.days).toEqual(["2026-12-31"]);
+    expect(hers.meals.map((m) => m.id)).toEqual([eve]);
+    expect([hers.startsOn, hers.endsOn, hers.span.includes("janvier")]).toEqual(["2026-12-31", "2026-12-31", false]);
+    expect(hers.bring.every((b) => b.mealId === eve)).toBe(true);
   });
 });

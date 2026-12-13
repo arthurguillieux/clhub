@@ -44,7 +44,7 @@ export function GuestSheet({ view, run, pending, guest: g }: { view: EditionView
         </form>
         {(byMeal || bring) &&
           view.meals
-            .filter((m) => mine.includes(m.day))
+            .filter((m) => mine.includes(m.day) && (!byMeal || g.invitedTo.includes(m.id)))
             .map((m) => {
               const here = !byMeal || attended.has(m.id);
               const label = `${dayLabel(m.day)} · ${m.label}`;

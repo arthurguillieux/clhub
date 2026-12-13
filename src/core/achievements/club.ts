@@ -87,14 +87,14 @@ export async function clubYear(year: number): Promise<{ poles: PoleLife[]; spent
           s(r.items_added, "objet ajouté à la Prêtothèque", "objets ajoutés à la Prêtothèque"),
           s(r.dons, "don qui a trouvé preneur", "dons qui ont trouvé preneur"),
           s(r.recos, "reco partagée", "recos partagées"),
+          s(r.recipes, "recette ajoutée au carnet", "recettes ajoutées au carnet"),
           // From the Bibliothèques, « Discret » left out.
           s(r.finished, "œuvre finie dans les bibliothèques", "œuvres finies dans les bibliothèques"),
         ],
       },
-      { pole: "manger", stats: [s(r.potlucks, "potluck", "potlucks"), s(r.guests, "convive", "convives"), s(r.dishes, "plat apporté", "plats apportés"), s(r.recipes, "recette ajoutée au carnet", "recettes ajoutées au carnet")] },
-      { pole: "retrouver", stats: [s(r.events, "date à l'agenda", "dates à l'agenda"), s(r.caisses, "caisse commune", "caisses communes")] },
+      { pole: "retrouver", stats: [s(r.potlucks, "potluck", "potlucks"), s(r.guests, "convive", "convives"), s(r.dishes, "plat apporté", "plats apportés"), s(r.nyes, "nouvel an", "nouvels ans"), s(r.nye_people, "réveillonneur", "réveillonneurs"), s(r.events, "date à l'agenda", "dates à l'agenda"), s(r.caisses, "caisse commune", "caisses communes")] },
       { pole: "jouer", stats: [s(r.wolves, "partie de loups-garous", "parties de loups-garous"), s(r.killers, "Killer", "Killers"), s(r.scenarios, "soirée scénario", "soirées scénario")] },
-      { pole: "celebrer", stats: [s(r.santas, "Secret Santa", "Secret Santa"), s(r.santa_people, "cadeau tiré au sort", "cadeaux tirés au sort"), s(r.letters, "lettre au Père Noël", "lettres au Père Noël"), s(r.nyes, "nouvel an", "nouvels ans"), s(r.nye_people, "réveillonneur", "réveillonneurs"), s(r.birthdays, "anniversaire fêté à plusieurs", "anniversaires fêtés à plusieurs")] },
+      { pole: "celebrer", stats: [s(r.santas, "Secret Santa", "Secret Santa"), s(r.santa_people, "cadeau tiré au sort", "cadeaux tirés au sort"), s(r.letters, "lettre au Père Noël", "lettres au Père Noël"), s(r.birthdays, "anniversaire fêté à plusieurs", "anniversaires fêtés à plusieurs")] },
     ]),
     spentCents: num(r.spent),
     busiestMonth: top?.m ? { label: MONTHS[top.m - 1] ?? "?", count: num(top.n) } : null,
@@ -127,10 +127,9 @@ export async function memberLife(memberId: string): Promise<PoleLife[]> {
   `);
   const r = (res.rows[0] ?? {}) as Record<string, unknown>;
   return keep([
-    { pole: "partager", stats: [s(r.lent, "prêt de ses objets", "prêts de ses objets"), s(r.borrowed, "emprunt", "emprunts"), s(r.dons, "don proposé", "dons proposés"), s(r.recos, "reco partagée", "recos partagées"), s(r.shelf, "œuvre dans sa bibliothèque", "œuvres dans sa bibliothèque"), s(r.finished, "œuvre finie", "œuvres finies")] },
-    { pole: "manger", stats: [s(r.potlucks_hosted, "potluck organisé", "potlucks organisés"), s(r.potlucks_joined, "potluck rejoint", "potlucks rejoints"), s(r.recipes, "recette partagée", "recettes partagées")] },
-    { pole: "retrouver", stats: [s(r.events, "date proposée à l'agenda", "dates proposées à l'agenda"), s(r.caisses, "caisse commune", "caisses communes")] },
+    { pole: "partager", stats: [s(r.lent, "prêt de ses objets", "prêts de ses objets"), s(r.borrowed, "emprunt", "emprunts"), s(r.dons, "don proposé", "dons proposés"), s(r.recos, "reco partagée", "recos partagées"), s(r.shelf, "œuvre dans sa bibliothèque", "œuvres dans sa bibliothèque"), s(r.finished, "œuvre finie", "œuvres finies"), s(r.recipes, "recette partagée", "recettes partagées")] },
+    { pole: "retrouver", stats: [s(r.potlucks_hosted, "potluck organisé", "potlucks organisés"), s(r.potlucks_joined, "potluck rejoint", "potlucks rejoints"), s(r.nyes, "nouvel an", "nouvels ans"), s(r.events, "date proposée à l'agenda", "dates proposées à l'agenda"), s(r.caisses, "caisse commune", "caisses communes")] },
     { pole: "jouer", stats: [s(r.wolves_played, "partie de loups-garous", "parties de loups-garous"), s(r.wolves_hosted, "partie menée", "parties menées"), s(r.killers, "Killer organisé", "Killers organisés"), s(r.scenarios, "soirée scénario menée", "soirées scénario menées")] },
-    { pole: "celebrer", stats: [s(r.santas, "Secret Santa", "Secret Santa"), s(r.letters, "lettre au Père Noël", "lettres au Père Noël"), s(r.nyes, "nouvel an", "nouvels ans")] },
+    { pole: "celebrer", stats: [s(r.santas, "Secret Santa", "Secret Santa"), s(r.letters, "lettre au Père Noël", "lettres au Père Noël")] },
   ]);
 }

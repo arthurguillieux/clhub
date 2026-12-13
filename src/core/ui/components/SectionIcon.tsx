@@ -40,7 +40,6 @@ const PATHS: Record<SectionId | PoleId | "membres" | "tout" | "accueil" | "loups
       <path d="M21 13v1a4 4 0 0 1-4 4H3" />
     </>
   ),
-  manger: CUTLERY,
   retrouver: CALENDAR,
   jouer: DICE,
   celebrer: GIFT,

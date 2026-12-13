@@ -26,8 +26,8 @@ export default async function NouvelAnPage() {
 
   return (
     <Container size="md">
-      <Link href="/celebrer" className="-my-2 inline-block py-2 text-sm text-muted hover:text-ink">
-        ← Célébrer
+      <Link href="/se-retrouver" className="-my-2 inline-block py-2 text-sm text-muted hover:text-ink">
+        ← Se retrouver
       </Link>
       <div className="mt-2">
         <PageTitle section="nouvelan">Nouvel an</PageTitle>

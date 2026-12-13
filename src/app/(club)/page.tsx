@@ -252,8 +252,8 @@ export default async function HomePage() {
 
       <NotifInvite publicKey={await vapidPublicKey()} />
 
-      {/* On a computer, the five verbs as tiles (on a phone, they're the bar at the bottom). */}
-      <nav aria-label="Le club" className="mt-6 hidden grid-cols-5 gap-2 md:grid">
+      {/* On a computer, the four verbs as tiles (on a phone, they're the bar at the bottom). */}
+      <nav aria-label="Le club" className="mt-6 hidden grid-cols-4 gap-2 md:grid">
         {POLES.map((p) => (
           <Link key={p.id} href={p.href} className="flex flex-col items-center gap-1.5 rounded-2xl p-2 text-center text-sm text-ink hover:bg-surface">
             <SectionTile id={p.id} size={56} />

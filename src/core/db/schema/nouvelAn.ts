@@ -26,6 +26,9 @@ export const nyeEdition = pgTable("nye_edition", {
   place: text("place").notNull().default(""),
   /** The organizers' word to the guests, on their page and in the invitation. */
   message: text("message").notNull().default(""),
+  /** The invitation mail as the organizers wrote it; empty: the club's own words. */
+  inviteSubject: text("invite_subject").notNull().default(""),
+  inviteText: text("invite_text").notNull().default(""),
   /** How to pay, as written in the request: « Wero au 06 12 34 56 78, ou virement à Justine ». */
   paymentInfo: text("payment_info").notNull().default(""),
   /** When the lists should be computed on another headcount than the guests who said yes. */
@@ -34,6 +37,8 @@ export const nyeEdition = pgTable("nye_edition", {
   placeByNights: boolean("place_by_nights").notNull().default(false),
   /** The days most guests are invited for (the extended version of the party has days only some are asked to). Null: every day. */
   coreDays: jsonb("core_days").$type<string[] | null>(),
+  /** The meals (ids) most guests are not invited to: new guests start without them. */
+  coreClosed: jsonb("core_closed").$type<string[] | null>(),
   /** What this edition switches on: presence (by meal), bring (what each brings), missions, lists, budget. Every year is different: a small party needs few. */
   modules: jsonb("modules").$type<string[]>().notNull().default(["presence", "bring", "missions", "lists", "budget"]),
   previousEditionId: uuid("previous_edition_id").references((): AnyPgColumn => nyeEdition.id, { onDelete: "set null" }),
@@ -97,6 +102,8 @@ export const nyeGuest = pgTable(
     days: jsonb("days").$type<string[] | null>(),
     /** The days they may take part in: those they are invited for. Null: every day. `days` is what they chose among them. */
     openDays: jsonb("open_days").$type<string[] | null>(),
+  /** The meals (ids) they are not invited to, on the days they are. A meal added later is open to all. */
+  closedMeals: jsonb("closed_meals").$type<string[] | null>(),
     /** The meals they come to (ids), among those of their days. Null: all of them. */
     meals: jsonb("meals").$type<string[] | null>(),
     optionId: uuid("option_id").references(() => nyeOption.id, { onDelete: "set null" }),
