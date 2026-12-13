@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { addBed, askBed, answerBed, dropBedRequest, removeBed, setSleepSelf, addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { nudge, setBringNothing, confirmPresence, addBed, askBed, answerBed, dropBedRequest, removeBed, setSleepSelf, addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -291,4 +291,22 @@ describe("a nouvel an with its menus", () => {
     await removeBed(await edition(), bed);
     expect((await look()).beds.some((b) => b.id === bed)).toBe(false);
   });
+  it("follows what is missing and reminds only those it concerns", async () => {
+    const id = await guestId("Camille");
+    await updateAnswer(await edition(), id, { answer: "yes" });
+    await db.update(nyeGuest).set({ confirmed: false, bringNothing: false }).where(eq(nyeGuest.id, id));
+    const missing = async (step: string) => (await look()).following.find((f) => f.step === step)!.missing.includes(id);
+    expect(await missing("answer")).toBe(false);
+    expect(await missing("meals")).toBe(true);
+    const sender = (await edition()).hostMemberId;
+    expect(await nudge(await edition(), sender, "Zoé", "meals", id)).toMatchObject({ ok: true, sent: 1 });
+    expect((await look()).following.find((f) => f.step === "meals")!.people.find((p) => p.id === id)!.nudgedAt).not.toBeNull();
+    await confirmPresence(await edition(), id);
+    expect(await missing("meals")).toBe(false);
+    expect(await nudge(await edition(), sender, "Zoé", "meals", id)).toEqual({ ok: false, error: "Il ne manque rien à personne pour ça." });
+    await setBringNothing(await edition(), id, true);
+    expect((await look()).following.find((f) => f.step === "bring")?.missing.includes(id) ?? false).toBe(false);
+    const [row] = await db.select().from(nyeGuest).where(eq(nyeGuest.id, id));
+    expect((await buildView(await edition(), { organizer: false, memberId: null, guest: row! })).following).toEqual([]);
+  }, 30_000);
 });

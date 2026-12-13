@@ -110,6 +110,12 @@ export const nyeGuest = pgTable(
     coursesHidden: boolean("courses_hidden").notNull().default(false),
     /** « Je me débrouille » : nothing to find them for the night. */
     sleepSelf: boolean("sleep_self").notNull().default(false),
+    /** Their days and meals are said (by them, or by an organizer for them). */
+    confirmed: boolean("confirmed").notNull().default(false),
+    /** « Je ne ramène rien ». */
+    bringNothing: boolean("bring_nothing").notNull().default(false),
+    /** Last reminded of what is missing. */
+    nudgedAt: timestamp("nudged_at", { withTimezone: true }),
     optionId: uuid("option_id").references(() => nyeOption.id, { onDelete: "set null" }),
     diet: text("diet").notNull().default(""),
     note: text("note").notNull().default(""),

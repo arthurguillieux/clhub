@@ -1268,6 +1268,20 @@
       "when": 1797164349194,
       "tag": "0180_nye_beds_news",
       "breakpoints": true
+    },
+    {
+      "idx": 181,
+      "version": "7",
+      "when": 1797164413021,
+      "tag": "0181_nye_follow",
+      "breakpoints": true
+    },
+    {
+      "idx": 182,
+      "version": "7",
+      "when": 1797164501777,
+      "tag": "0182_nye_follow_news",
+      "breakpoints": true
     }
   ]
 }

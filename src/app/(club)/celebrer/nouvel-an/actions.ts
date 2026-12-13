@@ -72,6 +72,9 @@ import {
   answerBed,
   dropBedRequest,
   setSleepSelf,
+  setBringNothing,
+  confirmPresence,
+  nudge,
   saveSheet,
   takeDish,
   dishOwner,
@@ -139,6 +142,8 @@ const guestMoves = [
   z.object({ type: z.literal("dropBedRequest"), id: uuid, guestId: uuid.optional() }),
   z.object({ type: z.literal("answerBed"), id: uuid, askerId: uuid, accept: z.boolean() }),
   z.object({ type: z.literal("sleepSelf"), guestId: uuid.optional(), on: z.boolean() }),
+  z.object({ type: z.literal("bringNothing"), guestId: uuid.optional(), on: z.boolean() }),
+  z.object({ type: z.literal("confirm"), guestId: uuid.optional() }),
   z.object({ type: z.literal("dishToRecipes"), id: uuid }),
   z.object({ type: z.literal("taskStatus"), taskId: uuid, status }),
   z.object({ type: z.literal("takeItem"), itemId: uuid, guestId: uuid.nullable().optional(), on: z.boolean() }),
@@ -198,6 +203,7 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("removeGuest"), guestId: uuid }),
   z.object({ type: z.literal("invite"), guestIds: z.array(uuid).max(LIMITS.guests).nullable() }),
   z.object({ type: z.literal("payMails"), kind: z.enum(["request", "reminder"]) }),
+  z.object({ type: z.literal("nudge"), step: z.enum(["answer", "meals", "bring", "sleep", "all"]), target: uuid.nullable() }),
   z.object({ type: z.literal("received"), guestId: uuid, cents }),
   z.object({ type: z.literal("option"), id: uuid.nullable(), label: name, priceCents: cents }),
   z.object({ type: z.literal("removeOption"), id: uuid }),
@@ -300,6 +306,10 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
       if (a.type === "answerBed") return owns ? answerBed(e, a.id, a.askerId, a.accept) : { ok: false, error: "C'est à la personne qui le propose de répondre." };
       return dropBedRequest(e, a.id, who);
     }
+    case "bringNothing":
+      return setBringNothing(e, who, a.on);
+    case "confirm":
+      return confirmPresence(e, who);
     case "coursesHidden":
       return setCoursesHidden(e, self, a.hidden);
     case "takeTask":
@@ -410,6 +420,11 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
       case "news": {
         const res = await sendNews(e, m.id, m.name, a);
         if (res.ok) info = `Message envoyé à ${res.sent} invité${res.sent > 1 ? "s" : ""}${res.missed ? ` (${res.missed} sans mail ne l'${res.missed > 1 ? "ont" : "a"} pas reçu)` : ""}`;
+        return res.ok ? { ok: true } : res;
+      }
+      case "nudge": {
+        const res = await nudge(e, m.id, m.name, a.step, a.target);
+        if (res.ok) info = `Rappel envoyé à ${res.sent} invité${res.sent > 1 ? "s" : ""}${res.missed ? ` (${res.missed} sans mail : préviens-les autrement)` : ""}`;
         return res.ok ? { ok: true } : res;
       }
       case "applyCore":

@@ -33,6 +33,7 @@ import { dishAsRecipe, dishCost } from "./domain/menus";
 import { DIETARY_TAG_LABELS, type DietaryTag } from "@/core/dietaryTags";
 import { plain } from "./domain/people";
 import { AISLES, DISH_CATEGORIES, NEEDS, SUITS, known, type Scope } from "./domain/dish";
+import { STEPS, follow, type Follow, type Step } from "./domain/follow";
 import { defaultInviteText, defaultSubject, forGuest } from "./domain/invite";
 import { whatsappNumber } from "./domain/phone";
 import { budget, dinersAtMeal, invitedMeals, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
@@ -281,6 +282,8 @@ export interface GuestRow {
   meals: string[] | null;
   /** The meals they are invited to (ids). */
   invitedTo: string[];
+  confirmed: boolean;
+  bringNothing: boolean;
   /** Their days, in words. */
   when: string;
   optionId: string | null;
@@ -399,6 +402,8 @@ export interface EditionView {
   /** Each one's own shopping (someone may keep theirs to themselves: then only they get it). */
   courses: { guestId: string; name: string; hidden: boolean; items: (FoodRow & { dish: string })[] }[];
   beds: BedRow[];
+  /** Organizers: what is still missing, step by step, and who was already reminded. */
+  following: (Follow & { people: { id: string; name: string; reachable: boolean; nudgedAt: string | null }[] })[];
   /** Who said they need nothing for the night. */
   sleepSelf: string[];
   /** The days most guests are invited for (null: all); new guests start with these. */
@@ -556,6 +561,15 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     modules: e.modules,
     courses,
     beds,
+    following: viewer.organizer
+      ? follow(standings(e, guests, dishes, bedRows, asked), e.modules).map((f) => ({
+          ...f,
+          people: f.missing.map((id) => {
+            const g = guests.find((x) => x.id === id)!; // follow only returns ids it was given
+            return { id, name: g.name, reachable: !!(g.memberId || g.email), nudgedAt: g.nudgedAt?.toISOString() ?? null };
+          }),
+        }))
+      : [],
     sleepSelf: guests.filter((g) => g.sleepSelf && (viewer.organizer || g.id === seer)).map((g) => g.id),
     hostMemberId: e.hostMemberId,
     hostName: host?.name ?? "?",
@@ -571,6 +585,8 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       openDays: theirs && g.id !== theirs.id ? null : g.openDays,
       meals: g.meals,
       invitedTo: invitedMeals(meals, g.openDays, g.closedMeals),
+      confirmed: g.confirmed,
+      bringNothing: g.bringNothing,
       when: spanFor(e, g.openDays),
       optionId: g.optionId,
       diet: org || g.id === mine ? g.diet : g.diet ? "régime noté" : "",
@@ -920,6 +936,7 @@ export async function updateAnswer(e: NyeEdition, guestId: string, a: { answer?:
     change.meals = mine && mine.length < all.length ? mine : null;
   }
   if (a.diet !== undefined) change.diet = a.diet.trim();
+  if (a.days !== undefined || a.meals !== undefined) change.confirmed = true;
   if (a.note !== undefined) change.note = a.note.trim();
   await db
     .update(nyeGuest)
@@ -966,6 +983,51 @@ async function tell(e: NyeEdition, g: NyeGuest, m: { kind: string; subject: stri
     await db.update(nyeGuest).set({ mailError: "Le mail n'est pas parti" }).where(eq(nyeGuest.id, g.id));
     return null;
   }
+}
+
+// ───────── Suivi ─────────
+
+function standings(e: NyeEdition, guests: NyeGuest[], dishes: { guestId: string | null }[], beds: { id: string; ownerGuestId: string | null }[], asked: { bedId: string; guestId: string; status: string }[]) {
+  return guests.map((g) => ({
+    id: g.id,
+    answer: g.answer as Answer,
+    confirmed: g.confirmed,
+    brings: dishes.some((d) => d.guestId === g.id),
+    nothing: g.bringNothing,
+    // Sorting themselves out, waiting for an answer, given a place, or hosting.
+    sleeps: g.sleepSelf || asked.some((r) => r.guestId === g.id && r.status !== "refused") || beds.some((b) => b.ownerGuestId === g.id),
+  }));
+}
+
+/** A reminder of what is missing: one step or all of them, to one guest or to all who miss it. */
+export async function nudge(e: NyeEdition, senderId: string, organizer: string, step: Step | "all", guestId: string | null): Promise<{ ok: true; sent: number; missed: number } | { ok: false; error: string }> {
+  const view = await buildView(e, { organizer: true, memberId: senderId, guest: null });
+  const lines = view.following.filter((f) => step === "all" || f.step === step);
+  const guests = await db.select().from(nyeGuest).where(eq(nyeGuest.editionId, e.id));
+  const wanted = guests.filter((g) => (guestId ? g.id === guestId : g.memberId !== senderId) && lines.some((f) => f.missing.includes(g.id)));
+  if (!wanted.length) return fail("Il ne manque rien à personne pour ça.");
+  let sent = 0;
+  for (const g of wanted) {
+    if (!g.memberId && !g.email) continue;
+    const todo = STEPS.filter((st) => lines.some((f) => f.step === st.id && f.missing.includes(g.id))).map((st) => `• ${st.todo}`);
+    const by = await tell(e, g, { kind: "nye.reminder", subject: `🥂 ${e.title} : il manque quelques réponses`, heading: `${organizer} attend tes réponses pour ${e.title}`, lines: ["Il reste à :", ...todo], cta: "Ouvrir ma page" });
+    if (by) {
+      sent += 1;
+      await db.update(nyeGuest).set({ nudgedAt: new Date() }).where(eq(nyeGuest.id, g.id));
+    }
+    await gently();
+  }
+  return { ok: true, sent, missed: wanted.length - sent };
+}
+
+export async function setBringNothing(e: NyeEdition, guestId: string, on: boolean): Promise<Result> {
+  await db.update(nyeGuest).set({ bringNothing: on }).where(and(eq(nyeGuest.id, guestId), eq(nyeGuest.editionId, e.id)));
+  return OK;
+}
+
+export async function confirmPresence(e: NyeEdition, guestId: string): Promise<Result> {
+  await db.update(nyeGuest).set({ confirmed: true }).where(and(eq(nyeGuest.id, guestId), eq(nyeGuest.editionId, e.id)));
+  return OK;
 }
 
 // ───────── Couchage ─────────

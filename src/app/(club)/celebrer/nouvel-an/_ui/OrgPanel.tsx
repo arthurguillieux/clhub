@@ -20,12 +20,14 @@ import { AddGuests } from "./AddGuests";
 import { ExpenseForm, ExpenseRow, nightsNote, packs } from "./GuestScreen";
 import { Courses, MealsBoard } from "./Meals";
 import { Sleep } from "./Sleep";
+import { Follow } from "./Follow";
 import { ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, DayToggles, ErrorLine, Remove, TextButton, dayLabel, useNye, type Run } from "./kit";
 
-type Tab = "invites" | "repas" | "couchage" | "missions" | "listes" | "budget" | "reglages";
+type Tab = "invites" | "suivi" | "repas" | "couchage" | "missions" | "listes" | "budget" | "reglages";
 const TABS: { id: Tab; label: string }[] = [
   { id: "invites", label: "Invités" },
+  { id: "suivi", label: "Suivi" },
   { id: "repas", label: "Les repas" },
   { id: "couchage", label: "Couchage" },
   { id: "missions", label: "Missions" },
@@ -53,6 +55,7 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
       </nav>
       <ErrorLine error={error} />
       {tab === "invites" && <Guests view={view} run={run} pending={pending} />}
+      {tab === "suivi" && <Follow view={view} run={run} pending={pending} />}
       {tab === "repas" && <Meals view={view} run={run} pending={pending} />}
       {tab === "couchage" && <Sleep view={view} run={run} pending={pending} />}
       {tab === "missions" && <Tasks view={view} run={run} pending={pending} />}

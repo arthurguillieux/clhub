@@ -329,6 +329,16 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await mine.getByRole("button", { name: "Je dors où ?" }).click();
   await expect(guest.getByText("C'est pour toi ✓")).toBeVisible();
   await guest.screenshot({ path: "test-results/nye-dodo-invite.png", fullPage: true });
+
+  // She confirms her days and meals; the organizers see where everyone stands.
+  await mine.getByRole("button", { name: "Je viens quand ?" }).click();
+  if (await guest.getByRole("button", { name: "Je confirme mes jours et mes repas" }).count()) await guest.getByRole("button", { name: "Je confirme mes jours et mes repas" }).click();
+  await expect(guest.getByText("Jours et repas confirmés ✓")).toBeVisible();
+  await page.reload();
+  await tabs.getByRole("button", { name: "Suivi" }).click();
+  await page.getByRole("button", { name: /^Jours et repas/ }).click();
+  await expect(page.getByRole("button", { name: /^Couchage/ }).last()).toContainText("sur 2");
+  await page.screenshot({ path: "test-results/nye-suivi.png", fullPage: true });
   await ctx.close();
 
   // The organizers see it on the meal.

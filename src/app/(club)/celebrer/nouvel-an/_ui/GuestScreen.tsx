@@ -46,12 +46,29 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
         <>
           <MyAnswer view={view} run={run} pending={pending} />
           <Attendance view={view} run={run} pending={pending} />
+          {coming && me.answer !== "pending" && (
+            <div>
+              {me.confirmed ? (
+                <p className="text-sm font-semibold text-primary">Jours et repas confirmés ✓</p>
+              ) : (
+                <Button type="button" disabled={pending} onClick={() => void run({ type: "confirm" }, "C'est confirmé")}>
+                  Je confirme mes jours et mes repas
+                </Button>
+              )}
+            </div>
+          )}
           {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
           <WhoComes view={view} />
         </>
       )}
       {tab === "quoi" && (
         <>
+          {view.modules.includes("bring") && !view.dishes.some((d) => d.guestId === me.id) && (
+            <label className="flex min-h-11 items-center gap-2.5 rounded-xl border border-line-soft px-3 font-semibold text-ink">
+              <input type="checkbox" checked={me.bringNothing} disabled={pending} onChange={(e) => void run({ type: "bringNothing", on: e.target.checked })} />
+              Je ne ramène rien
+            </label>
+          )}
           {view.meals.length > 0 && (
             <section className="flex flex-col gap-3">
               <SectionTitle>Les repas</SectionTitle>
