@@ -32,9 +32,7 @@ export function Avatar({ name, label }: { name: string; label?: string }) {
   const hash = [...name].reduce((a, c) => a + c.charCodeAt(0), 0);
   const initials = name.trim().split(/[\s-]+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <span aria-hidden="true" className="fete-ava" style={tone(dayTone(hash))}>
-      {label ?? initials}
-    </span>
+    <span aria-hidden="true" className="fete-ava" style={tone(dayTone(hash))} data-letters={label ?? initials} />
   );
 }
 

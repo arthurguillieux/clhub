@@ -2153,6 +2153,31 @@ body {
 .fete {
   --c: var(--primary);
 }
+.fete .fete:not([style]) {
+  --c: inherit;
+}
+.fete .rounded-card {
+  border-radius: 22px;
+  border-color: color-mix(in srgb, var(--c) 38%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 11%, var(--surface)), var(--surface) 55%);
+}
+.fete details.rounded-lg,
+.fete details.rounded-xl {
+  border-radius: 20px;
+  border-color: color-mix(in srgb, var(--c) 45%, var(--line));
+}
+.fete summary {
+  font-weight: 800;
+  color: var(--ink);
+}
+.fete input:not([type="checkbox"], [type="radio"]),
+.fete select,
+.fete textarea {
+  border-radius: 14px;
+}
+.fete input[type="checkbox"] {
+  accent-color: var(--c);
+}
 .fete-hero {
   position: relative;
   overflow: hidden;
@@ -2283,6 +2308,19 @@ body {
   font-weight: 800;
   background: var(--c);
   color: var(--ground);
+}
+/* The initials are drawn, not written: a row still reads as its name. */
+.fete-ava::before {
+  content: attr(data-letters);
+}
+/* A tile one reads along: the icon on the left, the words beside it. */
+.fete-tile.fete-row {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-height: 60px;
+  padding: 8px 12px;
+  text-align: left;
 }
 /* The club's buttons, round and in the block's colour. */
 .fete button.rounded-md,

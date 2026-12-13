@@ -7,6 +7,7 @@ import { SectionTitle } from "@/core/ui/components/Heading";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { STEPS } from "@/modules/nouvel-an/domain/follow";
 import { TextButton, type Run } from "./kit";
+import { Avatar, dayTone, tone } from "./fete";
 
 type P = { view: EditionView; run: Run; pending: boolean };
 type Line = EditionView["following"][number];
@@ -22,10 +23,12 @@ export function Follow({ view, run, pending }: P) {
   const several = new Set([...missing].filter((id) => view.following.filter((f) => f.missing.includes(id)).length > 1));
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>Le suivi</SectionTitle>
+      <SectionTitle>📊 Le suivi</SectionTitle>
       <p className="text-justify text-sm text-muted">Ce que chacun a rempli. Touche une jauge pour voir qui manque et lui envoyer un rappel par mail (les membres sont aussi prévenus dans le CLHUB). Après un rappel groupé, les organisateurs reçoivent la liste de ce qui est parti.</p>
-      {view.following.map((f) => (
-        <Gauge key={f.step} run={run} pending={pending} line={f} me={me} several={several} />
+      {view.following.map((f, n) => (
+        <div key={f.step} style={tone(dayTone(n))} className="fete">
+          <Gauge run={run} pending={pending} line={f} me={me} several={several} />
+        </div>
       ))}
       {late > 0 && <Confirm label={`Rappeler tout ce qui manque (${late})`} confirm={`Oui, envoyer à ${late} personne${late > 1 ? "s" : ""}`} pending={pending} onConfirm={() => void run({ type: "nudge", step: "all", target: null })} />}
       {missing.size === 0 && <p className="text-sm font-semibold text-primary">Tout le monde a tout rempli ✓</p>}
@@ -47,8 +50,8 @@ function Gauge({ run, pending, line: f, me, several }: { run: Run; pending: bool
             {done} sur {f.total}
           </span>
         </span>
-        <span className="block h-2 w-full overflow-hidden rounded-full bg-line">
-          <span className="block h-full rounded-full bg-primary" style={{ width: `${f.total ? (done / f.total) * 100 : 0}%` }} />
+        <span className="block h-3 w-full overflow-hidden rounded-full bg-line">
+          <span className="block h-full rounded-full bg-(--c) shadow-[0_0_10px_var(--c)]" style={{ width: `${f.total ? (done / f.total) * 100 : 0}%` }} />
         </span>
       </button>
       {open && (
@@ -60,7 +63,8 @@ function Gauge({ run, pending, line: f, me, several }: { run: Run; pending: bool
               <ul className="divide-y divide-line-soft">
                 {f.people.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
-                    <span className="text-ink">
+                    <span className="flex items-center gap-2 text-ink">
+                      <Avatar name={p.name} />
                       {p.name}
                       {p.nudgedAt && <span className="text-muted"> · relancé·e le {when(p.nudgedAt)}</span>}
                     </span>

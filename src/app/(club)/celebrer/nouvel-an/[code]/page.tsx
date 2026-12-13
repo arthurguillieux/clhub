@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
-import { PageTitle } from "@/core/ui/components/Heading";
 import { buildView, getEditionByCode, guestOfMember, isOrganizer } from "@/modules/nouvel-an/data";
 import { GuestScreen } from "../_ui/GuestScreen";
 import { Hero } from "../_ui/fete";
@@ -30,20 +29,11 @@ export default async function EditionPage({ params }: { params: Promise<{ code: 
       <Link href="/celebrer/nouvel-an" className="-my-2 inline-block py-2 text-sm text-muted hover:text-ink">
         ← Nouvel an
       </Link>
-      {organizer || !guest ? (
-        <>
-          <div className="mt-2">
-            <PageTitle section="nouvelan">{view.title}</PageTitle>
-          </div>
-          <p className="mt-2 text-sm text-muted">{about}</p>
-        </>
-      ) : (
-        <div className="mt-3">
-          <Hero title={view.title} days={view.days}>
-            <p>{about}</p>
-          </Hero>
-        </div>
-      )}
+      <div className="mt-3">
+        <Hero title={view.title} days={view.days}>
+          <p>{about}</p>
+        </Hero>
+      </div>
       {view.message && <p className="mt-4 text-sm whitespace-pre-wrap text-ink">« {view.message} »</p>}
       {organizer || !guest ? <OrgPanel initialView={view} /> : <GuestScreen token={guest.token} initialView={view} />}
     </Container>

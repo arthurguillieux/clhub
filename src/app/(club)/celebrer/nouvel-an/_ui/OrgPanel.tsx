@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
-import { GroupLabel, SectionTitle } from "@/core/ui/components/Heading";
+import { SectionTitle } from "@/core/ui/components/Heading";
 import { centsForInput, euros } from "@/core/money";
 import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
@@ -23,17 +23,18 @@ import { Sleep } from "./Sleep";
 import { Follow } from "./Follow";
 import { ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, DayToggles, ErrorLine, Remove, TextButton, dayLabel, useNye, type Run } from "./kit";
+import { Avatar, DateBadge, dayTone, momentLook, tone } from "./fete";
 
 type Tab = "invites" | "suivi" | "repas" | "couchage" | "missions" | "listes" | "budget" | "reglages";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "invites", label: "Invités" },
-  { id: "suivi", label: "Suivi" },
-  { id: "repas", label: "Les repas" },
-  { id: "couchage", label: "Couchage" },
-  { id: "missions", label: "Missions" },
-  { id: "listes", label: "Liste de courses" },
-  { id: "budget", label: "Budget" },
-  { id: "reglages", label: "Réglages" },
+const TABS: { id: Tab; label: string; icon: string; colour: string }[] = [
+  { id: "invites", label: "Invités", icon: "👥", colour: "var(--cat-menage)" },
+  { id: "suivi", label: "Suivi", icon: "📊", colour: "var(--primary)" },
+  { id: "repas", label: "Les repas", icon: "🍽️", colour: "var(--cat-bricolage)" },
+  { id: "couchage", label: "Couchage", icon: "🛏️", colour: "var(--cat-festif)" },
+  { id: "missions", label: "Missions", icon: "🎯", colour: "var(--accent)" },
+  { id: "listes", label: "Liste de courses", icon: "🛒", colour: "var(--cat-jardinage)" },
+  { id: "budget", label: "Budget", icon: "💶", colour: "var(--cat-jeux)" },
+  { id: "reglages", label: "Réglages", icon: "⚙️", colour: "var(--cat-autre)" },
 ];
 
 type P = { view: EditionView; run: Run; pending: boolean };
@@ -45,10 +46,11 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
   const shown = TABS.filter((t) => (t.id !== "couchage" || view.modules.includes("sleep")) && (t.id !== "missions" || view.modules.includes("missions")) && (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
   const tab = shown.some((t) => t.id === chosen) ? chosen : "invites";
   return (
-    <div className="mt-6 flex flex-col gap-6" aria-busy={pending}>
-      <nav aria-label="Organisation" className="sticky top-2 z-10 -mx-1 flex gap-1.5 overflow-x-auto rounded-full border border-line bg-ground/95 p-1 backdrop-blur">
+    <div className="fete mt-5 flex flex-col gap-6" style={tone(TABS.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
+      <nav aria-label="Organisation" className="grid grid-cols-4 gap-2 sm:sticky sm:top-0 sm:z-10 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none sm:bg-ground/95 sm:py-2 sm:backdrop-blur">
         {shown.map((t) => (
-          <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === t.id ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
+          <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className="fete-tile" style={tone(t.colour)}>
+            <span aria-hidden="true">{t.icon}</span>
             {t.label}
           </button>
         ))}
@@ -74,11 +76,20 @@ function Guests({ view, run, pending }: P) {
   const byHand = view.guests.filter((g) => !g.invited && !reachable(g)).length;
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Chip tone="ok">{count("yes")} viennent</Chip>
-        <Chip tone="warn">{count("maybe")} peut-être</Chip>
-        <Chip>{count("pending")} sans réponse</Chip>
-        <Chip>{count("no")} ne viennent pas</Chip>
+      <div className="grid grid-cols-4 gap-2">
+        {(
+          [
+            ["yes", "viennent", "🥳", "var(--primary)"],
+            ["maybe", "peut-être", "🤔", "var(--cat-jeux)"],
+            ["pending", "sans réponse", "⏳", "var(--cat-menage)"],
+            ["no", "ne viennent pas", "😢", "var(--cat-autre)"],
+          ] as const
+        ).map(([answer, words, icon, colour]) => (
+          <p key={answer} className="fete-tile" style={tone(colour)}>
+            <span aria-hidden="true">{icon}</span>
+            <strong className="text-xl tabular-nums">{count(answer)}</strong> <span className="text-[0.7rem] text-muted">{words}</span>
+          </p>
+        ))}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" disabled={pending || notInvited === 0} onClick={() => void run({ type: "invite", guestIds: null })}>
@@ -150,8 +161,9 @@ function GuestRow({ view, run, pending, guest: g }: P & { guest: EditionView["gu
   };
   return (
     <div className="px-4 py-3">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
-        <span className="min-w-0">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-3 text-left">
+        <Avatar name={g.name} />
+        <span className="min-w-0 flex-1">
           <span className="block font-semibold text-ink">{g.name}</span>
           <span className="block text-xs text-muted">
             {g.isMember ? (g.accountName && g.accountName !== g.name ? `membre : ${g.accountName}` : "membre") : (g.email ?? "sans mail")} · {ANSWERS.find((a) => a.id === g.answer)?.short}
@@ -345,7 +357,7 @@ function Meals({ view, run, pending }: P) {
   return (
     <section className="flex flex-col gap-4">
       <div>
-        <SectionTitle>Les repas</SectionTitle>
+        <SectionTitle>🍽️ Les repas</SectionTitle>
         <p className="mt-1 text-justify text-sm text-muted">
           Repas par repas : ce que chacun apporte, les idées à prendre et le menu. Ouvre un plat pour sa fiche : parts, ce qu&apos;il faut sur place, ingrédients et recette.
         </p>
@@ -412,34 +424,37 @@ function DayMeals({ view, run, pending }: P) {
   const filled = (m: EditionView["meals"][number]) => !!m.menu.trim() || view.dishes.some((d) => d.mealId === m.id);
   return (
     <Card className="flex flex-col gap-2 p-4">
-      <GroupLabel>Les repas prévus</GroupLabel>
+      <SectionTitle>📅 Les repas prévus</SectionTitle>
       <p className="text-justify text-sm text-muted">Décoche ce qui n&apos;est pas prévu. Un repas ajouté se place à son moment ; les boutons « Plus tôt » et « Plus tard » le déplacent ensuite.</p>
-      {view.days.map((day) => {
+      {view.days.map((day, n) => {
         const asked = view.meals.find((m) => m.id === drop && m.day === day);
         return (
-          <div key={day} role="group" aria-label={dayLabel(day)} className="border-t border-line-soft pt-2">
-            <p className="text-sm font-semibold text-ink">{dayLabel(day)}</p>
-            <div className="flex flex-wrap gap-x-5">
-              {MAIN_MOMENTS.map((label) => {
-                const meal = view.meals.find((m) => m.day === day && m.label === label);
-                return (
-                  <label key={label} className="flex min-h-11 items-center gap-2 text-sm text-ink">
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5 accent-primary"
-                      aria-label={`Prévu : ${label}, ${dayLabel(day)}`}
-                      checked={!!meal}
-                      disabled={pending}
-                      onChange={() => {
-                        if (!meal) void run({ type: "meal", id: null, day, label, menu: "" });
-                        else if (filled(meal)) setDrop(meal.id);
-                        else void run({ type: "removeMeal", id: meal.id });
-                      }}
-                    />
-                    {label}
-                  </label>
-                );
-              })}
+          <div key={day} role="group" aria-label={dayLabel(day)} className="flex flex-col gap-2 border-t border-line-soft pt-3" style={tone(dayTone(n))}>
+            <div className="flex items-center gap-3">
+              <DateBadge day={day} />
+              <div className="grid flex-1 grid-cols-3 gap-2">
+                {MAIN_MOMENTS.map((label) => {
+                  const meal = view.meals.find((m) => m.day === day && m.label === label);
+                  const look = momentLook(label);
+                  return (
+                    <label key={label} className="fete-tile" style={tone(look.colour)}>
+                      <input
+                        type="checkbox"
+                        aria-label={`Prévu : ${label}, ${dayLabel(day)}`}
+                        checked={!!meal}
+                        disabled={pending}
+                        onChange={() => {
+                          if (!meal) void run({ type: "meal", id: null, day, label, menu: "" });
+                          else if (filled(meal)) setDrop(meal.id);
+                          else void run({ type: "removeMeal", id: meal.id });
+                        }}
+                      />
+                      <span aria-hidden="true">{look.icon}</span>
+                      {label}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
             {asked && (
               <div className="flex flex-wrap items-center gap-3 pb-1">
@@ -502,7 +517,7 @@ function Tasks({ view, run, pending }: P) {
   const [due, setDue] = useState("");
   return (
     <section className="flex flex-col gap-3">
-      <SectionTitle>Qui fait quoi</SectionTitle>
+      <SectionTitle>🎯 Qui fait quoi</SectionTitle>
       <p className="text-sm text-muted">Les invités voient les missions et peuvent dire « je m&apos;en charge ».</p>
       <Suggestions
         title="Missions suggérées (d'après les gros nouvels ans)"
@@ -510,9 +525,9 @@ function Tasks({ view, run, pending }: P) {
         items={TEMPLATE_TASKS.filter((t) => !view.tasks.some((x) => x.title === t.title)).map((t) => ({ key: t.title, label: t.title, hint: t.pole }))}
         onAdd={(key) => void run({ type: "suggestTask", title: key })}
       />
-      {poles.map((p) => (
-        <Card key={p} className="flex flex-col p-4">
-          <GroupLabel>{p}</GroupLabel>
+      {poles.map((p, n) => (
+        <Card key={p} className="flex flex-col border-l-4 border-l-(--c) p-4" style={tone(dayTone(n))}>
+          <h3 className="text-base font-extrabold text-ink">{p}</h3>
           <ul className="mt-2 divide-y divide-line-soft">
             {view.tasks
               .filter((t) => t.pole === p)
@@ -676,7 +691,7 @@ function ListsTab({ view, run, pending }: P) {
           <Card key={l.id} className="flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
               <span>
-                <span className="block font-display text-lg font-extrabold text-ink">{l.name}</span>
+                <span className="block font-display text-lg font-extrabold text-ink">🛒 {l.name}</span>
                 <span className="block text-xs text-muted">Les courses communes des repas : les mêmes ingrédients sont additionnés.</span>
               </span>
               <span className="font-semibold tabular-nums text-ink">{euros(l.totalCents)}</span>
@@ -751,7 +766,7 @@ function ListCard({ view, run, pending, list: l }: P & { list: EditionView["list
           </form>
         ) : (
           <span className="flex flex-wrap items-center gap-3">
-            <span className="font-display text-lg font-extrabold text-ink">{l.name}</span>
+            <span className="font-display text-lg font-extrabold text-ink">🛍️ {l.name}</span>
             {l.kind !== "menus" && <TextButton onClick={() => setRename(true)}>Renommer</TextButton>}
           </span>
         )}
@@ -908,7 +923,7 @@ function BudgetTab({ view, run, pending }: P) {
   return (
     <section className="flex flex-col gap-6">
       <div>
-        <SectionTitle>Les postes</SectionTitle>
+        <SectionTitle>🧾 Les postes</SectionTitle>
         <p className="mt-1 text-sm text-muted">Une dépense réelle notée sur un poste remplace sa prévision dans les parts, sauf s&apos;il y reste des achats à faire.</p>
         {view.dishes.length > 0 && <p className="mt-1 text-justify text-sm text-muted">Les courses des repas comptent dans « Courses des repas » : si un autre poste prévoyait déjà la nourriture, retire-le.</p>}
         <Card className="mt-3 divide-y divide-line-soft">
@@ -934,7 +949,7 @@ function BudgetTab({ view, run, pending }: P) {
               </div>
             );
           })}
-          <div className="flex justify-between px-4 py-3 font-semibold">
+          <div className="flex justify-between rounded-b-[21px] bg-[color-mix(in_srgb,var(--c)_18%,transparent)] px-4 py-3 text-lg font-extrabold">
             <span>Total</span>
             <span className="tabular-nums">{euros(b.totalCents)}</span>
           </div>
@@ -945,7 +960,7 @@ function BudgetTab({ view, run, pending }: P) {
       <Options view={view} run={run} pending={pending} />
 
       <div>
-        <SectionTitle>Les parts et les paiements</SectionTitle>
+        <SectionTitle>💶 Les parts et les paiements</SectionTitle>
         <p className="mt-1 text-sm text-muted">
           {payers.length} personne{payers.length > 1 ? "s" : ""} paient. Moyenne : {payers.length ? euros(Math.round(b.totalCents / payers.length)) : "—"}.
         </p>
@@ -967,7 +982,7 @@ function BudgetTab({ view, run, pending }: P) {
       </div>
 
       <div>
-        <SectionTitle>Les dépenses avancées</SectionTitle>
+        <SectionTitle>💳 Les dépenses avancées</SectionTitle>
         <Card className="mt-3 divide-y divide-line-soft">
           {view.expenses.map((x) => (
             <div key={x.id} className="px-4 py-2.5 text-sm">
@@ -1060,7 +1075,7 @@ function Options({ view, run, pending }: P) {
   const o = view.budget.options;
   return (
     <div>
-      <SectionTitle>Les options</SectionTitle>
+      <SectionTitle>🛏️ Les options</SectionTitle>
       <p className="mt-1 text-sm text-muted">Des façons de participer à des prix différents (chambre seule, chambre partagée…). Elles paient le poste partagé « selon l&apos;option de chacun ».</p>
       <label className="mt-2 flex min-h-11 items-center gap-2.5 text-sm text-ink">
         <input type="checkbox" checked={view.placeByNights} disabled={pending} onChange={(e) => void run({ type: "placeByNights", on: e.target.checked }, e.target.checked ? "Le lieu se paie selon les nuits passées" : "Le lieu se paie au prix plein")} className="h-5 w-5!" />
@@ -1130,7 +1145,8 @@ function AccountLine({ view, run, pending, account: a }: P & { account: EditionV
   const owedNow = Math.max(0, -(a.balanceCents + a.plannedCents));
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-      <span className="min-w-0">
+      <Avatar name={g.name} />
+      <span className="min-w-0 flex-1">
         <span className="block font-semibold text-ink">{g.name}</span>
         <span className="block text-xs text-muted">
           part {euros(a.dueCents)}
@@ -1237,22 +1253,22 @@ function Settings({ view, run, pending }: P) {
       <DayMeals view={view} run={run} pending={pending} />
 
       <div className="flex flex-col gap-2">
-        <SectionTitle>Ce que ce nouvel an utilise</SectionTitle>
+        <SectionTitle>🧩 Ce que ce nouvel an utilise</SectionTitle>
         <p className="text-sm text-muted">Chaque année est différente : éteins ce dont tu n&apos;as pas besoin, il disparaît pour tout le monde (ce qui était rempli est gardé).</p>
         {MODULES.map((m) => {
           const on = view.modules.includes(m.id);
           return (
-            <label key={m.id} className="flex min-h-11 items-start gap-2.5 text-sm text-ink">
+            <label key={m.id} className="fete-tile fete-row">
               <input
                 type="checkbox"
-                className="mt-1"
                 checked={on}
                 disabled={pending}
                 onChange={() => void run({ type: "modules", modules: on ? view.modules.filter((x) => x !== m.id) : [...view.modules, m.id] }, on ? `${m.label} : éteint` : `${m.label} : allumé`)}
               />
-              <span>
+              <span aria-hidden="true">{on ? "✅" : "⬜"}</span>
+              <span className="text-sm">
                 {m.label}
-                <span className="block text-xs text-muted">{m.hint}</span>
+                <span className="block text-xs font-normal text-muted">{m.hint}</span>
               </span>
             </label>
           );
@@ -1260,7 +1276,7 @@ function Settings({ view, run, pending }: P) {
       </div>
 
       <div className="flex flex-col gap-3">
-        <SectionTitle>Les organisateurs</SectionTitle>
+        <SectionTitle>🤝 Les organisateurs</SectionTitle>
         <p className="text-sm text-muted">
           {view.hostName}
           {view.cohosts.length ? `, ${view.cohosts.map((c) => c.name).join(", ")}` : ""} : ils modifient tout.
@@ -1302,7 +1318,7 @@ function Settings({ view, run, pending }: P) {
       </div>
 
       <div className="flex flex-col gap-2 border-t border-line-soft pt-4">
-        <SectionTitle>Supprimer</SectionTitle>
+        <SectionTitle>🗑️ Supprimer</SectionTitle>
         {view.isHost ? (
           <div>
             <DeleteEditionButton code={view.code} title={view.title} guests={view.guests.length} answered={view.guests.filter((g) => g.answer !== "pending").length} />
