@@ -85,6 +85,6 @@ test("anniversaire: ideas, thumbs, decide, buy, equal split — and the honoree 
   await expect(morgane.getByText("Aucun anniversaire en préparation avec toi")).toBeVisible();
   // Typing the address gives the very same « page introuvable » as a wrong one.
   await morgane.goto(birthdayUrl);
-  await expect(morgane.getByText("Ce ne sont pas les octets que vous cherchez.")).toBeVisible();
+  await expect(morgane.getByText("Ce ne sont pas les octets que tu cherches.")).toBeVisible();
   await expect(morgane.locator("body")).not.toContainText("Coffret");
 });

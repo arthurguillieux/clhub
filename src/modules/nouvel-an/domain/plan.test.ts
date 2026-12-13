@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { budget, dinersAtMeal, eventDays, headcount, itemNeed, ruleSentence, splitByWeight, type BudgetGuest } from "./plan";
-import { inDayOrder, nextNewYear, nextTitle, templateMeals } from "./template";
+import { momentRank, nextNewYear, nextTitle, placeFor, templateMeals } from "./template";
 
 const DAYS = eventDays("2026-12-31", "2027-01-02");
 // An evening's meals: the 31st's dinner, the 1st, and lunch on the 2nd.
@@ -23,11 +23,12 @@ describe("the evening's days and meals", () => {
     expect(templateMeals("2026-12-31", "2026-12-31").map((m) => m.label)).toEqual(["Petit déjeuner", "Déjeuner", "Dîner"]);
   });
 
-  it("puts a day's meals in the order of the day, a named one staying behind the one it followed", () => {
-    const day = (...labels: string[]) => inDayOrder(labels.map((label) => ({ day: "2026-12-31", label }))).map((m) => m.label);
-    expect(day("Déjeuner", "Dîner", "Petit déjeuner")).toEqual(["Petit déjeuner", "Déjeuner", "Dîner"]);
-    expect(day("Dîner", "Galette", "Petit déjeuner")).toEqual(["Petit déjeuner", "Dîner", "Galette"]);
-    expect(day("Raclette", "Dîner", "Apéro")).toEqual(["Raclette", "Apéro", "Dîner"]);
+  it("slips a new meal in at its moment, however it is spelled", () => {
+    const day = ["Déjeuner", "Galette", "Dîner"].map((label) => ({ label }));
+    for (const label of ["Petit déjeuner", "petit-déj", "Petit dejeuner"]) expect(placeFor(day, label)).toBe(0);
+    expect(placeFor(day, "Apéro")).toBe(2);
+    expect(placeFor(day, "Raclette")).toBe(3);
+    expect(momentRank("Dîner du réveillon")).toBe(momentRank("Dîner"));
   });
 
   it("next year's title and dates", () => {

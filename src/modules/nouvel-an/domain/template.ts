@@ -127,22 +127,18 @@ export const MOMENTS = ["Petit déjeuner", "Brunch", "Déjeuner", "Goûter", "Ap
 /** Planned every day until unticked. */
 export const MAIN_MOMENTS = ["Petit déjeuner", "Déjeuner", "Dîner"];
 
-/**
- * The meals of one or more days, already sorted by day and place: those named after a moment take the
- * order of the day; one with its own name stays behind the meal it followed.
- */
-export function inDayOrder<T extends { day: string; label: string }>(meals: T[]): T[] {
-  const days = [...new Set(meals.map((m) => m.day))];
-  return days.flatMap((day) => {
-    const lead: T[] = [];
-    const groups: T[][] = [];
-    for (const m of meals.filter((x) => x.day === day)) {
-      if (MOMENTS.includes(m.label)) groups.push([m]);
-      else (groups.at(-1) ?? lead).push(m);
-    }
-    const rank = (g: T[]) => MOMENTS.indexOf(g[0]!.label);
-    return [...lead, ...groups.sort((a, b) => rank(a) - rank(b)).flat()];
-  });
+/** Where a meal's name stands in a day (« Petit-déj », « Dîner du 31 »…), or null when it says nothing. */
+export function momentRank(label: string): number | null {
+  const plain = label.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const at = [/^petit.?dej/, /^brunch/, /^dej/, /^gouter/, /^apero/, /^din/, /^soiree/].findIndex((r) => r.test(plain));
+  return at < 0 ? null : at;
+}
+
+/** Where a new meal slips into a day already in order: before the first later moment, else at the end. */
+export function placeFor(day: { label: string }[], label: string): number {
+  const rank = momentRank(label);
+  const later = rank === null ? -1 : day.findIndex((m) => (momentRank(m.label) ?? -1) > rank);
+  return later < 0 ? day.length : later;
 }
 
 /** « Nouvel an 2025 » → « Nouvel an 2026 »; a title without a year gets next year's. */

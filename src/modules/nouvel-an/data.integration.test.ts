@@ -160,12 +160,15 @@ describe("a nouvel an with its menus", () => {
     // The day that just appeared comes with its three meals.
     expect(await names()).toEqual(["Petit déjeuner", "Déjeuner", "Dîner"]);
     for (const label of ["Apéro", "Galette"]) expect(await saveMeal(await edition(), { id: null, day: "2027-01-02", label, menu: "" })).toEqual({ ok: true });
-    // A moment places itself; a meal with its own name arrives last and is moved by hand.
+    // A moment places itself when it arrives; a meal with its own name arrives last; both move by hand.
     expect(await names()).toEqual(["Petit déjeuner", "Déjeuner", "Apéro", "Dîner", "Galette"]);
     const galette = (await look()).meals.find((m) => m.label === "Galette")!.id;
     await moveMeal(await edition(), galette, -1);
     expect(await names()).toEqual(["Petit déjeuner", "Déjeuner", "Apéro", "Galette", "Dîner"]);
     const id = (await look()).meals.find((m) => m.day === "2027-01-02" && m.label === "Petit déjeuner")!.id;
+    await moveMeal(await edition(), id, 1);
+    expect((await names())[1]).toBe("Petit déjeuner");
+    await moveMeal(await edition(), id, -1);
 
     const g = await guestId("Camille");
     await updateAnswer(await edition(), g, { answer: "yes", days: null });

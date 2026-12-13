@@ -65,6 +65,7 @@ export function Attendance({ view, run, pending }: P) {
  * dish with its sheet. `presence`: a guest's own page, with their meals only.
  */
 export function MealsBoard({ view, run, pending, presence = false, manage, meId }: P & { presence?: boolean; manage?: (meal: Meal) => ReactNode; meId?: string }) {
+  const [closed, setClosed] = useState<Set<string>>(new Set());
   const me = view.guests.find((g) => g.id === (meId ?? view.me?.guestId));
   const byMeal = presence && view.modules.includes("presence");
   const mine = me ? daysOf({ days: me.days }, view.days) : view.days;
@@ -73,8 +74,15 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
   if (!meals.length) return <p className="text-sm text-muted">Pas encore de repas au programme.</p>;
   const toKeep = view.dishes.filter((d) => !d.recipeId && !d.idea).length;
   const total = view.modules.includes("budget") ? view.dishes.reduce((a, d) => a + d.costCents, 0) : 0;
+  const allClosed = meals.every((m) => closed.has(m.id));
+  const flip = (id: string) => setClosed((now) => new Set(now.has(id) ? [...now].filter((x) => x !== id) : [...now, id]));
   return (
     <div className="flex flex-col gap-3">
+      {meals.length > 1 && (
+        <Button type="button" variant="ghost" className="self-end" onClick={() => setClosed(allClosed ? new Set() : new Set(meals.map((m) => m.id)))}>
+          {allClosed ? "Tout déplier" : "Tout replier"}
+        </Button>
+      )}
       {total > 0 && <p className="text-sm font-semibold text-ink">Tous les repas : {euros(total)}</p>}
       {view.organizer && view.over && toKeep > 0 && (
         <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -85,7 +93,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
         </Card>
       )}
       {meals.map((m) => (
-        <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)}>
+        <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} open={!closed.has(m.id)} onFlip={() => flip(m.id)}>
           {manage?.(m)}
         </MealCard>
       ))}
@@ -93,7 +101,7 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
   );
 }
 
-function MealCard({ view, run, pending, meal: m, here, children }: P & { meal: Meal; here: boolean; children?: ReactNode }) {
+function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }: P & { meal: Meal; here: boolean; open: boolean; onFlip: () => void; children?: ReactNode }) {
   const [name, setName] = useState("");
   const me = view.me?.guestId;
   const dishes = view.dishes.filter((d) => d.mealId === m.id);
@@ -115,7 +123,15 @@ function MealCard({ view, run, pending, meal: m, here, children }: P & { meal: M
           {m.diners} à table{money > 0 ? ` · ${euros(money)}` : ""}
         </span>
       </div>
-      <h3 className="font-semibold text-ink">{m.label}</h3>
+      <h3 className="font-semibold text-ink">
+        <button type="button" aria-expanded={open} onClick={onFlip} className="flex min-h-11 w-full items-center justify-between gap-2 text-left">
+          <span>{m.label}</span>
+          <span aria-hidden="true" className="text-muted">{open ? "▾" : "▸"}</span>
+        </button>
+      </h3>
+      {!open && <p className="text-xs text-muted">{taken.length ? `${taken.length} plat${taken.length > 1 ? "s" : ""} : ${taken.map((d) => d.name).join(", ")}` : "Rien de prévu pour l'instant"}</p>}
+      {open && (
+        <>
       {summary.length > 0 && <p className="text-xs text-muted">{summary.map(([label, n]) => `${label} : ${n}`).join(" · ")}</p>}
       {m.diets.length > 0 && <p className="text-sm text-ink">À prendre en compte : {m.diets.join(" ; ")}</p>}
       {m.menu && <p className="text-sm whitespace-pre-wrap text-muted">{m.menu}</p>}
@@ -154,6 +170,8 @@ function MealCard({ view, run, pending, meal: m, here, children }: P & { meal: M
         </form>
       )}
       {children}
+        </>
+      )}
     </Card>
   );
 }

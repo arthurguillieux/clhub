@@ -353,11 +353,24 @@ function Meals({ view, run, pending }: P) {
       <DayMeals view={view} run={run} pending={pending} />
       <MealsBoard view={view} run={run} pending={pending} manage={(m) => {
         const sameDay = view.meals.filter((x) => x.day === m.day);
+        const at = sameDay.findIndex((x) => x.id === m.id);
         return (
+          <>
+          {sameDay.length > 1 && (
+            <div className="flex flex-wrap gap-2 border-t border-line-soft pt-2">
+              <Button type="button" variant="ghost" aria-label={`Monter : ${m.label}, ${dayLabel(m.day)}`} disabled={pending || at === 0} onClick={() => void run({ type: "moveMeal", id: m.id, dir: -1 })}>
+                ↑ Plus tôt
+              </Button>
+              <Button type="button" variant="ghost" aria-label={`Descendre : ${m.label}, ${dayLabel(m.day)}`} disabled={pending || at === sameDay.length - 1} onClick={() => void run({ type: "moveMeal", id: m.id, dir: 1 })}>
+                ↓ Plus tard
+              </Button>
+            </div>
+          )}
           <details className="border-t border-line-soft">
             <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted">Modifier ce repas</summary>
-            <MealRow meal={m} first={sameDay[0]?.id === m.id} last={sameDay.at(-1)?.id === m.id} run={run} pending={pending} />
+            <MealRow meal={m} run={run} pending={pending} />
           </details>
+          </>
         );
       }} />
       <form
@@ -400,7 +413,7 @@ function DayMeals({ view, run, pending }: P) {
   return (
     <Card className="flex flex-col gap-2 p-4">
       <GroupLabel>Les repas prévus</GroupLabel>
-      <p className="text-justify text-sm text-muted">Décoche ce qui n&apos;est pas prévu. Les repas se rangent tout seuls dans l&apos;ordre de la journée.</p>
+      <p className="text-justify text-sm text-muted">Décoche ce qui n&apos;est pas prévu. Un repas ajouté se place à son moment ; les boutons « Plus tôt » et « Plus tard » le déplacent ensuite.</p>
       {view.days.map((day) => {
         const asked = view.meals.find((m) => m.id === drop && m.day === day);
         return (
@@ -452,7 +465,7 @@ function DayMeals({ view, run, pending }: P) {
   );
 }
 
-function MealRow({ meal, first, last, run, pending }: { meal: EditionView["meals"][number]; first: boolean; last: boolean; run: Run; pending: boolean }) {
+function MealRow({ meal, run, pending }: { meal: EditionView["meals"][number]; run: Run; pending: boolean }) {
   const [label, setLabel] = useState(meal.label);
   const [menu, setMenu] = useState(meal.menu);
   const dirty = label !== meal.label || menu !== meal.menu;
@@ -468,15 +481,6 @@ function MealRow({ meal, first, last, run, pending }: { meal: EditionView["meals
           <option value="Autre">Autre…</option>
         </Select>
         {!MOMENTS.includes(label) && <Input aria-label="Nom du repas" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nom du repas" className="min-w-40 flex-1 font-semibold" maxLength={60} />}
-        {/* A meal named after a moment places itself; one with its own name is moved by hand. */}
-        {!MOMENTS.includes(meal.label) && <span className="ml-auto flex gap-1">
-          <Button type="button" variant="ghost" aria-label={`Monter : ${meal.label}`} disabled={pending || first} onClick={() => void run({ type: "moveMeal", id: meal.id, dir: -1 })}>
-            ↑
-          </Button>
-          <Button type="button" variant="ghost" aria-label={`Descendre : ${meal.label}`} disabled={pending || last} onClick={() => void run({ type: "moveMeal", id: meal.id, dir: 1 })}>
-            ↓
-          </Button>
-        </span>}
       </div>
       <Textarea aria-label={`Menu : ${meal.label}`} value={menu} onChange={(e) => setMenu(e.target.value)} placeholder="Le menu, qui cuisine…" className="min-h-16" />
       <div className="flex flex-wrap items-center gap-3">

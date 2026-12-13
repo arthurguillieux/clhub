@@ -254,8 +254,8 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await page.getByRole("button", { name: "Ajouter un repas" }).click();
   await expect(page.getByRole("heading", { name: "Galette" })).toBeVisible();
   for (const s of await page.locator("summary", { hasText: "Modifier ce repas" }).all()) await s.click();
-  await expect(page.getByRole("button", { name: "Monter : Petit déjeuner" })).toHaveCount(0); // places itself
-  const up = page.getByRole("button", { name: "Monter : Galette" });
+  await expect(page.getByRole("button", { name: /^Monter : Petit déjeuner, ven/ })).toBeDisabled(); // placed at its moment
+  const up = page.getByRole("button", { name: /^Monter : Galette/ });
   await expect(up).toBeEnabled(); // not while the new meal is still being saved
   for (let i = 0; i < 3 && (await up.isEnabled()); i++) {
     await up.click();

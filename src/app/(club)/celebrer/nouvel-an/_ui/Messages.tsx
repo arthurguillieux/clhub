@@ -6,7 +6,8 @@ import { Card } from "@/core/ui/components/Card";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
 import { SectionTitle } from "@/core/ui/components/Heading";
 import type { EditionView } from "@/modules/nouvel-an/data";
-import { defaultInviteText, defaultSubject, forGuest } from "@/modules/nouvel-an/domain/invite";
+import { NyeEmail } from "@/core/mail/templates/NyeEmail";
+import { defaultInviteText, defaultSubject, forGuest, paragraphs } from "@/modules/nouvel-an/domain/invite";
 import { TextButton, type Run } from "./kit";
 
 type P = { view: EditionView; run: Run; pending: boolean };
@@ -36,6 +37,23 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+/** The mail as it will arrive: the real template, filled with what is being typed. */
+function Preview({ to, subject, heading, text, cta }: { to: string; subject: string; heading: string; text: string; cta: string }) {
+  return (
+    <figure className="flex flex-col gap-1.5">
+      <figcaption className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">Aperçu du mail, pour {to}</figcaption>
+      <p className="text-sm text-ink">
+        <span className="text-muted">Objet : </span>
+        {subject}
+      </p>
+      {/* A picture of the mail: its button leads nowhere here. */}
+      <div inert className="overflow-hidden rounded-xl border border-line">
+        <NyeEmail heading={heading} lines={paragraphs(text)} link="#" cta={cta} />
+      </div>
+    </figure>
+  );
+}
+
 function Invitation({ view, run, pending }: P) {
   const usual = defaultInviteText({ place: view.place, message: view.message });
   const [subject, setSubject] = useState(view.inviteSubject || defaultSubject(view.title));
@@ -55,8 +73,7 @@ function Invitation({ view, run, pending }: P) {
         Texte
         <Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={2000} className="min-h-40" />
       </label>
-      <p className="text-xs text-muted">Aperçu pour {me.split(" ")[0]} :</p>
-      <p className="rounded-xl border border-line-soft p-3 text-sm whitespace-pre-wrap text-ink">{forGuest(text, me, when)}</p>
+      <Preview to={me.split(" ")[0]!} subject={forGuest(subject, me, when)} heading={`${mine?.name ?? view.hostName} t'invite au ${view.title}`} text={forGuest(text, me, when)} cta="Répondre" />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" disabled={pending || !changed} onClick={() => void run({ type: "inviteMail", subject, text }, "Invitation enregistrée")}>
           Enregistrer le mail
@@ -83,6 +100,7 @@ function Invitation({ view, run, pending }: P) {
 }
 
 function News({ view, run, pending }: P) {
+  const mine = view.guests.find((g) => g.id === view.me?.guestId);
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
   const [to, setTo] = useState<To>("all");
@@ -110,6 +128,9 @@ function News({ view, run, pending }: P) {
         Message
         <Textarea value={text} onChange={(e) => { setText(e.target.value); setSure(false); }} maxLength={2000} placeholder="Salut {prénom}, …" className="min-h-32" />
       </label>
+      {(subject.trim() || text.trim()) && (
+        <Preview to={(wanted[0]?.name ?? "Camille").split(" ")[0]!} subject={`🥂 ${view.title} : ${forGuest(subject, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)}`} heading={`${mine?.name ?? view.hostName} : ${forGuest(subject, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)}`} text={forGuest(text, wanted[0]?.name ?? "Camille", wanted[0]?.when ?? view.span)} cta="Ouvrir ma page" />
+      )}
       <p className="text-justify text-sm text-muted">
         Un mail à qui a une adresse, et une notification aux membres.
         {without > 0 ? ` ${without} invité${without > 1 ? "s" : ""} sans mail ne la recevr${without > 1 ? "ont" : "a"} pas : copie le message pour ${without > 1 ? "le leur" : "le lui"} envoyer.` : ""}

@@ -1303,6 +1303,20 @@
       "when": 1797174130326,
       "tag": "0185_couchage_courses_news",
       "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797174605887,
+      "tag": "0186_nye_meal_order",
+      "breakpoints": true
+    },
+    {
+      "idx": 187,
+      "version": "7",
+      "when": 1797178425517,
+      "tag": "0187_nye_repas_apercu_news",
+      "breakpoints": true
     }
   ]
 }
