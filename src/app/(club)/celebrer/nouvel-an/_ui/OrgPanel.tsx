@@ -57,7 +57,7 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
       {tab === "invites" && <Guests view={view} run={run} pending={pending} />}
       {tab === "suivi" && <Follow view={view} run={run} pending={pending} />}
       {tab === "repas" && <Meals view={view} run={run} pending={pending} />}
-      {tab === "couchage" && <Sleep view={view} run={run} pending={pending} />}
+      {tab === "couchage" && <Sleep view={view} run={run} pending={pending} org />}
       {tab === "missions" && <Tasks view={view} run={run} pending={pending} />}
       {tab === "listes" && <ListsTab view={view} run={run} pending={pending} />}
       {tab === "budget" && <BudgetTab view={view} run={run} pending={pending} />}
@@ -746,9 +746,10 @@ function ListCard({ view, run, pending, list: l }: P & { list: EditionView["list
             </Button>
           </form>
         ) : (
-          <button type="button" onClick={() => setRename(true)} className="font-display text-lg font-extrabold text-ink">
-            {l.name}
-          </button>
+          <span className="flex flex-wrap items-center gap-3">
+            <span className="font-display text-lg font-extrabold text-ink">{l.name}</span>
+            {l.kind !== "menus" && <TextButton onClick={() => setRename(true)}>Renommer</TextButton>}
+          </span>
         )}
         <span className="font-semibold tabular-nums text-ink">{euros(l.totalCents)}</span>
       </div>

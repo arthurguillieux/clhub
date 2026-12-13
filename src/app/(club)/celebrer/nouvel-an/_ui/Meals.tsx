@@ -11,7 +11,7 @@ import type { DishRow, EditionView, FoodRow } from "@/modules/nouvel-an/data";
 import { AISLES, DISH_CATEGORIES, NEEDS, SUITS, type Scope } from "@/modules/nouvel-an/domain/dish";
 import { quantity } from "@/modules/nouvel-an/domain/menus";
 import { daysOf } from "@/modules/nouvel-an/domain/plan";
-import { ShoppingLines, shoppingOf } from "./Menus";
+import { LineEdit, ShoppingLines, shoppingOf } from "./Menus";
 import { Remove, TextButton, dayLabel, type Run } from "./kit";
 
 type P = { view: EditionView; run: Run; pending: boolean };
@@ -356,11 +356,16 @@ function Ingredients({ view, run, pending, dish: d }: P & { dish: DishRow }) {
                       </option>
                     ))}
                   </Select>
-                  {view.canMenus && <TextButton onClick={() => setEditing(editing === i.id ? null : i.id)}>Modifier</TextButton>}
+                  <TextButton onClick={() => setEditing(editing === i.id ? null : i.id)}>Modifier</TextButton>
                   <Remove label="Retirer" confirmLabel={`Retirer « ${i.name} »`} onConfirm={() => void run({ type: "removeFood", id: i.id })} />
                 </span>
               </div>
-              {editing === i.id && <EditIngredient run={run} pending={pending} dishId={d.id} item={i} budget={budget} onDone={() => setEditing(null)} />}
+              {editing === i.id &&
+                (view.canMenus ? (
+                  <EditIngredient run={run} pending={pending} dishId={d.id} item={i} budget={budget} onDone={() => setEditing(null)} />
+                ) : (
+                  <LineEdit run={run} pending={pending} id={i.id} name={i.name} quantity={i.ratio} unit={i.unit} onDone={() => setEditing(null)} />
+                ))}
             </li>
           ))}
         </ul>
@@ -486,6 +491,7 @@ export function Courses({ view, run, pending }: P) {
   const own = view.courses.find((c) => c.guestId === me);
   const others = view.courses.filter((c) => c.guestId !== me && c.items.length);
   const [name, setName] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
   const line = (i: FoodRow & { dish: string }) => (
     <>
       <span className={i.bought ? "text-muted line-through" : "text-ink"}>{i.name}</span> <span className="text-muted">· {quantity(i.units, i.unit)}</span>
@@ -516,7 +522,15 @@ export function Courses({ view, run, pending }: P) {
                       <input type="checkbox" checked={i.bought} disabled={pending} onChange={(e) => void run({ type: "setFood", id: i.id, bought: e.target.checked })} />
                       <span>{line(i)}</span>
                     </label>
-                    <Remove label="Retirer" confirmLabel={`Retirer « ${i.name} »`} onConfirm={() => void run({ type: "removeFood", id: i.id })} />
+                    <span className="flex flex-wrap items-center gap-3">
+                      <TextButton onClick={() => setEditing(editing === i.id ? null : i.id)}>{editing === i.id ? "Ne rien changer" : "Modifier"}</TextButton>
+                      <Remove label="Retirer" confirmLabel={`Retirer « ${i.name} »`} onConfirm={() => void run({ type: "removeFood", id: i.id })} />
+                    </span>
+                    {editing === i.id && (
+                      <div className="w-full">
+                        <LineEdit run={run} pending={pending} id={i.id} name={i.name} quantity={i.ratio} unit={i.unit} onDone={() => setEditing(null)} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>

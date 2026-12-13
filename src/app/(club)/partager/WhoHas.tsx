@@ -16,7 +16,7 @@ const VERB: Record<WhoLine["kind"], (who: string) => string> = {
 const ICON: Record<WhoLine["kind"], string> = { emprunter: "🤝", don: "🎁", chez: "🏠", reco: "💬", recette: "🍲" };
 
 /**
- * « Que cherchez-vous ? » at the top of Partager: one types a book, a tool, a dish… and the club
+ * « Que cherches-tu ? » at the top of Partager: one types a book, a tool, a dish… and the club
  * answers in plain words — to borrow from Léa, given by Sam, at two people's home, recommended by three.
  */
 export function WhoHas({ color }: { color: string }) {
@@ -49,9 +49,9 @@ export function WhoHas({ color }: { color: string }) {
   const waiting = query.length >= 2 && result?.q !== query && !failed;
 
   return (
-    <section aria-label="Que cherchez-vous ?" className="mt-6">
+    <section aria-label="Que cherches-tu ?" className="mt-6">
       <label htmlFor="qui-l-a" className="font-display text-lg font-extrabold text-ink">
-        Que cherchez-vous ?
+        Que cherches-tu ?
       </label>
       <div className="relative mt-2">
         <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted">

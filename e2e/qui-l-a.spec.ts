@@ -25,8 +25,8 @@ test("qui l'a ? finds who lends, gives, has or recommends a thing", async ({ pag
   await db.end();
 
   await page.goto("/partager");
-  const search = page.getByRole("searchbox", { name: "Que cherchez-vous ?" });
-  const results = page.getByRole("region", { name: "Que cherchez-vous ?" });
+  const search = page.getByRole("searchbox", { name: "Que cherches-tu ?" });
+  const results = page.getByRole("region", { name: "Que cherches-tu ?" });
 
   await search.fill(`perceuse qla ${stamp}`);
   await expect(results.getByRole("link", { name: `À emprunter chez ${lea}` })).toBeVisible();
@@ -45,6 +45,6 @@ test("qui l'a ? finds who lends, gives, has or recommends a thing", async ({ pag
 
   // Kept to herself: nobody else finds it.
   await page.goto("/partager");
-  await page.getByRole("searchbox", { name: "Que cherchez-vous ?" }).fill(`secret qla ${stamp}`);
+  await page.getByRole("searchbox", { name: "Que cherches-tu ?" }).fill(`secret qla ${stamp}`);
   await expect(page.getByText(/Rien au club pour « secret qla/)).toBeVisible();
 });

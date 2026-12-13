@@ -363,6 +363,8 @@ export const nyeBed = pgTable(
       .notNull()
       .references(() => nyeEdition.id, { onDelete: "cascade" }),
     ownerGuestId: uuid("owner_guest_id").references(() => nyeGuest.id, { onDelete: "cascade" }),
+    /** Who answers for it when that isn't whoever offers it (« la résa du cabinet : voir avec… »). */
+    managerGuestId: uuid("manager_guest_id").references(() => nyeGuest.id, { onDelete: "set null" }),
     /** place | gear */
     kind: text("kind").notNull().default("place"),
     label: text("label").notNull(),

@@ -355,8 +355,14 @@ export interface BedRow {
   address: string | null;
   ownerGuestId: string | null;
   ownerName: string | null;
-  /** Theirs to manage: their own offer, or the organizers' for an organizer. */
+  /** Who answers for it, when someone was named. */
+  managerGuestId: string | null;
+  managerName: string | null;
+  /** Not at the party's venue. */
+  elsewhere: boolean;
+  /** Theirs to answer: the named person, else whoever offers it (the organizers for their own). */
   mine: boolean;
+  mayEdit: boolean;
   myRequest: "asked" | "accepted" | "refused" | null;
   requests: { guestId: string; name: string; status: "asked" | "accepted" | "refused"; note: string }[];
 }
@@ -491,7 +497,10 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const asked = bedRows.length ? await db.select().from(nyeBedRequest).where(inArray(nyeBedRequest.bedId, bedRows.map((b) => b.id))).orderBy(asc(nyeBedRequest.createdAt)) : [];
   const beds: BedRow[] = bedRows.map((b) => {
     const all = asked.filter((r) => r.bedId === b.id);
-    const mine = b.ownerGuestId ? b.ownerGuestId === seer : viewer.organizer;
+    const organizers = !b.ownerGuestId && viewer.organizer;
+    const offered = !!seer && b.ownerGuestId === seer;
+    const managed = !!seer && b.managerGuestId === seer;
+    const mine = managed || organizers || (!b.managerGuestId && offered);
     const own = all.find((r) => r.guestId === seer);
     return {
       id: b.id,
@@ -500,12 +509,16 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       qty: b.qty,
       left: Math.max(0, b.qty - all.filter((r) => r.status === "accepted").length),
       note: b.note,
-      address: mine || own?.status === "accepted" ? b.address : null,
+      address: mine || offered || own?.status === "accepted" ? b.address : null,
       ownerGuestId: b.ownerGuestId,
       ownerName: b.ownerGuestId ? (guestName.get(b.ownerGuestId) ?? null) : null,
+      managerGuestId: b.managerGuestId,
+      managerName: b.managerGuestId ? (guestName.get(b.managerGuestId) ?? null) : null,
+      elsewhere: !!b.ownerGuestId || !!b.address,
       mine,
+      mayEdit: mine || offered || viewer.organizer,
       myRequest: (own?.status as BedRow["myRequest"]) ?? null,
-      requests: (mine || viewer.organizer ? all : []).map((r) => ({ guestId: r.guestId, name: guestName.get(r.guestId) ?? "?", status: r.status as "asked", note: r.note })),
+      requests: (mine || offered || viewer.organizer ? all : []).map((r) => ({ guestId: r.guestId, name: guestName.get(r.guestId) ?? "?", status: r.status as "asked", note: r.note })),
     };
   });
   const courses = guests
@@ -1067,7 +1080,8 @@ async function tellGuest(e: NyeEdition, guestId: string, m: { subject: string; h
   if (g) await tell(e, g, { kind: "nye.news", ...m, cta: "Ouvrir ma page" });
 }
 
-const guestCalled = async (id: string) => {
+/** A guest's name, to say who did something. */
+export const guestCalled = async (id: string) => {
   const [g] = await db.select({ name: nyeGuest.name }).from(nyeGuest).where(eq(nyeGuest.id, id)).limit(1);
   return g?.name ?? "Quelqu'un";
 };
@@ -1077,11 +1091,72 @@ export async function bedOf(e: NyeEdition, id: string) {
   return b ?? null;
 }
 
-export async function addBed(e: NyeEdition, b: { ownerGuestId: string | null; kind: "place" | "gear"; label: string; qty: number; address: string; note: string }): Promise<Result> {
+/** Whoever answers for a bed: the named person, else who offers it (null: the organizers). */
+const responder = (bed: { managerGuestId: string | null; ownerGuestId: string | null }) => bed.managerGuestId ?? bed.ownerGuestId;
+
+/** A named person must be on the guest list; anything else means nobody was named. */
+async function guestOnList(e: NyeEdition, id: string | null): Promise<string | null> {
+  if (!id) return null;
+  const [g] = await db.select({ id: nyeGuest.id }).from(nyeGuest).where(and(eq(nyeGuest.id, id), eq(nyeGuest.editionId, e.id))).limit(1);
+  return g?.id ?? null;
+}
+
+const entrusted = (e: NyeEdition, by: string, label: string) => ({
+  subject: `🛏️ ${e.title} : « ${label} », c'est toi qui réponds`,
+  heading: `${by} te confie « ${label} »`,
+  lines: ["Les demandes pour ce couchage arriveront chez toi.", "Retrouve-le sur ta page, onglet « Je dors où ? »."],
+});
+
+export async function addBed(e: NyeEdition, b: { ownerGuestId: string | null; managerGuestId?: string | null; by?: { guestId: string | null; name: string }; kind: "place" | "gear"; label: string; qty: number; address: string; note: string }): Promise<Result> {
   if (!b.label.trim()) return fail("Dis ce que c'est.");
   const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(nyeBed).where(eq(nyeBed.editionId, e.id));
   if ((n?.n ?? 0) >= 100) return fail("C'est déjà beaucoup de couchages.");
-  await db.insert(nyeBed).values({ editionId: e.id, ownerGuestId: b.ownerGuestId, kind: b.kind, label: b.label.trim().slice(0, 80), qty: Math.min(50, Math.max(1, Math.round(b.qty))), address: b.kind === "place" ? b.address.trim().slice(0, 200) : "", note: b.note.trim().slice(0, 200) });
+  const managerGuestId = await guestOnList(e, b.managerGuestId ?? null);
+  const label = b.label.trim().slice(0, 80);
+  await db.insert(nyeBed).values({ editionId: e.id, ownerGuestId: b.ownerGuestId, managerGuestId, kind: b.kind, label, qty: Math.min(50, Math.max(1, Math.round(b.qty))), address: b.kind === "place" ? b.address.trim().slice(0, 200) : "", note: b.note.trim().slice(0, 200) });
+  if (managerGuestId && b.by && managerGuestId !== b.by.guestId) await tellGuest(e, managerGuestId, entrusted(e, b.by.name, label));
+  return OK;
+}
+
+export async function updateBed(e: NyeEdition, id: string, v: { label: string; qty: number; address: string; note: string; managerGuestId?: string | null }, by: { guestId: string | null; name: string }): Promise<Result> {
+  const bed = await bedOf(e, id);
+  if (!bed) return fail("Ce couchage n'est plus proposé.");
+  if (!v.label.trim()) return fail("Dis ce que c'est.");
+  const accepted = await db.select().from(nyeBedRequest).where(and(eq(nyeBedRequest.bedId, id), eq(nyeBedRequest.status, "accepted")));
+  const qty = Math.min(50, Math.max(1, Math.round(v.qty)));
+  if (qty < accepted.length) return fail(`Déjà ${accepted.length} personnes dessus : annule d'abord une réservation.`);
+  const managerGuestId = v.managerGuestId === undefined ? bed.managerGuestId : await guestOnList(e, v.managerGuestId);
+  const label = v.label.trim().slice(0, 80);
+  const address = bed.kind === "place" ? v.address.trim().slice(0, 200) : "";
+  await db.update(nyeBed).set({ label, qty, address, note: v.note.trim().slice(0, 200), managerGuestId }).where(eq(nyeBed.id, id));
+  if (managerGuestId && managerGuestId !== bed.managerGuestId && managerGuestId !== by.guestId) await tellGuest(e, managerGuestId, entrusted(e, by.name, label));
+  // Those who have a place are told when the address changes.
+  if (address && address !== bed.address)
+    for (const r of accepted) await tellGuest(e, r.guestId, { subject: `🛏️ ${e.title} : nouvelle adresse pour « ${label} »`, heading: `Nouvelle adresse pour « ${label} »`, lines: [`L'adresse : ${address}`] });
+  return OK;
+}
+
+/**
+ * A place or a piece of gear kept for someone, by an organizer or by whoever answers for it. Whoever
+ * answers gives it at once; an organizer on somebody else's offer only asks, on the guest's behalf.
+ */
+export async function reserveBed(e: NyeEdition, id: string, guestId: string, by: { guestId: string | null; name: string }, direct: boolean): Promise<Result> {
+  const bed = await bedOf(e, id);
+  if (!bed) return fail("Ce couchage n'est plus proposé.");
+  if (!(await guestOnList(e, guestId))) return fail("Cette personne n'est pas sur la liste.");
+  if (!direct) return askBed(e, id, guestId, `Demandé par ${by.name}`);
+  const all = await db.select().from(nyeBedRequest).where(eq(nyeBedRequest.bedId, id));
+  if (all.some((r) => r.guestId === guestId && r.status === "accepted")) return OK;
+  if (all.filter((r) => r.status === "accepted").length >= bed.qty) return fail("Il n'y a plus de place.");
+  await db.insert(nyeBedRequest).values({ bedId: id, guestId, status: "accepted", note: "" }).onConflictDoUpdate({ target: [nyeBedRequest.bedId, nyeBedRequest.guestId], set: { status: "accepted" } });
+  await db.update(nyeGuest).set({ sleepSelf: false }).where(eq(nyeGuest.id, guestId));
+  if (guestId !== by.guestId)
+    await tellGuest(e, guestId, { subject: `🛏️ ${e.title} : « ${bed.label} » t'est réservé`, heading: `${by.name} t'a réservé « ${bed.label} »`, lines: [...(bed.address ? [`L'adresse : ${bed.address}`] : []), ...(bed.note ? [bed.note] : []), "Si ça ne te va pas, retire ta réservation depuis ta page."] });
+  const named = responder(bed);
+  if (named && named !== by.guestId && named !== guestId) {
+    const who = await guestCalled(guestId);
+    await tellGuest(e, named, { subject: `🛏️ ${e.title} : « ${bed.label} » réservé pour ${who}`, heading: `${by.name} a réservé « ${bed.label} » pour ${who}`, lines: [] });
+  }
   return OK;
 }
 
@@ -1105,7 +1180,7 @@ export async function askBed(e: NyeEdition, id: string, guestId: string, note: s
   await db.insert(nyeBedRequest).values(values).onConflictDoUpdate({ target: [nyeBedRequest.bedId, nyeBedRequest.guestId], set: { status: "asked", note: values.note } });
   await db.update(nyeGuest).set({ sleepSelf: false }).where(eq(nyeGuest.id, guestId));
   const who = await guestCalled(guestId);
-  await tellOwner(e, bed.ownerGuestId, { subject: `🛏️ ${e.title} : ${who} demande « ${bed.label} »`, heading: `${who} demande « ${bed.label} »`, lines: [...(values.note ? [`Son mot : ${values.note}`] : []), "Réponds depuis ta page : rien n'est donné sans ton accord."] });
+  await tellOwner(e, responder(bed), { subject: `🛏️ ${e.title} : ${who} demande « ${bed.label} »`, heading: `${who} demande « ${bed.label} »`, lines: [...(values.note ? [`Son mot : ${values.note}`] : []), "Réponds depuis ta page : rien n'est donné sans ton accord."] });
   return OK;
 }
 
@@ -1129,7 +1204,7 @@ export async function dropBedRequest(e: NyeEdition, id: string, guestId: string)
   const [gone] = await db.delete(nyeBedRequest).where(and(eq(nyeBedRequest.bedId, id), eq(nyeBedRequest.guestId, guestId))).returning({ status: nyeBedRequest.status });
   if (gone?.status === "accepted") {
     const who = await guestCalled(guestId);
-    await tellOwner(e, bed.ownerGuestId, { subject: `🛏️ ${e.title} : ${who} libère « ${bed.label} »`, heading: `${who} libère « ${bed.label} »`, lines: ["La place est de nouveau disponible."] });
+    await tellOwner(e, responder(bed), { subject: `🛏️ ${e.title} : ${who} libère « ${bed.label} »`, heading: `${who} libère « ${bed.label} »`, lines: ["La place est de nouveau disponible."] });
   }
   return OK;
 }
@@ -1594,6 +1669,17 @@ export async function setFood(e: NyeEdition, id: string, c: { scope?: Scope; cat
   return OK;
 }
 
+/** Correct a line: what it is, how much, in what unit (a « par personne » line keeps its rule). */
+export async function editFood(e: NyeEdition, id: string, v: { name: string; quantity: number; unit: string }): Promise<Result> {
+  if (!(await itemOf(e, id))) return fail("Cette ligne n'existe plus.");
+  if (!v.name.trim()) return fail("Dis ce qu'il faut.");
+  await db
+    .update(nyeItem)
+    .set({ name: v.name.trim().slice(0, 80), ratio: v.quantity > 0 ? v.quantity : 1, unit: v.unit.trim().slice(0, 30), overridePacks: null })
+    .where(eq(nyeItem.id, id));
+  return OK;
+}
+
 export async function removeFood(e: NyeEdition, id: string): Promise<Result> {
   if (!(await itemOf(e, id))) return fail("Cette ligne n'existe plus.");
   await db.delete(nyeItem).where(eq(nyeItem.id, id));
@@ -1784,6 +1870,14 @@ export async function expenseOwner(e: NyeEdition, id: string): Promise<string | 
     .where(and(eq(nyeExpense.id, id), eq(nyeExpense.editionId, e.id)))
     .limit(1);
   return x?.guestId ?? null;
+}
+
+export async function editExpense(e: NyeEdition, id: string, label: string, cents: number): Promise<Result> {
+  await db
+    .update(nyeExpense)
+    .set({ label, cents })
+    .where(and(eq(nyeExpense.id, id), eq(nyeExpense.editionId, e.id)));
+  return OK;
 }
 
 export async function removeExpense(e: NyeEdition, id: string): Promise<Result> {

@@ -39,6 +39,7 @@ import {
   removeCost,
   removeDish,
   removeExpense,
+  editExpense,
   removeGuest,
   removeIngredient,
   removeItem,
@@ -66,6 +67,10 @@ import {
   addSuggestedList,
   addDish,
   addBed,
+  guestCalled,
+  editFood,
+  updateBed,
+  reserveBed,
   bedOf,
   removeBed,
   askBed,
@@ -135,9 +140,12 @@ const guestMoves = [
   z.object({ type: z.literal("addFood"), dishId: uuid.nullable(), guestId: uuid.optional(), name: z.string().trim().min(1, "Dis ce qu'il faut.").max(80), quantity: z.number().min(0).max(100000), unit: text(30), scope: z.enum(["common", "mine", "dish"]), category: text(30), price: text(20), rule: z.enum(["fixed", "person"]).optional(), priceFor: z.enum(["unit", "total"]).optional() }),
   z.object({ type: z.literal("setFood"), id: uuid, guestId: uuid.optional(), scope: z.enum(["common", "mine", "dish"]).optional(), category: text(30).optional(), bought: z.boolean().optional() }),
   z.object({ type: z.literal("removeFood"), id: uuid }),
+  z.object({ type: z.literal("editFood"), id: uuid, name: z.string().trim().min(1, "Dis ce qu'il faut.").max(80), quantity: z.number().min(0).max(100000), unit: text(30) }),
   z.object({ type: z.literal("coursesHidden"), hidden: z.boolean() }),
-  z.object({ type: z.literal("addBed"), common: z.boolean(), kind: z.enum(["place", "gear"]), label: z.string().trim().min(1, "Dis ce que c'est.").max(80), qty: z.number().int().min(1).max(50), address: text(200), note: text(200) }),
+  z.object({ type: z.literal("addBed"), common: z.boolean(), managerId: uuid.nullable().optional(), kind: z.enum(["place", "gear"]), label: z.string().trim().min(1, "Dis ce que c'est.").max(80), qty: z.number().int().min(1).max(50), address: text(200), note: text(200) }),
   z.object({ type: z.literal("removeBed"), id: uuid }),
+  z.object({ type: z.literal("updateBed"), id: uuid, label: z.string().trim().min(1, "Dis ce que c'est.").max(80), qty: z.number().int().min(1).max(50), address: text(200), note: text(200), managerId: uuid.nullable().optional() }),
+  z.object({ type: z.literal("reserveBed"), id: uuid, guestId: uuid }),
   z.object({ type: z.literal("askBed"), id: uuid, guestId: uuid.optional(), note: text(200) }),
   z.object({ type: z.literal("dropBedRequest"), id: uuid, guestId: uuid.optional() }),
   z.object({ type: z.literal("answerBed"), id: uuid, askerId: uuid, accept: z.boolean() }),
@@ -151,6 +159,7 @@ const guestMoves = [
   z.object({ type: z.literal("addExpense"), guestId: uuid.optional(), label: z.string().trim().min(1, "Dis ce que c'était.").max(LIMITS.short), cents: paid, lineKey: lineKey.nullable(), planned: z.boolean() }),
   z.object({ type: z.literal("expenseSpent"), id: uuid, cents: paid }),
   z.object({ type: z.literal("removeExpense"), id: uuid }),
+  z.object({ type: z.literal("editExpense"), id: uuid, label: z.string().trim().min(1, "Dis ce que c'était.").max(LIMITS.short), cents: paid }),
   z.object({ type: z.literal("declarePaid"), guestId: uuid.optional(), paid: z.boolean() }),
   // One line of the dishes' shopping: the same thing in several dishes.
   z.object({ type: z.literal("shop"), itemIds: z.array(uuid).min(1).max(60), guestId: uuid.nullable().optional(), on: z.boolean().optional(), bought: z.boolean().optional() }),
@@ -281,29 +290,39 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
       return addFood(e, { dishId: a.dishId, guestId: who, name: a.name, quantity: a.quantity, unit: a.unit, scope: a.scope, category: a.category, priceCents: price, rule: a.rule, priceFor: a.priceFor });
     }
     case "setFood":
+    case "editFood":
     case "removeFood": {
       const line = await food(e, a.id);
       if (!line) return { ok: false, error: "Cette ligne n'existe plus." };
       const dish = line.dishId ? await dishOwner(e, line.dishId) : null;
       if (!organizer && line.guestId !== self && dish?.guestId !== self && !(await mayDoMenus(e, self))) return { ok: false, error: "Ce n'est pas à toi." };
+      if (a.type === "editFood") return editFood(e, a.id, a);
       return a.type === "removeFood" ? removeFood(e, a.id) : setFood(e, a.id, { scope: a.scope, category: a.category, bought: a.bought, guestId: who });
     }
     // ── The night: whoever offers decides; the organizers for their own.
     case "addBed":
     case "removeBed":
+    case "updateBed":
+    case "reserveBed":
     case "askBed":
     case "dropBedRequest":
     case "answerBed":
     case "sleepSelf": {
       if (!organizer && !e.modules.includes("sleep")) return { ok: false, error: "Le couchage n'est pas ouvert." };
-      if (a.type === "addBed") return addBed(e, { ownerGuestId: organizer && a.common ? null : self, kind: a.kind, label: a.label, qty: a.qty, address: a.address, note: a.note });
+      // Who signs what is done to a bed, in the mails it sends.
+      const actor = self ? await guestCalled(self) : "Un organisateur";
+      if (a.type === "addBed") return addBed(e, { ownerGuestId: organizer && a.common ? null : self, managerGuestId: organizer ? (a.managerId ?? null) : null, by: { guestId: self, name: actor }, kind: a.kind, label: a.label, qty: a.qty, address: a.address, note: a.note });
       if (a.type === "sleepSelf") return setSleepSelf(e, who, a.on);
       if (a.type === "askBed") return askBed(e, a.id, who, a.note);
       const bed = await bedOf(e, a.id);
       if (!bed) return { ok: false, error: "Ce couchage n'est plus proposé." };
-      const owns = bed.ownerGuestId ? bed.ownerGuestId === self : organizer;
-      if (a.type === "removeBed") return owns || organizer ? removeBed(e, a.id) : { ok: false, error: "Ce n'est pas à toi." };
-      if (a.type === "answerBed") return owns ? answerBed(e, a.id, a.askerId, a.accept) : { ok: false, error: "C'est à la personne qui le propose de répondre." };
+      // Who answers: the named person; the organizers for their own; else whoever offers it.
+      const answers = (!!self && bed.managerGuestId === self) || (!bed.ownerGuestId && organizer) || (!bed.managerGuestId && !!self && bed.ownerGuestId === self);
+      const mayEdit = answers || organizer || (!!self && bed.ownerGuestId === self);
+      if (a.type === "removeBed") return mayEdit ? removeBed(e, a.id) : { ok: false, error: "Ce n'est pas à toi." };
+      if (a.type === "updateBed") return mayEdit ? updateBed(e, a.id, { label: a.label, qty: a.qty, address: a.address, note: a.note, managerGuestId: organizer ? a.managerId : undefined }, { guestId: self, name: actor }) : { ok: false, error: "Ce n'est pas à toi." };
+      if (a.type === "reserveBed") return organizer || answers ? reserveBed(e, a.id, a.guestId, { guestId: self, name: actor }, answers) : { ok: false, error: "Ce n'est pas à toi." };
+      if (a.type === "answerBed") return answers ? answerBed(e, a.id, a.askerId, a.accept) : { ok: false, error: "Ce n'est pas à toi de répondre." };
       return dropBedRequest(e, a.id, who);
     }
     case "bringNothing":
@@ -333,6 +352,9 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
     case "expenseSpent":
       if (!organizer && (await expenseOwner(e, a.id)) !== self) return { ok: false, error: "Ce n'est pas ta dépense." };
       return expenseSpent(e, a.id, a.cents);
+    case "editExpense":
+      if (!organizer && (await expenseOwner(e, a.id)) !== self) return { ok: false, error: "Ce n'est pas ta dépense." };
+      return editExpense(e, a.id, a.label, a.cents);
     case "removeExpense":
       if (!organizer && (await expenseOwner(e, a.id)) !== self) return { ok: false, error: "Ce n'est pas ta dépense." };
       return removeExpense(e, a.id);

@@ -19,7 +19,7 @@ export default function BienvenuePage() {
         <p className="text-sm text-muted">
           Un bug, une idée, un truc qui te chiffonne ? C&apos;est{" "}
           <strong className="text-ink">Vak</strong>{" "}
-          qui pilote le projet avec vous, en direct — les retours et les bugs vont à lui, pas
+          qui pilote le projet avec toi, en direct — les retours et les bugs vont à lui, pas
           à l&apos;équipe technique. Le plus simple : « 🐞 Signaler un bug » dans ton menu, en haut à
           droite.
         </p>

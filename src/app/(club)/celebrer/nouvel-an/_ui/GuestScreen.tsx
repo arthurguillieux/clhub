@@ -27,7 +27,8 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
   const tabs: { id: GuestTab; label: string }[] = [
     { id: "quand", label: "Je viens quand ?" },
     ...(coming && (view.meals.length > 0 || view.modules.includes("lists") || view.modules.includes("missions")) ? [{ id: "quoi" as const, label: "Je ramène quoi ?" }] : []),
-    ...(coming && view.modules.includes("sleep") ? [{ id: "dodo" as const, label: "Je dors où ?" }] : []),
+    // Who answers for a bed finds it there, even without coming.
+    ...(view.modules.includes("sleep") && (coming || view.beds.some((b) => b.mine)) ? [{ id: "dodo" as const, label: "Je dors où ?" }] : []),
   ];
   const tab = tabs.some((t) => t.id === chosen) ? chosen : "quand";
   return (
@@ -237,6 +238,7 @@ function MyPart({ view, run, pending }: { view: EditionView; run: Run; pending: 
 /** One expense: announced, it waits for its real amount. */
 export function ExpenseRow({ view, run, pending, expense: x, who }: { view: EditionView; run: Run; pending: boolean; expense: EditionView["expenses"][number]; who?: string }) {
   const [amount, setAmount] = useState<string | null>(null);
+  const [fix, setFix] = useState<{ label: string; cents: string } | null>(null);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -251,11 +253,28 @@ export function ExpenseRow({ view, run, pending, expense: x, who }: { view: Edit
               C&apos;est payé
             </TextButton>
           )}
+          <TextButton onClick={() => setFix(fix ? null : { label: x.label, cents: centsForInput(x.cents) })}>{fix ? "Ne rien changer" : "Modifier"}</TextButton>
           <TextButton disabled={pending} onClick={() => void run({ type: "removeExpense", id: x.id })}>
             Retirer
           </TextButton>
         </span>
       </div>
+      {fix && (
+        <form
+          aria-label={`Modifier la dépense : ${x.label}`}
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await run({ type: "editExpense", id: x.id, label: fix.label, cents: fix.cents }, "Dépense enregistrée")) setFix(null);
+          }}
+        >
+          <Input aria-label="Ce que c'était" value={fix.label} onChange={(e) => setFix({ ...fix, label: e.target.value })} className="min-w-40 flex-1" />
+          <Input aria-label={`Montant : ${x.label}`} value={fix.cents} onChange={(e) => setFix({ ...fix, cents: e.target.value })} inputMode="decimal" className="w-28!" />
+          <Button type="submit" variant="ghost" disabled={pending || !fix.label.trim() || !fix.cents.trim()}>
+            Enregistrer la dépense
+          </Button>
+        </form>
+      )}
       {amount !== null && x.planned && (
         <form
           className="flex flex-wrap items-center gap-2"

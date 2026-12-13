@@ -38,7 +38,7 @@ const names = (all: string[]) => {
 };
 
 /**
- * « Que cherchez-vous ? » — across Partager: the Prêtothèque (who lends it), the Cabanes à dons (who
+ * « Que cherches-tu ? » — across Partager: the Prêtothèque (who lends it), the Cabanes à dons (who
  * gives it), the Bibliothèques (who has the book at home, lent or not), the Recos (who recommends it)
  * and the Recettes (whose it is).
  * One card per thing: a lent book shows once, with everyone who has it. Discreet entries stay

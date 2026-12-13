@@ -1289,6 +1289,20 @@
       "when": 1797173248630,
       "tag": "0183_recherche_repas_news",
       "breakpoints": true
+    },
+    {
+      "idx": 184,
+      "version": "7",
+      "when": 1797173568289,
+      "tag": "0184_nye_bed_manager",
+      "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797174130326,
+      "tag": "0185_couchage_courses_news",
+      "breakpoints": true
     }
   ]
 }

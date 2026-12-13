@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { nudge, setBringNothing, confirmPresence, addBed, askBed, answerBed, dropBedRequest, removeBed, setSleepSelf, addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { editFood, removeFood, updateBed, reserveBed, nudge, setBringNothing, confirmPresence, addBed, askBed, answerBed, dropBedRequest, removeBed, setSleepSelf, addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -291,6 +291,35 @@ describe("a nouvel an with its menus", () => {
     expect((await seen(asker)).left).toBe(1);
     await removeBed(await edition(), bed);
     expect((await look()).beds.some((b) => b.id === bed)).toBe(false);
+  });
+  it("corrects and removes a shopping line", async () => {
+    const g = await guestId("Camille");
+    expect(await addFood(await edition(), { dishId: null, guestId: g, name: "Pain", quantity: 1, unit: "", scope: "mine", category: "", priceCents: null })).toEqual({ ok: true });
+    const mine = async () => (await buildView(await edition(), { organizer: true, memberId: null, guest: (await db.select().from(nyeGuest).where(eq(nyeGuest.id, g)))[0]! })).courses.find((c) => c.guestId === g)!.items;
+    const line = (await mine()).find((x) => x.name === "Pain")!;
+    expect(await editFood(await edition(), line.id, { name: "Pain aux noix", quantity: 2, unit: "miche" })).toEqual({ ok: true });
+    expect((await mine()).find((x) => x.id === line.id)).toMatchObject({ name: "Pain aux noix", ratio: 2, unit: "miche" });
+    await removeFood(await edition(), line.id);
+    expect((await mine()).some((x) => x.id === line.id)).toBe(false);
+  });
+  it("lets a named person answer for a bed, and keeps a place for someone", async () => {
+    const host = await guestId("Zoé").catch(async () => (await look()).guests[0]!.id);
+    const all = (await look()).guests.map((g) => g.id).filter((id) => id !== host);
+    const [keeper, friend] = [all[0]!, all[1]!];
+    const by = { guestId: host, name: "Zoé" };
+    await addBed(await edition(), { ownerGuestId: null, managerGuestId: keeper, by, kind: "place", label: "Cabinet", qty: 1, address: "1 rue du Test", note: "" });
+    const bed = (await look()).beds.find((b) => b.label === "Cabinet")!.id;
+    const seen = async (id: string) => {
+      const [row] = await db.select().from(nyeGuest).where(eq(nyeGuest.id, id));
+      return (await buildView(await edition(), { organizer: false, memberId: null, guest: row! })).beds.find((b) => b.id === bed)!;
+    };
+    expect(await seen(keeper)).toMatchObject({ mine: true, mayEdit: true, address: "1 rue du Test", elsewhere: true });
+    expect(await seen(friend)).toMatchObject({ mine: false, mayEdit: false, address: null });
+    expect(await reserveBed(await edition(), bed, friend, by, true)).toEqual({ ok: true });
+    expect(await seen(friend)).toMatchObject({ myRequest: "accepted", address: "1 rue du Test", left: 0 });
+    expect(await updateBed(await edition(), bed, { label: "Cabinet psy", qty: 2, address: "2 rue du Test", note: "clé sous le pot" }, by)).toEqual({ ok: true });
+    expect(await seen(friend)).toMatchObject({ label: "Cabinet psy", address: "2 rue du Test", left: 1, managerGuestId: keeper });
+    await removeBed(await edition(), bed);
   });
   it("follows what is missing and reminds only those it concerns", async () => {
     const id = await guestId("Camille");
