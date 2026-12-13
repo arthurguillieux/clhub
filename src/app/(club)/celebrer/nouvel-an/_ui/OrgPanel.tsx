@@ -43,7 +43,7 @@ type P = { view: EditionView; run: Run; pending: boolean };
 export function OrgPanel({ initialView }: { initialView: EditionView }) {
   const { view, pending, error, run } = useNye(initialView, (input) => nyeOrgAction(initialView.code, input));
   const [chosen, setTab] = useState<Tab>("invites");
-  const shown = TABS.filter((t) => (t.id !== "couchage" || view.modules.includes("sleep")) && (t.id !== "missions" || view.modules.includes("missions")) && (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
+  const shown = TABS.filter((t) => (t.id !== "couchage" || view.modules.includes("sleep")) && (t.id !== "missions" || view.modules.includes("missions")) && (t.id !== "listes" || view.modules.includes("lists") || view.meals.length > 0) && (t.id !== "budget" || view.modules.includes("budget")));
   const tab = shown.some((t) => t.id === chosen) ? chosen : "invites";
   return (
     <div className="fete mt-5 flex flex-col gap-6" style={tone(TABS.find((t) => t.id === tab)!.colour)} aria-busy={pending}>
@@ -412,7 +412,6 @@ function Meals({ view, run, pending }: P) {
           Ajouter un repas
         </Button>
       </form>
-      <Courses view={view} run={run} pending={pending} />
     </section>
   );
 }
@@ -672,6 +671,8 @@ function ListsTab({ view, run, pending }: P) {
   const hc = view.headcount;
   return (
     <section className="flex flex-col gap-4">
+      {view.modules.includes("lists") && (
+        <>
       <Card className="p-4 text-sm">
         <p className="text-ink">
           Calculé pour <strong>{hc.people} personne{hc.people > 1 ? "s" : ""}</strong>
@@ -714,6 +715,9 @@ function ListsTab({ view, run, pending }: P) {
           Ajouter la liste
         </Button>
       </form>
+        </>
+      )}
+      <Courses view={view} run={run} pending={pending} />
     </section>
   );
 }

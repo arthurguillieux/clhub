@@ -95,11 +95,11 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
               <SectionTitle>Les repas</SectionTitle>
               {view.modules.includes("bring") && <p className="text-sm text-muted">Dis ce que tu apportes, ou propose une idée à qui voudra.</p>}
               <MealsBoard view={view} run={run} pending={pending} presence />
-              <Courses view={view} run={run} pending={pending} />
             </section>
           )}
           {view.modules.includes("missions") && <Missions view={view} run={run} pending={pending} />}
           {view.modules.includes("lists") && <Lists view={view} run={run} pending={pending} />}
+          {view.meals.length > 0 && <Courses view={view} run={run} pending={pending} />}
         </>
       )}
       {tab === "dodo" && <Sleep view={view} run={run} pending={pending} />}

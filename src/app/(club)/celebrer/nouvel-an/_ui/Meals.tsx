@@ -70,23 +70,32 @@ export function Attendance({ view, run, pending }: P) {
  * dish with its sheet. `presence`: a guest's own page, with their meals only.
  */
 export function MealsBoard({ view, run, pending, presence = false, manage, meId }: P & { presence?: boolean; manage?: (meal: Meal) => ReactNode; meId?: string }) {
-  const [closed, setClosed] = useState<Set<string>>(new Set());
+  // Everything starts folded, days and meals: one opens what one came for.
+  const [opened, setOpened] = useState<Set<string>>(new Set());
   const me = view.guests.find((g) => g.id === (meId ?? view.me?.guestId));
   const byMeal = presence && view.modules.includes("presence");
   const mine = me ? daysOf({ days: me.days }, view.days) : view.days;
   const meals = view.meals.filter((m) => !presence || !me || (mine.includes(m.day) && (!byMeal || me.invitedTo.includes(m.id))));
   const attended = new Set(me?.meals ?? view.meals.map((m) => m.id));
+  // A meal that has just been added shows itself: its day opens.
+  const [known, setKnown] = useState(() => new Set(meals.map((m) => m.id)));
+  const fresh = meals.filter((m) => !known.has(m.id));
+  if (fresh.length) {
+    setKnown(new Set([...known, ...fresh.map((m) => m.id)]));
+    setOpened(new Set([...opened, ...fresh.map((m) => m.day)]));
+  }
   if (!meals.length) return <p className="text-sm text-muted">Pas encore de repas au programme.</p>;
   const toKeep = view.dishes.filter((d) => !d.recipeId && !d.idea).length;
   const total = view.modules.includes("budget") ? view.dishes.reduce((a, d) => a + d.costCents, 0) : 0;
   const days = view.days.filter((d) => meals.some((m) => m.day === d));
-  const allClosed = days.every((d) => closed.has(d));
-  const flip = (id: string) => setClosed((now) => new Set(now.has(id) ? [...now].filter((x) => x !== id) : [...now, id]));
+  const everything = [...days, ...meals.map((m) => m.id)];
+  const allOpen = everything.every((k) => opened.has(k));
+  const flip = (id: string) => setOpened((now) => new Set(now.has(id) ? [...now].filter((x) => x !== id) : [...now, id]));
   return (
     <div className="fete flex flex-col gap-3">
       {meals.length > 1 && (
-        <Button type="button" variant="ghost" className="self-end" onClick={() => setClosed(allClosed ? new Set() : new Set(days))}>
-          {allClosed ? "Tout déplier" : "Tout replier"}
+        <Button type="button" variant="ghost" className="self-end" onClick={() => setOpened(allOpen ? new Set() : new Set(everything))}>
+          {allOpen ? "Tout replier" : "Tout déplier"}
         </Button>
       )}
       {total > 0 && <p className="text-sm font-semibold text-ink">Tous les repas : {euros(total)}</p>}
@@ -108,11 +117,11 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
             lead={<DateBadge day={day} />}
             title={dayLabel(day)}
             sub={`${ofDay.length} repas · ${plates ? `${plates} plat${plates > 1 ? "s" : ""}` : "rien encore"}`}
-            open={!closed.has(day)}
+            open={opened.has(day)}
             onFlip={() => flip(day)}
           >
             {ofDay.map((m) => (
-              <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} open={!closed.has(m.id)} onFlip={() => flip(m.id)}>
+              <MealCard key={m.id} view={view} run={run} pending={pending} meal={m} here={!byMeal || attended.has(m.id)} open={opened.has(m.id)} onFlip={() => flip(m.id)}>
                 {manage?.(m)}
               </MealCard>
             ))}
@@ -125,7 +134,9 @@ export function MealsBoard({ view, run, pending, presence = false, manage, meId 
 
 function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }: P & { meal: Meal; here: boolean; open: boolean; onFlip: () => void; children?: ReactNode }) {
   const [name, setName] = useState("");
-  const [adding, setAdding] = useState<"mine" | "idea" | "menu" | null>(null);
+  const [adding, setAdding] = useState<"mine" | "other" | "idea" | "menu" | null>(null);
+  /** For an organizer: whose name the dish goes under. */
+  const [forWhom, setForWhom] = useState("");
   const look = momentLook(m.label);
   const where = `${m.label}, ${dayLabel(m.day)}`;
   const me = view.me?.guestId;
@@ -138,7 +149,8 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
   const bring = view.modules.includes("bring");
   const money = view.modules.includes("budget") ? dishes.reduce((a, d) => a + d.costCents, 0) : 0;
   const add = async (idea: boolean, menu = false) => {
-    if (await run({ type: "addDish", mealId: m.id, name, idea, menu })) setName("");
+    const guestId = adding === "other" ? forWhom : undefined;
+    if (await run({ type: "addDish", mealId: m.id, name, idea, menu, ...(guestId ? { guestId } : {}) })) setName("");
   };
   return (
     <div className="fete-rail flex flex-col gap-2" style={tone(look.colour)}>
@@ -173,6 +185,11 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
                     ＋ J&apos;apporte un plat
                   </Button>
                 )}
+                {bring && view.organizer && (
+                  <Button type="button" variant="ghost" aria-label={`Un plat au nom de quelqu'un : ${where}`} aria-expanded={adding === "other"} onClick={() => setAdding(adding === "other" ? null : "other")}>
+                    👤 Pour quelqu&apos;un
+                  </Button>
+                )}
                 {bring && (
                   <Button type="button" variant="ghost" aria-label={`Une idée : ${where}`} aria-expanded={adding === "idea"} onClick={() => setAdding(adding === "idea" ? null : "idea")}>
                     💡 Une idée
@@ -192,9 +209,21 @@ function MealCard({ view, run, pending, meal: m, here, open, onFlip, children }:
                     void add(adding === "idea", adding === "menu");
                   }}
                 >
+                  {adding === "other" && (
+                    <Select aria-label={`Au nom de qui : ${where}`} value={forWhom} onChange={(e) => setForWhom(e.target.value)} className="w-52!">
+                      <option value="">Qui l&apos;apporte ?</option>
+                      {view.guests
+                        .filter((g) => g.answer !== "no")
+                        .map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.name}
+                          </option>
+                        ))}
+                    </Select>
+                  )}
                   <Input autoFocus aria-label={`Un plat pour : ${where}`} value={name} onChange={(e) => setName(e.target.value)} placeholder="Une salade de fruits, un paquet de chips…" className="min-w-48 flex-1" maxLength={120} />
-                  <Button type="submit" disabled={pending || !name.trim()}>
-                    {adding === "mine" ? "J'apporte ça" : adding === "idea" ? "Proposer une idée" : "Mettre au menu"}
+                  <Button type="submit" disabled={pending || !name.trim() || (adding === "other" && !forWhom)}>
+                    {adding === "mine" ? "J'apporte ça" : adding === "other" ? "Ajouter à son nom" : adding === "idea" ? "Proposer une idée" : "Mettre au menu"}
                   </Button>
                 </form>
               )}

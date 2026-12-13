@@ -14,6 +14,8 @@ test("bibliothèque: add, lend, recommend, find it, change where one stands", as
   await page.getByText("Romans", { exact: true }).click();
   await page.getByLabel("Le titre").fill(title);
   await page.getByLabel("Écrit par").fill("Camille Test");
+  await page.getByRole("radio", { name: "3,5 étoiles" }).click();
+  await expect(page.getByText("3,5 / 5")).toBeVisible();
   await page.getByRole("radio", { name: "4 étoiles" }).click();
   await page.getByLabel("Je l’ai chez moi").check();
   await expect(page.getByLabel(/Je veux bien le prêter/)).toBeChecked();

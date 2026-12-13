@@ -1331,6 +1331,34 @@
       "when": 1797182982751,
       "tag": "0189_nye_fete_orga_news",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797183726801,
+      "tag": "0190_demi_etoiles_news",
+      "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797183877310,
+      "tag": "0191_nye_repas_replies_news",
+      "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797183996483,
+      "tag": "0192_nye_courses_ailleurs_news",
+      "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797184290425,
+      "tag": "0193_nye_anciens_repas",
+      "breakpoints": true
     }
   ]
 }

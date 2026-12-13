@@ -1574,6 +1574,10 @@ export async function addDish(e: NyeEdition, d: { mealId: string; name: string; 
   if (!name) return fail("Dis ce que c'est.");
   const [m] = await db.select({ id: nyeMeal.id }).from(nyeMeal).where(and(eq(nyeMeal.id, d.mealId), eq(nyeMeal.editionId, e.id))).limit(1);
   if (!m) return fail("Ce repas n'existe plus.");
+  if (!d.idea && d.guestId) {
+    const [g] = await db.select({ id: nyeGuest.id }).from(nyeGuest).where(and(eq(nyeGuest.id, d.guestId), eq(nyeGuest.editionId, e.id))).limit(1);
+    if (!g) return fail("Cette personne n'est pas invitée.");
+  }
   const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(nyeDish).innerJoin(nyeMeal, eq(nyeMeal.id, nyeDish.mealId)).where(eq(nyeMeal.editionId, e.id));
   if ((n?.n ?? 0) >= 400) return fail("C'est déjà beaucoup de plats.");
   await db.insert(nyeDish).values({ mealId: d.mealId, name: name.slice(0, 120), guestId: d.idea ? null : d.guestId, idea: d.idea });

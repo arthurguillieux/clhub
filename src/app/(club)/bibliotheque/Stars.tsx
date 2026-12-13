@@ -1,6 +1,8 @@
 "use client";
 
-/** Ratings are kept out of 10; one tap gives whole stars, Babelio's halves show as they are. */
+import { useId } from "react";
+
+/** Ratings are kept out of 10: half stars, as on Babelio. */
 export function StarsView({ rating, size = 14 }: { rating: number | null; size?: number }) {
   if (!rating) return null;
   return (
@@ -13,7 +15,7 @@ export function StarsView({ rating, size = 14 }: { rating: number | null; size?:
 }
 
 function Star({ fill, size }: { fill: 0 | 0.5 | 1; size: number }) {
-  const id = `half-${size}`;
+  const id = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       {fill === 0.5 && (
@@ -35,26 +37,31 @@ function Star({ fill, size }: { fill: 0 | 0.5 | 1; size: number }) {
   );
 }
 
-/** Five stars to tap; the same star again takes the rating back. */
+const stars = (rating: number) => (rating / 2).toLocaleString("fr-FR");
+
+/** Five stars to tap: a star's left side gives the half, its right side the whole; the same again takes the rating back. */
 export function StarsInput({ value, onChange, label = "Ta note" }: { value: number | null; onChange: (v: number | null) => void; label?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex items-center gap-1">
-      {[1, 2, 3, 4, 5].map((i) => {
-        const on = (value ?? 0) >= i * 2 - 1;
-        return (
-          <button
-            key={i}
-            type="button"
-            role="radio"
-            aria-checked={value === i * 2}
-            aria-label={`${i} étoile${i > 1 ? "s" : ""}`}
-            onClick={() => onChange(value === i * 2 ? null : i * 2)}
-            className={`flex h-10 w-10 items-center justify-center rounded-md hover:bg-surface ${on ? "text-cat-bricolage" : "text-muted"}`}
-          >
-            <Star fill={(value ?? 0) >= i * 2 ? 1 : value === i * 2 - 1 ? 0.5 : 0} size={24} />
-          </button>
-        );
-      })}
+    <div className="flex items-center gap-2">
+      <div role="radiogroup" aria-label={label} className="flex items-center">
+        {[1, 2, 3, 4, 5].map((i) => (
+          <span key={i} className={`relative flex h-11 w-11 items-center justify-center ${(value ?? 0) >= i * 2 - 1 ? "text-cat-bricolage" : "text-muted"}`}>
+            <Star fill={(value ?? 0) >= i * 2 ? 1 : value === i * 2 - 1 ? 0.5 : 0} size={28} />
+            {[i * 2 - 1, i * 2].map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={value === v}
+                aria-label={`${stars(v)} étoile${v > 2 ? "s" : ""}`}
+                onClick={() => onChange(value === v ? null : v)}
+                className={`absolute inset-y-0 w-1/2 rounded-md hover:bg-surface/40 focus-visible:outline-2 focus-visible:outline-primary ${v % 2 ? "left-0" : "right-0"}`}
+              />
+            ))}
+          </span>
+        ))}
+      </div>
+      {value ? <span className="text-sm font-semibold text-ink tabular-nums">{stars(value)} / 5</span> : null}
     </div>
   );
 }
