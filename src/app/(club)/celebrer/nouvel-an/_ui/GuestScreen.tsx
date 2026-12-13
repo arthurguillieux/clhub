@@ -9,9 +9,9 @@ import { centsForInput, euros } from "@/core/money";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { nightsOf } from "@/modules/nouvel-an/domain/plan";
 import { nyeGuestAction } from "../actions";
-import { MyMeals } from "./Bring";
-import { MenusLink, ShoppingLines, shoppingOf } from "./Menus";
-import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, dayLabel, useNye, type Run } from "./kit";
+import { Courses, MealsBoard } from "./Meals";
+import { ShoppingLines, shoppingOf } from "./Menus";
+import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, useNye, type Run } from "./kit";
 
 /**
  * A guest's page (through their personal link, or a member's own page in the club), in the order
@@ -25,9 +25,18 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
     <div className="mt-6 flex flex-col gap-8" aria-busy={pending}>
       <ErrorLine error={error} />
       <MyAnswer view={view} run={run} pending={pending} />
-      <MyMeals view={view} run={run} pending={pending} />
       {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
-      <Programme view={view} />
+      {me.answer !== "no" && view.meals.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <SectionTitle>Les repas</SectionTitle>
+          <p className="text-justify text-sm text-muted">
+            {view.modules.includes("presence") ? "Coche les repas où tu es à table. " : ""}
+            {view.modules.includes("bring") ? "Dis ce que tu apportes, ou propose une idée à qui voudra." : ""}
+          </p>
+          <MealsBoard view={view} run={run} pending={pending} presence />
+          <Courses view={view} run={run} pending={pending} />
+        </section>
+      )}
       {view.modules.includes("missions") && <Missions view={view} run={run} pending={pending} />}
       {view.modules.includes("lists") && <Lists view={view} run={run} pending={pending} />}
       <WhoComes view={view} />
@@ -280,42 +289,6 @@ export function ExpenseForm({ view, run, pending, who }: { view: EditionView; ru
   );
 }
 
-export function Programme({ view }: { view: EditionView }) {
-  if (!view.meals.length) return null;
-  return (
-    <section>
-      <SectionTitle>Le programme</SectionTitle>
-      <div className="mt-3 flex flex-col gap-3">
-        {view.days.map((d) => {
-          const meals = view.meals.filter((m) => m.day === d);
-          if (!meals.length) return null;
-          return (
-            <Card key={d} className="p-4">
-              <p className="text-xs font-semibold tracking-[0.14em] text-muted uppercase">{dayLabel(d)}</p>
-              <ul className="mt-2 flex flex-col gap-2">
-                {meals.map((m) => (
-                  <li key={m.id}>
-                    <span className="font-semibold text-ink">{m.label}</span>
-                    {view.dishes.some((d) => d.mealId === m.id) && (
-                      <p className="text-sm text-ink">
-                        {view.dishes
-                          .filter((d) => d.mealId === m.id)
-                          .map((d) => d.name)
-                          .join(" · ")}
-                      </p>
-                    )}
-                    {m.menu && <p className="text-sm whitespace-pre-wrap text-muted">{m.menu}</p>}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 const STATUS = { todo: "À faire", doing: "En cours", done: "Fait" } as const;
 
 function Missions({ view, run, pending }: { view: EditionView; run: Run; pending: boolean }) {
@@ -344,7 +317,6 @@ function Missions({ view, run, pending }: { view: EditionView; run: Run; pending
                           {t.guestIds.length ? t.guestIds.map((id) => name.get(id)).join(", ") : "personne pour l'instant"}
                           {t.due ? ` · ${t.due}` : ""} · {STATUS[t.status]}
                         </span>
-                        {mine && t.menus && view.me && <MenusLink token={view.me.token} />}
                       </span>
                       <span className="flex items-center gap-2">
                         {mine && (

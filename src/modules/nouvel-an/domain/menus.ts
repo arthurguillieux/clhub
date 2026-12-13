@@ -14,6 +14,7 @@ export interface Ingredient {
   priceFor: PriceFor;
   guestId: string | null;
   bought: boolean;
+  category?: string;
   need: { units: number; costCents: number | null };
 }
 export interface DishPrice {
@@ -41,6 +42,7 @@ export interface ShoppingLine {
   /** Who takes care of it: one person for the whole line, or nobody yet. */
   guestIds: string[];
   bought: boolean;
+  category: string;
 }
 
 /** The shopping list: the same thing in two dishes is one line, its quantities added up. */
@@ -49,7 +51,8 @@ export function shopping(ingredients: Ingredient[], dishName: (id: string | null
   for (const i of ingredients) {
     if (i.need.units <= 0) continue;
     const key = `${plain(i.name)}|${plain(i.unit)}`;
-    const line = lines.get(key) ?? { key, name: i.name, unit: i.unit, units: 0, itemIds: [], dishes: [], guestIds: [], bought: true };
+    const line = lines.get(key) ?? { key, name: i.name, unit: i.unit, units: 0, itemIds: [], dishes: [], guestIds: [], bought: true, category: i.category ?? "" };
+    line.category ||= i.category ?? "";
     line.units += i.need.units;
     line.itemIds.push(i.id);
     const dish = dishName(i.dishId);

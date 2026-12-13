@@ -9,7 +9,6 @@ import { centsForInput, euros } from "@/core/money";
 import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
 import { MODULES, TEMPLATE_LISTS, TEMPLATE_TASKS } from "@/modules/nouvel-an/domain/template";
-import { BringBox } from "./Bring";
 import { GuestSheet } from "./GuestSheet";
 import { InviteGrid } from "./InviteGrid";
 import { Messages } from "./Messages";
@@ -19,14 +18,15 @@ import { nyeOrgAction } from "../actions";
 import { DeleteEditionButton } from "./DeleteEditionButton";
 import { AddGuests } from "./AddGuests";
 import { ExpenseForm, ExpenseRow, nightsNote, packs } from "./GuestScreen";
-import { Menus, ShoppingLines, shoppingOf } from "./Menus";
+import { Courses, MealsBoard } from "./Meals";
+import { ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, DayToggles, ErrorLine, Remove, TextButton, dayLabel, useNye, type Run } from "./kit";
 
-type Tab = "invites" | "programme" | "menus" | "listes" | "budget" | "reglages";
+type Tab = "invites" | "repas" | "missions" | "listes" | "budget" | "reglages";
 const TABS: { id: Tab; label: string }[] = [
   { id: "invites", label: "Invités" },
-  { id: "programme", label: "Programme" },
-  { id: "menus", label: "Menus" },
+  { id: "repas", label: "Les repas" },
+  { id: "missions", label: "Missions" },
   { id: "listes", label: "Liste de courses" },
   { id: "budget", label: "Budget" },
   { id: "reglages", label: "Réglages" },
@@ -38,7 +38,7 @@ type P = { view: EditionView; run: Run; pending: boolean };
 export function OrgPanel({ initialView }: { initialView: EditionView }) {
   const { view, pending, error, run } = useNye(initialView, (input) => nyeOrgAction(initialView.code, input));
   const [chosen, setTab] = useState<Tab>("invites");
-  const shown = TABS.filter((t) => (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
+  const shown = TABS.filter((t) => (t.id !== "missions" || view.modules.includes("missions")) && (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
   const tab = shown.some((t) => t.id === chosen) ? chosen : "invites";
   return (
     <div className="mt-6 flex flex-col gap-6" aria-busy={pending}>
@@ -51,13 +51,8 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
       </nav>
       <ErrorLine error={error} />
       {tab === "invites" && <Guests view={view} run={run} pending={pending} />}
-      {tab === "programme" && (
-        <>
-          <Meals view={view} run={run} pending={pending} />
-          {view.modules.includes("missions") && <Tasks view={view} run={run} pending={pending} />}
-        </>
-      )}
-      {tab === "menus" && <Menus view={view} run={run} pending={pending} />}
+      {tab === "repas" && <Meals view={view} run={run} pending={pending} />}
+      {tab === "missions" && <Tasks view={view} run={run} pending={pending} />}
       {tab === "listes" && <ListsTab view={view} run={run} pending={pending} />}
       {tab === "budget" && <BudgetTab view={view} run={run} pending={pending} />}
       {tab === "reglages" && <Settings view={view} run={run} pending={pending} />}
@@ -336,26 +331,28 @@ function GuestIdentity({ view, run, pending, guest: g }: P & { guest: EditionVie
   );
 }
 
-// ───────── Programme ─────────
+// ───────── Les repas ─────────
 
 function Meals({ view, run, pending }: P) {
   const [day, setDay] = useState(view.days[0] ?? "");
   const [label, setLabel] = useState("");
   return (
-    <section className="flex flex-col gap-3">
-      <SectionTitle>Les repas</SectionTitle>
-      {view.days.map((d) => {
-        const meals = view.meals.filter((m) => m.day === d);
-        if (!meals.length) return null;
+    <section className="flex flex-col gap-4">
+      <div>
+        <SectionTitle>Les repas</SectionTitle>
+        <p className="mt-1 text-justify text-sm text-muted">
+          Repas par repas : ce que chacun apporte, les idées à prendre et le menu. Ouvre un plat pour sa fiche : parts, ce qu&apos;il faut sur place, ingrédients et recette.
+        </p>
+      </div>
+      <MealsBoard view={view} run={run} pending={pending} manage={(m) => {
+        const sameDay = view.meals.filter((x) => x.day === m.day);
         return (
-          <Card key={d} className="flex flex-col gap-3 p-4">
-            <GroupLabel>{dayLabel(d)}</GroupLabel>
-            {meals.map((m, n) => (
-              <MealRow key={m.id} view={view} meal={m} first={n === 0} last={n === meals.length - 1} run={run} pending={pending} />
-            ))}
-          </Card>
+          <details className="border-t border-line-soft">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted">Modifier ce repas</summary>
+            <MealRow meal={m} first={sameDay[0]?.id === m.id} last={sameDay.at(-1)?.id === m.id} run={run} pending={pending} />
+          </details>
         );
-      })}
+      }} />
       <form
         className="flex flex-wrap gap-2"
         onSubmit={async (e) => {
@@ -383,18 +380,19 @@ function Meals({ view, run, pending }: P) {
           Ajouter un repas
         </Button>
       </form>
+      <Courses view={view} run={run} pending={pending} />
     </section>
   );
 }
 
 const MOMENTS = ["Petit déjeuner", "Brunch", "Déjeuner", "Goûter", "Apéro", "Dîner", "Soirée"];
 
-function MealRow({ view, meal, first, last, run, pending }: { view: EditionView; meal: EditionView["meals"][number]; first: boolean; last: boolean; run: Run; pending: boolean }) {
+function MealRow({ meal, first, last, run, pending }: { meal: EditionView["meals"][number]; first: boolean; last: boolean; run: Run; pending: boolean }) {
   const [label, setLabel] = useState(meal.label);
   const [menu, setMenu] = useState(meal.menu);
   const dirty = label !== meal.label || menu !== meal.menu;
   return (
-    <div className="flex flex-col gap-2 border-t border-line-soft pt-3 first-of-type:border-0 first-of-type:pt-0">
+    <div className="flex flex-col gap-2 pb-1">
       <div className="flex flex-wrap items-center gap-2">
         <Select aria-label="Moment du repas" value={MOMENTS.includes(label) ? label : "Autre"} onChange={(e) => setLabel(e.target.value === "Autre" ? "" : e.target.value)} className="w-44!">
           {MOMENTS.map((m) => (
@@ -421,7 +419,6 @@ function MealRow({ view, meal, first, last, run, pending }: { view: EditionView;
         </Button>
         <Remove label="Retirer ce repas" confirmLabel={`Retirer « ${meal.label} »`} onConfirm={() => void run({ type: "removeMeal", id: meal.id })} />
       </div>
-      {view.modules.includes("bring") && <BringBox view={view} run={run} pending={pending} meal={meal} me={null} />}
     </div>
   );
 }
@@ -610,7 +607,7 @@ function ListsTab({ view, run, pending }: P) {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-3">
               <span>
                 <span className="block font-display text-lg font-extrabold text-ink">{l.name}</span>
-                <span className="block text-xs text-muted">Remplie par l&apos;onglet Menus : les mêmes ingrédients sont additionnés.</span>
+                <span className="block text-xs text-muted">Les courses communes des repas : les mêmes ingrédients sont additionnés.</span>
               </span>
               <span className="font-semibold tabular-nums text-ink">{euros(l.totalCents)}</span>
             </div>
@@ -842,7 +839,7 @@ function BudgetTab({ view, run, pending }: P) {
       <div>
         <SectionTitle>Les postes</SectionTitle>
         <p className="mt-1 text-sm text-muted">Une dépense réelle notée sur un poste remplace sa prévision dans les parts, sauf s&apos;il y reste des achats à faire.</p>
-        {view.dishes.length > 0 && <p className="mt-1 text-justify text-sm text-muted">Les plats des menus comptent dans « Courses des repas » : si un autre poste prévoyait déjà la nourriture, retire-le.</p>}
+        {view.dishes.length > 0 && <p className="mt-1 text-justify text-sm text-muted">Les courses des repas comptent dans « Courses des repas » : si un autre poste prévoyait déjà la nourriture, retire-le.</p>}
         <Card className="mt-3 divide-y divide-line-soft">
           {b.lines.map((l) => {
             const cost = l.key.startsWith("cost:") ? view.costs.find((c) => `cost:${c.id}` === l.key) : null;

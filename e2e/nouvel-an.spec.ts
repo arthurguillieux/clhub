@@ -21,7 +21,7 @@ async function switchOn(page: Page) {
   await page.locator("summary", { hasText: "Listes suggérées" }).click();
   await page.locator("li", { hasText: "Boissons" }).getByRole("button", { name: "Ajouter" }).click();
   await expect(page.getByText("Boissons").first()).toBeVisible();
-  await tabs.getByRole("button", { name: "Programme" }).click();
+  await tabs.getByRole("button", { name: "Missions" }).click();
   await page.locator("summary", { hasText: "Missions suggérées" }).click();
   await page.locator("li", { hasText: "Élaboration des menus" }).getByRole("button", { name: "Ajouter" }).click();
   await page.locator("li", { hasText: "Playlist" }).getByRole("button", { name: "Ajouter" }).click();
@@ -172,23 +172,22 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   await expect(guest.getByText("Le lieu (1 nuit sur 2)")).toBeVisible();
   const mission = guest.locator("li", { hasText: "Élaboration des menus" });
   await mission.getByRole("button", { name: "Je m'en charge" }).click();
-  await mission.getByRole("link", { name: /Préparer les menus/ }).click();
-  await expect(guest.getByRole("heading", { name: "Les menus" })).toBeVisible();
-  await guest.getByLabel(/^Nouveau plat : Dîner, jeu\. 31/).fill("Raclette");
-  await guest.getByRole("button", { name: "Ajouter le plat" }).first().click();
+  const box = guest.getByLabel(/^Un plat pour : Dîner, jeu\. 31/);
+  await box.fill("Raclette");
+  await box.locator("xpath=ancestor::form").getByRole("button", { name: "Mettre au menu" }).click();
+  await guest.getByRole("button", { name: /^Raclette au menu/ }).click();
   const form = guest.getByRole("form", { name: "Nouvel ingrédient : Raclette" });
-  await form.getByLabel("Ingrédient").fill("Fromage");
+  await form.getByLabel("Ingrédient", { exact: true }).fill("Fromage");
   await form.getByLabel("Quantité").fill("0,2");
-  await form.getByRole("textbox", { name: "Unité" }).fill("kg");
+  await form.getByLabel("Unité").fill("kg");
   await form.getByLabel("Prix (€)").fill("15");
   await form.getByLabel("Ce prix est").selectOption("unit");
   await form.getByRole("button", { name: "Ajouter l'ingrédient" }).click();
   await expect(guest.getByText(/0,2 kg par personne, soit 0,4 kg/)).toBeVisible(); // two at the table
   await expect(guest.getByText(/Tous les repas : 6,00/)).toBeVisible();
-  await shot(guest, "menus-tel");
+  await shot(guest, "repas-tel");
 
   // She'll do that shopping: it comes off at once, then for its real amount.
-  await guest.getByRole("link", { name: "← Ma page" }).click();
   await guest.locator("summary", { hasText: "je vais le faire" }).click();
   await guest.getByRole("button", { name: "Je vais l'avancer" }).click();
   await guest.getByLabel("Ce que c'était").fill("Le fromage");
@@ -205,9 +204,9 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
 
   // The organizers see it all.
   await page.reload();
-  await tabs.getByRole("button", { name: "Menus" }).click();
+  await tabs.getByRole("button", { name: "Les repas" }).click();
   await expect(page.getByRole("button", { name: /^Raclette/ })).toBeVisible();
-  await shot(page, "menus");
+  await shot(page, "repas");
   await tabs.getByRole("button", { name: "Liste de courses" }).click();
   await expect(page.getByLabel("Qui s'occupe de : Fromage")).toBeVisible();
   await shot(page, "listes");
@@ -239,12 +238,14 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await expect(tabs.getByRole("button", { name: "Liste de courses" })).toHaveCount(0);
   await expect(tabs.getByRole("button", { name: "Budget" })).toHaveCount(0);
 
-  // The programme: a new meal from the menu of moments, then moved up in its day.
-  await tabs.getByRole("button", { name: "Programme" }).click();
+  // The meals: a new one from the menu of moments, then moved up in its day.
+  await tabs.getByRole("button", { name: "Les repas" }).click();
   await expect(page.getByText("Qui fait quoi")).toHaveCount(0);
   await page.getByLabel("Jour du repas").selectOption({ index: 1 });
   await page.getByLabel("Moment du repas").last().selectOption("Petit déjeuner");
   await page.getByRole("button", { name: "Ajouter un repas" }).click();
+  await page.locator("summary", { hasText: "Modifier ce repas" }).first().waitFor();
+  for (const s of await page.locator("summary", { hasText: "Modifier ce repas" }).all()) await s.click();
   const breakfast = page.getByLabel("Moment du repas").filter({ has: page.locator("option:checked", { hasText: "Petit déjeuner" }) });
   await expect(breakfast).toHaveCount(1);
   const up = page.getByRole("button", { name: "Monter : Petit déjeuner" });
@@ -266,27 +267,46 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   const guest = await ctx.newPage();
   await guest.goto(link);
   await guest.getByRole("button", { name: "Je viens" }).click();
-  await expect(guest.getByRole("heading", { name: "Tes repas" })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Les repas" })).toBeVisible();
   const dinner = guest.getByRole("checkbox", { name: "Dîner" }).first();
   await expect(dinner).toBeChecked();
   await dinner.click();
   await expect(dinner).not.toBeChecked();
   // What she brings, and an idea left for someone else.
-  const box = guest.getByLabel(/Ce qui est ramené : Petit déjeuner/);
+  const box = guest.getByLabel(/^Un plat pour : Petit déjeuner/);
+  const form = box.locator("xpath=ancestor::form");
   await box.fill("des viennoiseries");
-  await box.locator("xpath=ancestor::form").getByRole("button", { name: "Je ramène" }).click();
-  await expect(guest.getByText("Toi : des viennoiseries")).toBeVisible();
+  await form.getByRole("button", { name: "J'apporte ça" }).click();
+  await expect(guest.getByRole("button", { name: /^des viennoiseries toi/ })).toBeVisible();
   await box.fill("un paquet de chips");
-  await box.locator("xpath=ancestor::form").getByRole("button", { name: "Proposer comme idée" }).click();
-  await expect(guest.getByText("Idée : un paquet de chips")).toBeVisible();
+  await form.getByRole("button", { name: "Proposer une idée" }).click();
+  await expect(guest.getByRole("button", { name: /^un paquet de chips idée/ })).toBeVisible();
   await guest.getByRole("button", { name: "Je m'en charge" }).click();
-  await expect(guest.getByText("Toi : un paquet de chips")).toBeVisible();
+  await expect(guest.getByRole("button", { name: /^un paquet de chips toi/ })).toBeVisible();
+
+  // The dish's sheet: its parts, the oven, an ingredient on her own shopping and one on the shared one.
+  await guest.getByRole("button", { name: /^des viennoiseries/ }).click();
+  await guest.getByLabel("Nombre de parts : des viennoiseries").fill("8");
+  await guest.getByRole("button", { name: "Four", exact: true }).click();
+  await guest.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await expect(guest.getByText("four : 1")).toBeVisible();
+  const add = guest.getByRole("form", { name: "Nouvel ingrédient : des viennoiseries" });
+  await add.getByLabel("Ingrédient", { exact: true }).fill("Confiture");
+  await add.getByLabel("Où l'ajouter").selectOption({ label: "Sur mes courses" });
+  await add.getByRole("button", { name: "Ajouter l'ingrédient" }).click();
+  await expect(guest.getByRole("checkbox", { name: /Confiture/ })).toBeVisible();
+  await add.getByLabel("Ingrédient", { exact: true }).fill("Beurre");
+  await add.getByLabel("Où l'ajouter").selectOption({ label: "Sur les courses communes" });
+  await add.getByLabel("Rayon").selectOption("Frais");
+  await add.getByRole("button", { name: "Ajouter l'ingrédient" }).click();
+  await expect(guest.getByRole("heading", { name: "Les courses communes" })).toBeVisible();
+  await guest.screenshot({ path: "test-results/nye-repas-invite.png", fullPage: true });
   await ctx.close();
 
   // The organizers see it on the meal.
   await page.reload();
-  await tabs.getByRole("button", { name: "Programme" }).click();
-  await expect(page.getByText("Camille : des viennoiseries")).toBeVisible();
+  await tabs.getByRole("button", { name: "Les repas" }).click();
+  await expect(page.getByRole("button", { name: /^des viennoiseries Camille/ })).toBeVisible();
 
   // What the organizer knows, filled in for her; and the invitation by WhatsApp.
   await tabs.getByRole("button", { name: "Invités" }).click();
@@ -315,7 +335,7 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   const again = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
   const her = await again.newPage();
   await her.goto(link);
-  await expect(her.getByRole("heading", { name: "Tes repas" })).toBeVisible();
+  await expect(her.getByRole("heading", { name: "Les repas" })).toBeVisible();
   await expect(her.getByRole("checkbox", { name: "Déjeuner", exact: true })).toHaveCount(1); // the 2nd's only
   // Nothing of the closed lunch is left, in the programme either.
   await expect(her.getByText(/1 janv\./).first()).toBeVisible();

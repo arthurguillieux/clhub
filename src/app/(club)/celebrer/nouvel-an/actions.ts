@@ -64,10 +64,16 @@ import {
   setModules,
   addSuggestedTask,
   addSuggestedList,
-  addBring,
-  takeBring,
-  bringOwner,
-  removeBring,
+  addDish,
+  saveSheet,
+  takeDish,
+  dishOwner,
+  addFood,
+  food,
+  setFood,
+  removeFood,
+  setCoursesHidden,
+  dishToRecipes,
   setOpenDays,
   setCoreDays,
   setCoreMeals,
@@ -112,9 +118,15 @@ const paid = cents.refine((c) => c > 0, "Écris le montant.");
 const guestMoves = [
   z.object({ type: z.literal("answer"), guestId: uuid.optional(), answer: answer.optional(), meals: z.array(uuid).max(200).nullable().optional(), days: z.array(day).max(31).nullable().optional(), optionId: uuid.nullable().optional(), diet: text(LIMITS.short).optional(), note: text(LIMITS.short).optional() }),
   z.object({ type: z.literal("takeTask"), taskId: uuid, guestId: uuid.optional(), on: z.boolean() }),
-  z.object({ type: z.literal("bring"), guestId: uuid.optional(), mealId: uuid, text: z.string().trim().min(1, "Dis ce que c'est.").max(120), idea: z.boolean() }),
-  z.object({ type: z.literal("takeBring"), id: uuid, guestId: uuid.optional(), on: z.boolean() }),
-  z.object({ type: z.literal("removeBring"), id: uuid }),
+  z.object({ type: z.literal("addDish"), guestId: uuid.optional(), mealId: uuid, name: z.string().trim().min(1, "Dis ce que c'est.").max(120), idea: z.boolean(), menu: z.boolean().optional() }),
+  z.object({ type: z.literal("sheet"), id: uuid, name: z.string().trim().min(1, "Dis ce que c'est.").max(120), category: text(30), parts: z.number().int().min(1).max(500).nullable(), needs: z.array(z.string().max(20)).max(10), suits: z.array(z.string().max(20)).max(10), note: text(LIMITS.short), steps: text(LIMITS.text) }),
+  z.object({ type: z.literal("takeDish"), id: uuid, guestId: uuid.optional(), on: z.boolean() }),
+  z.object({ type: z.literal("dropDish"), id: uuid }),
+  z.object({ type: z.literal("addFood"), dishId: uuid.nullable(), guestId: uuid.optional(), name: z.string().trim().min(1, "Dis ce qu'il faut.").max(80), quantity: z.number().min(0).max(100000), unit: text(30), scope: z.enum(["common", "mine", "dish"]), category: text(30), price: text(20), rule: z.enum(["fixed", "person"]).optional(), priceFor: z.enum(["unit", "total"]).optional() }),
+  z.object({ type: z.literal("setFood"), id: uuid, guestId: uuid.optional(), scope: z.enum(["common", "mine", "dish"]).optional(), category: text(30).optional(), bought: z.boolean().optional() }),
+  z.object({ type: z.literal("removeFood"), id: uuid }),
+  z.object({ type: z.literal("coursesHidden"), hidden: z.boolean() }),
+  z.object({ type: z.literal("dishToRecipes"), id: uuid }),
   z.object({ type: z.literal("taskStatus"), taskId: uuid, status }),
   z.object({ type: z.literal("takeItem"), itemId: uuid, guestId: uuid.nullable().optional(), on: z.boolean() }),
   z.object({ type: z.literal("itemBought"), itemId: uuid, bought: z.boolean() }),
@@ -211,25 +223,54 @@ async function me() {
 }
 
 /** A guest's own moves: on their own row only (an organizer passes the guest it is for). */
-async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCode>>>, self: string, a: GuestInput, organizer: boolean): Promise<Result> {
+async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCode>>>, self: string, a: GuestInput, organizer: boolean, memberId: string | null): Promise<Result> {
   const who = organizer && "guestId" in a && a.guestId ? a.guestId : self;
   switch (a.type) {
     case "answer":
       return updateAnswer(e, who, a);
-    case "bring":
-      return addBring(e, { mealId: a.mealId, guestId: a.idea ? null : who, text: a.text });
-    case "takeBring": {
-      const owner = await bringOwner(e, a.id);
-      if (owner === undefined) return { ok: false, error: "Cette idée n'existe plus." };
-      if (!organizer && owner && owner !== self) return { ok: false, error: "Quelqu'un s'en charge déjà." };
-      return takeBring(e, a.id, a.on ? who : null);
+    // ── Dishes: whoever brings one fills its sheet; an idea is anyone's until taken.
+    case "addDish": {
+      const chef = organizer || (await mayDoMenus(e, self));
+      if (!chef && (a.menu || !e.modules.includes("bring"))) return { ok: false, error: "Ce n'est pas ouvert aux invités." };
+      return addDish(e, { mealId: a.mealId, name: a.name, guestId: a.menu ? null : who, idea: a.idea });
     }
-    case "removeBring": {
-      const owner = await bringOwner(e, a.id);
-      if (owner === undefined) return { ok: true };
-      if (!organizer && owner !== self && owner !== null) return { ok: false, error: "Ce n'est pas à toi." };
-      return removeBring(e, a.id);
+    case "sheet":
+    case "takeDish":
+    case "dropDish":
+    case "dishToRecipes": {
+      const dish = await dishOwner(e, a.id);
+      if (!dish) return { ok: false, error: "Ce plat n'existe plus." };
+      const chef = organizer || (await mayDoMenus(e, self));
+      const mine = dish.guestId === self;
+      if (a.type === "takeDish") {
+        if (!chef && !mine && !dish.idea) return { ok: false, error: "Quelqu'un s'en charge déjà." };
+        return takeDish(e, a.id, a.on ? who : null);
+      }
+      if (a.type === "dropDish") return chef || mine || dish.idea ? removeDish(e, a.id) : { ok: false, error: "Ce n'est pas à toi." };
+      if (!chef && !mine) return { ok: false, error: "Ce n'est pas ton plat." };
+      if (a.type === "sheet") return saveSheet(e, a.id, a);
+      return memberId ? dishToRecipes(e, a.id, memberId) : { ok: false, error: "Les recettes du CLHUB sont à ses membres." };
     }
+    case "addFood": {
+      if (a.dishId) {
+        const dish = await dishOwner(e, a.dishId);
+        if (!dish) return { ok: false, error: "Ce plat n'existe plus." };
+        if (!organizer && dish.guestId !== self && !(await mayDoMenus(e, self))) return { ok: false, error: "Ce n'est pas ton plat." };
+      }
+      const typed = a.price ? Number(typedEuros(a.price)) : 0;
+      const price = typed > 0 && typed <= 100000 ? Math.round(typed * 100) : null;
+      return addFood(e, { dishId: a.dishId, guestId: who, name: a.name, quantity: a.quantity, unit: a.unit, scope: a.scope, category: a.category, priceCents: price, rule: a.rule, priceFor: a.priceFor });
+    }
+    case "setFood":
+    case "removeFood": {
+      const line = await food(e, a.id);
+      if (!line) return { ok: false, error: "Cette ligne n'existe plus." };
+      const dish = line.dishId ? await dishOwner(e, line.dishId) : null;
+      if (!organizer && line.guestId !== self && dish?.guestId !== self && !(await mayDoMenus(e, self))) return { ok: false, error: "Ce n'est pas à toi." };
+      return a.type === "removeFood" ? removeFood(e, a.id) : setFood(e, a.id, { scope: a.scope, category: a.category, bought: a.bought, guestId: who });
+    }
+    case "coursesHidden":
+      return setCoursesHidden(e, self, a.hidden);
     case "takeTask":
       return assignTask(e, a.taskId, who, a.on);
     case "taskStatus":
@@ -403,7 +444,7 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
       case "removeCost":
         return removeCost(e, a.id);
       default:
-        return guestMove(e, self, a, true);
+        return guestMove(e, self, a, true, m.id);
     }
   })();
   if (!r.ok) return r;
@@ -419,7 +460,7 @@ export async function nyeGuestAction(token: string, input: unknown): Promise<Nye
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Action invalide." };
   const a = parsed.data;
   if (a.type !== "refresh") {
-    const r = await guestMove(found.edition, found.guest.id, a, false);
+    const r = await guestMove(found.edition, found.guest.id, a, false, found.guest.memberId);
     if (!r.ok) return r;
   }
   const again = (await findByToken(token))!; // the guest was found just above

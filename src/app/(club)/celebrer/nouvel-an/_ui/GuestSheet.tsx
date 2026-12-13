@@ -5,8 +5,7 @@ import { Button } from "@/core/ui/components/Button";
 import { Input } from "@/core/ui/components/Field";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { daysOf } from "@/modules/nouvel-an/domain/plan";
-import { BringBox } from "./Bring";
-import { dayLabel, type Run } from "./kit";
+import { Remove, dayLabel, type Run } from "./kit";
 
 /** What an organizer already knows of a guest, filled in for them: their diet, a note, their meals and what they bring. */
 export function GuestSheet({ view, run, pending, guest: g }: { view: EditionView; run: Run; pending: boolean; guest: EditionView["guests"][number] }) {
@@ -58,11 +57,39 @@ export function GuestSheet({ view, run, pending, guest: g }: { view: EditionView
                   ) : (
                     <p className="text-sm font-semibold text-ink">{label}</p>
                   )}
-                  {bring && here && <BringBox view={view} run={run} pending={pending} meal={m} me={g.id} forName={first} />}
+                  {bring && here && <Brings view={view} run={run} pending={pending} mealId={m.id} label={label} guestId={g.id} who={first} />}
                 </div>
               );
             })}
       </div>
     </details>
+  );
+}
+
+/** What this guest brings to a meal, written for them; the dish's sheet is in « Les repas ». */
+function Brings({ view, run, pending, mealId, label, guestId, who }: { view: EditionView; run: Run; pending: boolean; mealId: string; label: string; guestId: string; who: string }) {
+  const [name, setName] = useState("");
+  const dishes = view.dishes.filter((d) => d.mealId === mealId && d.guestId === guestId);
+  return (
+    <div className="flex flex-col gap-1.5">
+      {dishes.map((d) => (
+        <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span className="text-ink">{d.name}</span>
+          <Remove label="Retirer le plat" confirmLabel={`Retirer « ${d.name} »`} onConfirm={() => void run({ type: "dropDish", id: d.id })} />
+        </div>
+      ))}
+      <form
+        className="flex flex-wrap gap-2"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run({ type: "addDish", guestId, mealId, name, idea: false }, "Plat ajouté")) setName("");
+        }}
+      >
+        <Input aria-label={`${who} apporte : ${label}`} value={name} onChange={(e) => setName(e.target.value)} placeholder={`Ce que ${who} apporte`} className="min-w-48 flex-1" maxLength={120} />
+        <Button type="submit" variant="ghost" disabled={pending || !name.trim()}>
+          Ajouter à son nom
+        </Button>
+      </form>
+    </div>
   );
 }

@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { addBring, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, takeBring, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { addDish, takeDish, saveSheet, addFood, setFood, setCoursesHidden, saveInvite, sendNews, applyCore, setCoreMeals, setInvitedMeals, addEmailGuest, markWhatsapp, setPhone, moveMeal, saveMeal, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -171,12 +171,12 @@ describe("a nouvel an with its menus", () => {
     const before = (await look()).meals.find((m) => m.id === id)!.diners;
     await updateAnswer(await edition(), g, { meals: (await look()).meals.filter((m) => m.id !== id).map((m) => m.id) });
     expect((await look()).meals.find((m) => m.id === id)!.diners).toBe(before - 1);
-    await addBring(await edition(), { mealId: id, guestId: g, text: "des viennoiseries" });
-    await addBring(await edition(), { mealId: id, guestId: null, text: "un paquet de chips" });
-    const bring = (await look()).bring;
-    expect(bring.map((b) => [b.text, b.guestId === g, b.guestId === null])).toEqual([["des viennoiseries", true, false], ["un paquet de chips", false, true]]);
-    await takeBring(await edition(), bring[1]!.id, g);
-    expect((await look()).bring[1]!.guestId).toBe(g);
+    await addDish(await edition(), { mealId: id, name: "des viennoiseries", guestId: g, idea: false });
+    await addDish(await edition(), { mealId: id, name: "un paquet de chips", guestId: null, idea: true });
+    const mine = async () => (await look()).dishes.filter((d) => d.mealId === id);
+    expect((await mine()).map((d) => [d.name, d.guestId === g, d.idea])).toEqual([["des viennoiseries", true, false], ["un paquet de chips", false, true]]);
+    await takeDish(await edition(), (await mine())[1]!.id, g);
+    expect((await mine())[1]).toMatchObject({ guestId: g, idea: false });
   });
   it("keeps the numbers for WhatsApp: the profile's for a member, the typed one otherwise, never for guests", async () => {
     const paul = await someone("Paul");
@@ -238,6 +238,29 @@ describe("a nouvel an with its menus", () => {
     expect(hers.days).toEqual(["2026-12-31"]);
     expect(hers.meals.map((m) => m.id)).toEqual([eve]);
     expect([hers.startsOn, hers.endsOn, hers.span.includes("janvier")]).toEqual(["2026-12-31", "2026-12-31", false]);
-    expect(hers.bring.every((b) => b.mealId === eve)).toBe(true);
+    expect(hers.dishes.every((d) => d.mealId === eve)).toBe(true);
+  });
+  it("keeps each one's shopping apart from the shared one, and out of sight when they say so", async () => {
+    const g = await guestId("Camille");
+    const meal = (await look()).meals.find((m) => m.day === "2026-12-31")!.id;
+    await addDish(await edition(), { mealId: meal, name: "Gratin", guestId: g, idea: false });
+    const gratin = (await look()).dishes.find((d) => d.name === "Gratin")!.id;
+    await saveSheet(await edition(), gratin, { name: "Gratin", category: "Plat", parts: 6, needs: ["oven", "inconnu"], suits: ["vegetarian"], note: "", steps: "Au four." });
+    for (const name of ["Courgettes", "Crème"]) await addFood(await edition(), { dishId: gratin, guestId: g, name, quantity: 2, unit: "", scope: "dish", category: "", priceCents: null });
+    const lines = async () => (await look()).dishes.find((d) => d.id === gratin)!.ingredients;
+    expect((await look()).dishes.find((d) => d.id === gratin)).toMatchObject({ parts: 6, needs: ["oven"], suits: ["vegetarian"] });
+    const [zucchini, cream] = await lines();
+    await setFood(await edition(), zucchini!.id, { scope: "mine", guestId: g });
+    await setFood(await edition(), cream!.id, { scope: "common", category: "Frais" });
+    const shared = (await look()).lists.find((l) => l.kind === "menus")!.items.map((i) => i.name);
+    expect([shared.includes("Crème"), shared.includes("Courgettes")]).toEqual([true, false]);
+    expect((await look()).courses.find((c) => c.guestId === g)!.items.map((i) => i.name)).toEqual(["Courgettes"]);
+    await setCoursesHidden(await edition(), g, true);
+    const organizers = await look();
+    expect(organizers.courses.some((c) => c.guestId === g)).toBe(false);
+    expect(organizers.dishes.find((d) => d.id === gratin)!.ingredients.map((i) => i.name)).toEqual(["Crème"]);
+    const [row] = await db.select().from(nyeGuest).where(eq(nyeGuest.id, g));
+    const hers = await buildView(await edition(), { organizer: false, memberId: null, guest: row! });
+    expect(hers.courses.find((c) => c.guestId === g)!.items).toHaveLength(1);
   });
 });

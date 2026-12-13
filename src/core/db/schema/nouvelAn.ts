@@ -106,6 +106,8 @@ export const nyeGuest = pgTable(
   closedMeals: jsonb("closed_meals").$type<string[] | null>(),
     /** The meals they come to (ids), among those of their days. Null: all of them. */
     meals: jsonb("meals").$type<string[] | null>(),
+    /** Their own shopping list is theirs alone. */
+    coursesHidden: boolean("courses_hidden").notNull().default(false),
     optionId: uuid("option_id").references(() => nyeOption.id, { onDelete: "set null" }),
     diet: text("diet").notNull().default(""),
     note: text("note").notNull().default(""),
@@ -238,6 +240,19 @@ export const nyeDish = pgTable(
     pricePerPerson: boolean("price_per_person").notNull().default(false),
     /** Kept in the club's recipes after the party. */
     recipeId: uuid("recipe_id").references(() => recipe.id, { onDelete: "set null" }),
+    /** Who brings it. Null: on the organizers' menu, or an idea nobody took (`idea`). */
+    guestId: uuid("guest_id").references(() => nyeGuest.id, { onDelete: "cascade" }),
+    idea: boolean("idea").notNull().default(false),
+    /** Apéro, Entrée, Plat… (domain/dish). */
+    category: text("category").notNull().default(""),
+    parts: integer("parts"),
+    /** What it needs on the spot: oven, hob, fridge… */
+    needs: jsonb("needs").$type<string[]>().notNull().default([]),
+    /** Who can eat it: vegetarians, without gluten… */
+    suits: jsonb("suits").$type<string[]>().notNull().default([]),
+    note: text("note").notNull().default(""),
+    /** The recipe, for whoever cares to write it. */
+    steps: text("steps").notNull().default(""),
     sort: integer("sort").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -271,6 +286,10 @@ export const nyeItem = pgTable(
     stock: real("stock").notNull().default(0),
     overridePacks: integer("override_packs"),
     guestId: uuid("guest_id").references(() => nyeGuest.id, { onDelete: "set null" }),
+    /** common (the shared shopping, in the budget) | mine (the shopping of `guestId` alone) | dish (only written on the dish) */
+    scope: text("scope").notNull().default("common"),
+    /** The aisle, for the shared shopping (domain/dish). */
+    category: text("category").notNull().default(""),
     bought: boolean("bought").notNull().default(false),
     sort: integer("sort").notNull().default(0),
   },
