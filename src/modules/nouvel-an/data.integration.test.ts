@@ -7,7 +7,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { activity, member, notification, nyeEdition, nyeGuest, nyeTask, recipe, user } from "@/core/db/schema";
-import { setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
+import { addBring, moveMeal, saveMeal, takeBring, addSuggestedList, addSuggestedTask, setCoreDays, setOpenDays, addExpense, addGuests, assignTask, buildView, createEdition, expenseSpent, getEditionByCode, keepRecipes, markLinkCopied, mayDoMenus, removeDish, removeExpense, removeList, saveDish, saveIngredient, updateAnswer, updateSettings } from "./data";
 
 describe("a nouvel an with its menus", () => {
   const users: string[] = [];
@@ -66,6 +66,7 @@ describe("a nouvel an with its menus", () => {
     const camille = await guestId("Camille");
     await updateAnswer(e, camille, { answer: "yes" });
     expect(await mayDoMenus(e, camille)).toBe(false);
+    await addSuggestedTask(e, "Élaboration des menus");
     const [task] = (await db.select().from(nyeTask).where(eq(nyeTask.editionId, e.id))).filter((t) => t.menus);
     await assignTask(e, task!.id, camille, true);
     expect(await mayDoMenus(e, camille)).toBe(true);
@@ -95,6 +96,7 @@ describe("a nouvel an with its menus", () => {
   it("money announced, then spent for its real amount", async () => {
     const e = await edition();
     const camille = await guestId("Camille");
+    await addSuggestedList(await edition(), "Boissons");
     const list = (await look()).lists.find((l) => l.name === "Boissons")!;
     const key = `list:${list.id}`;
     const acc = async () => (await look()).budget.accounts.find((a) => a.guestId === camille)!;
@@ -150,5 +152,30 @@ describe("a nouvel an with its menus", () => {
     const after = await look();
     expect(after.days).toEqual(["2026-12-31", "2027-01-01"]);
     expect(after.meals.every((m) => after.days.includes(m.day))).toBe(true);
+  });
+  it("moves a meal within its day, and keeps who comes to which meal and what they bring", async () => {
+    const e0 = await edition();
+    await updateSettings(e0, { title: e0.title, startsOn: "2026-12-31", endsOn: "2027-01-02", place: "", message: "", paymentInfo: "", headcountOverride: null });
+    const names = async () => (await look()).meals.filter((m) => m.day === "2027-01-01").map((m) => m.label);
+    for (const label of ["Déjeuner", "Dîner", "Petit déjeuner"]) expect(await saveMeal(await edition(), { id: null, day: "2027-01-01", label, menu: "" })).toEqual({ ok: true });
+    expect((await names()).at(-1)).toBe("Petit déjeuner");
+    const id = (await look()).meals.find((m) => m.label === "Petit déjeuner")!.id;
+    await moveMeal(await edition(), id, -1);
+    await moveMeal(await edition(), id, -1);
+    expect((await names())[0]).toBe("Petit déjeuner");
+    await moveMeal(await edition(), id, 1);
+    expect((await names())[1]).toBe("Petit déjeuner");
+
+    const g = await guestId("Camille");
+    await updateAnswer(await edition(), g, { answer: "yes", days: null });
+    const before = (await look()).meals.find((m) => m.id === id)!.diners;
+    await updateAnswer(await edition(), g, { meals: (await look()).meals.filter((m) => m.id !== id).map((m) => m.id) });
+    expect((await look()).meals.find((m) => m.id === id)!.diners).toBe(before - 1);
+    await addBring(await edition(), { mealId: id, guestId: g, text: "des viennoiseries" });
+    await addBring(await edition(), { mealId: id, guestId: null, text: "un paquet de chips" });
+    const bring = (await look()).bring;
+    expect(bring.map((b) => [b.text, b.guestId === g, b.guestId === null])).toEqual([["des viennoiseries", true, false], ["un paquet de chips", false, true]]);
+    await takeBring(await edition(), bring[1]!.id, g);
+    expect((await look()).bring[1]!.guestId).toBe(g);
   });
 });

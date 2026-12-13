@@ -1184,6 +1184,20 @@
       "when": 1797110380125,
       "tag": "0168_nye_open_days",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1797113370871,
+      "tag": "0169_nye_modules_bring",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1797145826835,
+      "tag": "0170_nye_modules_news",
+      "breakpoints": true
     }
   ]
 }

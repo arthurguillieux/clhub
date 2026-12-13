@@ -24,6 +24,8 @@ export function eventDays(startsOn: string, endsOn: string): string[] {
 
 export interface GuestPresence {
   answer: Answer;
+  /** The meals they come to (ids); null: all those of their days. Only read where presence by meal is on. */
+  meals?: string[] | null;
   /** The dates they're there; null: all of them. */
   days: string[] | null;
 }
@@ -45,6 +47,12 @@ export function nightsOf(g: Pick<GuestPresence, "days">, all: string[]): number 
 
 /** How many sit at a meal: those who said yes and are there that day, or the organizers' number. */
 export const dinersOf = (guests: GuestPresence[], all: string[], day: string, override: number | null) => (override !== null && override > 0 ? override : guests.filter((g) => g.answer === "yes" && daysOf(g, all).includes(day)).length);
+
+/** How many sit at one meal: with presence by meal, those who ticked it; otherwise, those there that day. */
+export function dinersAtMeal(guests: GuestPresence[], all: string[], meal: { id: string; day: string }, override: number | null, byMeal: boolean): number {
+  if (override !== null && override > 0) return override;
+  return guests.filter((g) => g.answer === "yes" && daysOf(g, all).includes(meal.day) && (!byMeal || !g.meals || g.meals.includes(meal.id))).length;
+}
 
 export interface Headcount {
   /** Those who said yes (or the organizers' own number). */

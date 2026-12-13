@@ -9,6 +9,7 @@ import { centsForInput, euros } from "@/core/money";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import { nightsOf } from "@/modules/nouvel-an/domain/plan";
 import { nyeGuestAction } from "../actions";
+import { MyMeals } from "./Bring";
 import { MenusLink, ShoppingLines, shoppingOf } from "./Menus";
 import { ANSWERS, Chip, Choice, DayToggles, ErrorLine, TextButton, dayLabel, useNye, type Run } from "./kit";
 
@@ -24,10 +25,11 @@ export function GuestScreen({ token, initialView }: { token: string; initialView
     <div className="mt-6 flex flex-col gap-8" aria-busy={pending}>
       <ErrorLine error={error} />
       <MyAnswer view={view} run={run} pending={pending} />
-      {me.answer === "yes" && <MyPart view={view} run={run} pending={pending} />}
+      <MyMeals view={view} run={run} pending={pending} />
+      {me.answer === "yes" && view.modules.includes("budget") && <MyPart view={view} run={run} pending={pending} />}
       <Programme view={view} />
-      <Missions view={view} run={run} pending={pending} />
-      <Lists view={view} run={run} pending={pending} />
+      {view.modules.includes("missions") && <Missions view={view} run={run} pending={pending} />}
+      {view.modules.includes("lists") && <Lists view={view} run={run} pending={pending} />}
       <WhoComes view={view} />
     </div>
   );

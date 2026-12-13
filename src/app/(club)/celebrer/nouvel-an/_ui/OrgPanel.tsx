@@ -8,6 +8,8 @@ import { GroupLabel, SectionTitle } from "@/core/ui/components/Heading";
 import { centsForInput, euros } from "@/core/money";
 import type { EditionView, ItemRow } from "@/modules/nouvel-an/data";
 import { RULES, ruleSentence, type Split } from "@/modules/nouvel-an/domain/plan";
+import { MODULES, TEMPLATE_LISTS, TEMPLATE_TASKS } from "@/modules/nouvel-an/domain/template";
+import { BringBox } from "./Bring";
 import { nyeOrgAction } from "../actions";
 import { DeleteEditionButton } from "./DeleteEditionButton";
 import { AddGuests } from "./AddGuests";
@@ -30,11 +32,13 @@ type P = { view: EditionView; run: Run; pending: boolean };
 /** The organizers' panel: everything can be changed, added, taken away. */
 export function OrgPanel({ initialView }: { initialView: EditionView }) {
   const { view, pending, error, run } = useNye(initialView, (input) => nyeOrgAction(initialView.code, input));
-  const [tab, setTab] = useState<Tab>("invites");
+  const [chosen, setTab] = useState<Tab>("invites");
+  const shown = TABS.filter((t) => (t.id !== "listes" || view.modules.includes("lists")) && (t.id !== "budget" || view.modules.includes("budget")));
+  const tab = shown.some((t) => t.id === chosen) ? chosen : "invites";
   return (
     <div className="mt-6 flex flex-col gap-6" aria-busy={pending}>
       <nav aria-label="Organisation" className="sticky top-2 z-10 -mx-1 flex gap-1.5 overflow-x-auto rounded-full border border-line bg-ground/95 p-1 backdrop-blur">
-        {TABS.map((t) => (
+        {shown.map((t) => (
           <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => setTab(t.id)} className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${tab === t.id ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
             {t.label}
           </button>
@@ -45,7 +49,7 @@ export function OrgPanel({ initialView }: { initialView: EditionView }) {
       {tab === "programme" && (
         <>
           <Meals view={view} run={run} pending={pending} />
-          <Tasks view={view} run={run} pending={pending} />
+          {view.modules.includes("missions") && <Tasks view={view} run={run} pending={pending} />}
         </>
       )}
       {tab === "menus" && <Menus view={view} run={run} pending={pending} />}
@@ -307,8 +311,8 @@ function Meals({ view, run, pending }: P) {
         return (
           <Card key={d} className="flex flex-col gap-3 p-4">
             <GroupLabel>{dayLabel(d)}</GroupLabel>
-            {meals.map((m) => (
-              <MealRow key={m.id} meal={m} run={run} pending={pending} />
+            {meals.map((m, n) => (
+              <MealRow key={m.id} view={view} meal={m} first={n === 0} last={n === meals.length - 1} run={run} pending={pending} />
             ))}
           </Card>
         );
@@ -327,7 +331,15 @@ function Meals({ view, run, pending }: P) {
             </option>
           ))}
         </Select>
-        <Input aria-label="Nom du repas" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Apéro, Brunch…" className="w-40!" maxLength={60} />
+        <Select aria-label="Moment du repas" value={MOMENTS.includes(label) ? label : ""} onChange={(e) => setLabel(e.target.value)} className="w-44!">
+          <option value="">Quel repas ?</option>
+          {MOMENTS.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </Select>
+        <Input aria-label="Nom du repas" value={MOMENTS.includes(label) ? "" : label} onChange={(e) => setLabel(e.target.value)} placeholder="ou un autre nom" className="w-40!" maxLength={60} />
         <Button type="submit" variant="ghost" disabled={pending || !label.trim()}>
           Ajouter un repas
         </Button>
@@ -336,13 +348,33 @@ function Meals({ view, run, pending }: P) {
   );
 }
 
-function MealRow({ meal, run, pending }: { meal: EditionView["meals"][number]; run: Run; pending: boolean }) {
+const MOMENTS = ["Petit déjeuner", "Brunch", "Déjeuner", "Goûter", "Apéro", "Dîner", "Soirée"];
+
+function MealRow({ view, meal, first, last, run, pending }: { view: EditionView; meal: EditionView["meals"][number]; first: boolean; last: boolean; run: Run; pending: boolean }) {
   const [label, setLabel] = useState(meal.label);
   const [menu, setMenu] = useState(meal.menu);
   const dirty = label !== meal.label || menu !== meal.menu;
   return (
     <div className="flex flex-col gap-2 border-t border-line-soft pt-3 first-of-type:border-0 first-of-type:pt-0">
-      <Input aria-label="Nom du repas" value={label} onChange={(e) => setLabel(e.target.value)} className="font-semibold" maxLength={60} />
+      <div className="flex flex-wrap items-center gap-2">
+        <Select aria-label="Moment du repas" value={MOMENTS.includes(label) ? label : "Autre"} onChange={(e) => setLabel(e.target.value === "Autre" ? "" : e.target.value)} className="w-44!">
+          {MOMENTS.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+          <option value="Autre">Autre…</option>
+        </Select>
+        {!MOMENTS.includes(label) && <Input aria-label="Nom du repas" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nom du repas" className="min-w-40 flex-1 font-semibold" maxLength={60} />}
+        <span className="ml-auto flex gap-1">
+          <Button type="button" variant="ghost" aria-label={`Monter : ${meal.label}`} disabled={pending || first} onClick={() => void run({ type: "moveMeal", id: meal.id, dir: -1 })}>
+            ↑
+          </Button>
+          <Button type="button" variant="ghost" aria-label={`Descendre : ${meal.label}`} disabled={pending || last} onClick={() => void run({ type: "moveMeal", id: meal.id, dir: 1 })}>
+            ↓
+          </Button>
+        </span>
+      </div>
       <Textarea aria-label={`Menu : ${meal.label}`} value={menu} onChange={(e) => setMenu(e.target.value)} placeholder="Le menu, qui cuisine…" className="min-h-16" />
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="ghost" disabled={pending || !dirty || !label.trim()} onClick={() => void run({ type: "meal", id: meal.id, day: meal.day, label, menu }, "Repas enregistré")}>
@@ -350,6 +382,7 @@ function MealRow({ meal, run, pending }: { meal: EditionView["meals"][number]; r
         </Button>
         <Remove label="Retirer ce repas" confirmLabel={`Retirer « ${meal.label} »`} onConfirm={() => void run({ type: "removeMeal", id: meal.id })} />
       </div>
+      {view.modules.includes("bring") && <BringBox view={view} run={run} pending={pending} meal={meal} me={null} />}
     </div>
   );
 }
@@ -365,6 +398,12 @@ function Tasks({ view, run, pending }: P) {
     <section className="flex flex-col gap-3">
       <SectionTitle>Qui fait quoi</SectionTitle>
       <p className="text-sm text-muted">Les invités voient les missions et peuvent dire « je m&apos;en charge ».</p>
+      <Suggestions
+        title="Missions suggérées (d'après les gros nouvels ans)"
+        pending={pending}
+        items={TEMPLATE_TASKS.filter((t) => !view.tasks.some((x) => x.title === t.title)).map((t) => ({ key: t.title, label: t.title, hint: t.pole }))}
+        onAdd={(key) => void run({ type: "suggestTask", title: key })}
+      />
       {poles.map((p) => (
         <Card key={p} className="flex flex-col p-4">
           <GroupLabel>{p}</GroupLabel>
@@ -520,6 +559,12 @@ function ListsTab({ view, run, pending }: P) {
         </p>
         <p className="mt-1 text-muted">Chaque article suit sa règle (par personne, par jour, par repas), moins ce qui reste en stock, arrondi au lot. « Ajuster » garde ton chiffre.</p>
       </Card>
+      <Suggestions
+        title="Listes suggérées"
+        pending={pending}
+        items={TEMPLATE_LISTS.filter((l) => !view.lists.some((x) => x.name === l.name)).map((l) => ({ key: l.name, label: l.name, hint: `${l.items.length} articles` }))}
+        onAdd={(key) => void run({ type: "suggestList", name: key })}
+      />
       {view.lists.map((l) =>
         l.kind === "menus" ? (
           <Card key={l.id} className="flex flex-col">
@@ -549,6 +594,30 @@ function ListsTab({ view, run, pending }: P) {
         </Button>
       </form>
     </section>
+  );
+}
+
+/** What the model offers, to take one by one: nothing is there until someone asks for it. */
+function Suggestions({ title, items, onAdd, pending }: { title: string; items: { key: string; label: string; hint: string }[]; onAdd: (key: string) => void; pending: boolean }) {
+  if (!items.length) return null;
+  return (
+    <details className="rounded-lg border border-line-soft p-3 text-sm">
+      <summary className="min-h-9 cursor-pointer font-semibold text-ink">
+        {title} ({items.length})
+      </summary>
+      <ul className="mt-2 divide-y divide-line-soft">
+        {items.map((it) => (
+          <li key={it.key} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <span>
+              {it.label} <span className="text-xs text-muted">· {it.hint}</span>
+            </span>
+            <TextButton disabled={pending} onClick={() => onAdd(it.key)}>
+              Ajouter
+            </TextButton>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -1044,6 +1113,29 @@ function Settings({ view, run, pending }: P) {
           Enregistrer les réglages
         </Button>
       </form>
+
+      <div className="flex flex-col gap-2">
+        <SectionTitle>Ce que ce nouvel an utilise</SectionTitle>
+        <p className="text-sm text-muted">Chaque année est différente : éteins ce dont tu n&apos;as pas besoin, il disparaît pour tout le monde (ce qui était rempli est gardé).</p>
+        {MODULES.map((m) => {
+          const on = view.modules.includes(m.id);
+          return (
+            <label key={m.id} className="flex min-h-11 items-start gap-2.5 text-sm text-ink">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={on}
+                disabled={pending}
+                onChange={() => void run({ type: "modules", modules: on ? view.modules.filter((x) => x !== m.id) : [...view.modules, m.id] }, on ? `${m.label} : éteint` : `${m.label} : allumé`)}
+              />
+              <span>
+                {m.label}
+                <span className="block text-xs text-muted">{m.hint}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
 
       <div className="flex flex-col gap-3">
         <SectionTitle>Les organisateurs</SectionTitle>

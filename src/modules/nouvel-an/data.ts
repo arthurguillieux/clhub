@@ -10,6 +10,7 @@ import {
   nyeExpense,
   nyeGuest,
   nyeItem,
+  nyeBring,
   nyeList,
   nyeMeal,
   nyeOption,
@@ -30,8 +31,8 @@ import { createRecipe } from "@/modules/recipes/data/recipes";
 import { dishAsRecipe, dishCost } from "./domain/menus";
 import { DIETARY_TAG_LABELS, type DietaryTag } from "@/core/dietaryTags";
 import { plain } from "./domain/people";
-import { budget, dinersOf, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
-import { TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
+import { budget, dinersAtMeal, eventDays, headcount, itemNeed, type Answer, type Budget, type Headcount, type ItemNeed, type PriceFor, type Rule, type Split } from "./domain/plan";
+import { MODULES, STARTING_MODULES, TEMPLATE_COSTS, TEMPLATE_LISTS, TEMPLATE_TASKS, templateMeals } from "./domain/template";
 
 /*
  * « Nouvel an »: the organizers (the creator and their co-organizers) change everything; a guest —
@@ -137,12 +138,9 @@ export async function createEdition(input: { hostId: string; title: string; star
     await db.insert(nyeGuest).values({ editionId: e.id, memberId: input.hostId, name: host?.name ?? "Moi", token: newToken(), answer: "yes" });
     const meals = templateMeals(e.startsOn, e.endsOn);
     if (meals.length) await db.insert(nyeMeal).values(meals.map((m, n) => ({ editionId: e.id, day: m.day, label: m.label, sort: n })));
-    await db.insert(nyeTask).values(TEMPLATE_TASKS.map((t, n) => ({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, menus: t.menus ?? false, sort: n })));
+    // A new party starts light: missions and lists are suggested, to take or leave. The budget's usual lines wait for the module to be switched on.
     await db.insert(nyeCost).values(TEMPLATE_COSTS.map((c, n) => ({ editionId: e.id, label: c.label, split: c.split, sort: n })));
-    for (const [n, l] of TEMPLATE_LISTS.entries()) {
-      const [list] = await db.insert(nyeList).values({ editionId: e.id, name: l.name, split: l.split, sort: n }).returning();
-      if (list) await db.insert(nyeItem).values(l.items.map((it, k) => ({ listId: list.id, ...it, sort: k })));
-    }
+    await db.update(nyeEdition).set({ modules: STARTING_MODULES }).where(eq(nyeEdition.id, e.id));
     return { ok: true, code };
   }
 
@@ -194,6 +192,7 @@ export async function createEdition(input: { hostId: string; title: string; star
     if (list && items.length)
       await db.insert(nyeItem).values(items.map((it) => ({ listId: list.id, name: it.name, rule: it.rule, ratio: it.ratio, unit: it.unit, perPack: it.perPack, packPriceCents: it.packPriceCents, priceFor: it.priceFor, dishId: it.dishId ? dishIds.get(it.dishId)! : null, sort: it.sort })));
   }
+  await db.update(nyeEdition).set({ modules: from.modules }).where(eq(nyeEdition.id, e.id));
   const team = (await db.select({ id: nyeCohost.memberId }).from(nyeCohost).where(eq(nyeCohost.editionId, from.id))).map((c) => c.id);
   for (const id of [...team, from.hostMemberId].filter((id) => id !== input.hostId)) await db.insert(nyeCohost).values({ editionId: e.id, memberId: id }).onConflictDoNothing();
   return { ok: true, code };
@@ -254,6 +253,8 @@ export interface GuestRow {
   days: string[] | null;
   /** Organizers: the days this guest may take part in (null: all). */
   openDays: string[] | null;
+  /** The meals they come to (null: all of their days'). */
+  meals: string[] | null;
   optionId: string | null;
   diet: string;
   note: string;
@@ -318,6 +319,10 @@ export interface EditionView {
   requestSentAt: string | null;
   organizer: boolean;
   isHost: boolean;
+  /** What this party switched on (see MODULES). */
+  modules: string[];
+  /** What people bring to the meals, and the ideas left for whoever wants them. */
+  bring: { id: string; mealId: string; guestId: string | null; guestName: string | null; text: string }[];
   /** The days most guests are invited for (null: all); new guests start with these. */
   coreDays: string[] | null;
   hostMemberId: string;
@@ -355,6 +360,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
   const allLists = await db.select().from(nyeList).where(eq(nyeList.editionId, e.id)).orderBy(asc(nyeList.sort));
   const items = allLists.length ? await db.select().from(nyeItem).where(inArray(nyeItem.listId, allLists.map((l) => l.id))).orderBy(asc(nyeItem.sort)) : [];
   const dishes = meals.length ? await db.select().from(nyeDish).where(inArray(nyeDish.mealId, meals.map((m) => m.id))).orderBy(asc(nyeDish.sort), asc(nyeDish.createdAt)) : [];
+  const bringRows = await db.select().from(nyeBring).where(eq(nyeBring.editionId, e.id)).orderBy(asc(nyeBring.createdAt));
   const costs = await db.select().from(nyeCost).where(eq(nyeCost.editionId, e.id)).orderBy(asc(nyeCost.sort));
   const expenses = await db.select().from(nyeExpense).where(eq(nyeExpense.editionId, e.id)).orderBy(asc(nyeExpense.createdAt));
   // The dishes' shopping is there as long as there are dishes, or money spent on it.
@@ -367,8 +373,9 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     meals,
     e.headcountOverride,
   );
-  const presence = guests.map((g) => ({ answer: g.answer as Answer, days: g.days }));
-  const diners = new Map(meals.map((m) => [m.id, dinersOf(presence, days, m.day, e.headcountOverride)]));
+  const byMeal = e.modules.includes("presence");
+  const presence = guests.map((g) => ({ answer: g.answer as Answer, days: g.days, meals: g.meals }));
+  const diners = new Map(meals.map((m) => [m.id, dinersAtMeal(presence, days, m, e.headcountOverride, byMeal)]));
   const mealOfDish = new Map(dishes.map((d) => [d.id, d.mealId]));
   const atDish = (id: string | null) => (id ? (diners.get(mealOfDish.get(id) ?? "") ?? 0) : undefined);
   const listRows = lists.map((l) => {
@@ -420,6 +427,8 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
     organizer: org,
     isHost: viewer.memberId === e.hostMemberId,
     coreDays: e.coreDays,
+    modules: e.modules,
+    bring: bringRows.map((b) => ({ id: b.id, mealId: b.mealId, guestId: b.guestId, guestName: guests.find((g) => g.id === b.guestId)?.name ?? null, text: b.text })),
     hostMemberId: e.hostMemberId,
     hostName: host?.name ?? "?",
     cohosts,
@@ -432,6 +441,7 @@ export async function buildView(e: NyeEdition, viewer: { organizer: boolean; mem
       answer: g.answer as Answer,
       days: g.days,
       openDays: g.openDays,
+      meals: g.meals,
       optionId: g.optionId,
       diet: org || g.id === mine ? g.diet : g.diet ? "régime noté" : "",
       note: org || g.id === mine ? g.note : "",
@@ -671,7 +681,7 @@ export async function setCoreDays(e: NyeEdition, core: string[] | null): Promise
 }
 
 /** What a guest says of themselves (or an organizer for them): their answer, their days, their option, their diet. */
-export async function updateAnswer(e: NyeEdition, guestId: string, a: { answer?: Answer; days?: string[] | null; optionId?: string | null; diet?: string; note?: string }): Promise<Result> {
+export async function updateAnswer(e: NyeEdition, guestId: string, a: { answer?: Answer; meals?: string[] | null; days?: string[] | null; optionId?: string | null; diet?: string; note?: string }): Promise<Result> {
   const days = eventDays(e.startsOn, e.endsOn);
   const change: Partial<NyeGuest> = {};
   if (a.answer) change.answer = a.answer;
@@ -691,6 +701,11 @@ export async function updateAnswer(e: NyeEdition, guestId: string, a: { answer?:
       if (!o) return fail("Cette option n'existe plus.");
     }
     change.optionId = a.optionId;
+  }
+  if (a.meals !== undefined) {
+    const all = await db.select({ id: nyeMeal.id }).from(nyeMeal).where(eq(nyeMeal.editionId, e.id));
+    const mine = a.meals ? all.map((m) => m.id).filter((id) => a.meals!.includes(id)) : null;
+    change.meals = mine && mine.length < all.length ? mine : null;
   }
   if (a.diet !== undefined) change.diet = a.diet.trim();
   if (a.note !== undefined) change.note = a.note.trim();
@@ -845,6 +860,71 @@ export async function saveMeal(e: NyeEdition, m: { id: string | null; day: strin
       .set({ day: m.day, label: m.label, menu: m.menu })
       .where(and(eq(nyeMeal.id, m.id), eq(nyeMeal.editionId, e.id)));
   else await db.insert(nyeMeal).values({ editionId: e.id, day: m.day, label: m.label, menu: m.menu, sort: Date.now() % 1_000_000 });
+  return OK;
+}
+
+/** One step earlier or later within its day (the meals of a day are renumbered, so ties never matter). */
+export async function moveMeal(e: NyeEdition, id: string, dir: -1 | 1): Promise<Result> {
+  const [m] = await db.select().from(nyeMeal).where(and(eq(nyeMeal.id, id), eq(nyeMeal.editionId, e.id))).limit(1);
+  if (!m) return fail("Ce repas n'existe plus.");
+  const day = await db.select().from(nyeMeal).where(and(eq(nyeMeal.editionId, e.id), eq(nyeMeal.day, m.day))).orderBy(asc(nyeMeal.sort), asc(nyeMeal.id));
+  const at = day.findIndex((x) => x.id === id);
+  const to = at + dir;
+  if (to < 0 || to >= day.length) return OK;
+  [day[at], day[to]] = [day[to]!, day[at]!];
+  for (const [n, x] of day.entries()) await db.update(nyeMeal).set({ sort: n }).where(eq(nyeMeal.id, x.id));
+  return OK;
+}
+
+/** Which modules the party uses; the others disappear for everyone, with what was filled in kept. */
+export async function setModules(e: NyeEdition, modules: string[]): Promise<Result> {
+  const known = new Set<string>(MODULES.map((m) => m.id));
+  await db.update(nyeEdition).set({ modules: [...new Set(modules.filter((m) => known.has(m)))] }).where(eq(nyeEdition.id, e.id));
+  return OK;
+}
+
+/** Something a guest brings to a meal, or an idea for whoever takes it. */
+export async function addBring(e: NyeEdition, a: { mealId: string; guestId: string | null; text: string }): Promise<Result> {
+  const text = a.text.trim();
+  if (!text) return fail("Dis ce que c'est.");
+  const [m] = await db.select({ id: nyeMeal.id }).from(nyeMeal).where(and(eq(nyeMeal.id, a.mealId), eq(nyeMeal.editionId, e.id))).limit(1);
+  if (!m) return fail("Ce repas n'existe plus.");
+  const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(nyeBring).where(eq(nyeBring.editionId, e.id));
+  if ((n?.n ?? 0) >= 400) return fail("C'est déjà beaucoup de choses à ramener.");
+  await db.insert(nyeBring).values({ editionId: e.id, mealId: a.mealId, guestId: a.guestId, text: text.slice(0, 120) });
+  return OK;
+}
+
+/** Whoever takes an idea (or lets it go again). */
+export async function takeBring(e: NyeEdition, id: string, guestId: string | null): Promise<Result> {
+  await db.update(nyeBring).set({ guestId }).where(and(eq(nyeBring.id, id), eq(nyeBring.editionId, e.id)));
+  return OK;
+}
+
+export async function bringOwner(e: NyeEdition, id: string): Promise<string | null | undefined> {
+  const [b] = await db.select({ guestId: nyeBring.guestId }).from(nyeBring).where(and(eq(nyeBring.id, id), eq(nyeBring.editionId, e.id))).limit(1);
+  return b ? b.guestId : undefined;
+}
+
+export async function removeBring(e: NyeEdition, id: string): Promise<Result> {
+  await db.delete(nyeBring).where(and(eq(nyeBring.id, id), eq(nyeBring.editionId, e.id)));
+  return OK;
+}
+
+export async function addSuggestedTask(e: NyeEdition, title: string): Promise<Result> {
+  const t = TEMPLATE_TASKS.find((x) => x.title === title);
+  if (!t) return fail("Cette mission n'est pas dans les suggestions.");
+  if ((await db.select({ id: nyeTask.id }).from(nyeTask).where(and(eq(nyeTask.editionId, e.id), eq(nyeTask.title, t.title))).limit(1)).length) return OK;
+  await db.insert(nyeTask).values({ editionId: e.id, pole: t.pole, title: t.title, due: t.due, menus: t.menus ?? false, sort: Date.now() % 1_000_000 });
+  return OK;
+}
+
+export async function addSuggestedList(e: NyeEdition, name: string): Promise<Result> {
+  const l = TEMPLATE_LISTS.find((x) => x.name === name);
+  if (!l) return fail("Cette liste n'est pas dans les suggestions.");
+  if ((await db.select({ id: nyeList.id }).from(nyeList).where(and(eq(nyeList.editionId, e.id), eq(nyeList.name, l.name))).limit(1)).length) return OK;
+  const [list] = await db.insert(nyeList).values({ editionId: e.id, name: l.name, split: l.split, sort: Date.now() % 1_000_000 }).returning();
+  if (list) await db.insert(nyeItem).values(l.items.map((it, k) => ({ listId: list.id, ...it, sort: k })));
   return OK;
 }
 

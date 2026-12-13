@@ -58,6 +58,14 @@ import {
   setItemCare,
   setMoreToBuy,
   setPlaceByNights,
+  moveMeal,
+  setModules,
+  addSuggestedTask,
+  addSuggestedList,
+  addBring,
+  takeBring,
+  bringOwner,
+  removeBring,
   setOpenDays,
   setCoreDays,
   setReceived,
@@ -94,8 +102,11 @@ const paid = cents.refine((c) => c > 0, "Écris le montant.");
 
 // What a guest may do on their own page (and an organizer for them).
 const guestMoves = [
-  z.object({ type: z.literal("answer"), guestId: uuid.optional(), answer: answer.optional(), days: z.array(day).max(31).nullable().optional(), optionId: uuid.nullable().optional(), diet: text(LIMITS.short).optional(), note: text(LIMITS.short).optional() }),
+  z.object({ type: z.literal("answer"), guestId: uuid.optional(), answer: answer.optional(), meals: z.array(uuid).max(200).nullable().optional(), days: z.array(day).max(31).nullable().optional(), optionId: uuid.nullable().optional(), diet: text(LIMITS.short).optional(), note: text(LIMITS.short).optional() }),
   z.object({ type: z.literal("takeTask"), taskId: uuid, guestId: uuid.optional(), on: z.boolean() }),
+  z.object({ type: z.literal("bring"), guestId: uuid.optional(), mealId: uuid, text: z.string().trim().min(1, "Dis ce que c'est.").max(120), idea: z.boolean() }),
+  z.object({ type: z.literal("takeBring"), id: uuid, guestId: uuid.optional(), on: z.boolean() }),
+  z.object({ type: z.literal("removeBring"), id: uuid }),
   z.object({ type: z.literal("taskStatus"), taskId: uuid, status }),
   z.object({ type: z.literal("takeItem"), itemId: uuid, guestId: uuid.nullable().optional(), on: z.boolean() }),
   z.object({ type: z.literal("itemBought"), itemId: uuid, bought: z.boolean() }),
@@ -130,6 +141,10 @@ const orgSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("addPeople"), people: z.array(z.object({ name, email: email.nullable(), memberId: uuid.nullable() })).min(1).max(LIMITS.guests) }),
   z.object({ type: z.literal("linkCopied"), guestId: uuid }),
   z.object({ type: z.literal("placeByNights"), on: z.boolean() }),
+  z.object({ type: z.literal("moveMeal"), id: uuid, dir: z.union([z.literal(-1), z.literal(1)]) }),
+  z.object({ type: z.literal("modules"), modules: z.array(z.string().max(20)).max(10) }),
+  z.object({ type: z.literal("suggestTask"), title: z.string().max(200) }),
+  z.object({ type: z.literal("suggestList"), name: z.string().max(200) }),
   z.object({ type: z.literal("openDays"), guestId: uuid, days: z.array(day).max(31).nullable() }),
   z.object({ type: z.literal("coreDays"), days: z.array(day).max(31).nullable() }),
   z.object({ type: z.literal("moreToBuy"), lineKey, on: z.boolean() }),
@@ -185,6 +200,20 @@ async function guestMove(e: NonNullable<Awaited<ReturnType<typeof getEditionByCo
   switch (a.type) {
     case "answer":
       return updateAnswer(e, who, a);
+    case "bring":
+      return addBring(e, { mealId: a.mealId, guestId: a.idea ? null : who, text: a.text });
+    case "takeBring": {
+      const owner = await bringOwner(e, a.id);
+      if (owner === undefined) return { ok: false, error: "Cette idée n'existe plus." };
+      if (!organizer && owner && owner !== self) return { ok: false, error: "Quelqu'un s'en charge déjà." };
+      return takeBring(e, a.id, a.on ? who : null);
+    }
+    case "removeBring": {
+      const owner = await bringOwner(e, a.id);
+      if (owner === undefined) return { ok: true };
+      if (!organizer && owner !== self && owner !== null) return { ok: false, error: "Ce n'est pas à toi." };
+      return removeBring(e, a.id);
+    }
     case "takeTask":
       return assignTask(e, a.taskId, who, a.on);
     case "taskStatus":
@@ -265,6 +294,14 @@ export async function nyeOrgAction(code: string, input: unknown): Promise<NyeRes
         return markLinkCopied(e, a.guestId);
       case "placeByNights":
         return setPlaceByNights(e, a.on);
+      case "moveMeal":
+        return moveMeal(e, a.id, a.dir);
+      case "modules":
+        return setModules(e, a.modules);
+      case "suggestTask":
+        return addSuggestedTask(e, a.title);
+      case "suggestList":
+        return addSuggestedList(e, a.name);
       case "openDays":
         return setOpenDays(e, a.guestId, a.days);
       case "coreDays":

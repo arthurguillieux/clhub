@@ -34,6 +34,8 @@ export const nyeEdition = pgTable("nye_edition", {
   placeByNights: boolean("place_by_nights").notNull().default(false),
   /** The days most guests are invited for (the extended version of the party has days only some are asked to). Null: every day. */
   coreDays: jsonb("core_days").$type<string[] | null>(),
+  /** What this edition switches on: presence (by meal), bring (what each brings), missions, lists, budget. Every year is different: a small party needs few. */
+  modules: jsonb("modules").$type<string[]>().notNull().default(["presence", "bring", "missions", "lists", "budget"]),
   previousEditionId: uuid("previous_edition_id").references((): AnyPgColumn => nyeEdition.id, { onDelete: "set null" }),
   requestSentAt: timestamp("request_sent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -93,6 +95,8 @@ export const nyeGuest = pgTable(
     days: jsonb("days").$type<string[] | null>(),
     /** The days they may take part in: those they are invited for. Null: every day. `days` is what they chose among them. */
     openDays: jsonb("open_days").$type<string[] | null>(),
+    /** The meals they come to (ids), among those of their days. Null: all of them. */
+    meals: jsonb("meals").$type<string[] | null>(),
     optionId: uuid("option_id").references(() => nyeOption.id, { onDelete: "set null" }),
     diet: text("diet").notNull().default(""),
     note: text("note").notNull().default(""),
@@ -107,6 +111,27 @@ export const nyeGuest = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("nye_guest_edition_idx").on(t.editionId), index("nye_guest_member_idx").on(t.memberId), uniqueIndex("nye_guest_edition_member_idx").on(t.editionId, t.memberId)],
+);
+
+/**
+ * What someone brings to a meal (« une salade de fruits », « un paquet de chips »), or an idea left for
+ * whoever wants it (`guestId` null: nobody took it yet).
+ */
+export const nyeBring = pgTable(
+  "nye_bring",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    editionId: uuid("edition_id")
+      .notNull()
+      .references(() => nyeEdition.id, { onDelete: "cascade" }),
+    mealId: uuid("meal_id")
+      .notNull()
+      .references(() => nyeMeal.id, { onDelete: "cascade" }),
+    guestId: uuid("guest_id").references(() => nyeGuest.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("nye_bring_edition_idx").on(t.editionId), index("nye_bring_meal_idx").on(t.mealId)],
 );
 
 /** A meal of the evening: its day, its moment (« Soir », « Midi », « Apéro »), its menu, who cooks. */

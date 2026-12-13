@@ -79,6 +79,18 @@ export const TEMPLATE_LISTS: TemplateList[] = [
   },
 ];
 
+/** What a party may switch on: the others stay out of the way. */
+export const MODULES = [
+  { id: "presence", label: "Présence par repas", hint: "Les invités disent à quels repas ils viennent" },
+  { id: "bring", label: "Chacun ramène quelque chose", hint: "Plats, boissons, idées à prendre" },
+  { id: "missions", label: "Missions", hint: "Suggérées, jamais imposées : tu gardes celles qui servent" },
+  { id: "lists", label: "Listes de courses", hint: "Quantités calculées selon les présents ; tu peux en faire plusieurs" },
+  { id: "budget", label: "Budget et options", hint: "Prix du lieu, avances et remboursements" },
+] as const;
+export type Module = (typeof MODULES)[number]["id"];
+/** A new party starts light. */
+export const STARTING_MODULES: Module[] = ["presence", "bring"];
+
 /** The budget lines that aren't lists: estimates to fill in, and how each is shared. */
 export const TEMPLATE_COSTS: { label: string; split: Split }[] = [
   { label: "Le lieu", split: "options" },
@@ -107,8 +119,8 @@ export const TEMPLATE_TASKS: { pole: string; title: string; due: string; menus?:
 /** The meals of a stay: the evening of the first day, lunch and dinner in between, lunch on the last. */
 export function templateMeals(startsOn: string, endsOn: string): { day: string; label: string }[] {
   const days = eventDays(startsOn, endsOn);
-  if (days.length === 1) return [{ day: days[0]!, label: "Soir" }];
-  return days.flatMap((day, n) => (n === 0 ? [{ day, label: "Soir" }] : n === days.length - 1 ? [{ day, label: "Midi" }] : [{ day, label: "Midi" }, { day, label: "Soir" }]));
+  if (days.length === 1) return [{ day: days[0]!, label: "Dîner" }];
+  return days.flatMap((day, n) => (n === 0 ? [{ day, label: "Dîner" }] : n === days.length - 1 ? [{ day, label: "Déjeuner" }] : [{ day, label: "Déjeuner" }, { day, label: "Dîner" }]));
 }
 
 /** « Nouvel an 2025 » → « Nouvel an 2026 »; a title without a year gets next year's. */

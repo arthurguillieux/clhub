@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budget, eventDays, headcount, itemNeed, ruleSentence, splitByWeight, type BudgetGuest } from "./plan";
+import { budget, dinersAtMeal, eventDays, headcount, itemNeed, ruleSentence, splitByWeight, type BudgetGuest } from "./plan";
 import { nextNewYear, nextTitle, templateMeals } from "./template";
 
 const DAYS = eventDays("2026-12-31", "2027-01-02");
@@ -13,8 +13,8 @@ describe("the evening's days and meals", () => {
   });
 
   it("starts with the evening of the first day and ends with lunch on the last", () => {
-    expect(MEALS.map((m) => `${m.day.slice(5)} ${m.label}`)).toEqual(["12-31 Soir", "01-01 Midi", "01-01 Soir", "01-02 Midi"]);
-    expect(templateMeals("2026-12-31", "2026-12-31")).toEqual([{ day: "2026-12-31", label: "Soir" }]);
+    expect(MEALS.map((m) => `${m.day.slice(5)} ${m.label}`)).toEqual(["12-31 Dîner", "01-01 Déjeuner", "01-01 Dîner", "01-02 Déjeuner"]);
+    expect(templateMeals("2026-12-31", "2026-12-31")).toEqual([{ day: "2026-12-31", label: "Dîner" }]);
   });
 
   it("next year's title and dates", () => {
@@ -141,5 +141,25 @@ describe("the budget", () => {
     const b = budget({ days: DAYS, guests: [g("a"), g("b")], options: [], lines: [{ key: "cost:lieu", label: "Le lieu", estimateCents: 1500, split: "options" }], expenses: [] });
     expect(b.accounts.map((x) => x.dueCents)).toEqual([750, 750]);
     expect(b.options).toBeNull();
+  });
+});
+
+describe("who sits at a meal", () => {
+  const meal = { id: "m1", day: "2027-01-01" };
+  const people = [
+    { answer: "yes" as const, days: null, meals: null },
+    { answer: "yes" as const, days: null, meals: ["m2"] },
+    { answer: "yes" as const, days: ["2026-12-31"], meals: null },
+    { answer: "maybe" as const, days: null, meals: null },
+  ];
+  it("counts those there that day when presence is not asked by meal", () => {
+    expect(dinersAtMeal(people, DAYS, meal, null, false)).toBe(2);
+  });
+  it("counts only those who ticked the meal when it is", () => {
+    expect(dinersAtMeal(people, DAYS, meal, null, true)).toBe(1);
+    expect(dinersAtMeal(people, DAYS, { id: "m2", day: "2027-01-01" }, null, true)).toBe(2);
+  });
+  it("follows the organizers' number when there is one", () => {
+    expect(dinersAtMeal(people, DAYS, meal, 12, true)).toBe(12);
   });
 });
