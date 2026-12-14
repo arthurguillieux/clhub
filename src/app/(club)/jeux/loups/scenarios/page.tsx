@@ -98,6 +98,18 @@ export default async function ScenariosPage() {
                     <NewEveningButton scenarioId={s.id} baseName={s.base.name} />
                   )}
                   <SimulateForm scenarioId={s.id} starts={[...START_POINTS]} blocked={busyReal} />
+                  <div className="flex flex-col gap-2 border-t border-line pt-4">
+                    <p className="text-sm font-semibold text-ink">La station témoin, pour montrer sans rien dévoiler</p>
+                    <p className="text-xs text-muted">Une base inventée, sans lien avec l&apos;histoire : portes, fouilles, blizzard, aurore, intrusion. Les deux boutons s&apos;ouvrent avec ton compte.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <LinkButton href="/scenario/demo/telephone" variant="accent">
+                        📱 Piloter la démo
+                      </LinkButton>
+                      <LinkButton href="/scenario/demo/ecran" variant="ghost">
+                        📽️ Ouvrir l&apos;écran de la démo
+                      </LinkButton>
+                    </div>
+                  </div>
                 </>
               ) : (
                 <UnlockForm scenarioId={s.id} />
