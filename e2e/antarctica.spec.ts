@@ -284,6 +284,9 @@ test("antarctica: the station's sandbox — search the reception computer, badge
   // The archives' terminal, behind LYSSA: a wrong word is refused in front of the room, the right one opens it.
   await page.getByRole("button", { name: /^ARCHIVES, / }).click();
   await page.getByRole("button", { name: /Afficher le terminal des archives/ }).click();
+  // Behind a terminal, the plan's glow is off: redone at every frame, it froze the videos (14/12/2026).
+  await expect(screen.locator(".pj-mapbox.behind")).toBeAttached();
+  expect(await screen.locator(".pj-mapbox [filter]").evaluateAll((all) => all.filter((x) => getComputedStyle(x).filter !== "none").length)).toBe(0);
   await page.getByLabel("Mot de passe dicté par les joueurs").fill("hiver");
   await page.getByRole("button", { name: "Taper" }).click();
   await expect(screen.getByText("ACCÈS REFUSÉ")).toBeVisible();

@@ -84,6 +84,22 @@
   height: 100%;
   display: block;
 }
+/* Behind a terminal or the box, the plan is a dim blur: its glow and its pulses can't be seen, but the
+   browser redid the glow at every frame of the video in front, which froze it for seconds (14/12/2026:
+   0 to 18 frames a second with them, 50 without). */
+.pj-mapbox.behind [filter] {
+  filter: none;
+}
+.pj-mapbox.behind * {
+  animation: none !important;
+}
+/* A computer that loses pictures (no graphics card): nothing but the terminal while a tape plays. */
+.pj-screen.lean .pj-mapbox,
+.pj-screen.lean .pj-aurora,
+.pj-screen.lean > .pj-scan,
+.pj-screen.lean > .pj-vig {
+  display: none;
+}
 .pj-dark {
   position: absolute;
   inset: 7% 0 6.5% 0;
@@ -675,6 +691,10 @@
     radial-gradient(ellipse at 30% 20%, rgba(80, 255, 170, 0.28), transparent 50%),
     radial-gradient(ellipse at 70% 10%, rgba(170, 90, 255, 0.25), transparent 55%);
   animation: pj-aurora 9s ease-in-out infinite alternate;
+}
+.pj-aurora.still {
+  mix-blend-mode: normal;
+  animation: none;
 }
 @keyframes pj-aurora {
   to {

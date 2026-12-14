@@ -472,7 +472,11 @@ export function Projection({ token, def, initial }: { token: string; def: Public
   }, [planArrived, panel]);
   // Délestage: the day's event in the game; any time on the station alone.
   const shedding = s.dark && (s.phase === "day" || stationPlan);
+  const dark = !s.light || shedding;
   const term = def.terminals.find((t) => t.id === s.terminal) ?? null;
+  const tape = !!term && term.files.some((f) => f.id === s.playing && f.kind === "video");
+  // This computer loses pictures while a tape plays: the scenery around it goes, for the rest of the evening.
+  const [slow, setSlow] = useState(false);
   // Zoom on the terminal's place on the station's plan (by the room the scenario puts it in), or the electrical box.
   const zoom = term ? (SPOTS[term.room] ?? term.hot) : s.circuitShown ? SPOTS.circuit! : null;
   const event = view.events.find((e) => e.id === s.event) ?? null;
@@ -482,7 +486,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
 
   return (
     <div className="pj" onMouseMove={() => document.body.dataset.cursor !== "on" && (document.body.dataset.cursor = "on")}>
-      <div className={`pj-screen ${glitch ? "glitch" : ""}`}>
+      <div className={`pj-screen ${glitch ? "glitch" : ""} ${tape && slow ? "lean" : ""}`}>
         {s.phase === "welcome" && s.screen === "accueil" && (
           <div className="pj-full" style={{ zIndex: 12, background: "#05080c" }}>
             {urlOf("image-accueil") && (
@@ -518,7 +522,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
                 </span>
               </div>
             )}
-            <div className="pj-mapbox" style={zoom ? { transformOrigin: `${(zoom.x / STATION_W) * 100}% ${(zoom.y / STATION_H) * 100}%`, transform: "scale(2.6)", filter: "blur(3px) brightness(.45)" } : undefined}>
+            <div className={`pj-mapbox ${zoom ? "behind" : ""}`} style={zoom ? { transformOrigin: `${(zoom.x / STATION_W) * 100}% ${(zoom.y / STATION_H) * 100}%`, transform: "scale(2.6)", filter: "blur(3px) brightness(.45)" } : undefined}>
               <Plan
                 players={shownPlayers}
                 sealed={s.sealed}
@@ -533,8 +537,9 @@ export function Projection({ token, def, initial }: { token: string; def: Public
                 overview={s.overview}
               />
             </div>
-            <div className="pj-dark" style={{ opacity: darkOverride ?? (s.light && !shedding ? 0 : 1) }}>
-              <Torch />
+            <div className="pj-dark" style={{ opacity: darkOverride ?? (dark ? 1 : 0) }}>
+              {/* Only when it lights something, and never moving behind a terminal: it repaints the whole screen. */}
+              {(dark || darkOverride !== null) && !zoom && <Torch />}
               <div className="msg">{shedding ? "— DÉLESTAGE · SEULE LA LAMPE ÉCLAIRE —" : "— SECTEUR NON ÉCLAIRÉ —"}</div>
             </div>
             {s.phase === "day" && <DayNotes view={view} />}
@@ -547,8 +552,9 @@ export function Projection({ token, def, initial }: { token: string; def: Public
                   : (def.texts.chiefBox?.ask ?? "IDENTIFICATION DU CHEF D'ÉQUIPE REQUISE")}
               </div>
             )}
-            {s.aurora && !night && <div className="pj-aurora" />}
-            {s.blizzard && !night && <Snow />}
+            {/* While a tape plays, the aurora holds still and the snow waits: the video gets the whole machine. */}
+            {s.aurora && !night && <div className={`pj-aurora ${tape ? "still" : ""}`} />}
+            {s.blizzard && !night && !tape && <Snow />}
             {night && <div className="pj-full" style={{ background: "radial-gradient(ellipse at 50% 60%, rgba(10,18,28,.6), #000 70%)", zIndex: 6 }} />}
             {term && !night && (
               <Crt
@@ -571,6 +577,7 @@ export function Projection({ token, def, initial }: { token: string; def: Public
                   return file ? (subtitles.get(keyOf(file.replace(/\.[^.]+$/, ".vtt"))) ?? null) : null;
                 }}
                 simulated={view.simulated}
+                onSlow={() => setSlow(true)}
               />
             )}
             {s.prop && !term && !night && (
@@ -1072,6 +1079,7 @@ function Crt({
   subtitlesOf,
   simulated,
   onMedia,
+  onSlow,
 }: {
   term: Terminal;
   playing: string | null;
@@ -1088,6 +1096,7 @@ function Crt({
   subtitlesOf: (slot: string | undefined) => string | null;
   simulated: boolean;
   onMedia: (el: HTMLMediaElement | null) => void;
+  onSlow: () => void;
 }) {
   // What the preparation says the files are called and dated (the lore isn't fixed yet).
   // The room's own recording carries the real time it was made, and how long ago.
@@ -1146,6 +1155,7 @@ function Crt({
               cues={parseCues(shown[file.id]?.subs ?? subtitlesOf(file.media) ?? "")}
               simulated={simulated}
               onMedia={onMedia}
+              onSlow={onSlow}
             />
           )}
         </div>
@@ -1163,6 +1173,7 @@ function Tape({
   cues,
   simulated,
   onMedia,
+  onSlow,
 }: {
   file: Terminal["files"][number];
   url: string | null;
@@ -1170,10 +1181,10 @@ function Tape({
   cues: Cue[];
   simulated: boolean;
   onMedia: (el: HTMLMediaElement | null) => void;
+  onSlow: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const audioEl = useRef<HTMLAudioElement>(null);
-  const videoEl = useRef<HTMLVideoElement | null>(null);
   const [line, setLine] = useState("");
   // The end of a tape, like a real VCR: a second of snow and its hiss, then the stopped tape's black
   // screen (« ■ STOP », « FIN DE BANDE »), instead of a frozen last frame. Playing again brings it back.
@@ -1189,32 +1200,20 @@ function Tape({
     if (endTimer.current) clearTimeout(endTimer.current);
     setEnd("no");
   };
-  // A video truly frozen (its data is there, the decoder stuck) for 3 s: step back a quarter of a second
-  // and play on. Never while it's still loading (its first seconds, or waiting for data): that was the
-  // jumps at the start of a log (27/11/2026) — the browser was only buffering.
+  // One picture in ten lost over two seconds: too much for this computer, the scenery must go.
+  const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     if (!url || file.kind !== "video") return;
-    let last = -1;
-    let still = 0;
+    let last = { total: 0, lost: 0 };
     const watch = setInterval(() => {
-      const el = videoEl.current;
-      const loading = !el || el.readyState < 3 || el.currentTime < 4;
-      if (!el || el.paused || el.ended || el.seeking || loading) {
-        still = 0;
-        last = el?.currentTime ?? -1;
-        return;
-      }
-      if (el.currentTime === last) {
-        still += 1;
-        if (still >= 4) {
-          el.currentTime = Math.max(0, el.currentTime - 0.25);
-          void el.play().catch(() => undefined);
-          still = 0;
-        }
-      } else still = 0;
-      last = el.currentTime;
-    }, 750);
+      const q = video.current?.getVideoPlaybackQuality?.();
+      if (!q) return;
+      const total = q.totalVideoFrames - last.total;
+      if (total > 20 && (q.droppedVideoFrames - last.lost) / total > 0.1) onSlow();
+      last = { total: q.totalVideoFrames, lost: q.droppedVideoFrames };
+    }, 2000);
     return () => clearInterval(watch);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onSlow only raises a flag
   }, [url, file.kind]);
   const follow = (e: React.SyntheticEvent<HTMLMediaElement>) => {
     const t = e.currentTarget.currentTime;
@@ -1272,7 +1271,7 @@ function Tape({
       {file.kind === "video" && (
         <video
           ref={(el) => {
-            videoEl.current = el;
+            video.current = el;
             onMedia(el);
           }}
           src={url}
