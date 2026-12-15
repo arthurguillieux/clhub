@@ -8,7 +8,7 @@ import { AISLES } from "@/modules/nouvel-an/domain/dish";
 import { quantity, shopping, type ShoppingLine } from "@/modules/nouvel-an/domain/menus";
 import { nyeGuestAction } from "../actions";
 import { MealsBoard } from "./Meals";
-import { ErrorLine, Remove, TextButton, useNye, type Run } from "./kit";
+import { ErrorLine, Remove, TextButton, useNye, useUnsaved, type Run } from "./kit";
 
 type P = { view: EditionView; run: Run; pending: boolean };
 
@@ -34,22 +34,32 @@ export function shoppingOf(view: EditionView, list: EditionView["lists"][number]
 /** One line of a shopping, corrected in place. */
 export function LineEdit({ run, pending, id, name, quantity: q, unit, hint, onDone }: { run: Run; pending: boolean; id: string; name: string; quantity: number; unit: string; hint?: string; onDone: () => void }) {
   const [f, setF] = useState({ name, q: String(q).replace(".", ","), unit });
+  const save = async (message = "Ligne enregistrée") => {
+    if (!(await run({ type: "editFood", id, name: f.name, quantity: Number(f.q.replace(",", ".")) || 1, unit: f.unit }, message))) return false;
+    onDone();
+    return true;
+  };
+  // Inside a dish's sheet, its one button saves this too.
+  const sheet = useUnsaved(`line:${id}`, f.name !== name || f.q !== String(q).replace(".", ",") || f.unit !== unit, save);
   return (
     <form
       aria-label={`Modifier ${name}`}
       className="grid grid-cols-2 gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run({ type: "editFood", id, name: f.name, quantity: Number(f.q.replace(",", ".")) || 1, unit: f.unit }, "Ligne enregistrée")) onDone();
+        if (sheet) sheet.saveAll();
+        else await save();
       }}
     >
       {hint && <p className="col-span-2 text-xs text-muted">{hint}</p>}
       <Input aria-label={`Nom : ${name}`} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={80} className="col-span-2" />
       <Input aria-label={`Quantité : ${name}`} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} inputMode="decimal" />
       <Input aria-label={`Unité : ${name}`} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} maxLength={30} placeholder="g, L, paquet…" />
-      <Button type="submit" variant="ghost" className="justify-self-start" disabled={pending || !f.name.trim()}>
-        Enregistrer la ligne
-      </Button>
+      {!sheet && (
+        <Button type="submit" variant="ghost" className="justify-self-start" disabled={pending || !f.name.trim()}>
+          Enregistrer la ligne
+        </Button>
+      )}
     </form>
   );
 }

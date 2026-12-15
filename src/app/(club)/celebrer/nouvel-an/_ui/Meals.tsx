@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Select, Textarea } from "@/core/ui/components/Field";
@@ -12,7 +12,7 @@ import { AISLES, DISH_CATEGORIES, KINDS, NEEDS, SUITS, isCooked, kindOf, sheetLi
 import { quantity } from "@/modules/nouvel-an/domain/menus";
 import { daysOf } from "@/modules/nouvel-an/domain/plan";
 import { LineEdit, ShoppingLines, shoppingOf } from "./Menus";
-import { Remove, TextButton, dayLabel, type Run } from "./kit";
+import { Remove, TextButton, UnsavedContext, dayLabel, useUnsaved, type Run } from "./kit";
 import { Avatar, Block, DateBadge, dayTone, dishIcon, momentLook, tone } from "./fete";
 import { Window } from "./Window";
 
@@ -426,13 +426,6 @@ const said = "flex flex-col gap-1 text-sm text-muted";
 
 /** The sheet of what someone brings, in a window: a name, what it is, then only what that kind asks. */
 function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P & { dish: DishRow | null; mayEdit: boolean; mine: boolean; onDone: () => void; create?: { label: string; ready: boolean; save: (s: Draft) => Promise<boolean> } }) {
-  const saved = { name: d?.name ?? "", kind: d?.kind ?? ("" as const), category: d?.category ?? "", parts: d?.parts ? String(d.parts) : "", needs: d?.needs ?? [], suits: d?.suits ?? [], amount: d?.amount ?? "", duration: d?.duration ?? "", note: d?.note ?? "", steps: d?.steps ?? "" };
-  const [f, setF] = useState<Omit<Draft, "parts"> & { parts: string }>(saved);
-  const [step, setStep] = useState(0);
-  const formId = useId();
-  const changed = JSON.stringify(f) !== JSON.stringify(saved);
-  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
-
   if (d && !mayEdit)
     return (
       <div className="flex flex-col gap-2 text-sm">
@@ -449,6 +442,26 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P
         )}
       </div>
     );
+  return <SheetForm view={view} run={run} pending={pending} dish={d} mine={mine} onDone={onDone} create={create} />;
+}
+
+function SheetForm({ view, run, pending, dish: d, mine, onDone, create }: P & { dish: DishRow | null; mine: boolean; onDone: () => void; create?: { label: string; ready: boolean; save: (s: Draft) => Promise<boolean> } }) {
+  const saved = { name: d?.name ?? "", kind: d?.kind ?? ("" as const), category: d?.category ?? "", parts: d?.parts ? String(d.parts) : "", needs: d?.needs ?? [], suits: d?.suits ?? [], amount: d?.amount ?? "", duration: d?.duration ?? "", note: d?.note ?? "", steps: d?.steps ?? "" };
+  const [f, setF] = useState<Omit<Draft, "parts"> & { parts: string }>(saved);
+  const [step, setStep] = useState(0);
+  const formId = useId();
+  // What is typed in the other tabs (a new ingredient, a line being corrected, the price): this sheet's one button saves it too.
+  const unsaved = useRef(new Map<string, (message?: string) => Promise<boolean>>());
+  const [waiting, setWaiting] = useState(0);
+  const register = useCallback((key: string, fn: ((message?: string) => Promise<boolean>) | null) => {
+    if (fn) unsaved.current.set(key, fn);
+    else unsaved.current.delete(key);
+    setWaiting(unsaved.current.size);
+  }, []);
+  const saveAll = useRef<() => void>(() => undefined);
+  const [shared] = useState(() => ({ register, saveAll: () => saveAll.current() }));
+  const changed = JSON.stringify(f) !== JSON.stringify(saved);
+  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
   const kind = kindOf(f.kind);
   // Whatever already has ingredients, a recipe or a price keeps its tabs, even turned into something else.
@@ -457,8 +470,18 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P
   const full = !!f.name.trim() && (!!d || (!!f.kind && !!create?.ready));
   const save = async () => {
     const s: Draft = { ...f, parts: f.parts.trim() ? Math.min(500, Math.max(1, Math.round(Number(f.parts) || 1))) : null };
-    return d ? run({ type: "sheet", id: d.id, ...s }, "Fiche enregistrée") : create!.save(s);
+    if (!d) return create!.save(s);
+    // The dish's own fields last: a price saved on its own carries the name it had.
+    const steps = [...unsaved.current.values(), ...(changed ? [(message?: string) => run({ type: "sheet", id: d.id, ...s }, message)] : [])];
+    for (const [i, step] of steps.entries()) if (!(await step(i === steps.length - 1 ? "Fiche enregistrée" : undefined))) return false;
+    return true;
   };
+  // Enter in a field of another tab does what the button does.
+  useEffect(() => {
+    saveAll.current = () => {
+      if (full && !pending) void save();
+    };
+  });
   // Its ingredients need it to exist: going to them notes it down first.
   const go = async (i: number) => {
     if (i === 1 && !d && !(await save())) return;
@@ -466,6 +489,7 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P
   };
 
   return (
+    <UnsavedContext.Provider value={shared}>
     <div className="flex flex-col gap-3">
       <label className={said}>
         C&apos;est quoi ?
@@ -551,8 +575,9 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P
         )}
       </form>
 
-      {at === 1 && d && (
-        <div className="flex flex-col gap-3">
+      {/* Kept (hidden) on the other tabs: what is typed in it is not lost, and the one button still saves it. */}
+      {cooked && d && (
+        <div className={at === 1 ? "flex flex-col gap-3" : "hidden"}>
           <Ingredients view={view} run={run} pending={pending} dish={d} />
           {view.canMenus && view.modules.includes("budget") && <DishPrice run={run} pending={pending} dish={d} />}
         </div>
@@ -573,11 +598,9 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P
           )
         ))}
 
-      {(at !== 1 || changed) && (
-        <Button type="submit" form={formId} disabled={pending || !full || (!!d && !changed)}>
-          {d ? "Enregistrer la fiche" : create?.label}
-        </Button>
-      )}
+      <Button type="submit" form={formId} disabled={pending || !full || (!!d && !changed && !waiting)}>
+        {d ? "Enregistrer la fiche" : create?.label}
+      </Button>
 
       {d && !create && (
         <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-3">
@@ -602,6 +625,7 @@ function Sheet({ view, run, pending, dish: d, mayEdit, mine, onDone, create }: P
         </div>
       )}
     </div>
+    </UnsavedContext.Provider>
   );
 }
 
@@ -624,6 +648,16 @@ function Ingredients({ view, run, pending, dish: d }: P & { dish: DishRow }) {
   const [priceFor, setPriceFor] = useState<"unit" | "total">("total");
   const [editing, setEditing] = useState<string | null>(null);
   const budget = view.modules.includes("budget");
+  const add = async (message = "Ingrédient ajouté") => {
+    if (!(await run({ type: "addFood", dishId: d.id, name, quantity: Number(qty.replace(",", ".")) || 1, unit, scope, category, price, rule, priceFor }, message))) return false;
+    setName("");
+    setQty("");
+    setUnit("");
+    setPrice("");
+    return true;
+  };
+  // Typed but not added yet: the sheet's one button adds it too.
+  useUnsaved("new-ingredient", !!(name.trim() || qty.trim() || unit.trim() || price.trim()), add);
   // Put them all on a list at once.
   const moveAll = async (to: Scope) => {
     for (const i of d.ingredients) if (i.scope !== to) await run({ type: "setFood", id: i.id, scope: to });
@@ -678,12 +712,7 @@ function Ingredients({ view, run, pending, dish: d }: P & { dish: DishRow }) {
         className="grid grid-cols-2 gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await run({ type: "addFood", dishId: d.id, name, quantity: Number(qty.replace(",", ".")) || 1, unit, scope, category, price, rule, priceFor }, "Ingrédient ajouté")) {
-            setName("");
-            setQty("");
-            setUnit("");
-            setPrice("");
-          }
+          await add();
         }}
       >
         <Input aria-label="Ingrédient" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder="Ingrédient" className="col-span-2" />
@@ -734,23 +763,33 @@ function EditIngredient({ run, pending, dishId, item: i, budget, onDone }: { run
   const [name, setName] = useState(i.name);
   const [ratio, setRatio] = useState(String(i.ratio).replace(".", ","));
   const [unit, setUnit] = useState(i.unit);
-  const [price, setPrice] = useState(i.priceCents === null ? "" : centsForInput(i.priceCents));
+  const savedPrice = i.priceCents === null ? "" : centsForInput(i.priceCents);
+  const [price, setPrice] = useState(savedPrice);
+  const save = async (message = "Ingrédient enregistré") => {
+    if (!(await run({ type: "ingredient", id: i.id, dishId, name, rule: i.rule === "person" ? "person" : "fixed", ratio, unit, priceCents: price, priceFor: i.priceFor === "unit" ? "unit" : "total" }, message))) return false;
+    onDone();
+    return true;
+  };
+  const sheet = useUnsaved(`ingredient:${i.id}`, name !== i.name || ratio !== String(i.ratio).replace(".", ",") || unit !== i.unit || price !== savedPrice, save);
   return (
     <form
       aria-label={`Modifier ${i.name}`}
       className="grid grid-cols-2 gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (await run({ type: "ingredient", id: i.id, dishId, name, rule: i.rule === "person" ? "person" : "fixed", ratio, unit, priceCents: price, priceFor: i.priceFor === "unit" ? "unit" : "total" }, "Ingrédient enregistré")) onDone();
+        if (sheet) sheet.saveAll();
+        else await save();
       }}
     >
       <Input aria-label={`Nom : ${i.name}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="col-span-2" />
       <Input aria-label={`Quantité : ${i.name}`} value={ratio} onChange={(e) => setRatio(e.target.value)} inputMode="decimal" />
       <Input aria-label={`Unité : ${i.name}`} value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={30} />
       {budget && i.scope === "common" && <Input aria-label={`Prix (€) : ${i.name}`} value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Prix" />}
-      <Button type="submit" variant="ghost" className="justify-self-start" disabled={pending || !name.trim() || !ratio.trim()}>
-        Enregistrer l&apos;ingrédient
-      </Button>
+      {!sheet && (
+        <Button type="submit" variant="ghost" className="justify-self-start" disabled={pending || !name.trim() || !ratio.trim()}>
+          Enregistrer l&apos;ingrédient
+        </Button>
+      )}
     </form>
   );
 }
@@ -759,18 +798,23 @@ function EditIngredient({ run, pending, dishId, item: i, budget, onDone }: { run
 function DishPrice({ run, pending, dish: d }: { run: Run; pending: boolean; dish: DishRow }) {
   const saved = d.pricing === "dish" && d.priceCents !== null ? centsForInput(d.priceCents) : "";
   const [price, setPrice] = useState(saved);
+  const save = (message = "Prix enregistré") => run({ type: "dish", id: d.id, mealId: d.mealId, name: d.name, pricing: price.trim() ? "dish" : "ingredient", priceCents: price, pricePerPerson: d.pricePerPerson }, message);
+  const sheet = useUnsaved("price", price !== saved, save);
   return (
     <form
       className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-3"
       onSubmit={(e) => {
         e.preventDefault();
-        void run({ type: "dish", id: d.id, mealId: d.mealId, name: d.name, pricing: price.trim() ? "dish" : "ingredient", priceCents: price, pricePerPerson: d.pricePerPerson }, "Prix enregistré");
+        if (sheet) sheet.saveAll();
+        else void save();
       }}
     >
       <Input aria-label={`Prix du plat entier : ${d.name}`} value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" placeholder="Prix du plat entier" className="w-48!" />
-      <Button type="submit" variant="ghost" disabled={pending || price === saved}>
-        Enregistrer le prix
-      </Button>
+      {!sheet && (
+        <Button type="submit" variant="ghost" disabled={pending || price === saved}>
+          Enregistrer le prix
+        </Button>
+      )}
       {d.costCents > 0 && <span className="text-sm text-muted">Au budget : {euros(d.costCents)}</span>}
     </form>
   );

@@ -1,11 +1,33 @@
 "use client";
 
-import { createContext, useCallback, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "@/core/ui/components/Toaster";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import type { EditionView } from "@/modules/nouvel-an/data";
 import type { Answer } from "@/modules/nouvel-an/domain/plan";
 import type { NyeResult } from "../actions";
+
+/**
+ * A sheet's one « Enregistrer la fiche »: what is typed in its other tabs (a new ingredient, a line
+ * being corrected, the dish's price) says so here, and the button saves it all, whichever tab is open.
+ */
+export type Unsaved = { register: (key: string, save: ((message?: string) => Promise<boolean>) | null) => void; saveAll: () => void };
+export const UnsavedContext = createContext<Unsaved | null>(null);
+
+/** Tells the sheet around it there is something typed to save (`save` runs with the sheet's own button). */
+export function useUnsaved(key: string, dirty: boolean, save: (message?: string) => Promise<boolean>) {
+  const sheet = useContext(UnsavedContext);
+  const latest = useRef(save);
+  useEffect(() => {
+    latest.current = save;
+  });
+  useEffect(() => {
+    if (!sheet || !dirty) return;
+    sheet.register(key, (message) => latest.current(message));
+    return () => sheet.register(key, null);
+  }, [sheet, key, dirty]);
+  return sheet;
+}
 
 export type Run = (input: Record<string, unknown>, success?: string) => Promise<boolean>;
 

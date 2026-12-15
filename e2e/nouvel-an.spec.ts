@@ -446,6 +446,23 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await add.getByLabel("Où l'ajouter").selectOption({ label: "Sur les courses communes" });
   await add.getByLabel("Rayon").selectOption("Frais");
   await add.getByRole("button", { name: "Ajouter l'ingrédient" }).click();
+  await expect(sheet.getByText("Beurre")).toBeVisible();
+  await expect(add.getByLabel("Ingrédient", { exact: true })).toHaveValue("");
+  // One button for the whole sheet, whichever tab one is on: an ingredient typed but not added, and a
+  // change made on the first tab, are both saved by « Enregistrer la fiche ».
+  await add.getByLabel("Ingrédient", { exact: true }).fill("Sucre");
+  await add.getByLabel("Où l'ajouter").selectOption({ label: "Sur mes courses" });
+  await guest.getByRole("button", { name: "1 · Le plat" }).click();
+  await sheet.getByLabel("Parts").fill("10");
+  await guest.getByRole("button", { name: "2 · Ingrédients" }).click();
+  await expect(add.getByLabel("Ingrédient", { exact: true })).toHaveValue("Sucre");
+  await expect(guest.getByRole("button", { name: "Enregistrer la fiche" })).toBeEnabled();
+  await guest.getByRole("button", { name: "Enregistrer la fiche" }).click();
+  await expect(guest.getByRole("checkbox", { name: /Sucre/ })).toBeVisible();
+  await expect(add.getByLabel("Ingrédient", { exact: true })).toHaveValue("");
+  await expect(guest.getByRole("button", { name: "Enregistrer la fiche" })).toBeDisabled();
+  await guest.getByRole("button", { name: "1 · Le plat" }).click();
+  await expect(sheet.getByLabel("Parts")).toHaveValue("10");
   await guest.getByRole("button", { name: "Fermer" }).click();
   await expect(guest.getByRole("heading", { name: /Les courses communes/ })).toBeVisible();
   await guest.screenshot({ path: "test-results/nye-repas-invite.png", fullPage: true });
