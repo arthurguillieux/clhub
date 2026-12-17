@@ -275,9 +275,20 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
     view.current?.querySelector(`[data-thread="${id}"]`)?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
   }
 
-  function fit(from: HTMLElement) {
-    const w = from.closest("[data-board]")?.querySelector<HTMLElement>("[data-testid=pelote-view]")?.clientWidth;
-    if (w) setPitch(Math.max(6, Math.floor(w / (level.cols + (2 * PAD) / C))));
+  function zoomWith(name: "Zoomer" | "Dézoomer" | "Tout voir") {
+    if (name === "Tout voir") fit();
+    else if (name === "Zoomer") setPitch((p) => Math.min(44, Math.round(p * 1.25)));
+    else setPitch((p) => Math.max(6, Math.round(p / 1.25)));
+  }
+
+  /** "Tout voir": the whole pelote fits the visible area, in width and in height (the toolbar sits beside the board, not inside it). */
+  function fit() {
+    const box = view.current;
+    if (!box) return;
+    const room = 8; // the area's own padding
+    const byWidth = (box.clientWidth - room) / (level.cols + (2 * PAD) / C);
+    const byHeight = (box.clientHeight - room) / (level.rows + (2 * PAD) / C);
+    setPitch(Math.min(44, Math.max(6, Math.floor(Math.min(byWidth, byHeight)))));
   }
 
   const w = level.cols * C + PAD * 2;
@@ -298,12 +309,12 @@ function Board({ level, nav, title, initial, done, onRun, onSolved, onNext, onRe
             <div className="flex gap-1.5" aria-label="Zoom" role="group">
               {(
                 [
-                  ["+", "Zoomer", () => setPitch((p) => Math.min(44, Math.round(p * 1.25)))],
-                  ["−", "Dézoomer", () => setPitch((p) => Math.max(6, Math.round(p / 1.25)))],
-                  ["⤢", "Tout voir", (el: HTMLElement) => fit(el)],
+                  ["+", "Zoomer"],
+                  ["−", "Dézoomer"],
+                  ["⤢", "Tout voir"],
                 ] as const
-              ).map(([label, name, run]) => (
-                <button key={name} type="button" aria-label={name} onClick={(e) => run(e.currentTarget)} className={`${ring} grid h-11 w-11 place-items-center rounded-full text-lg font-bold`} style={{ background: "rgba(255,250,240,.92)", border: "1px solid #e0d6bf", color: P.sageInk }}>
+              ).map(([label, name]) => (
+                <button key={name} type="button" aria-label={name} onClick={() => zoomWith(name)} className={`${ring} grid h-11 w-11 place-items-center rounded-full text-lg font-bold`} style={{ background: "rgba(255,250,240,.92)", border: "1px solid #e0d6bf", color: P.sageInk }}>
                   {label}
                 </button>
               ))}

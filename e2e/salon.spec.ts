@@ -108,3 +108,19 @@ test("La pelote de laine: a done pelote stays done, and one button goes to the n
   await page.getByRole("button", { name: "Choisir une pelote" }).click();
   await expect(page.getByRole("button", { name: /Aller à la prochaine à faire : la 1$/ })).toBeVisible();
 });
+
+/** "Tout voir" gives the whole pelote back after a zoom: it fits the visible area, in width and in height. */
+test("La pelote de laine: « Tout voir » fits the whole pelote after a zoom", async ({ page }) => {
+  await page.goto("/jeux/salon/pelote");
+  const area = page.getByTestId("pelote-view");
+  const board = area.locator("svg");
+  const size = async () => (await board.boundingBox())!;
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Zoomer", exact: true }).click();
+  const zoomed = await size();
+  await page.getByRole("button", { name: "Tout voir" }).click();
+  await expect.poll(async () => (await size()).width).toBeLessThan(zoomed.width);
+  const fitted = await size();
+  const visible = (await area.boundingBox())!;
+  expect(fitted.width).toBeLessThanOrEqual(visible.width);
+  expect(fitted.height).toBeLessThanOrEqual(visible.height);
+});
