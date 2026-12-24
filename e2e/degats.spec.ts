@@ -45,11 +45,17 @@ test("degats: one counter, then two facing each other, in tens from 0 to 990", a
   await mine.getByRole("button", { name: "Ajouter 10 dégâts à toi" }).click();
   await expect(theirs.getByRole("status")).toHaveText(/^20/);
   await expect(mine.getByRole("status")).toHaveText(/^30/);
-  // Each counter's background, one of six: green for the one across the board, black for yours.
+  // Each counter's background, one of seven: green for the one across the board, black for yours.
   const backdrop = (el: ReturnType<typeof page.locator>) => el.evaluate((n) => getComputedStyle(n).backgroundImage);
   await theirs.getByRole("button", { name: "Choisir la couleur du compteur de l'adversaire" }).click();
-  await expect(theirs.getByRole("group", { name: "Couleur de fond" }).getByRole("button")).toHaveCount(6);
+  await expect(theirs.getByRole("group", { name: "Couleur de fond" }).getByRole("button")).toHaveCount(7);
   await theirs.getByRole("button", { name: "Vert", exact: true }).click();
+  await mine.getByRole("button", { name: "Choisir la couleur de ton compteur" }).click();
+  await mine.getByRole("button", { name: "Noir", exact: true }).click();
+  // Yellow too: the digits turn white so they stay readable on it.
+  await mine.getByRole("button", { name: "Choisir la couleur de ton compteur" }).click();
+  await mine.getByRole("button", { name: "Jaune", exact: true }).click();
+  expect(await mine.getByRole("status").evaluate((n) => getComputedStyle(n).color)).toBe("rgb(255, 255, 255)");
   await mine.getByRole("button", { name: "Choisir la couleur de ton compteur" }).click();
   await mine.getByRole("button", { name: "Noir", exact: true }).click();
   await expect(theirs.getByRole("group", { name: "Couleur de fond" })).toHaveCount(0);

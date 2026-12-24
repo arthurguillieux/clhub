@@ -5,13 +5,36 @@ import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input } from "@/core/ui/components/Field";
 import { PLAYER_COLORS, playerColorByKey } from "@/core/ui/playerColors";
-import { EMPTY_SCORES, SCORE_MAX_PLAYERS, SCORE_STEPS, addPlayer, clearScores, nextRound, readScores, removePlayer, stepScore, totalOf, undoRound, type ScoreState } from "@/modules/jeux/domain/scores";
+import { EMPTY_SCORES, SCORE_MAX_PLAYERS, SCORE_STEPS, addPlayer, clearScores, nextRound, readScores, removePlayer, setScore, stepScore, totalOf, undoRound, type ScoreState } from "@/modules/jeux/domain/scores";
 import { SaveSheet, type BookGame } from "./SaveSheet";
 
 const STORAGE_KEY = "clhub:jeux:points";
 
 function nextColorKey(used: string[]): string {
   return (PLAYER_COLORS.find((c) => !used.includes(c.key)) ?? PLAYER_COLORS[used.length % PLAYER_COLORS.length]!).key;
+}
+
+/** The score is also a field: tap it, type the number (a minus sign works), Enter or a tap elsewhere to leave. */
+function ScoreField({ name, value, onValue, className }: { name: string; value: number; onValue: (n: number) => void; className: string }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      step={1}
+      aria-label={`Score de ${name}`}
+      value={draft ?? String(value)}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = Number.parseInt(e.target.value, 10);
+        if (!Number.isNaN(n)) onValue(n);
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      className={`${className} [appearance:textfield] bg-transparent text-center font-display font-extrabold tabular-nums text-ink focus:rounded-xl focus:bg-surface focus:outline-2 focus:outline-primary [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none`}
+    />
+  );
 }
 
 const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${on ? "border-primary bg-primary/15 text-ink" : "border-line text-muted hover:text-ink"}`;
@@ -113,10 +136,8 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
                   <button type="button" onClick={() => setState((s) => stepScore(s, player.id, -1))} aria-label={stepLabel("Retirer")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold text-ink hover:bg-surface-raised">
                     −
                   </button>
-                  <div className="min-w-14 shrink-0 text-center leading-none">
-                    <span aria-label={`Score de ${player.name}`} className="font-display text-3xl font-extrabold tabular-nums text-ink">
-                      {player.score}
-                    </span>
+                  <div className="w-20 shrink-0 text-center leading-none">
+                    <ScoreField name={player.name} value={player.score} onValue={(n) => setState((s) => setScore(s, player.id, n))} className="w-full text-3xl leading-none" />
                     {rounds.length > 0 && <span className="mt-0.5 block text-[10px] text-muted">total {totalOf(state, player.id)}</span>}
                   </div>
                   <button type="button" onClick={() => setState((s) => stepScore(s, player.id, 1))} aria-label={stepLabel("Ajouter")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold text-ink hover:bg-surface-raised">
@@ -155,9 +176,7 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
                 <button type="button" onClick={() => setState((s) => stepScore(s, player.id, -1))} aria-label={stepLabel("Retirer")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
                   −
                 </button>
-                <span aria-label={`Score de ${player.name}`} className="min-w-24 text-center font-display text-5xl font-extrabold tabular-nums text-ink">
-                  {player.score}
-                </span>
+                <ScoreField name={player.name} value={player.score} onValue={(n) => setState((s) => setScore(s, player.id, n))} className="w-32 text-5xl" />
                 <button type="button" onClick={() => setState((s) => stepScore(s, player.id, 1))} aria-label={stepLabel("Ajouter")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
                   +
                 </button>

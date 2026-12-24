@@ -3,7 +3,7 @@ export const DAMAGE_STEP = 10;
 export const DAMAGE_MAX = 990;
 
 /** The six backgrounds a counter can have. */
-export const DAMAGE_COLORS = ["rouge", "bleu", "vert", "violet", "rose", "noir"] as const;
+export const DAMAGE_COLORS = ["rouge", "bleu", "vert", "violet", "rose", "noir", "jaune"] as const;
 export type DamageColor = (typeof DAMAGE_COLORS)[number];
 
 /** `theirs` is null while there is a single counter. */

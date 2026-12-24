@@ -54,12 +54,23 @@ test("scores: a new round writes the scores down, the totals are saved from a sm
   await plus.nth(1).click();
   await plus.nth(1).click();
   await plus.nth(1).click();
-  await expect(page.getByLabel("Score de Léa")).toHaveText("10");
-  await expect(page.getByLabel("Score de Karim")).toHaveText("30");
+  await expect(page.getByLabel("Score de Léa")).toHaveValue("10");
+  await expect(page.getByLabel("Score de Karim")).toHaveValue("30");
+
+  // The score can also be typed: tap it, write the number (negative too), Enter.
+  const karim = page.getByLabel("Score de Karim");
+  await karim.click();
+  await page.keyboard.type("-15");
+  await page.keyboard.press("Enter");
+  await expect(karim).toHaveValue("-15");
+  await karim.click();
+  await page.keyboard.type("30");
+  await page.keyboard.press("Enter");
+  await expect(karim).toHaveValue("30");
 
   // First round: written down in the small table, the counters start again.
   await page.getByRole("button", { name: "Nouvelle manche" }).click();
-  await expect(page.getByLabel("Score de Léa")).toHaveText("0");
+  await expect(page.getByLabel("Score de Léa")).toHaveValue("0");
   await expect(page.getByLabel("Manche 1, Léa")).toHaveText("10");
   await expect(page.getByLabel("Manche 1, Karim")).toHaveText("30");
   await expect(page.getByRole("button", { name: "Nouvelle manche" })).toBeDisabled();
@@ -76,13 +87,13 @@ test("scores: a new round writes the scores down, the totals are saved from a sm
 
   // A round can be taken back onto the counters.
   await page.getByRole("button", { name: "Reprendre la dernière manche" }).click();
-  await expect(page.getByLabel("Score de Léa")).toHaveText("20");
-  await expect(page.getByLabel("Score de Karim")).toHaveText("10");
+  await expect(page.getByLabel("Score de Léa")).toHaveValue("20");
+  await expect(page.getByLabel("Score de Karim")).toHaveValue("10");
   await expect(page.getByLabel("Manche 2, Léa")).toHaveCount(0);
 
   // Kept on the phone.
   await page.reload();
-  await expect(page.getByLabel("Score de Léa")).toHaveText("20");
+  await expect(page.getByLabel("Score de Léa")).toHaveValue("20");
   await expect(page.getByLabel("Manche 1, Karim")).toHaveText("30");
 
   // Saved from a small window; nothing is saved without a game.
@@ -97,7 +108,7 @@ test("scores: a new round writes the scores down, the totals are saved from a sm
   await page.getByRole("button", { name: "Nouvelle partie (scores à zéro)" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByLabel("Manche 1, Karim")).toHaveCount(0);
-  await expect(page.getByLabel("Score de Léa")).toHaveText("0");
+  await expect(page.getByLabel("Score de Léa")).toHaveValue("0");
 
   // Clean up the book.
   await page.goto("/jeux/points/carnet");

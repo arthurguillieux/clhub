@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SCORES, addPlayer, clearScores, leaders, nextRound, readScores, removePlayer, stepScore, totalOf, undoRound, type ScoreState } from "./scores";
+import { EMPTY_SCORES, addPlayer, clearScores, leaders, nextRound, readScores, setScore, removePlayer, stepScore, totalOf, undoRound, type ScoreState } from "./scores";
 
 const two = (): ScoreState => addPlayer(addPlayer(EMPTY_SCORES, "a", "primary"), "b", "accent");
 
@@ -26,6 +26,14 @@ describe("the point counter", () => {
     s = stepScore(s, "a", -1);
     expect(totalOf(s, "a")).toBe(10);
     expect(totalOf(s, "b")).toBe(20);
+  });
+
+  it("a score can be typed in, kept within the limits", () => {
+    const s = setScore(two(), "a", 42);
+    expect(s.players[0]!.score).toBe(42);
+    expect(setScore(s, "a", -7).players[0]!.score).toBe(-7);
+    expect(setScore(s, "a", 1e9).players[0]!.score).toBe(999_999);
+    expect(setScore(s, "a", Number.NaN)).toBe(s);
   });
 
   it("there is no round to write down while every counter shows zero", () => {

@@ -74,6 +74,12 @@ export const addPlayer = (s: ScoreState, id: string, colorKey: string): ScoreSta
 /** A player leaves, and so do their points in every round. */
 export const removePlayer = (s: ScoreState, id: string): ScoreState => ({ ...s, players: s.players.filter((p) => p.id !== id), rounds: s.rounds.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== id))) });
 
+/** A score typed in (rather than counted by tap): whole points, kept within the limits. */
+export function setScore(s: ScoreState, id: string, value: number): ScoreState {
+  if (!Number.isFinite(value)) return s;
+  return { ...s, players: s.players.map((p) => (p.id === id ? { ...p, score: clamp(value) } : p)) };
+}
+
 /** « Nouvelle manche »: what the counters show is written down as a round, and the counters start again from zero. Nothing to write down while all show zero. */
 export function nextRound(s: ScoreState): ScoreState {
   if (s.players.every((p) => p.score === 0)) return s;

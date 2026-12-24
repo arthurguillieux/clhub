@@ -22,7 +22,7 @@ function Ball({ size, className }: { size: number; className?: string }) {
 }
 
 /** + or −: one tap is one step, a finger kept down keeps going. */
-function StepButton({ label, direction, disabled, onStep, children }: { label: string; direction: 1 | -1; disabled: boolean; onStep: (d: 1 | -1) => void; children: ReactNode }) {
+function StepButton({ label, direction, disabled, onStep, plusColor = YELLOW, children }: { label: string; plusColor?: string; direction: 1 | -1; disabled: boolean; onStep: (d: 1 | -1) => void; children: ReactNode }) {
   const wait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const every = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const stop = useCallback(() => {
@@ -60,7 +60,7 @@ function StepButton({ label, direction, disabled, onStep, children }: { label: s
         touchAction: "manipulation",
         userSelect: "none",
         WebkitTouchCallout: "none",
-        background: plus ? YELLOW : "rgba(255,255,255,.14)",
+        background: plus ? plusColor : "rgba(255,255,255,.14)",
         color: plus ? INK : "#fff",
         border: plus ? "3px solid #fff3b0" : "3px solid rgba(255,255,255,.55)",
         boxShadow: plus ? "0 6px 0 #b8900a" : "0 6px 0 rgba(0,0,0,.28)",
@@ -86,7 +86,7 @@ function Counter({ color, value, who, target, flipped, big, bench, onStep, onRes
           {who}
         </span>
         <button type="button" aria-expanded={picking} aria-label={target ? (flipped ? "Choisir la couleur du compteur de l'adversaire" : "Choisir la couleur de ton compteur") : "Choisir la couleur du compteur"} onClick={() => setPicking((v) => !v)} className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: "rgba(0,0,0,.28)", border: "2px solid rgba(255,255,255,.4)" }}>
-          <span aria-hidden="true" className="h-4 w-4 rounded-full" style={{ background: "conic-gradient(#e8412f, #3a6be0, #2fae5f, #8e55e0, #e2569c, #3a3f52, #e8412f)", border: "2px solid #fff" }} />
+          <span aria-hidden="true" className="h-4 w-4 rounded-full" style={{ background: "conic-gradient(#e8412f, #f2b705, #3a6be0, #2fae5f, #8e55e0, #e2569c, #3a3f52, #e8412f)", border: "2px solid #fff" }} />
           Couleur
         </button>
         <button type="button" onClick={onReset} disabled={value === 0} aria-label={target ? `Remettre à 0 les dégâts ${target}` : "Remettre à 0 le compteur"} className="min-h-11 whitespace-nowrap rounded-full px-3 text-sm font-bold text-white disabled:opacity-35 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: "rgba(0,0,0,.28)", border: "2px solid rgba(255,255,255,.4)" }}>
@@ -164,17 +164,17 @@ function Counter({ color, value, who, target, flipped, big, bench, onStep, onRes
           ))}
         </div>
       )}
-      <p role="status" aria-label={`Dégâts ${target}`.trim()} className="relative m-0 flex flex-1 flex-col items-center justify-center text-center font-display font-black leading-none tabular-nums" style={{ fontSize: big ? "min(34vw, 24dvh, 10rem)" : "min(26vw, 15dvh, 7.5rem)", color: YELLOW, WebkitTextStroke: `${big ? 7 : 5}px ${INK}`, paintOrder: "stroke fill", textShadow: `0 6px 0 ${INK}, 0 0 28px rgba(255,203,5,.35)` }}>
+      <p role="status" aria-label={`Dégâts ${target}`.trim()} className="relative m-0 flex flex-1 flex-col items-center justify-center text-center font-display font-black leading-none tabular-nums" style={{ fontSize: big ? "min(34vw, 24dvh, 10rem)" : "min(26vw, 15dvh, 7.5rem)", color: skin.digit ?? YELLOW, WebkitTextStroke: `${big ? 7 : 5}px ${INK}`, paintOrder: "stroke fill", textShadow: `0 6px 0 ${INK}, 0 0 28px rgba(255,203,5,.35)` }}>
         {value}
         <span className="mt-2 text-xs font-extrabold uppercase tracking-[.3em]" style={{ color: "#fff", WebkitTextStroke: 0, textShadow: "none", opacity: 0.85 }}>
           dégâts
         </span>
       </p>
       <div className="relative flex gap-3">
-        <StepButton label={`Retirer ${DAMAGE_STEP} dégâts ${target}`.trim()} direction={-1} disabled={value <= 0} onStep={onStep}>
+        <StepButton label={`Retirer ${DAMAGE_STEP} dégâts ${target}`.trim()} direction={-1} disabled={value <= 0} onStep={onStep} plusColor={skin.plus}>
           −
         </StepButton>
-        <StepButton label={`Ajouter ${DAMAGE_STEP} dégâts ${target}`.trim()} direction={1} disabled={value >= DAMAGE_MAX} onStep={onStep}>
+        <StepButton label={`Ajouter ${DAMAGE_STEP} dégâts ${target}`.trim()} direction={1} disabled={value >= DAMAGE_MAX} onStep={onStep} plusColor={skin.plus}>
           +
         </StepButton>
       </div>

@@ -29,6 +29,7 @@ describe("readDamage", () => {
   });
   it("keeps each counter's background, one of the six, or falls back", () => {
     expect(readDamage({ mine: 0, theirs: 0, mineColor: "vert", theirsColor: "noir" })).toMatchObject({ mineColor: "vert", theirsColor: "noir" });
+    expect(readDamage({ mine: 0, theirs: 0, mineColor: "jaune", theirsColor: "rouge" })).toMatchObject({ mineColor: "jaune", theirsColor: "rouge" });
     expect(readDamage({ mine: 0, theirs: 0, mineColor: "turquoise", theirsColor: 3 })).toMatchObject({ mineColor: "rouge", theirsColor: "bleu" });
   });
 });
