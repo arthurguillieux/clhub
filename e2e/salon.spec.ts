@@ -282,6 +282,7 @@ test("Le sudoku: write, check, pencil, take back, change grid", async ({ page })
   await page.getByRole("button", { name: "✎ Crayon" }).click();
   await page.getByRole("button", { name: "Noter 4", exact: true }).click();
   await expect(cellOf(page, b)).toHaveAccessibleName(/notes : 4$/);
+  await page.screenshot({ path: "test-results/sudoku-jeu.png", fullPage: true });
   await page.getByRole("button", { name: "✎ Crayon" }).click();
 
   // Next grid, then back: what was written is still there; kept on the device too.

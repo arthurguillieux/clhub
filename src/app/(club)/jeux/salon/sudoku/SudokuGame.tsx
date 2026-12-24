@@ -3,12 +3,26 @@
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LEVELS, PEERS, conflicts, emptyCount, enter, gridOf, isDone, isGiven, newSudoku, pencil, placed, reveal, wrongCells, type Sudoku } from "@/modules/salon/domain/sudoku";
 import { GRIDS_PER_LEVEL } from "@/modules/salon/domain/sudokuGrids";
+import { MiniSudoku } from "../Decor";
 import { P, SERIF } from "../palette";
 
 const KEY = "salon-sudoku-v1";
 const HISTORY_MAX = 150;
 const ENTRY = "#3f6a8a";
 const WRONG = "#b5544c";
+/** The grid is a quilt: the nine boxes in three pastels, so that two neighbours never match. */
+const BOX_TONES = ["#eaf2e4", "#fbebe8", "#e8f0f7"];
+/** The box lines, deep sage, and the thin lines inside a box. */
+const LINE = P.sageInk;
+const THIN = "#cddcc6";
+/** One pastel for each digit of the pad. */
+const DIGIT_TONES = [P.blush, P.sky, P.butter, P.sage, P.lilac, P.peach, "#e8bcb7", "#b3cde0", "#ead9a0"];
+/** A pastel for each level: sage, butter, blush, with the deeper tone of each for its edge. */
+const LEVEL_TONES = [
+  { bg: P.sage, edge: P.sageD },
+  { bg: P.butter, edge: P.butterD },
+  { bg: P.blush, edge: P.blushD },
+];
 
 /** A step back is only the digits and notes of the same grid. */
 interface Step {
@@ -95,6 +109,8 @@ function useSaved() {
 const btn = "min-h-11 rounded-full border-[1.5px] px-4 text-sm font-bold disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2";
 const btnStyle = { background: P.paper, borderColor: "#e0d6bf", color: P.sageInk, outlineColor: P.sageD } as const;
 const on = (extra: { background: string; borderColor: string }) => ({ ...btnStyle, ...extra });
+/** A button in a soft colour of its own (its deeper tone for the edge). */
+const tone = (bg: string, edge: string) => on({ background: bg, borderColor: edge });
 
 /** One grid: the board, the digits, and the buttons. Re-mounted (key) whenever the grid changes. */
 function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Saved) => void }) {
@@ -158,7 +174,7 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
 
   return (
     <>
-      <div role="group" aria-label="Grille de sudoku" className="mx-auto mt-3 grid w-full max-w-[26rem] overflow-hidden rounded-xl border-2" style={{ gridTemplateColumns: "repeat(9, minmax(0, 1fr))", borderColor: P.ink, background: P.paper }}>
+      <div role="group" aria-label="Grille de sudoku" className="mx-auto mt-3 grid w-full max-w-[26rem] overflow-hidden rounded-2xl border-[3px]" style={{ gridTemplateColumns: "repeat(9, minmax(0, 1fr))", borderColor: LINE, background: P.paper, boxShadow: "0 10px 24px -14px rgba(90,70,40,.4)" }}>
         {grid.map((d, i) => {
           const r = Math.floor(i / 9);
           const c = i % 9;
@@ -166,7 +182,7 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
           const isSel = sel === i;
           const note = game.notes[i]!;
           const wrong = bad.has(i);
-          const bg = isSel ? P.butter : wrong ? "#f3b8b1" : clash.has(i) ? "#f8d8d3" : selDigit && d === selDigit ? "#cfe0ec" : peers.has(i) ? "#f4ecd6" : P.paper;
+          const bg = isSel ? "#f5e2a8" : wrong ? "#f3b8b1" : clash.has(i) ? "#f8cfca" : selDigit && d === selDigit ? "#d8cbe6" : peers.has(i) ? "#fbf1c9" : BOX_TONES[(Math.floor(r / 3) + Math.floor(c / 3)) % 3]!;
           const notesText = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => note & (1 << n)).join(" ");
           return (
             <button
@@ -180,10 +196,10 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
               onClick={() => setSel(i)}
               onKeyDown={(e) => onKey(e, i)}
               className="relative block min-w-0 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2"
-              style={{ aspectRatio: "1", background: bg, outlineColor: P.sageD, containerType: "inline-size", borderStyle: "solid", borderColor: P.sage, borderWidth: `${r === 0 ? 0 : r % 3 === 0 ? 2 : 1}px 0 0 ${c === 0 ? 0 : c % 3 === 0 ? 2 : 1}px`, borderTopColor: r % 3 === 0 ? P.ink : P.sage, borderLeftColor: c % 3 === 0 ? P.ink : P.sage }}
+              style={{ aspectRatio: "1", background: bg, outlineColor: P.sageD, containerType: "inline-size", borderStyle: "solid", borderColor: THIN, borderWidth: `${r === 0 ? 0 : r % 3 === 0 ? 2 : 1}px 0 0 ${c === 0 ? 0 : c % 3 === 0 ? 2 : 1}px`, borderTopColor: r % 3 === 0 ? LINE : THIN, borderLeftColor: c % 3 === 0 ? LINE : THIN }}
             >
               {d ? (
-                <span className="grid h-full place-items-center leading-none" style={{ fontSize: "58cqw", color: wrong || clash.has(i) ? WRONG : given ? P.ink : ENTRY, fontWeight: given ? 800 : 600 }}>
+                <span className="grid h-full place-items-center leading-none" style={{ fontSize: "58cqw", color: wrong || clash.has(i) ? WRONG : given ? "#3e3e36" : ENTRY, fontWeight: given ? 800 : 600 }}>
                   {d}
                 </span>
               ) : note ? (
@@ -206,32 +222,32 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
 
       <div role="group" aria-label="Chiffres" className="mx-auto mt-1 grid max-w-[26rem] grid-cols-5 gap-1.5">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-          <button key={d} type="button" aria-label={`${pencilOn ? "Noter" : "Écrire"} ${d}`} disabled={sel === null || done || count[d]! >= 9} onClick={() => press(d)} className="grid min-h-12 place-items-center rounded-2xl border-[1.5px] text-xl font-bold disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: pencilOn ? "#f1ecf7" : P.paper, borderColor: pencilOn ? P.lilacD : "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }}>
+          <button key={d} type="button" aria-label={`${pencilOn ? "Noter" : "Écrire"} ${d}`} disabled={sel === null || done || count[d]! >= 9} onClick={() => press(d)} className="grid min-h-12 place-items-center rounded-2xl border-[1.5px] text-xl font-bold disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: DIGIT_TONES[d - 1], borderColor: pencilOn ? P.lilacD : "rgba(74,74,64,.18)", borderStyle: pencilOn ? "dashed" : "solid", color: P.sageInk, outlineColor: P.sageD }}>
             <span className="leading-none">{d}</span>
             <span aria-hidden className="text-[10px] font-semibold leading-none" style={{ color: P.muted }}>
               {count[d]! >= 9 ? "fini" : `${9 - count[d]!} à placer`}
             </span>
           </button>
         ))}
-        <button type="button" disabled={sel === null || done} onClick={() => press(0)} className="min-h-12 rounded-2xl border-[1.5px] text-sm font-bold disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: P.paper, borderColor: "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }}>
+        <button type="button" disabled={sel === null || done} onClick={() => press(0)} className="min-h-12 rounded-2xl border-[1.5px] text-sm font-bold disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: P.paper, borderColor: "#cdbf9f", color: P.sageInk, outlineColor: P.sageD }}>
           Effacer
         </button>
       </div>
 
       <div className="mt-3 flex flex-wrap justify-center gap-2">
-        <button type="button" className={btn} style={pencilOn ? on({ background: P.lilac, borderColor: P.lilacD }) : btnStyle} aria-pressed={pencilOn} onClick={() => setPencilOn((v) => !v)}>
+        <button type="button" className={btn} style={pencilOn ? tone(P.lilac, P.lilacD) : tone("#f1ecf7", P.lilac)} aria-pressed={pencilOn} onClick={() => setPencilOn((v) => !v)}>
           ✎ Crayon
         </button>
-        <button type="button" className={btn} style={btnStyle} onClick={undo} disabled={hist.length === 0}>
+        <button type="button" className={btn} style={tone("#e6eff6", P.sky)} onClick={undo} disabled={hist.length === 0}>
           Un coup en arrière
         </button>
-        <button type="button" className={btn} style={btnStyle} onClick={() => apply(sel === null ? null : reveal(game, sel))} disabled={sel === null || done || isGiven(game, sel) || game.entries[sel] === game.solution[sel]}>
+        <button type="button" className={btn} style={tone("#fbf2d3", P.butter)} onClick={() => apply(sel === null ? null : reveal(game, sel))} disabled={sel === null || done || isGiven(game, sel) || game.entries[sel] === game.solution[sel]}>
           Un coup de pouce
         </button>
-        <button type="button" className={btn} style={btnStyle} onClick={() => setChecked(true)} disabled={done}>
+        <button type="button" className={btn} style={tone("#e9f1e3", P.sage)} onClick={() => setChecked(true)} disabled={done}>
           Vérifier
         </button>
-        <button type="button" className={btn} style={btnStyle} onClick={restart}>
+        <button type="button" className={btn} style={tone("#fbeadb", P.peach)} onClick={restart}>
           Recommencer cette grille
         </button>
       </div>
@@ -258,29 +274,32 @@ export function SudokuGame() {
 
   return (
     <div>
-      <h1 className={`text-3xl leading-tight ${SERIF}`} style={{ color: P.sageInk }}>
-        Le sudoku
-      </h1>
+      <div className="flex items-center gap-3">
+        <MiniSudoku size={56} />
+        <h1 className={`text-3xl leading-tight ${SERIF}`} style={{ color: P.sageInk }}>
+          Le sudoku
+        </h1>
+      </div>
       <p className="mt-1 text-sm" style={{ color: P.muted }}>
         Chaque ligne, chaque colonne et chaque carré de 3×3 contient les chiffres de 1 à 9, une seule fois. Touche une case, puis un chiffre. Le crayon sert à noter les possibilités.
       </p>
 
       <div role="group" aria-label="Niveau" className="mt-3 flex flex-wrap justify-center gap-2">
         {LEVELS.map((name, lv) => (
-          <button key={name} type="button" aria-pressed={l === lv} className={btn} style={l === lv ? on({ background: P.sky, borderColor: P.skyD }) : btnStyle} onClick={() => go(lv, saved.last[lv]!)}>
+          <button key={name} type="button" aria-pressed={l === lv} className={btn} style={l === lv ? tone(LEVEL_TONES[lv]!.bg, LEVEL_TONES[lv]!.edge) : tone(P.paper, LEVEL_TONES[lv]!.bg)} onClick={() => go(lv, saved.last[lv]!)}>
             {name} <span style={{ color: P.muted, fontWeight: 600 }}>{doneIn(lv)}/{GRIDS_PER_LEVEL}</span>
           </button>
         ))}
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-2">
-        <button type="button" aria-label="Grille précédente" className={`${btn} min-w-11 px-0`} style={btnStyle} disabled={n <= 1} onClick={() => go(l, n - 1)}>
+        <button type="button" aria-label="Grille précédente" className={`${btn} min-w-11 px-0`} style={tone(P.paper, LEVEL_TONES[l]!.bg)} disabled={n <= 1} onClick={() => go(l, n - 1)}>
           ‹
         </button>
-        <button type="button" aria-expanded={picking} aria-label={`Grille ${n} sur ${GRIDS_PER_LEVEL}, choisir une grille`} className={`${btn} min-w-40`} style={btnStyle} onClick={() => setPicking((v) => !v)}>
+        <button type="button" aria-expanded={picking} aria-label={`Grille ${n} sur ${GRIDS_PER_LEVEL}, choisir une grille`} className={`${btn} min-w-40`} style={tone(LEVEL_TONES[l]!.bg + "66", LEVEL_TONES[l]!.bg)} onClick={() => setPicking((v) => !v)}>
           Grille {n} / {GRIDS_PER_LEVEL} {finished ? "✓" : ""}
         </button>
-        <button type="button" aria-label="Grille suivante" className={`${btn} min-w-11 px-0`} style={btnStyle} disabled={n >= GRIDS_PER_LEVEL} onClick={() => go(l, n + 1)}>
+        <button type="button" aria-label="Grille suivante" className={`${btn} min-w-11 px-0`} style={tone(P.paper, LEVEL_TONES[l]!.bg)} disabled={n >= GRIDS_PER_LEVEL} onClick={() => go(l, n + 1)}>
           ›
         </button>
       </div>
@@ -295,7 +314,7 @@ export function SudokuGame() {
             const isDone_ = saved.done.includes(k);
             const started = !isDone_ && !!saved.saves[k] && (saved.saves[k]!.e.some(Boolean) || saved.saves[k]!.o.some(Boolean));
             return (
-              <button key={g} type="button" aria-label={`Grille ${g}${isDone_ ? ", terminée" : started ? ", commencée" : ""}`} aria-pressed={g === n} onClick={() => go(l, g)} className="min-h-11 rounded-xl border-[1.5px] text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: g === n ? P.sky : isDone_ ? "#e4eedd" : P.paper, borderColor: g === n ? P.skyD : isDone_ ? P.sage : "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }}>
+              <button key={g} type="button" aria-label={`Grille ${g}${isDone_ ? ", terminée" : started ? ", commencée" : ""}`} aria-pressed={g === n} onClick={() => go(l, g)} className="min-h-11 rounded-xl border-[1.5px] text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: g === n ? LEVEL_TONES[l]!.bg : isDone_ ? "#e4eedd" : started ? "#fbf2d3" : P.paper, borderColor: g === n ? LEVEL_TONES[l]!.edge : isDone_ ? P.sage : started ? P.butter : "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }}>
                 {g}
                 {isDone_ ? "✓" : started ? "•" : ""}
               </button>

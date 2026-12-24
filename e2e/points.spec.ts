@@ -49,13 +49,16 @@ test("scores: a step of 10, then rounds in a table, totals and the one ahead", a
   await page.getByRole("button", { name: "Ajouter 10 points" }).first().click();
   await expect(page.getByLabel("Score de Léa")).toHaveText("10");
 
+  // Opening the rounds gives a first line straight away: nothing to find, just write.
   await page.getByRole("button", { name: "Manches", exact: true }).click();
-  await page.getByRole("button", { name: "+ Nouvelle manche" }).click();
+  await expect(page.getByLabel("Manche 1, Léa")).toBeVisible();
   await page.getByLabel("Manche 1, Léa").fill("5");
   await page.getByLabel("Manche 1, Karim").fill("30");
   await expect(page.getByLabel("Total de Léa")).toHaveText("15");
-  await expect(page.getByLabel("Total de Karim")).toHaveText("30");
+  await expect(page.getByLabel("Total de Karim")).toHaveText(/^30/);
   await expect(page.getByText("En tête")).toHaveCount(1);
+  await page.getByRole("button", { name: "+ Nouvelle manche" }).click();
+  await expect(page.getByLabel("Manche 2, Léa")).toBeVisible();
   await page.screenshot({ path: "test-results/scores-manches.png", fullPage: true });
 
   await page.getByRole("button", { name: "Le plus bas" }).click();
