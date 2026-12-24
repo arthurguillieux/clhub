@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { dailySeed, inverse, moveName, scrambleOf } from "../src/modules/salon/domain/cube";
+import { canPour, makeFlacons } from "../src/modules/salon/domain/flacons";
+import { makeSouris, positionsOf, slideRange } from "../src/modules/salon/domain/souris";
 
 /** Le salon du Clhub: reached from « Jouer », calm and with no score anywhere. */
 test("Le salon: from Jouer to the two games, and no clock nor ranking", async ({ page }) => {
@@ -8,6 +10,8 @@ test("Le salon: from Jouer to the two games, and no clock nor ranking", async ({
   await expect(page.getByRole("heading", { name: "Le salon du Clhub" })).toBeVisible();
   await expect(page.getByRole("link", { name: /La pelote de laine/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Rubik’s Clhub/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /La souris/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Les flacons/ })).toBeVisible();
   await expect(page.getByText(/classement/i).first()).toBeVisible(); // « pas de classement »: said, not shown
   // The arcade no longer has the cube.
   await page.goto("/jeux/arcade");
@@ -123,4 +127,47 @@ test("La pelote de laine: « Tout voir » fits the whole pelote after a zoom", a
   const visible = (await area.boundingBox())!;
   expect(fitted.width).toBeLessThanOrEqual(visible.width);
   expect(fitted.height).toBeLessThanOrEqual(visible.height);
+});
+
+/** La souris: a block slides (by keyboard here), the level can be started over, and the next one stays closed until this one is done. */
+test("La souris: slide a block, start over, next level closed", async ({ page }) => {
+  const { blocks } = makeSouris(1);
+  const pos = positionsOf(blocks);
+  const i = blocks.findIndex((_, k) => k > 0 && slideRange(blocks, pos, k)[1] > slideRange(blocks, pos, k)[0]);
+  const b = blocks[i]!;
+  const [lo, hi] = slideRange(blocks, pos, i);
+  const go = pos[i]! < hi ? 1 : -1;
+  await page.goto("/jeux/salon");
+  await page.getByRole("link", { name: /La souris/ }).click();
+  await expect(page.getByRole("heading", { name: "La souris" })).toBeVisible();
+  await expect(page.getByText("Niveau 1", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Niveau suivant" })).toBeDisabled();
+  await page.waitForTimeout(1000); // hydration
+  const slider = page.getByRole("slider").nth(i);
+  await slider.focus();
+  await page.keyboard.press(b.h ? (go === 1 ? "ArrowRight" : "ArrowLeft") : go === 1 ? "ArrowDown" : "ArrowUp");
+  await expect(slider).toHaveAttribute("aria-valuenow", String(pos[i]! + go));
+  expect(lo).toBeLessThanOrEqual(hi);
+  await page.getByRole("button", { name: "Recommencer" }).click();
+  await expect(slider).toHaveAttribute("aria-valuenow", String(pos[i]));
+});
+
+/** Les flacons: pour, undo, restart; the levels add flasks and shelves. */
+test("Les flacons: pour one flask into another, take it back", async ({ page }) => {
+  const t = makeFlacons(1);
+  let move: [number, number] | null = null;
+  for (let from = 0; from < t.length && !move; from++) for (let to = 0; to < t.length && !move; to++) if (canPour(t, from, to) && t[from]!.length > 0) move = [from, to];
+  expect(move).not.toBeNull();
+  await page.goto("/jeux/salon/flacons");
+  await expect(page.getByRole("heading", { name: "Les flacons" })).toBeVisible();
+  await expect(page.getByText("4 couleurs · 6 flacons sur 1 étagère")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Flacon \d/ })).toHaveCount(6);
+  await page.waitForTimeout(1000); // hydration
+  await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
+  await page.getByRole("button", { name: `Flacon ${move![0] + 1}` }).click();
+  await page.getByRole("button", { name: `Flacon ${move![1] + 1}` }).click();
+  await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeEnabled();
+  await page.getByRole("button", { name: "Un coup en arrière" }).click();
+  await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Niveau suivant" })).toBeDisabled(); // level 2 is not open yet
 });

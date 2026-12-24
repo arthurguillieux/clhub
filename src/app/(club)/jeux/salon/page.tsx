@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Hanging, MiniCube, Plant, WoolBall } from "./Decor";
+import { Hanging, MiniCube, MiniFlasks, MiniMouse, Plant, WoolBall } from "./Decor";
 import { P, SERIF } from "./palette";
 import { Room } from "./Room";
 
@@ -9,6 +9,8 @@ export const metadata: Metadata = { title: "Le salon du Clhub" };
 const GAMES = [
   { href: "/jeux/salon/pelote", name: "La pelote de laine", text: "Dégage les fils un par un : un fil ne sort que si rien ne gêne son bout.", border: P.blush, chevron: P.blushD, art: <WoolBall /> },
   { href: "/jeux/salon/rubik", name: "Rubik’s Clhub", text: "Un tutoriel tout doux pour apprendre à le résoudre, puis le cube du jour.", border: P.sky, chevron: P.skyD, art: <MiniCube /> },
+  { href: "/jeux/salon/souris", name: "La souris", text: "Fais glisser les pelotes pour dégager le chemin : la souris doit franchir la porte.", border: P.peach, chevron: P.peachD, art: <MiniMouse /> },
+  { href: "/jeux/salon/flacons", name: "Les flacons", text: "Verse les couleurs d’un flacon à l’autre jusqu’à ce que chacun n’ait plus qu’une teinte. Les niveaux ajoutent des étagères.", border: P.lilac, chevron: P.lilacD, art: <MiniFlasks /> },
 ];
 
 /** The Salon: the quiet side of the games, with no clock and no ranking. */

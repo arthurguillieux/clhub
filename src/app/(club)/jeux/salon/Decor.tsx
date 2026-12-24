@@ -114,3 +114,40 @@ export function MiniCube({ size = 64 }: { size?: number }) {
     </svg>
   );
 }
+
+/** A mouse peeking out of a door, for the mouse game's card. */
+export function MiniMouse({ size = 64 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="-32 -32 64 64" aria-hidden>
+      <rect x="-28" y="-22" width="56" height="44" rx="10" fill={P.peach} />
+      <rect x="10" y="-14" width="16" height="28" rx="8" fill="#c58f55" stroke={P.paper} strokeWidth="2.5" />
+      <ellipse cx="-4" cy="6" rx="15" ry="10" fill="#e6e0d6" stroke="#b7ae9f" strokeWidth="2" />
+      <circle cx="6" cy="0" r="7" fill="#e6e0d6" stroke="#b7ae9f" strokeWidth="2" />
+      <circle cx="3" cy="-6" r="4.5" fill={P.blush} stroke="#b7ae9f" strokeWidth="1.5" />
+      <circle cx="9" cy="-7" r="4.5" fill={P.blush} stroke="#b7ae9f" strokeWidth="1.5" />
+      <circle cx="8.5" cy="-1" r="1.2" fill={P.ink} />
+      <path d="M-18 8 C-26 8 -27 18 -20 17" fill="none" stroke="#e7b9b2" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Three little flasks of liquid, for the flasks game's card. */
+export function MiniFlasks({ size = 64 }: { size?: number }) {
+  const flask = (x: number, layers: string[]) => (
+    <g transform={`translate(${x} 0)`}>
+      <rect x="-7" y="-24" width="14" height="52" rx="7" fill="#f4f8fa" stroke="#9dbad0" strokeWidth="2" />
+      {layers.map((c, i) => (
+        <rect key={i} x="-5" y={22 - (i + 1) * 10 + 1} width="10" height="9" rx={i === 0 ? 4 : 1} fill={c} />
+      ))}
+      <rect x="-9" y="-27" width="18" height="5" rx="2.5" fill="#e9f1f5" stroke="#9dbad0" strokeWidth="1.5" />
+    </g>
+  );
+  return (
+    <svg width={size} height={size} viewBox="-32 -32 64 64" aria-hidden>
+      {flask(-19, [P.blush, P.butter, P.blush])}
+      {flask(0, [P.sky, P.sage, P.lilac, P.sky])}
+      {flask(19, [P.sage, P.peach])}
+      <rect x="-30" y="27" width="60" height="4" rx="2" fill={P.wood} />
+    </svg>
+  );
+}
