@@ -74,3 +74,36 @@ test("degats: one counter, then two facing each other, in tens from 0 to 990", a
   await expect(page.getByRole("status", { name: "Dégâts" })).toHaveText(/^990/);
   await expect(page.getByRole("button", { name: "Ajouter 10 dégâts", exact: true })).toBeDisabled();
 });
+
+/** The bench: a creature that retreats goes there with its damage, and comes back up with it. */
+test("degats: retreat to the bench with the damage, and bring it back", async ({ page }) => {
+  await page.goto("/jeux/degats");
+  await page.evaluate(() => window.localStorage.setItem("clhub:jeux:degats", JSON.stringify({ mine: 70, theirs: null })));
+  await page.reload();
+  const status = page.getByRole("status", { name: "Dégâts" });
+  await expect(status).toHaveText(/^70/);
+
+  await page.getByRole("button", { name: "Mettre sur le banc, avec ses dégâts" }).click();
+  await expect(status).toHaveText(/^0/); // a fresh one steps up
+  await expect(page.getByRole("button", { name: "Banc, place 1 : 70 dégâts" })).toBeVisible();
+
+  // The fresh one is hit, then retreats too: two on the bench.
+  await page.getByRole("button", { name: "Ajouter 10 dégâts", exact: true }).click();
+  await page.getByRole("button", { name: "Mettre sur le banc, avec ses dégâts" }).click();
+  await expect(page.getByRole("button", { name: "Banc, place 2 : 10 dégâts" })).toBeVisible();
+  await page.screenshot({ path: "test-results/degats-banc.png" });
+
+  // The first one waits on the bench and is hit there (+10), then comes up with 80; the active one takes its place.
+  await page.getByRole("button", { name: "Banc, place 1 : 70 dégâts" }).click();
+  await page.getByRole("button", { name: "Ajouter 10 dégâts à la place 1 du banc" }).click();
+  await page.getByRole("button", { name: /^Le faire monter/ }).click();
+  await expect(status).toHaveText(/^80/);
+  await expect(page.getByRole("button", { name: "Banc, place 1 : 0 dégâts" })).toBeVisible();
+
+  // Kept on the phone; a creature leaves the bench.
+  await page.reload();
+  await expect(status).toHaveText(/^80/);
+  await page.getByRole("button", { name: "Banc, place 2 : 10 dégâts" }).click();
+  await page.getByRole("button", { name: "Retirer du banc" }).click();
+  await expect(page.getByRole("button", { name: /^Banc, place 2/ })).toHaveCount(0);
+});

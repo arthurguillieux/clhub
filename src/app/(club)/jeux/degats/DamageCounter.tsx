@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { DAMAGE_COLORS, DAMAGE_MAX, DAMAGE_STEP, EMPTY_DAMAGE, readDamage, stepDamage, type DamageColor, type DamageState } from "@/modules/jeux/domain/damage";
+import { BENCH_MAX, DAMAGE_COLORS, DAMAGE_MAX, DAMAGE_STEP, EMPTY_DAMAGE, dropBench, readDamage, retreat, stepBench, stepDamage, type DamageColor, type DamageState } from "@/modules/jeux/domain/damage";
 
 const STORAGE_KEY = "clhub:jeux:degats";
 
@@ -85,9 +85,12 @@ function StepButton({ label, direction, disabled, onStep, children }: { label: s
 }
 
 /** One counter. The one across the board is turned upside down so its player reads it the right way up. */
-function Counter({ color, value, who, target, flipped, big, onStep, onReset, onColor }: { color: DamageColor; value: number; who: string; target: string; flipped?: boolean; big?: boolean; onStep: (d: 1 | -1) => void; onReset: () => void; onColor: (c: DamageColor) => void }) {
+function Counter({ color, value, who, target, flipped, big, bench, onStep, onReset, onColor, onRetreat, onBenchStep, onBenchDrop }: { color: DamageColor; value: number; who: string; target: string; flipped?: boolean; big?: boolean; bench: number[]; onStep: (d: 1 | -1) => void; onReset: () => void; onColor: (c: DamageColor) => void; onRetreat: (take: number | null) => void; onBenchStep: (i: number, d: 1 | -1) => void; onBenchDrop: (i: number) => void }) {
   const skin = SKIN[color];
   const [picking, setPicking] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const chip = { background: "rgba(0,0,0,.28)", border: "2px solid rgba(255,255,255,.4)" };
+  const chipClass = "min-h-11 whitespace-nowrap rounded-full px-3 text-sm font-bold text-white disabled:opacity-35 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";
   return (
     <section aria-label={target ? `Compteur ${who}` : "Compteur de dégâts"} className="relative flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-hidden px-4 pb-4 pt-3" style={{ background: `linear-gradient(180deg, ${skin.from} 0%, ${skin.to} 100%)`, transform: flipped ? "rotate(180deg)" : undefined }}>
       <Ball size={big ? 340 : 230} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[.09]" />
@@ -103,6 +106,59 @@ function Counter({ color, value, who, target, flipped, big, onStep, onReset, onC
           Remettre à 0
         </button>
       </div>
+      <div role="group" aria-label={target ? `Banc ${who.toLowerCase()}` : "Banc"} className="relative flex flex-wrap items-center gap-1.5">
+        <span className="text-xs font-extrabold uppercase tracking-wider text-white/80">Banc</span>
+        {bench.map((d, i) => (
+          <button key={i} type="button" aria-expanded={open === i} aria-label={`Banc, place ${i + 1} : ${d} dégâts`} onClick={() => setOpen((v) => (v === i ? null : i))} className={`${chipClass} min-w-11 tabular-nums`} style={{ ...chip, border: open === i ? "2px solid #fff" : chip.border, color: YELLOW }}>
+            {d}
+          </button>
+        ))}
+        <button type="button" onClick={() => onRetreat(null)} disabled={bench.length >= BENCH_MAX} aria-label={target ? `Mettre sur le banc le Pokémon ${who.toLowerCase()}, avec ses dégâts` : "Mettre sur le banc, avec ses dégâts"} className={chipClass} style={chip}>
+          ↓ Retraite
+        </button>
+      </div>
+      {open !== null && bench[open] !== undefined && (
+        <div role="group" aria-label={`Place ${open + 1} du banc`} className="absolute inset-x-3 top-[6.4rem] z-10 flex flex-col gap-2 rounded-2xl p-3" style={{ background: "rgba(10,12,30,.9)", border: "2px solid rgba(255,255,255,.3)" }}>
+          <p className="m-0 text-center text-sm font-bold text-white">
+            Sur le banc : <b style={{ color: YELLOW }}>{bench[open]}</b> dégâts
+          </p>
+          <div className="flex gap-2">
+            <button type="button" aria-label={`Retirer ${DAMAGE_STEP} dégâts à la place ${open + 1} du banc`} disabled={bench[open] <= 0} onClick={() => onBenchStep(open, -1)} className={`${chipClass} flex-1 text-lg`} style={chip}>
+              −
+            </button>
+            <button type="button" aria-label={`Ajouter ${DAMAGE_STEP} dégâts à la place ${open + 1} du banc`} disabled={bench[open] >= DAMAGE_MAX} onClick={() => onBenchStep(open, 1)} className={`${chipClass} flex-1 text-lg`} style={chip}>
+              +
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onRetreat(open);
+              setOpen(null);
+            }}
+            className={chipClass}
+            style={{ background: "rgba(255,203,5,.18)", border: `2px solid ${YELLOW}` }}
+          >
+            Le faire monter (l&apos;actif prend sa place)
+          </button>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onBenchDrop(open);
+                setOpen(null);
+              }}
+              className={`${chipClass} flex-1`}
+              style={chip}
+            >
+              Retirer du banc
+            </button>
+            <button type="button" onClick={() => setOpen(null)} className={`${chipClass} flex-1`} style={chip}>
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
       {picking && (
         <div role="group" aria-label="Couleur de fond" className="absolute inset-x-3 top-[3.6rem] z-10 flex justify-between gap-1 rounded-2xl p-2" style={{ background: "rgba(10,12,30,.82)", border: "2px solid rgba(255,255,255,.3)" }}>
           {DAMAGE_COLORS.map((c) => (
@@ -193,6 +249,16 @@ export function DamageCounter() {
   const step = (side: Side) => (d: 1 | -1) => setState((s) => (side === "mine" ? { ...s, mine: stepDamage(s.mine, d) } : { ...s, theirs: stepDamage(s.theirs ?? 0, d) }));
   const reset = (side: Side) => () => setState((s) => ({ ...s, [side]: 0 }));
   const recolor = (side: Side) => (c: DamageColor) => setState((s) => (side === "mine" ? { ...s, mineColor: c } : { ...s, theirsColor: c }));
+  const benchKey = (side: Side) => (side === "mine" ? "benchMine" : "benchTheirs") as "benchMine" | "benchTheirs";
+  const setBench = (side: Side, bench: number[]) => (s: DamageState): DamageState => ({ ...s, [benchKey(side)]: bench });
+  const goRetreat = (side: Side) => (take: number | null) =>
+    setState((s) => {
+      const r = retreat(side === "mine" ? s.mine : (s.theirs ?? 0), s[benchKey(side)], take);
+      if (!r) return s;
+      return { ...setBench(side, r.bench)(s), [side]: r.active };
+    });
+  const benchStep = (side: Side) => (i: number, d: 1 | -1) => setState((s) => setBench(side, stepBench(s[benchKey(side)], i, d))(s));
+  const benchDrop = (side: Side) => (i: number) => setState((s) => setBench(side, dropBench(s[benchKey(side)], i))(s));
   const two = state.theirs !== null;
 
   const pill = "min-h-11 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";
@@ -200,7 +266,7 @@ export function DamageCounter() {
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden" style={{ background: "#0e1330", color: "#fff", colorScheme: "dark", touchAction: "manipulation" }}>
-      {two && <Counter color={state.theirsColor} flipped value={state.theirs ?? 0} who="Adversaire" target="à l'adversaire" onStep={step("theirs")} onReset={reset("theirs")} onColor={recolor("theirs")} />}
+      {two && <Counter color={state.theirsColor} flipped value={state.theirs ?? 0} who="Adversaire" target="à l'adversaire" onStep={step("theirs")} onReset={reset("theirs")} onColor={recolor("theirs")} bench={state.benchTheirs} onRetreat={goRetreat("theirs")} onBenchStep={benchStep("theirs")} onBenchDrop={benchDrop("theirs")} />}
 
       {/* The strip across the middle: the way out, and the choice of one counter or two. */}
       <div className="relative flex shrink-0 items-center justify-between gap-2 px-3 py-2" style={{ background: "#10131f", borderTop: two ? "4px solid #10131f" : undefined, borderBottom: two ? "4px solid #10131f" : undefined }}>
@@ -219,7 +285,7 @@ export function DamageCounter() {
         )}
       </div>
 
-      <Counter color={state.mineColor} value={state.mine} who={two ? "Toi" : "Dégâts"} target={two ? "à toi" : ""} big={!two} onStep={step("mine")} onReset={reset("mine")} onColor={recolor("mine")} />
+      <Counter color={state.mineColor} value={state.mine} who={two ? "Toi" : "Dégâts"} target={two ? "à toi" : ""} big={!two} onStep={step("mine")} onReset={reset("mine")} onColor={recolor("mine")} bench={state.benchMine} onRetreat={goRetreat("mine")} onBenchStep={benchStep("mine")} onBenchDrop={benchDrop("mine")} />
     </div>
   );
 }
