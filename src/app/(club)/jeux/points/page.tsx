@@ -20,7 +20,7 @@ export default async function PointsPage() {
       <Link href="/jeux/points/carnet" className="mt-2 inline-block py-2 text-sm font-semibold text-primary hover:underline">
         📒 Le carnet des scores{games.length ? ` · ${games.length} jeu${games.length > 1 ? "x" : ""}` : ""}
       </Link>
-      <div className="mt-8">
+      <div className="mt-4">
         <PointCounter games={games.map((g) => ({ id: g.id, name: g.name, sheets: g.sheets }))} suggestions={suggestions} />
       </div>
     </Container>

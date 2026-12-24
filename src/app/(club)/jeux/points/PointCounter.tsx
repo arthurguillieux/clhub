@@ -60,32 +60,76 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
   };
   const stepLabel = (verb: string) => (step === 1 ? `${verb} un point` : `${verb} ${step} points`);
   const anyPoints = players.some((p) => p.score !== 0);
+  // From three players on, each one is a single line: five fit on a phone without scrolling.
+  const compact = players.length >= 3;
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">{players.length === 0 ? "Ajoute des joueurs pour commencer." : `${players.length} joueur${players.length > 1 ? "s" : ""}${rounds.length ? ` · manche ${rounds.length + 1}` : ""}`}</p>
+      <div className="flex items-center justify-between gap-2">
+        {players.length > 0 ? (
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm text-muted">Pas</span>
+            <div role="group" aria-label="Valeur d'un tap" className="flex gap-1.5">
+              {SCORE_STEPS.map((s) => (
+                <button key={s} type="button" aria-pressed={step === s} onClick={() => setState((v) => ({ ...v, step: s }))} className={`${chip(step === s)} min-w-11 px-2.5`}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-muted">Ajoute des joueurs pour commencer.</p>
+        )}
         <Button type="button" variant="accent" onClick={() => setState((s) => addPlayer(s, crypto.randomUUID(), nextColorKey(s.players.map((p) => p.colorKey))))} disabled={players.length >= SCORE_MAX_PLAYERS}>
           + Joueur
         </Button>
       </div>
 
-      {players.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted">Un + ou un − compte :</span>
-          <div role="group" aria-label="Valeur d'un tap" className="flex gap-2">
-            {SCORE_STEPS.map((s) => (
-              <button key={s} type="button" aria-pressed={step === s} onClick={() => setState((v) => ({ ...v, step: s }))} className={`${chip(step === s)} min-w-11 px-3`}>
-                {s}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
+      <div className={`flex flex-col ${compact ? "gap-1" : "gap-3"}`}>
         {players.map((player) => {
           const color = playerColorByKey(player.colorKey);
+          const picker = colorPickerFor === player.id && (
+            <div className="flex flex-wrap gap-2 pl-1">
+              {PLAYER_COLORS.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  aria-label={`Couleur ${c.label}`}
+                  aria-pressed={c.key === player.colorKey}
+                  onClick={() => setColor(player.id, c.key)}
+                  className={`h-9 w-9 rounded-full ${c.bg} transition-transform ${c.key === player.colorKey ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface-raised" : "opacity-50 hover:scale-105 hover:opacity-100"}`}
+                />
+              ))}
+            </div>
+          );
+          if (compact) {
+            return (
+              <div key={player.id} className="flex flex-col gap-2">
+                <div className={`flex items-center gap-1 rounded-2xl border-2 py-1 pl-1 pr-0.5 ${color.border} ${color.soft}`}>
+                  <button type="button" onClick={() => setColorPickerFor((prev) => (prev === player.id ? null : player.id))} aria-label="Changer de couleur" aria-expanded={colorPickerFor === player.id} title="Changer de couleur" className="grid h-10 w-9 shrink-0 place-items-center">
+                    <span className={`h-5 w-5 rounded-full ${color.bg} ring-1 ring-inset ring-black/10`} />
+                  </button>
+                  <Input aria-label="Nom du joueur" value={player.name} onChange={(e) => rename(player.id, e.target.value)} className="min-w-0 flex-1 !border-0 !bg-transparent px-1 py-0 font-semibold" />
+                  <button type="button" onClick={() => setState((s) => stepScore(s, player.id, -1))} aria-label={stepLabel("Retirer")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold text-ink hover:bg-surface-raised">
+                    −
+                  </button>
+                  <div className="min-w-14 shrink-0 text-center leading-none">
+                    <span aria-label={`Score de ${player.name}`} className="font-display text-3xl font-extrabold tabular-nums text-ink">
+                      {player.score}
+                    </span>
+                    {rounds.length > 0 && <span className="mt-0.5 block text-[10px] text-muted">total {totalOf(state, player.id)}</span>}
+                  </div>
+                  <button type="button" onClick={() => setState((s) => stepScore(s, player.id, 1))} aria-label={stepLabel("Ajouter")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold text-ink hover:bg-surface-raised">
+                    +
+                  </button>
+                  <button type="button" onClick={() => setState((s) => removePlayer(s, player.id))} aria-label={`Retirer ${player.name}`} className="grid h-11 w-8 shrink-0 place-items-center text-sm text-muted hover:text-ink">
+                    ✕
+                  </button>
+                </div>
+                {picker}
+              </div>
+            );
+          }
           return (
             <Card key={player.id} className={`flex flex-col gap-3 border-2 p-4 ${color.border}`}>
               <div className="flex items-center gap-2">
@@ -105,20 +149,7 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
                 </button>
               </div>
 
-              {colorPickerFor === player.id && (
-                <div className="flex flex-wrap gap-2 pl-1">
-                  {PLAYER_COLORS.map((c) => (
-                    <button
-                      key={c.key}
-                      type="button"
-                      aria-label={`Couleur ${c.label}`}
-                      aria-pressed={c.key === player.colorKey}
-                      onClick={() => setColor(player.id, c.key)}
-                      className={`h-9 w-9 rounded-full ${c.bg} transition-transform ${c.key === player.colorKey ? "scale-110 ring-2 ring-ink ring-offset-2 ring-offset-surface-raised" : "opacity-50 hover:scale-105 hover:opacity-100"}`}
-                    />
-                  ))}
-                </div>
-              )}
+              {picker}
 
               <div className="flex items-center justify-center gap-5">
                 <button type="button" onClick={() => setState((s) => stepScore(s, player.id, -1))} aria-label={stepLabel("Retirer")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
@@ -138,7 +169,7 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
       </div>
 
       {players.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="sticky bottom-24 z-10 md:bottom-2 flex flex-wrap items-center gap-2 rounded-2xl bg-surface/90 p-1.5 shadow-lg backdrop-blur">
           <Button type="button" variant="accent" disabled={!anyPoints} onClick={() => setState(nextRound)}>
             Nouvelle manche
           </Button>

@@ -105,3 +105,33 @@ test("scores: a new round writes the scores down, the totals are saved from a sm
   await page.getByRole("button", { name: "Retirer cette partie" }).click();
   await page.getByRole("button", { name: "Retirer la partie" }).click();
 });
+
+/** Five players on a phone: every one of them, and the two buttons, are on the screen with no scrolling. */
+test("scores: five players fit on a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.goto("/jeux/points");
+  await page.evaluate(() => window.localStorage.removeItem("clhub:jeux:points"));
+  await page.reload();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "+ Joueur" }).click();
+  const plus = page.getByRole("button", { name: "Ajouter un point" });
+  await expect(plus).toHaveCount(5);
+  await plus.nth(4).click();
+  for (let i = 0; i < 5; i++) {
+    await expect(plus.nth(i)).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Retirer un point" }).nth(i)).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByRole("button", { name: "Nouvelle manche" })).toBeInViewport({ ratio: 1 });
+  // Not hidden behind the bar at the bottom of the screen either: what is under the bottom edge of each is the button itself.
+  for (const el of [page.getByRole("button", { name: "Nouvelle manche" }), plus.nth(4), page.getByRole("button", { name: "📒 Enregistrer le score" })]) {
+    const hidden = await el.evaluate((b) => {
+      const r = b.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height - 3);
+      return !b.contains(top);
+    });
+    expect(hidden).toBe(false);
+  }
+  await page.screenshot({ path: "test-results/scores-cinq.png" });
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("button", { name: "Nouvelle manche" }).click();
+  await expect(page.getByLabel("Manche 1, Joueur 5")).toHaveText("1");
+});
