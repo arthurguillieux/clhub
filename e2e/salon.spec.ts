@@ -166,6 +166,10 @@ test("Les flacons: pour one flask into another, take it back", async ({ page }) 
   await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
   await page.getByRole("button", { name: `Flacon ${move![0] + 1}` }).click();
   await page.getByRole("button", { name: `Flacon ${move![1] + 1}` }).click();
+  // The pour is played: the flask leans over the other one, the stream runs, then everything settles (and meanwhile nothing else can be poured).
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: "test-results/flacons-versement.png" });
+  await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeEnabled();
   await page.getByRole("button", { name: "Un coup en arrière" }).click();
   await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
