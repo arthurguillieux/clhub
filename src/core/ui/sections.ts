@@ -47,6 +47,7 @@ export const POLES: Pole[] = [
     { label: "Killer", href: "/jeux/killer" },
     { label: "Dés", href: "/jeux/des" },
     { label: "Points", href: "/jeux/points" },
+    { label: "Dégâts", href: "/jeux/degats" },
     { label: "Quiz et buzzer", href: "/jeux/quiz" },
     { label: "Arcade", href: "/jeux/arcade" },
     { label: "Salon", href: "/jeux/salon" },
