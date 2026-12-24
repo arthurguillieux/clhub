@@ -7,7 +7,7 @@ import { P } from "./palette";
  * The Salon: a calm place of its own beside the arcade. Pastel whatever the club's theme, so every colour in it is
  * fixed here and the club's dark mode does not reach in.
  */
-export function Room({ back, children, size = "md" }: { back: { href: string; label: string }; children: ReactNode; size?: "sm" | "md" | "lg" }) {
+export function Room({ back, children, size = "md" }: { back: { href: string; label: string }; children: ReactNode; size?: "sm" | "md" | "lg" | "table" }) {
   return (
     <Container size={size}>
       <Link href={back.href} className="-mt-6 inline-block py-1 text-sm font-medium text-muted hover:text-ink sm:mt-0">

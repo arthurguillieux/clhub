@@ -1,4 +1,4 @@
-const WIDTHS = { sm: "max-w-md", md: "max-w-2xl", lg: "max-w-4xl" } as const;
+const WIDTHS = { sm: "max-w-md", md: "max-w-2xl", lg: "max-w-4xl", table: "max-w-md lg:max-w-[max(28rem,min(76rem,calc((100dvh_-_18rem)_*_1.4)))]" } as const;
 
 export function Container({
   children,

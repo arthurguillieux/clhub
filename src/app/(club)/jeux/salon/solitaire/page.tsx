@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Le solitaire" };
 
 export default function SolitairePage() {
   return (
-    <Room back={{ href: "/jeux/salon", label: "Le salon" }} size="sm">
+    <Room back={{ href: "/jeux/salon", label: "Le salon" }} size="table">
       <Solitaire />
     </Room>
   );
