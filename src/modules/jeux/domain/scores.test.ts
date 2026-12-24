@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_SCORES, addPlayer, addRound, clearScores, leaders, readScores, removeLastRound, removePlayer, setCell, stepScore, totalOf, type ScoreState } from "./scores";
+import { EMPTY_SCORES, addPlayer, clearScores, leaders, nextRound, readScores, removePlayer, stepScore, totalOf, undoRound, type ScoreState } from "./scores";
 
 const two = (): ScoreState => addPlayer(addPlayer(EMPTY_SCORES, "a", "primary"), "b", "accent");
 
@@ -13,14 +13,34 @@ describe("the point counter", () => {
     expect(totalOf(s, "b")).toBe(-10);
   });
 
-  it("adds the rounds to the counted points, and a cell can be corrected", () => {
-    let s = stepScore(two(), "a", 1);
-    s = addRound(addRound(s));
-    s = setCell(setCell(s, 0, "a", 12), 1, "a", 25);
-    expect(totalOf(s, "a")).toBe(38);
-    s = setCell(s, 0, "a", 2);
-    expect(totalOf(s, "a")).toBe(28);
-    expect(totalOf(removeLastRound(s), "a")).toBe(3);
+  it("a new round writes down what the counters show and starts them again from zero; the total keeps everything", () => {
+    let s = { ...two(), step: 10 };
+    s = stepScore(stepScore(s, "a", 1), "a", 1);
+    s = stepScore(s, "b", 1);
+    s = nextRound(s);
+    expect(s.rounds).toEqual([{ a: 20, b: 10 }]);
+    expect(s.players.map((p) => p.score)).toEqual([0, 0]);
+    s = stepScore(s, "b", 1);
+    s = nextRound(s);
+    expect(s.rounds).toEqual([{ a: 20, b: 10 }, { b: 10 }]);
+    s = stepScore(s, "a", -1);
+    expect(totalOf(s, "a")).toBe(10);
+    expect(totalOf(s, "b")).toBe(20);
+  });
+
+  it("there is no round to write down while every counter shows zero", () => {
+    const s = two();
+    expect(nextRound(s)).toBe(s);
+  });
+
+  it("takes the last round back onto the counters", () => {
+    let s = stepScore(stepScore(two(), "a", 1), "b", -1);
+    s = nextRound(s);
+    s = stepScore(s, "a", 1);
+    s = undoRound(s);
+    expect(s.rounds).toEqual([]);
+    expect(s.players.map((p) => p.score)).toEqual([2, -1]);
+    expect(undoRound(s)).toBe(s);
   });
 
   it("names the leader, or the leaders when tied, and nobody before the first point", () => {
@@ -33,11 +53,11 @@ describe("the point counter", () => {
   });
 
   it("removing a player removes their points from every round; a new game keeps the players", () => {
-    let s = addRound(two());
-    s = setCell(setCell(s, 0, "a", 5), 0, "b", 7);
+    let s = stepScore(stepScore(stepScore(two(), "a", 1), "b", 1), "b", 1);
+    s = nextRound(s);
     s = removePlayer(s, "a");
     expect(s.players.map((p) => p.id)).toEqual(["b"]);
-    expect(s.rounds[0]).toEqual({ b: 7 });
+    expect(s.rounds[0]).toEqual({ b: 2 });
     const c = clearScores(s);
     expect(c.players).toHaveLength(1);
     expect(c.rounds).toEqual([]);

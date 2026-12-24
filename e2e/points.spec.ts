@@ -15,7 +15,8 @@ test("points: a game saved in the score book, found there, then removed", async 
   await plus.nth(1).click();
   await plus.nth(1).click();
 
-  await page.getByRole("button", { name: "📒 Enregistrer la partie dans…" }).click();
+  await page.getByRole("button", { name: "📒 Enregistrer le score" }).click();
+  await expect(page.getByRole("dialog", { name: "Enregistrer la partie" })).toBeVisible();
   const game = `Catan e2e ${Date.now()}`;
   await page.getByLabel("Le jeu").or(page.getByLabel("Ou un autre jeu")).fill(game);
   await page.getByRole("button", { name: `Enregistrer dans ${game}` }).click();
@@ -34,8 +35,8 @@ test("points: a game saved in the score book, found there, then removed", async 
   await expect(page.getByText(game)).toHaveCount(0);
 });
 
-/** The scores: counted by tap with a step of one's choice, then by rounds in a table whose totals follow. */
-test("scores: a step of 10, then rounds in a table, totals and the one ahead", async ({ page }) => {
+/** The scores: counted by tap, « Nouvelle manche » writes them down and starts again, then the totals go into the book in a small window. */
+test("scores: a new round writes the scores down, the totals are saved from a small window", async ({ page }) => {
   await page.goto("/jeux/points");
   await page.evaluate(() => window.localStorage.removeItem("clhub:jeux:points"));
   await page.reload();
@@ -45,29 +46,62 @@ test("scores: a step of 10, then rounds in a table, totals and the one ahead", a
   await names.nth(0).fill("Léa");
   await names.nth(1).fill("Karim");
 
+  // Nothing to write down yet.
+  await expect(page.getByRole("button", { name: "Nouvelle manche" })).toBeDisabled();
   await page.getByRole("group", { name: "Valeur d'un tap" }).getByRole("button", { name: "10", exact: true }).click();
-  await page.getByRole("button", { name: "Ajouter 10 points" }).first().click();
+  const plus = page.getByRole("button", { name: "Ajouter 10 points" });
+  await plus.nth(0).click();
+  await plus.nth(1).click();
+  await plus.nth(1).click();
+  await plus.nth(1).click();
   await expect(page.getByLabel("Score de Léa")).toHaveText("10");
+  await expect(page.getByLabel("Score de Karim")).toHaveText("30");
 
-  // Opening the rounds gives a first line straight away: nothing to find, just write.
-  await page.getByRole("button", { name: "Manches", exact: true }).click();
-  await expect(page.getByLabel("Manche 1, Léa")).toBeVisible();
-  await page.getByLabel("Manche 1, Léa").fill("5");
-  await page.getByLabel("Manche 1, Karim").fill("30");
-  await expect(page.getByLabel("Total de Léa")).toHaveText("15");
-  await expect(page.getByLabel("Total de Karim")).toHaveText(/^30/);
-  await expect(page.getByText("En tête")).toHaveCount(1);
-  await page.getByRole("button", { name: "+ Nouvelle manche" }).click();
-  await expect(page.getByLabel("Manche 2, Léa")).toBeVisible();
+  // First round: written down in the small table, the counters start again.
+  await page.getByRole("button", { name: "Nouvelle manche" }).click();
+  await expect(page.getByLabel("Score de Léa")).toHaveText("0");
+  await expect(page.getByLabel("Manche 1, Léa")).toHaveText("10");
+  await expect(page.getByLabel("Manche 1, Karim")).toHaveText("30");
+  await expect(page.getByRole("button", { name: "Nouvelle manche" })).toBeDisabled();
+
+  // Second round, then the totals: one round only was a single « score », now they are « les scores ».
+  await plus.nth(0).click();
+  await plus.nth(0).click();
+  await page.getByRole("button", { name: "Nouvelle manche" }).click();
+  await expect(page.getByLabel("Total de Léa")).toHaveText("30");
+  await expect(page.getByLabel("Total de Karim")).toHaveText("30");
+  await plus.nth(1).click(); // the round in progress counts in the total too
+  await expect(page.getByLabel("Total de Karim")).toHaveText("40");
   await page.screenshot({ path: "test-results/scores-manches.png", fullPage: true });
 
-  await page.getByRole("button", { name: "Le plus bas" }).click();
-  await expect(page.locator("td[aria-label='Total de Léa']")).toHaveClass(/text-primary/);
+  // A round can be taken back onto the counters.
+  await page.getByRole("button", { name: "Reprendre la dernière manche" }).click();
+  await expect(page.getByLabel("Score de Léa")).toHaveText("20");
+  await expect(page.getByLabel("Score de Karim")).toHaveText("10");
+  await expect(page.getByLabel("Manche 2, Léa")).toHaveCount(0);
 
-  // Kept on the phone, on both views.
+  // Kept on the phone.
   await page.reload();
-  await page.getByRole("button", { name: "Manches", exact: true }).click();
-  await expect(page.getByLabel("Manche 1, Karim")).toHaveValue("30");
-  await page.getByRole("button", { name: "Remettre les scores à zéro" }).click();
-  await expect(page.getByLabel("Total de Karim")).toHaveText("0");
+  await expect(page.getByLabel("Score de Léa")).toHaveText("20");
+  await expect(page.getByLabel("Manche 1, Karim")).toHaveText("30");
+
+  // Saved from a small window; nothing is saved without a game.
+  await page.getByRole("button", { name: "📒 Enregistrer les scores" }).click();
+  const win = page.getByRole("dialog", { name: "Enregistrer la partie" });
+  await expect(win.getByRole("button", { name: "Choisis un jeu" })).toBeDisabled();
+  await page.screenshot({ path: "test-results/scores-fenetre.png" });
+  const game = `Skyjo e2e ${Date.now()}`;
+  await win.getByLabel("Le jeu").or(win.getByLabel("Ou un autre jeu")).fill(game);
+  await win.getByRole("button", { name: `Enregistrer dans ${game}` }).click();
+  await expect(page.getByText(`Partie enregistrée dans ${game} ✓`)).toBeVisible();
+  await page.getByRole("button", { name: "Nouvelle partie (scores à zéro)" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Manche 1, Karim")).toHaveCount(0);
+  await expect(page.getByLabel("Score de Léa")).toHaveText("0");
+
+  // Clean up the book.
+  await page.goto("/jeux/points/carnet");
+  await page.getByRole("link", { name: new RegExp(game) }).click();
+  await page.getByRole("button", { name: "Retirer cette partie" }).click();
+  await page.getByRole("button", { name: "Retirer la partie" }).click();
 });

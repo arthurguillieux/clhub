@@ -74,13 +74,20 @@ export const addPlayer = (s: ScoreState, id: string, colorKey: string): ScoreSta
 /** A player leaves, and so do their points in every round. */
 export const removePlayer = (s: ScoreState, id: string): ScoreState => ({ ...s, players: s.players.filter((p) => p.id !== id), rounds: s.rounds.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== id))) });
 
-export const setCell = (s: ScoreState, round: number, id: string, value: number): ScoreState => ({
-  ...s,
-  rounds: s.rounds.map((r, i) => (i === round ? { ...r, [id]: clamp(value) } : r)),
-});
+/** « Nouvelle manche »: what the counters show is written down as a round, and the counters start again from zero. Nothing to write down while all show zero. */
+export function nextRound(s: ScoreState): ScoreState {
+  if (s.players.every((p) => p.score === 0)) return s;
+  const round: ScoreRound = {};
+  for (const p of s.players) if (p.score) round[p.id] = p.score;
+  return { ...s, rounds: [...s.rounds, round], players: s.players.map((p) => ({ ...p, score: 0 })) };
+}
 
-export const addRound = (s: ScoreState): ScoreState => ({ ...s, rounds: [...s.rounds, {}] });
-export const removeLastRound = (s: ScoreState): ScoreState => ({ ...s, rounds: s.rounds.slice(0, -1) });
+/** Takes the last round back: its points are on the counters again (added to what they show). */
+export function undoRound(s: ScoreState): ScoreState {
+  const last = s.rounds[s.rounds.length - 1];
+  if (!last) return s;
+  return { ...s, rounds: s.rounds.slice(0, -1), players: s.players.map((p) => ({ ...p, score: clamp(p.score + (last[p.id] ?? 0)) })) };
+}
 
 /** A new game: every score back to zero and no round, the players stay. */
 export const clearScores = (s: ScoreState): ScoreState => ({ ...s, players: s.players.map((p) => ({ ...p, score: 0 })), rounds: [] });

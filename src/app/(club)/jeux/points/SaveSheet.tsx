@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/core/ui/components/Button";
-import { Card } from "@/core/ui/components/Card";
 import { Input } from "@/core/ui/components/Field";
 import { saveScoreSheetAction } from "./actions";
 
@@ -16,10 +15,10 @@ export interface BookGame {
 const today = () => new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD, in the phone's own day
 
 /**
- * « Enregistrer la partie dans… »: a game already in the club's book, one of the Prêtothèque's games,
- * or a new one. The counter's names, colours and scores go in as they are, with the day.
+ * « Enregistrer le(s) score(s) »: a small window over the page. The score goes into a game already in the club's book, one of the
+ * Prêtothèque's games, or a new one. The names, colours and totals go in as they are, with the day.
  */
-export function SaveSheet({ players, games, suggestions, onSaved }: { players: { name: string; colorKey: string; score: number }[]; games: BookGame[]; suggestions: string[]; onSaved: () => void }) {
+export function SaveSheet({ label, disabled, players, games, suggestions, onSaved }: { label: string; disabled?: boolean; players: { name: string; colorKey: string; score: number }[]; games: BookGame[]; suggestions: string[]; onSaved: () => void }) {
   const [open, setOpen] = useState(false);
   const [gameId, setGameId] = useState<string | null>(null);
   const [newGame, setNewGame] = useState("");
@@ -29,12 +28,39 @@ export function SaveSheet({ players, games, suggestions, onSaved }: { players: {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
+
   const chosenName = gameId ? games.find((g) => g.id === gameId)?.name : newGame.trim();
   const chip = (on: boolean) => `min-h-10 rounded-full border px-3 text-sm font-semibold transition-colors ${on ? "border-primary bg-primary/15 text-ink" : "border-line text-muted hover:text-ink"}`;
 
+  const trigger = (
+    <Button type="button" variant="ghost" disabled={disabled} onClick={() => setOpen(true)}>
+      {label}
+    </Button>
+  );
+  if (!open) return trigger;
+
+  /** The window: from the bottom on a phone, centred on a larger screen. */
+  const frame = (title: string, children: ReactNode) => (
+    <>
+      {trigger}
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center" onClick={(e) => e.target === e.currentTarget && !chosenName && !note && setOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[28px] border-t-4 border-primary bg-surface p-4 pb-8 sm:rounded-[28px]">
+          {children}
+        </div>
+      </div>
+    </>
+  );
+
   if (saved) {
-    return (
-      <Card className="flex flex-col gap-3 p-4">
+    return frame(
+      "Partie enregistrée",
+      <div className="flex flex-col gap-3">
         <p role="status" className="font-semibold text-ink">
           Partie enregistrée dans {saved.name} ✓
         </p>
@@ -53,22 +79,25 @@ export function SaveSheet({ players, games, suggestions, onSaved }: { players: {
           >
             Nouvelle partie (scores à zéro)
           </Button>
+          <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+            Fermer
+          </Button>
         </div>
-      </Card>
+      </div>,
     );
   }
 
-  if (!open) {
-    return (
-      <Button type="button" variant="ghost" className="self-start" onClick={() => setOpen(true)}>
-        📒 Enregistrer la partie dans…
-      </Button>
-    );
-  }
-
-  return (
-    <Card className="flex flex-col gap-4 p-4">
+  return frame(
+    "Enregistrer la partie",
+    <div className="flex flex-col gap-4">
       <p className="font-display text-lg font-bold text-ink">Enregistrer la partie dans…</p>
+      <ul aria-label="Les scores à enregistrer" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        {players.map((p) => (
+          <li key={p.name + p.colorKey}>
+            {p.name} <b className="tabular-nums text-ink">{p.score}</b>
+          </li>
+        ))}
+      </ul>
       {games.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold tracking-wide text-muted uppercase">Les jeux du carnet</p>
@@ -151,6 +180,6 @@ export function SaveSheet({ players, games, suggestions, onSaved }: { players: {
           Annuler
         </Button>
       </div>
-    </Card>
+    </div>,
   );
 }

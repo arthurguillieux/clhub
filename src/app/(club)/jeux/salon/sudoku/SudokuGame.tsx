@@ -199,8 +199,11 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
               style={{ aspectRatio: "1", background: bg, outlineColor: P.sageD, containerType: "inline-size", borderStyle: "solid", borderColor: THIN, borderWidth: `${r === 0 ? 0 : r % 3 === 0 ? 2 : 1}px 0 0 ${c === 0 ? 0 : c % 3 === 0 ? 2 : 1}px`, borderTopColor: r % 3 === 0 ? LINE : THIN, borderLeftColor: c % 3 === 0 ? LINE : THIN }}
             >
               {d ? (
-                <span className="grid h-full place-items-center leading-none" style={{ fontSize: "58cqw", color: wrong || clash.has(i) ? WRONG : given ? "#3e3e36" : ENTRY, fontWeight: given ? 800 : 600 }}>
-                  {d}
+                <span className="grid h-full w-full place-items-center">
+                  {/* Each digit has its own pastel, the same as on the pad: a disc behind it, deeper edge for what the player wrote. */}
+                  <span className="grid place-items-center rounded-full leading-none" style={{ width: "82%", height: "82%", fontSize: "56cqw", background: DIGIT_TONES[d - 1], color: "#3e3e36", fontWeight: given ? 800 : 700, boxShadow: wrong || clash.has(i) ? `0 0 0 2.5px ${WRONG}` : given ? "inset 0 0 0 1px rgba(74,74,64,.22)" : `0 0 0 2px ${ENTRY}` }}>
+                    {d}
+                  </span>
                 </span>
               ) : note ? (
                 <span aria-hidden className="grid h-full w-full grid-cols-3 grid-rows-3 p-[6%] text-center leading-none" style={{ fontSize: "24cqw", color: P.muted }}>

@@ -5,12 +5,10 @@ import { Card } from "@/core/ui/components/Card";
 import { Button } from "@/core/ui/components/Button";
 import { Input } from "@/core/ui/components/Field";
 import { PLAYER_COLORS, playerColorByKey } from "@/core/ui/playerColors";
-import { EMPTY_SCORES, SCORE_MAX_PLAYERS, SCORE_STEPS, addPlayer, addRound, clearScores, leaders, readScores, removeLastRound, removePlayer, setCell, stepScore, totalOf, type ScoreState } from "@/modules/jeux/domain/scores";
+import { EMPTY_SCORES, SCORE_MAX_PLAYERS, SCORE_STEPS, addPlayer, clearScores, nextRound, readScores, removePlayer, stepScore, totalOf, undoRound, type ScoreState } from "@/modules/jeux/domain/scores";
 import { SaveSheet, type BookGame } from "./SaveSheet";
 
 const STORAGE_KEY = "clhub:jeux:points";
-
-type View = "cpt" | "man";
 
 function nextColorKey(used: string[]): string {
   return (PLAYER_COLORS.find((c) => !used.includes(c.key)) ?? PLAYER_COLORS[used.length % PLAYER_COLORS.length]!).key;
@@ -18,9 +16,12 @@ function nextColorKey(used: string[]): string {
 
 const chip = (on: boolean) => `min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${on ? "border-primary bg-primary/15 text-ink" : "border-line text-muted hover:text-ink"}`;
 
+/**
+ * The scores: the players and what each scored in the round being played, and under them two buttons. « Nouvelle manche » writes the
+ * scores down in a small table and starts them again from zero; « Enregistrer » puts the totals in the club's score book.
+ */
 export function PointCounter({ games, suggestions }: { games: BookGame[]; suggestions: string[] }) {
   const [state, setState] = useState<ScoreState>(EMPTY_SCORES);
-  const [view, setView] = useState<View>("cpt");
   const [hydrated, setHydrated] = useState(false);
   const [colorPickerFor, setColorPickerFor] = useState<string | null>(null);
 
@@ -51,7 +52,6 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
   }, [state, hydrated]);
 
   const { players, rounds, step } = state;
-  const ahead = leaders(state);
   const resetScores = () => setState(clearScores);
   const rename = (id: string, name: string) => setState((s) => ({ ...s, players: s.players.map((p) => (p.id === id ? { ...p, name } : p)) }));
   const setColor = (id: string, colorKey: string) => {
@@ -59,33 +59,18 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
     setColorPickerFor(null);
   };
   const stepLabel = (verb: string) => (step === 1 ? `${verb} un point` : `${verb} ${step} points`);
+  const anyPoints = players.some((p) => p.score !== 0);
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Vue" className="flex gap-2">
-          <button type="button" aria-pressed={view === "cpt"} onClick={() => setView("cpt")} className={chip(view === "cpt")}>
-            Compteur
-          </button>
-          <button type="button" aria-pressed={view === "man"} onClick={() => { setView("man"); if (players.length > 0 && rounds.length === 0) setState(addRound); }} className={chip(view === "man")}>
-            Manches
-          </button>
-        </div>
-        <div className="flex items-center gap-2">
-          {(players.length > 0 || rounds.length > 0) && (
-            <Button type="button" variant="ghost" onClick={resetScores}>
-              Remettre les scores à zéro
-            </Button>
-          )}
-          <Button type="button" variant="accent" onClick={() => setState((s) => addPlayer(s, crypto.randomUUID(), nextColorKey(s.players.map((p) => p.colorKey))))} disabled={players.length >= SCORE_MAX_PLAYERS}>
-            + Joueur
-          </Button>
-        </div>
+        <p className="text-sm text-muted">{players.length === 0 ? "Ajoute des joueurs pour commencer." : `${players.length} joueur${players.length > 1 ? "s" : ""}${rounds.length ? ` · manche ${rounds.length + 1}` : ""}`}</p>
+        <Button type="button" variant="accent" onClick={() => setState((s) => addPlayer(s, crypto.randomUUID(), nextColorKey(s.players.map((p) => p.colorKey))))} disabled={players.length >= SCORE_MAX_PLAYERS}>
+          + Joueur
+        </Button>
       </div>
 
-      {players.length === 0 && <p className="text-sm text-muted">Ajoute des joueurs pour commencer.</p>}
-
-      {view === "cpt" && players.length > 0 && (
+      {players.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm text-muted">Un + ou un − compte :</span>
           <div role="group" aria-label="Valeur d'un tap" className="flex gap-2">
@@ -99,7 +84,7 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
       )}
 
       <div className="flex flex-col gap-3">
-        {view === "cpt" && players.map((player) => {
+        {players.map((player) => {
           const color = playerColorByKey(player.colorKey);
           return (
             <Card key={player.id} className={`flex flex-col gap-3 border-2 p-4 ${color.border}`}>
@@ -135,34 +120,49 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
                 </div>
               )}
 
-                <div className="flex items-center justify-center gap-5">
-                  <button type="button" onClick={() => setState((s) => stepScore(s, player.id, -1))} aria-label={stepLabel("Retirer")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
-                    −
-                  </button>
-                  <span aria-label={`Score de ${player.name}`} className="min-w-24 text-center font-display text-5xl font-extrabold tabular-nums text-ink">
-                    {totalOf(state, player.id)}
-                  </span>
-                  <button type="button" onClick={() => setState((s) => stepScore(s, player.id, 1))} aria-label={stepLabel("Ajouter")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
-                    +
-                  </button>
-                </div>
-              {ahead.includes(player.id) && <p className="-mt-1 text-center text-xs font-bold uppercase tracking-widest text-primary">En tête</p>}
+              <div className="flex items-center justify-center gap-5">
+                <button type="button" onClick={() => setState((s) => stepScore(s, player.id, -1))} aria-label={stepLabel("Retirer")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
+                  −
+                </button>
+                <span aria-label={`Score de ${player.name}`} className="min-w-24 text-center font-display text-5xl font-extrabold tabular-nums text-ink">
+                  {player.score}
+                </span>
+                <button type="button" onClick={() => setState((s) => stepScore(s, player.id, 1))} aria-label={stepLabel("Ajouter")} className="glow-box-primary flex h-14 w-14 items-center justify-center rounded-full border border-line bg-surface text-2xl font-bold text-ink hover:bg-surface-raised">
+                  +
+                </button>
+              </div>
+              {rounds.length > 0 && <p className="-mt-1 text-center text-xs text-muted">Total avec les manches d’avant : {totalOf(state, player.id)}</p>}
             </Card>
           );
         })}
       </div>
 
-      {view === "man" && players.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted">Une ligne par manche : écris les points de chaque joueur, le total se fait tout seul. Pour retirer un joueur ou changer sa couleur, c’est dans « Compteur ».</p>
+      {players.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="accent" disabled={!anyPoints} onClick={() => setState(nextRound)}>
+            Nouvelle manche
+          </Button>
+          <SaveSheet
+            label={rounds.length > 0 ? "📒 Enregistrer les scores" : "📒 Enregistrer le score"}
+            players={players.map((p) => ({ name: p.name, colorKey: p.colorKey, score: totalOf(state, p.id) }))}
+            games={games}
+            suggestions={suggestions}
+            onSaved={resetScores}
+          />
+        </div>
+      )}
+
+      {rounds.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-semibold text-ink">Les manches</p>
           <div className="overflow-x-auto rounded-2xl border border-line">
             <table className="w-full border-collapse text-center tabular-nums">
               <thead>
                 <tr>
-                  <th className="w-16 p-2" />
+                  <th className="w-20 p-2" />
                   {players.map((p) => (
-                    <th key={p.id} scope="col" className="min-w-24 p-2">
-                      <Input aria-label={`Nom de ${p.name}`} value={p.name} onChange={(e) => rename(p.id, e.target.value)} className={`w-full rounded-full !border px-2 py-1 text-center text-sm font-semibold ${playerColorByKey(p.colorKey).border} ${playerColorByKey(p.colorKey).soft}`} />
+                    <th key={p.id} scope="col" className="p-2 text-sm font-semibold text-ink">
+                      <span className={`block rounded-full border px-2 py-0.5 ${playerColorByKey(p.colorKey).border} ${playerColorByKey(p.colorKey).soft}`}>{p.name}</span>
                     </th>
                   ))}
                 </tr>
@@ -174,16 +174,8 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
                       Manche {j + 1}
                     </th>
                     {players.map((p) => (
-                      <td key={p.id} className="p-1">
-                        <input
-                          type="number"
-                          aria-label={`Manche ${j + 1}, ${p.name}`}
-                          placeholder="0"
-                          value={r[p.id] ? r[p.id] : ""}
-                          onChange={(e) => setState((s) => setCell(s, j, p.id, Number(e.target.value) || 0))}
-                          onFocus={(e) => e.currentTarget.select()}
-                          className="min-h-12 w-full min-w-16 rounded-xl border border-line bg-surface text-center text-xl font-bold text-ink placeholder:text-muted/50"
-                        />
+                      <td key={p.id} aria-label={`Manche ${j + 1}, ${p.name}`} className="p-2 text-lg font-bold text-ink">
+                        {r[p.id] ?? 0}
                       </td>
                     ))}
                   </tr>
@@ -195,9 +187,8 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
                     Total
                   </th>
                   {players.map((p) => (
-                    <td key={p.id} aria-label={`Total de ${p.name}`} className={`p-2 font-display text-3xl font-extrabold ${ahead.includes(p.id) ? "text-primary" : "text-ink"}`}>
+                    <td key={p.id} aria-label={`Total de ${p.name}`} className="p-2 font-display text-2xl font-extrabold text-ink">
                       {totalOf(state, p.id)}
-                      {ahead.includes(p.id) && <span className="block text-[11px] font-bold uppercase tracking-widest">En tête</span>}
                     </td>
                   ))}
                 </tr>
@@ -205,30 +196,15 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
             </table>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="accent" onClick={() => setState(addRound)}>
-              + Nouvelle manche
+            <Button type="button" variant="ghost" onClick={() => setState(undoRound)}>
+              Reprendre la dernière manche
             </Button>
-            {rounds.length > 0 && (
-              <Button type="button" variant="ghost" onClick={() => setState(removeLastRound)}>
-                Retirer la dernière manche
-              </Button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-muted">Qui gagne ?</span>
-            <div role="group" aria-label="Qui gagne" className="flex gap-2">
-              <button type="button" aria-pressed={state.win === "hi"} onClick={() => setState((s) => ({ ...s, win: "hi" }))} className={chip(state.win === "hi")}>
-                Le plus haut
-              </button>
-              <button type="button" aria-pressed={state.win === "lo"} onClick={() => setState((s) => ({ ...s, win: "lo" }))} className={chip(state.win === "lo")}>
-                Le plus bas
-              </button>
-            </div>
+            <Button type="button" variant="ghost" onClick={resetScores}>
+              Tout remettre à zéro
+            </Button>
           </div>
         </div>
       )}
-
-      {players.length > 0 && <SaveSheet players={players.map((p) => ({ name: p.name, colorKey: p.colorKey, score: totalOf(state, p.id) }))} games={games} suggestions={suggestions} onSaved={resetScores} />}
     </div>
   );
 }
