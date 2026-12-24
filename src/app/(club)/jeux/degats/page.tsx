@@ -1,9 +1,6 @@
-import type { Metadata } from "next";
-import { DamageCounter } from "./DamageCounter";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "Compteur de dégâts" };
-
-/** Damage counter: one counter in the middle of the screen, or two facing each other across a board. */
+/** The damage counter now lives in « Combat », on its first tab: old links and bookmarks land there. */
 export default function DegatsPage() {
-  return <DamageCounter />;
+  redirect("/jeux/combat");
 }

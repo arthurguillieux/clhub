@@ -1,0 +1,3 @@
+-- "Nouveautés" entry (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-24', 'Jouer : deux outils refaits. « Scores » : compte les points au tap (de 1, 5, 10 ou 100), ou manche par manche dans un tableau dont les totaux se refont tout seuls, et dis si c''est le plus haut ou le plus bas qui gagne. « Combat » : le compteur de dégâts (avec le banc) et, dans l''autre onglet, des points de vie pour 1 à 4 joueurs (20, 40, 8 000 ou le total que tu veux), avec un coup en arrière. Et la souris du salon a de nouveaux niveaux, tous différents.');

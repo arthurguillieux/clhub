@@ -14,7 +14,7 @@ export default async function ScoreBookPage() {
   return (
     <Container size="md">
       <Link href="/jeux/points" className="text-sm font-medium text-muted hover:text-ink">
-        ← Compteur de points
+        ← Scores
       </Link>
       <div className="mt-2">
         <PageTitle section="jeux">Le carnet des scores</PageTitle>

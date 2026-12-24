@@ -5,7 +5,7 @@ import { listScoreGames, lendableGameNames } from "@/modules/jeux/data/scores";
 import { PointCounter } from "./PointCounter";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Compteur de points" };
+export const metadata: Metadata = { title: "Scores" };
 
 export default async function PointsPage() {
   const [games, suggestions] = await Promise.all([listScoreGames(), lendableGameNames()]);
@@ -15,7 +15,7 @@ export default async function PointsPage() {
         ← Jouer
       </Link>
       <div className="mt-2">
-        <PageTitle section="jeux">Compteur de points</PageTitle>
+        <PageTitle section="jeux">Scores</PageTitle>
       </div>
       <Link href="/jeux/points/carnet" className="mt-2 inline-block py-2 text-sm font-semibold text-primary hover:underline">
         📒 Le carnet des scores{games.length ? ` · ${games.length} jeu${games.length > 1 ? "x" : ""}` : ""}

@@ -1422,6 +1422,13 @@
       "when": 1798105369267,
       "tag": "0202_salon_souris_flacons_news",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1798123974712,
+      "tag": "0203_scores_combat_news",
+      "breakpoints": true
     }
   ]
 }

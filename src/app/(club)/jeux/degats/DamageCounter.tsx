@@ -1,25 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { INK, SKIN, YELLOW } from "./skins";
 import { BENCH_MAX, DAMAGE_COLORS, DAMAGE_MAX, DAMAGE_STEP, EMPTY_DAMAGE, dropBench, readDamage, retreat, stepBench, stepDamage, type DamageColor, type DamageState } from "@/modules/jeux/domain/damage";
 
 const STORAGE_KEY = "clhub:jeux:degats";
 
-/** The arena's colours: yellow digits on a background of one's choice among six. */
-const YELLOW = "#ffcb05";
-const INK = "#1d2b6b";
-
 type Side = "mine" | "theirs";
-
-const SKIN: Record<DamageColor, { name: string; from: string; to: string; edge: string }> = {
-  rouge: { name: "Rouge", from: "#e8412f", to: "#b3201a", edge: "#ff8a6b" },
-  bleu: { name: "Bleu", from: "#3a6be0", to: "#213e9c", edge: "#8fb0ff" },
-  vert: { name: "Vert", from: "#2fae5f", to: "#167a3d", edge: "#8ff0b0" },
-  violet: { name: "Violet", from: "#8e55e0", to: "#5a2fa8", edge: "#c9a6ff" },
-  rose: { name: "Rose", from: "#e2569c", to: "#a82a6b", edge: "#ffa6d0" },
-  noir: { name: "Noir", from: "#3a3f52", to: "#14171f", edge: "#9aa3bd" },
-};
 
 /** A drawn ball, no logo: red on top, white below, a band and a button. */
 function Ball({ size, className }: { size: number; className?: string }) {
@@ -195,35 +182,9 @@ function Counter({ color, value, who, target, flipped, big, bench, onStep, onRes
   );
 }
 
-/** Keeps the phone awake while it lies on the board. */
-function useAwake() {
-  useEffect(() => {
-    let lock: WakeLockSentinel | null = null;
-    let gone = false;
-    const ask = () => {
-      navigator.wakeLock
-        ?.request("screen")
-        .then((l) => {
-          if (gone) void l.release();
-          else lock = l;
-        })
-        .catch(() => undefined);
-    };
-    ask();
-    const back = () => document.visibilityState === "visible" && ask();
-    document.addEventListener("visibilitychange", back);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", back);
-      void lock?.release().catch(() => undefined);
-    };
-  }, []);
-}
-
 export function DamageCounter() {
   const [state, setState] = useState<DamageState>(EMPTY_DAMAGE);
   const [hydrated, setHydrated] = useState(false);
-  useAwake();
 
   useEffect(() => {
     // Read after mount only: on the server there is no storage, and reading it earlier would not match what the server drew.
@@ -265,14 +226,11 @@ export function DamageCounter() {
   const pillStyle = { background: "rgba(255,255,255,.12)", border: "2px solid rgba(255,255,255,.35)" };
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden" style={{ background: "#0e1330", color: "#fff", colorScheme: "dark", touchAction: "manipulation" }}>
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
       {two && <Counter color={state.theirsColor} flipped value={state.theirs ?? 0} who="Adversaire" target="à l'adversaire" onStep={step("theirs")} onReset={reset("theirs")} onColor={recolor("theirs")} bench={state.benchTheirs} onRetreat={goRetreat("theirs")} onBenchStep={benchStep("theirs")} onBenchDrop={benchDrop("theirs")} />}
 
-      {/* The strip across the middle: the way out, and the choice of one counter or two. */}
-      <div className="relative flex shrink-0 items-center justify-between gap-2 px-3 py-2" style={{ background: "#10131f", borderTop: two ? "4px solid #10131f" : undefined, borderBottom: two ? "4px solid #10131f" : undefined }}>
-        <Link href="/jouer" className={`${pill} grid place-items-center`} style={pillStyle}>
-          ← Jouer
-        </Link>
+      {/* The strip across the middle: the choice of one counter or two. */}
+      <div className="relative flex shrink-0 items-center justify-end gap-2 px-3 py-2" style={{ background: "#10131f", borderTop: two ? "4px solid #10131f" : undefined, borderBottom: two ? "4px solid #10131f" : undefined }}>
         {two && <Ball size={44} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" />}
         {two ? (
           <button type="button" onClick={() => setState((s) => ({ ...s, theirs: null }))} className={pill} style={pillStyle}>

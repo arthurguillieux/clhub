@@ -10,8 +10,8 @@ test("degats: one counter, then two facing each other, in tens from 0 to 990", a
   await expect(tiles).toHaveCount(3);
   await tiles.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/degats-jouer.png", fullPage: true });
-  await tiles.filter({ hasText: "Dégâts" }).click();
-  await expect(page).toHaveURL(/\/jeux\/degats$/);
+  await tiles.filter({ hasText: "Combat" }).click();
+  await expect(page).toHaveURL(/\/jeux\/combat$/);
   await page.evaluate(() => window.localStorage.removeItem("clhub:jeux:degats"));
   await page.reload();
 
@@ -106,4 +106,52 @@ test("degats: retreat to the bench with the damage, and bring it back", async ({
   await page.getByRole("button", { name: "Banc, place 2 : 10 dégâts" }).click();
   await page.getByRole("button", { name: "Retirer du banc" }).click();
   await expect(page.getByRole("button", { name: /^Banc, place 2/ })).toHaveCount(0);
+});
+
+/** The old address of the damage counter still leads to it, on the « Dégâts » tab of Combat. */
+test("degats: the old address lands on Combat", async ({ page }) => {
+  await page.goto("/jeux/degats");
+  await expect(page).toHaveURL(/\/jeux\/combat$/);
+  await expect(page.getByRole("tab", { name: "Dégâts" })).toHaveAttribute("aria-selected", "true");
+});
+
+/** Combat's second tab: life points going down from a start, for up to four players, with a step back. */
+test("combat: life points for several players, a step back, a start of one's own", async ({ page }) => {
+  await page.goto("/jeux/combat");
+  await page.evaluate(() => {
+    window.localStorage.removeItem("clhub:jeux:vie");
+    window.localStorage.removeItem("clhub:jeux:combat-mode");
+  });
+  await page.reload();
+  await page.getByRole("tab", { name: "Points de vie" }).click();
+
+  const first = page.getByRole("status", { name: "Points de vie de Joueur 1" });
+  const second = page.getByRole("status", { name: "Points de vie de Joueur 2" });
+  await expect(first).toHaveText("20");
+  await page.getByRole("button", { name: "Retirer 1 point de vie à Joueur 1" }).click();
+  await page.getByRole("button", { name: "Retirer 5 points de vie à Joueur 1" }).click();
+  await page.getByRole("button", { name: "Ajouter 1 point de vie à Joueur 2" }).click();
+  await expect(first).toHaveText("14");
+  await expect(second).toHaveText("21");
+  await page.screenshot({ path: "test-results/combat-pv.png" });
+
+  await page.getByRole("button", { name: "↶ Un coup en arrière" }).click();
+  await expect(second).toHaveText("20");
+
+  // Names and numbers of players are one's own.
+  await page.getByLabel("Nom du joueur 1").fill("Léa");
+  await expect(page.getByRole("status", { name: "Points de vie de Léa" })).toHaveText("14");
+
+  // 4 players, a start of one's own, then everyone is back at it.
+  await page.getByRole("group", { name: "Nombre de joueurs" }).getByRole("button", { name: "4" }).click();
+  await expect(page.getByRole("status", { name: "Points de vie de Joueur 4" })).toHaveText("20");
+  await page.getByRole("button", { name: "Autre…" }).click();
+  await page.getByLabel("Total de départ, au choix").fill("30");
+  await page.getByRole("button", { name: "Partir de ce total" }).click();
+  await expect(page.getByRole("status", { name: "Points de vie de Léa" })).toHaveText("30");
+
+  // The tab and the totals are kept.
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Points de vie" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("status", { name: "Points de vie de Léa" })).toHaveText("30");
 });

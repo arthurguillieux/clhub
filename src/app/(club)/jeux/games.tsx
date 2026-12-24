@@ -17,9 +17,9 @@ const JOUER = { color: poleById("jouer").color, ink: poleById("jouer").ink };
 const CELEBRER = { color: poleById("celebrer").color, ink: poleById("celebrer").ink };
 
 export const EVENING: Game[] = [
-  { href: "/jeux/points", icon: "points", name: "Points", line: "Le compteur de scores", ...JOUER },
+  { href: "/jeux/points", icon: "points", name: "Scores", line: "Compteur et manches", ...JOUER },
   { href: "/jeux/des", icon: "des", name: "Dés", line: "d4 à d100", ...JOUER },
-  { href: "/jeux/degats", icon: "degats", name: "Dégâts", line: "Un ou deux compteurs", ...JOUER },
+  { href: "/jeux/combat", icon: "degats", name: "Combat", line: "Dégâts et points de vie", ...JOUER },
 ];
 
 /** L'arène du Clhub: the games played together, all at once. */
