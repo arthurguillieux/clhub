@@ -151,3 +151,21 @@ export function MiniFlasks({ size = 64 }: { size?: number }) {
     </svg>
   );
 }
+
+/** Two playing cards fanned, for the solitaire's card. */
+export function MiniCards({ size = 64 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="-32 -32 64 64" aria-hidden>
+      <rect x="-28" y="-22" width="56" height="44" rx="10" fill={P.sage} />
+      <g transform="rotate(-14 -6 10)">
+        <rect x="-22" y="-24" width="30" height="42" rx="4" fill={P.paper} stroke="#dccfb4" strokeWidth="1.5" />
+        <text x="-18" y="-12" fontSize="10" fontWeight="700" fill="#b5544c">R♥</text>
+      </g>
+      <g transform="rotate(10 8 10)">
+        <rect x="-4" y="-22" width="30" height="42" rx="4" fill={P.paper} stroke="#dccfb4" strokeWidth="1.5" />
+        <text x="0" y="-10" fontSize="10" fontWeight="700" fill={P.ink}>A♠</text>
+        <text x="4" y="12" fontSize="16" fill={P.ink} opacity=".35">♠</text>
+      </g>
+    </svg>
+  );
+}

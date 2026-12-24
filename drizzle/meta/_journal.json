@@ -1429,6 +1429,13 @@
       "when": 1798123974712,
       "tag": "0203_scores_combat_news",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1798126263582,
+      "tag": "0204_salon_solitaire_news",
+      "breakpoints": true
     }
   ]
 }

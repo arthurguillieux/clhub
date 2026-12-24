@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { dailySeed, inverse, moveName, scrambleOf } from "../src/modules/salon/domain/cube";
 import { canPour, makeFlacons } from "../src/modules/salon/domain/flacons";
+import { freshDeck, type Game } from "../src/modules/salon/domain/solitaire";
 import { makeSouris, positionsOf, slideRange } from "../src/modules/salon/domain/souris";
 
 /** Le salon du Clhub: reached from « Jouer », calm and with no score anywhere. */
@@ -12,6 +13,7 @@ test("Le salon: from Jouer to the two games, and no clock nor ranking", async ({
   await expect(page.getByRole("link", { name: /Rubik’s Clhub/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /La souris/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Les flacons/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Le solitaire/ })).toBeVisible();
   await expect(page.getByText(/classement/i).first()).toBeVisible(); // « pas de classement »: said, not shown
   // The arcade no longer has the cube.
   await page.goto("/jeux/arcade");
@@ -174,4 +176,69 @@ test("Les flacons: pour one flask into another, take it back", async ({ page }) 
   await page.getByRole("button", { name: "Un coup en arrière" }).click();
   await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Niveau suivant" })).toBeDisabled(); // level 2 is not open yet
+});
+
+/** A saved solitaire game: the given cards where asked, everything else in the stock. */
+function savedGame(opts: { tab?: [number, number][][]; waste?: [number, number][]; found?: [number, number][][]; draw?: 1 | 3 }) {
+  const used = new Set<number>();
+  const take = ([s, r]: [number, number]) => {
+    used.add(s * 13 + r);
+    return { s, r };
+  };
+  const tableau = Array.from({ length: 7 }, (_, p) => (opts.tab?.[p] ?? []).map((c) => ({ ...take(c), up: true })));
+  const waste = (opts.waste ?? []).map(take);
+  const foundations = Array.from({ length: 4 }, (_, f) => (opts.found?.[f] ?? []).map(take));
+  const stock = freshDeck().filter((c) => !used.has(c.s * 13 + c.r));
+  const game: Game = { seed: 42, draw: opts.draw ?? 1, tableau, foundations, stock, waste } as Game;
+  return JSON.stringify({ game, hist: [] });
+}
+
+/** Le solitaire: a first deal, a move, a quick move up, the stock, a step back, and the end. */
+test("Le solitaire: deal, move, go up, draw, step back, finish", async ({ page }) => {
+  await page.goto("/jeux/salon/solitaire");
+  await page.evaluate(() => window.localStorage.removeItem("salon-solitaire-v1"));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Le solitaire" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(7); // one face-up card per pile
+  await page.screenshot({ path: "test-results/solitaire-donne.png", fullPage: true });
+
+  // A prepared game: the 5♠ goes on the 6♥, the A♥ goes up with two taps.
+  const game = savedGame({ tab: [[[1, 6]], [[0, 5]]], waste: [[1, 1]] });
+  await page.evaluate((g) => window.localStorage.setItem("salon-solitaire-v1", g), game);
+  await page.reload();
+  await page.getByRole("button", { name: "5 de pique, colonne 2" }).click();
+  await page.getByRole("button", { name: "6 de cœur, colonne 1" }).click();
+  await expect(page.getByRole("button", { name: "Colonne 2, vide" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "5 de pique, colonne 1" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Défausse : as de cœur" }).click();
+  await page.getByRole("button", { name: "Défausse : as de cœur" }).click();
+  await expect(page.getByRole("button", { name: "Pile des cœurs : as de cœur" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Un coup en arrière" }).click();
+  await expect(page.getByRole("button", { name: "Défausse : as de cœur" })).toBeVisible();
+
+  // The stock: a card goes to the waste, and the stock counts down.
+  await page.getByRole("button", { name: /^Piocher \(\d+ cartes? dans la pioche\)/ }).click();
+  await expect(page.getByRole("button", { name: /^Défausse : / })).toBeVisible();
+  await page.getByRole("button", { name: "Piocher 3 cartes" }).click();
+  await expect(page.getByRole("button", { name: "Piocher 3 cartes" })).toHaveAttribute("aria-pressed", "true");
+
+  // Kept on the device.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "5 de pique, colonne 1" })).toBeVisible();
+});
+
+test("Le solitaire: « Tout monter » ends a game that is only a matter of going up", async ({ page }) => {
+  await page.goto("/jeux/salon/solitaire");
+  const piles = [0, 1, 2, 3].map((s) => Array.from({ length: 13 }, (_, k) => [s, 13 - k] as [number, number]));
+  await page.evaluate((g) => window.localStorage.setItem("salon-solitaire-v1", g), savedGame({ tab: piles }));
+  await page.reload();
+  await page.getByRole("button", { name: "Tout monter" }).click();
+  await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible();
+  await page.screenshot({ path: "test-results/solitaire-fin.png", fullPage: true });
+  await page.getByRole("button", { name: "Nouvelle donne" }).click();
+  await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(7);
+  await page.getByRole("button", { name: "Un coup en arrière" }).click();
+  await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible();
 });
