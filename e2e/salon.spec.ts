@@ -237,12 +237,52 @@ test("Le solitaire: « Tout monter » ends a game that is only a matter of going
   await page.evaluate((g) => window.localStorage.setItem("salon-solitaire-v1", g), savedGame({ tab: piles }));
   await page.reload();
   await page.getByRole("button", { name: "Tout monter" }).click();
-  await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible();
+  // The cards go up one after the other, each one visibly: it takes a few seconds.
+  await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible({ timeout: 25_000 });
   await page.screenshot({ path: "test-results/solitaire-fin.png", fullPage: true });
   await page.getByRole("button", { name: "Nouvelle donne" }).click();
   await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(7);
   await page.getByRole("button", { name: "Un coup en arrière" }).click();
   await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible();
+});
+
+/** Drags the card named so onto the middle of another element: real mouse movements, a few steps. */
+async function dragTo(page: import("@playwright/test").Page, name: string, onto: import("@playwright/test").Locator, below = 0) {
+  const from = (await page.getByRole("button", { name }).boundingBox())!;
+  const to = (await onto.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 5, from.y + 20, { steps: 2 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 20 + below, { steps: 8 });
+  await page.mouse.up();
+}
+
+test("Le solitaire: cards are dragged, a stack too, and a move that is not allowed goes back", async ({ page }) => {
+  await page.goto("/jeux/salon/solitaire");
+  // 6♥ and 5♠ on column 1 (a stack), 7♣ on column 2, A♥ in the waste, the rest in the stock.
+  await page.evaluate((g) => window.localStorage.setItem("salon-solitaire-v1", g), savedGame({ tab: [[[1, 6], [0, 5]], [[3, 7]], [[2, 9]]], waste: [[1, 1]] }));
+  await page.reload();
+
+  // Not allowed: the 5♠ on the 9♦ (a black on a red, but not one lower): it goes back where it was.
+  await dragTo(page, "5 de pique, colonne 1", page.getByRole("button", { name: "9 de carreau, colonne 3" }));
+  await page.waitForTimeout(350);
+  await expect(page.getByRole("button", { name: "5 de pique, colonne 1" })).toBeVisible();
+
+  // A stack: the 6♥ with the 5♠ on it go onto the 7♣, both at once.
+  await dragTo(page, "6 de cœur, colonne 1", page.getByRole("button", { name: "7 de trèfle, colonne 2" }), 30);
+  await expect(page.getByRole("button", { name: "6 de cœur, colonne 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "5 de pique, colonne 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Colonne 1, vide" })).toBeVisible();
+
+  // The ace from the waste, dropped on a foundation.
+  await dragTo(page, "Défausse : as de cœur", page.getByRole("button", { name: "Pile des cœurs, vide" }));
+  await expect(page.getByRole("button", { name: "Pile des cœurs : as de cœur" })).toBeVisible();
+  await page.screenshot({ path: "test-results/solitaire-glisser.png", fullPage: true });
+
+  // A drag is not a tap: nothing stays selected, and one step back takes the ace back.
+  await expect(page.locator("[aria-pressed=true]").filter({ hasNotText: /Piocher/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Un coup en arrière" }).click();
+  await expect(page.getByRole("button", { name: "Défausse : as de cœur" })).toBeVisible();
 });
 
 const cellOf = (page: import("@playwright/test").Page, i: number) => page.getByRole("button", { name: new RegExp(`^Ligne ${Math.floor(i / 9) + 1}, colonne ${(i % 9) + 1},`) });

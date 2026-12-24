@@ -1,0 +1,3 @@
+-- "Nouveautés" entry (see 0029 for why entries go through migrations).
+INSERT INTO "changelog_entry" ("entry_date", "summary") VALUES
+('2026-12-24', 'Jouer : le solitaire se joue maintenant en faisant glisser les cartes (une colonne entière aussi), les cartes volent jusqu''à leur place et « Tout monter » les envoie une à une ; sur ordinateur la table prend toute la place de la fenêtre. Scores : « Nouvelle manche » note les scores dans un petit tableau et remet à zéro, « Enregistrer » ouvre une petite fenêtre, on peut taper un score au clavier et cinq joueurs tiennent sur le même écran. Combat : le compteur de dégâts se pare de jaune, comme les decks Pokémon. Et le sudoku est tout en pastels.');

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RANK_LABELS, RANK_NAMES, SUITS, SUIT_NAMES, autoUp, canFinish, deal, destinations, drawStock, finishStep, hasMoves, isRed, isWon, move, readGame, type Card, type Dst, type Game, type Src, type TCard } from "@/modules/salon/domain/solitaire";
 import { P, SERIF } from "../palette";
 
@@ -118,14 +118,69 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
   const hintFound = (f: number) => hints.some((d) => d.k === "found" && d.f === f);
   const stuck = !won && !hasMoves(game);
 
+  const root = useRef<HTMLDivElement>(null);
+  const tableau = useRef<HTMLDivElement>(null);
+  const spots = useRef(new Map<string, { x: number; y: number }>()); // where each card was, relative to the table
+  const dragged = useRef(false); // a drag just ended: the click that follows is not a tap
+  const busy = useRef(false); // « Tout monter » is playing
+  const flyMs = useRef(240);
+  const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const measure = () => {
+    const m = new Map<string, { x: number; y: number }>();
+    const r = root.current;
+    if (!r) return m;
+    const o = r.getBoundingClientRect();
+    r.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => {
+      const b = el.getBoundingClientRect();
+      m.set(el.dataset.card!, { x: b.left - o.left, y: b.top - o.top });
+    });
+    return m;
+  };
+
+  // Each time the game changes, the cards that moved glide from where they were to where they are (a card drawn comes out of the stock).
+  useLayoutEffect(() => {
+    const r = root.current;
+    if (!r) return;
+    const before = spots.current;
+    const after = measure();
+    if (before.size && !reduced()) {
+      const o = r.getBoundingClientRect();
+      const stock = r.querySelector("[data-stock]")?.getBoundingClientRect();
+      r.querySelectorAll<HTMLElement>("[data-card]").forEach((el) => {
+        const id = el.dataset.card!;
+        const now = after.get(id)!;
+        let from = before.get(id);
+        if (!from && el.dataset.zone === "waste" && stock) from = { x: stock.left - o.left, y: stock.top - o.top };
+        if (!from) return;
+        const dx = from.x - now.x;
+        const dy = from.y - now.y;
+        if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+        const z = el.style.zIndex;
+        el.style.zIndex = "50";
+        const a = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }], { duration: flyMs.current, easing: "cubic-bezier(.25,.8,.3,1)" });
+        a.onfinish = a.oncancel = () => {
+          el.style.zIndex = z;
+        };
+      });
+    }
+    spots.current = after;
+  }, [game]);
+  useEffect(() => {
+    const forget = () => spots.current.clear();
+    window.addEventListener("resize", forget);
+    return () => window.removeEventListener("resize", forget);
+  }, []);
+
   const play = (next: Game | null) => {
-    if (!next) return false;
+    if (!next || busy.current) return false;
     save({ game: next, hist: [...hist, game] });
     setSel(null);
     return true;
   };
 
   const tapStock = () => {
+    if (busy.current) return;
     setSel(null);
     play(drawStock(game));
   };
@@ -146,36 +201,152 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
   };
 
   const undo = () => {
+    if (busy.current) return;
     const prev = hist[hist.length - 1];
     if (!prev) return;
     save({ game: { ...prev, draw: game.draw }, hist: hist.slice(0, -1) });
     setSel(null);
   };
   const again = () => {
+    if (busy.current) return;
     save({ game: deal(game.seed, game.draw), hist: [...hist, game] });
     setSel(null);
   };
   const fresh = () => {
+    if (busy.current) return;
     save({ game: deal(newSeed(), game.draw), hist: [...hist, game] });
     setSel(null);
   };
   const setDraw = (draw: 1 | 3) => {
     if (draw !== game.draw) save({ game: { ...game, draw }, hist });
   };
+  // « Tout monter »: the cards go up one after the other, each one visibly, and one step back takes them all back.
   const finishAll = () => {
+    const steps: Game[] = [];
     let g: Game = game;
     for (let k = 0; k < 60; k++) {
       const n = finishStep(g);
       if (!n) break;
+      steps.push(n);
       g = n;
     }
-    play(g);
+    if (!steps.length || busy.current) return;
+    const base = [...hist, game];
+    const gap = reduced() ? 0 : 150;
+    busy.current = true;
+    flyMs.current = 170;
+    setSel(null);
+    steps.forEach((s, k) =>
+      setTimeout(() => {
+        save({ game: s, hist: base });
+        if (k === steps.length - 1) {
+          busy.current = false;
+          flyMs.current = 240;
+        }
+      }, k * gap),
+    );
+  };
+
+  /** Where a card let go at (x, y) lands: a foundation under the finger, else the column nearest to it. Only a move that is allowed counts. */
+  const dropAt = (src: Src, x: number, y: number): Game | null => {
+    const r = root.current;
+    const tab = tableau.current;
+    if (!r || !tab) return null;
+    for (const el of Array.from(r.querySelectorAll<HTMLElement>("[data-drop^='found:']"))) {
+      const b = el.getBoundingClientRect();
+      if (x >= b.left - 10 && x <= b.right + 10 && y >= b.top - 10 && y <= b.bottom + 10) {
+        const next = move(game, src, { k: "found", f: Number(el.dataset.drop!.slice(6)) });
+        if (next) return next;
+      }
+    }
+    const top = tab.getBoundingClientRect().top;
+    if (y < top - 30) return null;
+    let best: { p: number; d: number; w: number } | null = null;
+    r.querySelectorAll<HTMLElement>("[data-drop^='tab:']").forEach((el) => {
+      const b = el.getBoundingClientRect();
+      const d = Math.abs(x - (b.left + b.right) / 2);
+      if (!best || d < best.d) best = { p: Number(el.dataset.drop!.slice(4)), d, w: b.width };
+    });
+    const hit = best as { p: number; d: number; w: number } | null;
+    return hit && hit.d < hit.w ? move(game, src, { k: "tab", p: hit.p }) : null;
+  };
+
+  /** A card (and the ones on top of it) taken with a finger or the mouse: it follows, and lands if the move is allowed, otherwise goes back. */
+  const grab = (e: React.PointerEvent<HTMLElement>, src: Src) => {
+    if (e.button !== 0 || busy.current || !root.current) return;
+    const r = root.current;
+    const [x0, y0] = [e.clientX, e.clientY];
+    const pick = (): HTMLElement[] => {
+      if (src.k === "tab") return Array.from(r.querySelectorAll<HTMLElement>(`[data-zone="tab"][data-p="${src.p}"]`)).filter((el) => Number(el.dataset.i) >= src.i);
+      return Array.from(r.querySelectorAll<HTMLElement>(src.k === "waste" ? `[data-zone="waste"]:last-child` : `[data-zone="found"][data-f="${src.f}"]`)).slice(-1);
+    };
+    let els: HTMLElement[] = [];
+    let at = { x: 0, y: 0 };
+    const move_ = (ev: PointerEvent) => {
+      at = { x: ev.clientX - x0, y: ev.clientY - y0 };
+      if (!els.length) {
+        if (Math.hypot(at.x, at.y) < 8) return;
+        els = pick();
+        if (!els.length) return;
+        dragged.current = true;
+        setSel(src);
+        els.forEach((el) => {
+          el.dataset.z = el.style.zIndex;
+          el.style.zIndex = "60";
+          el.style.pointerEvents = "none";
+          el.style.filter = "drop-shadow(0 6px 8px rgba(70,60,40,.35))";
+        });
+      }
+      els.forEach((el) => (el.style.transform = `translate(${at.x}px, ${at.y}px)`));
+    };
+    const end = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move_);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      if (!els.length) return;
+      const next = ev.type === "pointerup" ? dropAt(src, ev.clientX, ev.clientY) : null;
+      const o = r.getBoundingClientRect();
+      if (next) {
+        // It lands: the glide starts from where the finger let go.
+        els.forEach((el) => {
+          const b = el.getBoundingClientRect();
+          spots.current.set(el.dataset.card!, { x: b.left - o.left, y: b.top - o.top });
+          el.style.transform = "";
+          el.style.zIndex = el.dataset.z ?? "";
+          el.style.filter = "";
+          el.style.pointerEvents = "";
+        });
+        play(next);
+      } else {
+        els.forEach((el) => {
+          if (!reduced()) el.animate([{ transform: `translate(${at.x}px, ${at.y}px)` }, { transform: "translate(0, 0)" }], { duration: 200, easing: "cubic-bezier(.25,.8,.3,1)" });
+          el.style.transform = "";
+          el.style.zIndex = el.dataset.z ?? "";
+          el.style.filter = "";
+          el.style.pointerEvents = "";
+        });
+        setSel(null);
+      }
+      setTimeout(() => (dragged.current = false), 0);
+    };
+    window.addEventListener("pointermove", move_);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   };
 
   const wasteShown = game.waste.slice(-(game.draw === 3 ? 3 : 1));
 
   return (
-    <>
+    <div
+      ref={root}
+      onClickCapture={(e) => {
+        // The click that ends a drag is not a tap.
+        if (dragged.current) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      }}
+    >
       <div className="mt-3 flex justify-center gap-2" role="group" aria-label="Cartes piochées à chaque fois">
         {([1, 3] as const).map((n) => (
           <button key={n} type="button" aria-pressed={game.draw === n} className={btn} style={game.draw === n ? { ...btnStyle, background: P.sky, borderColor: P.skyD } : btnStyle} onClick={() => setDraw(n)}>
@@ -186,7 +357,7 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
 
       <div className="mt-3 grid gap-[1.8%]" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
         {/* Row 1: the stock, the waste (fanned, over two columns), the four foundations. */}
-        <div style={{ containerType: "inline-size" }}>
+        <div data-stock="" style={{ containerType: "inline-size" }}>
           {game.stock.length ? (
             <button type="button" aria-label={`Piocher (${game.stock.length} carte${game.stock.length > 1 ? "s" : ""} dans la pioche)`} onClick={tapStock} className="block w-full rounded-[.5em] focus-visible:outline-2 focus-visible:outline-offset-2" style={{ outlineColor: P.sageD }}>
               <Back />
@@ -202,7 +373,14 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
               const isTop = i === wasteShown.length - 1;
               const src: Src = { k: "waste" };
               return (
-                <div key={`${c.s}-${c.r}`} className="absolute top-0 w-full" style={{ left: `${i * 48}%`, fontSize: "14.5cqw" }}>
+                <div
+                  key={`${c.s}-${c.r}`}
+                  data-card={`${c.s}-${c.r}`}
+                  data-zone="waste"
+                  onPointerDown={isTop ? (e) => grab(e, src) : undefined}
+                  className="absolute top-0 w-full"
+                  style={{ left: `${i * 48}%`, fontSize: "14.5cqw", touchAction: isTop ? "none" : undefined, cursor: isTop ? "grab" : undefined }}
+                >
                   {isTop ? <Face card={c} label={`Défausse : ${cardName(c)}`} selected={sameSrc(sel, src)} onClick={() => tapCard(src)} /> : <Face card={c} label={cardName(c)} onClick={undefined} />}
                 </div>
               );
@@ -212,9 +390,11 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
         {game.foundations.map((f, i) => {
           const c = f[f.length - 1];
           return (
-            <div key={i} style={{ containerType: "inline-size" }}>
+            <div key={i} data-drop={`found:${i}`} style={{ containerType: "inline-size" }}>
               {c ? (
-                <Face card={c} label={`Pile des ${SUIT_NAMES[i as 0]}s : ${cardName(c)}`} selected={sameSrc(sel, { k: "found", f: i })} hint={hintFound(i)} onClick={() => tapDst({ k: "found", f: i })} />
+                <div data-card={`${c.s}-${c.r}`} data-zone="found" data-f={i} onPointerDown={(e) => grab(e, { k: "found", f: i })} style={{ touchAction: "none", cursor: "grab" }}>
+                  <Face card={c} label={`Pile des ${SUIT_NAMES[i as 0]}s : ${cardName(c)}`} selected={sameSrc(sel, { k: "found", f: i })} hint={hintFound(i)} onClick={() => tapDst({ k: "found", f: i })} />
+                </div>
               ) : (
                 <Slot mark={SUITS[i]} label={`Pile des ${SUIT_NAMES[i as 0]}s, vide`} hint={hintFound(i)} onClick={() => tapDst({ k: "found", f: i })} />
               )}
@@ -223,9 +403,9 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
         })}
       </div>
 
-      <div className="mt-3 grid gap-[1.8%]" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
+      <div ref={tableau} className="mt-3 grid gap-[1.8%]" style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
         {game.tableau.map((pile, p) => (
-          <div key={p} className="min-w-0" style={{ containerType: "inline-size" }}>
+          <div key={p} data-drop={`tab:${p}`} className="min-w-0" style={{ containerType: "inline-size" }}>
             {pile.length === 0 ? (
               <Slot mark="R" label={`Colonne ${p + 1}, vide`} hint={hintTab(p)} onClick={() => tapDst({ k: "tab", p })} />
             ) : (
@@ -233,7 +413,11 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
                 const lastCard = i === pile.length - 1;
                 const src: Src = { k: "tab", p, i };
                 return (
-                  <div key={`${c.s}-${c.r}`} style={{ marginTop: i === 0 ? 0 : `-${(1.4 - (pile[i - 1]!.up ? 0.4 : 0.2)) * 100}%`, fontSize: "29cqw", position: "relative", zIndex: i }}>
+                  <div
+                    key={`${c.s}-${c.r}`}
+                    {...(c.up ? { "data-card": `${c.s}-${c.r}`, "data-zone": "tab", "data-p": p, "data-i": i, onPointerDown: (e: React.PointerEvent<HTMLElement>) => grab(e, src) } : {})}
+                    style={{ marginTop: i === 0 ? 0 : `-${(1.4 - (pile[i - 1]!.up ? 0.4 : 0.2)) * 100}%`, fontSize: "29cqw", position: "relative", zIndex: i, touchAction: c.up ? "none" : undefined, cursor: c.up ? "grab" : undefined }}
+                  >
                     {c.up ? (
                       <Face card={c} label={`${cardName(c)}, colonne ${p + 1}`} selected={sameSrc(sel, src) || (sel?.k === "tab" && sel.p === p && sel.i < i)} hint={lastCard && hintTab(p)} onClick={() => (sel && !sameSrc(sel, src) && move(game, sel, { k: "tab", p }) ? tapDst({ k: "tab", p }) : tapCard(src))} />
                     ) : (
@@ -266,7 +450,7 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
           Nouvelle donne
         </button>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -284,7 +468,7 @@ export function Solitaire() {
         Le solitaire
       </h1>
       <p className="mt-1 text-sm" style={{ color: P.muted }}>
-        Monte les quatre piles de l’as au roi. Touche une carte puis l’endroit où la poser ; touche-la encore pour l’envoyer en haut. Une carte se pose sur la suivante de l’autre couleur.
+        Monte les quatre piles de l’as au roi. Fais glisser une carte où la poser, ou touche-la puis l’endroit ; touche-la encore pour l’envoyer en haut. Une carte se pose sur la suivante de l’autre couleur.
       </p>
       {saved ? (
         <Table key={saved.game.seed} game={saved.game} hist={saved.hist} save={save} />
