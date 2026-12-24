@@ -169,3 +169,16 @@ export function MiniCards({ size = 64 }: { size?: number }) {
     </svg>
   );
 }
+
+/** A little 3×3 grid with a few digits, for the sudoku's card. */
+export function MiniSudoku({ size = 64 }: { size?: number }) {
+  const digits: Record<number, string> = { 0: "5", 2: "3", 4: "8", 6: "1", 8: "9" };
+  return (
+    <svg width={size} height={size} viewBox="-32 -32 64 64" aria-hidden>
+      <rect x="-28" y="-22" width="56" height="44" rx="10" fill={P.lilac} />
+      <rect x="-20" y="-20" width="40" height="40" rx="4" fill={P.paper} stroke={P.ink} strokeWidth="2" />
+      <path d="M-6.7 -20V20M6.7 -20V20M-20 -6.7H20M-20 6.7H20" stroke={P.lilacD} strokeWidth="1.2" />
+      {Array.from({ length: 9 }, (_, i) => digits[i] ? <text key={i} x={-13.3 + (i % 3) * 13.3} y={-9.5 + Math.floor(i / 3) * 13.3} textAnchor="middle" fontSize="11" fontWeight="700" fill={i === 4 ? "#3f6a8a" : P.ink}>{digits[i]}</text> : null)}
+    </svg>
+  );
+}

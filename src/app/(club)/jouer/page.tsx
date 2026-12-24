@@ -54,7 +54,7 @@ export default async function JouerPage() {
             Le salon du Clhub
           </b>
           <span className="block text-sm" style={{ color: "#7b7a6a" }}>
-            Pour chiller mieux : la pelote de laine, la souris, les flacons, le solitaire, le Rubik’s Clhub. Sans chrono, sans classement.
+            Pour chiller mieux : la pelote de laine, la souris, les flacons, le solitaire, le sudoku, le Rubik’s Clhub. Sans chrono, sans classement.
           </span>
         </span>
         <span aria-hidden="true" style={{ color: "#6f8c68" }}>

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { dailySeed, inverse, moveName, scrambleOf } from "../src/modules/salon/domain/cube";
 import { canPour, makeFlacons } from "../src/modules/salon/domain/flacons";
 import { freshDeck, type Game } from "../src/modules/salon/domain/solitaire";
+import { newSudoku } from "../src/modules/salon/domain/sudoku";
 import { makeSouris, positionsOf, slideRange } from "../src/modules/salon/domain/souris";
 
 /** Le salon du Clhub: reached from « Jouer », calm and with no score anywhere. */
@@ -14,6 +15,7 @@ test("Le salon: from Jouer to the two games, and no clock nor ranking", async ({
   await expect(page.getByRole("link", { name: /La souris/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Les flacons/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Le solitaire/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Le sudoku/ })).toBeVisible();
   await expect(page.getByText(/classement/i).first()).toBeVisible(); // « pas de classement »: said, not shown
   // The arcade no longer has the cube.
   await page.goto("/jeux/arcade");
@@ -241,4 +243,72 @@ test("Le solitaire: « Tout monter » ends a game that is only a matter of going
   await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(7);
   await page.getByRole("button", { name: "Un coup en arrière" }).click();
   await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible();
+});
+
+const cellOf = (page: import("@playwright/test").Page, i: number) => page.getByRole("button", { name: new RegExp(`^Ligne ${Math.floor(i / 9) + 1}, colonne ${(i % 9) + 1},`) });
+
+/** Le sudoku: three levels of thirty grids, a digit, a wrong one found, pencil notes, a step back, moving between grids. */
+test("Le sudoku: write, check, pencil, take back, change grid", async ({ page }) => {
+  await page.goto("/jeux/salon/sudoku");
+  await page.evaluate(() => window.localStorage.removeItem("salon-sudoku-v1"));
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Le sudoku" })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Grille de sudoku" }).getByRole("button")).toHaveCount(81);
+  await expect(page.getByRole("button", { name: /^Grille 1 sur 30/ })).toBeVisible();
+  await expect(page.getByRole("group", { name: "Niveau" }).getByRole("button")).toHaveCount(3);
+  await page.screenshot({ path: "test-results/sudoku-grille.png", fullPage: true });
+
+  // The medium level, its first grid.
+  await page.getByRole("group", { name: "Niveau" }).getByRole("button", { name: /^Moyen/ }).click();
+  const game = newSudoku(1, 1);
+  const empties = game.puzzle.flatMap((d, i) => (d ? [] : [i]));
+  const a = empties[0]!;
+  const b = empties[1]!;
+
+  // A right digit.
+  await cellOf(page, a).click();
+  await page.getByRole("button", { name: `Écrire ${game.solution[a]}`, exact: true }).click();
+  await expect(cellOf(page, a)).toHaveAccessibleName(new RegExp(`${game.solution[a]}$`));
+  // A wrong one is found by « Vérifier », and a step back takes it away.
+  const wrong = (game.solution[b]! % 9) + 1;
+  await cellOf(page, b).click();
+  await page.getByRole("button", { name: `Écrire ${wrong}`, exact: true }).click();
+  await page.getByRole("button", { name: "Vérifier" }).click();
+  await expect(page.getByText("1 case à revoir")).toBeVisible();
+  await page.getByRole("button", { name: "Un coup en arrière" }).click();
+  await expect(cellOf(page, b)).toHaveAccessibleName(/vide$/);
+
+  // Pencil: a note, not a digit.
+  await page.getByRole("button", { name: "✎ Crayon" }).click();
+  await page.getByRole("button", { name: "Noter 4", exact: true }).click();
+  await expect(cellOf(page, b)).toHaveAccessibleName(/notes : 4$/);
+  await page.getByRole("button", { name: "✎ Crayon" }).click();
+
+  // Next grid, then back: what was written is still there; kept on the device too.
+  await page.getByRole("button", { name: "Grille suivante" }).click();
+  await expect(page.getByRole("button", { name: /^Grille 2 sur 30/ })).toBeVisible();
+  await page.getByRole("button", { name: /^Grille 2 sur 30/ }).click();
+  await page.getByRole("button", { name: "Grille 12", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Grille 12 sur 30/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: /^Grille 12 sur 30/ }).click();
+  await page.getByRole("button", { name: /^Grille 1, commencée/ }).click();
+  await expect(cellOf(page, a)).toHaveAccessibleName(new RegExp(`${game.solution[a]}$`));
+});
+
+test("Le sudoku: the last cell ends the grid, and the next one is offered", async ({ page }) => {
+  await page.goto("/jeux/salon/sudoku");
+  const game = newSudoku(0, 1);
+  const last = game.puzzle.findIndex((d) => !d);
+  const e = game.puzzle.map((d, i) => (d || i === last ? 0 : game.solution[i]!));
+  const saved = { l: 0, n: 1, last: [1, 1, 1], saves: { "0-1": { e, o: game.notes } }, done: [], hist: [] };
+  await page.evaluate((g) => window.localStorage.setItem("salon-sudoku-v1", g), JSON.stringify(saved));
+  await page.reload();
+  await cellOf(page, last).click();
+  await page.getByRole("button", { name: `Écrire ${game.solution[last]}`, exact: true }).click();
+  await expect(page.getByText("Grille terminée")).toBeVisible();
+  await expect(page.getByRole("group", { name: "Niveau" }).getByRole("button", { name: /^Facile 1\/30/ })).toBeVisible();
+  await page.getByRole("button", { name: "Grille suivante" }).last().click();
+  await expect(page.getByRole("button", { name: /^Grille 2 sur 30/ })).toBeVisible();
+  await expect(page.getByText("Grille terminée")).toHaveCount(0);
 });

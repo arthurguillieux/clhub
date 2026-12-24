@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Hanging, MiniCards, MiniCube, MiniFlasks, MiniMouse, Plant, WoolBall } from "./Decor";
+import { Hanging, MiniCards, MiniCube, MiniFlasks, MiniMouse, MiniSudoku, Plant, WoolBall } from "./Decor";
 import { P, SERIF } from "./palette";
 import { Room } from "./Room";
 
@@ -12,6 +12,7 @@ const GAMES = [
   { href: "/jeux/salon/souris", name: "La souris", text: "Fais glisser les pelotes pour dégager le chemin : la souris doit franchir la porte.", border: P.peach, chevron: P.peachD, art: <MiniMouse /> },
   { href: "/jeux/salon/flacons", name: "Les flacons", text: "Verse les couleurs d’un flacon à l’autre jusqu’à ce que chacun n’ait plus qu’une teinte. Les niveaux ajoutent des étagères.", border: P.lilac, chevron: P.lilacD, art: <MiniFlasks /> },
   { href: "/jeux/salon/solitaire", name: "Le solitaire", text: "Le classique : monte les quatre piles de l’as au roi. Une ou trois cartes à la fois, et autant de coups en arrière que tu veux.", border: P.sage, chevron: P.sageD, art: <MiniCards /> },
+  { href: "/jeux/salon/sudoku", name: "Le sudoku", text: "Les chiffres de 1 à 9, une fois par ligne, colonne et carré. Quatre niveaux, un crayon pour les notes, et un coup de pouce si tu bloques.", border: P.lilac, chevron: P.lilacD, art: <MiniSudoku /> },
 ];
 
 /** The Salon: the quiet side of the games, with no clock and no ranking. */
