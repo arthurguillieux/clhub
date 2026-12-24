@@ -82,7 +82,26 @@ const SALON_ARENE: typeof BIBLIOTHEQUE = {
   cta: "Aller jouer",
 };
 
+/** Joyeux Noël: the games unwrapped on 24/12/2026, proposed by default. */
+const NOEL: typeof BIBLIOTHEQUE = {
+  subject: "🎄 Joyeux Noël du CLHUB, avec quelques jeux dans les chaussons",
+  heading: "Joyeux Noël !",
+  body:
+    "Joyeux Noël à toutes et à tous ! 🎄\n\n" +
+    "Pour fêter ça, le CLHUB a préparé quelques cadeaux à déballer, côté Jouer.\n\n" +
+    "Le solitaire (dans le Salon). On fait glisser les cartes du bout du doigt, et elles volent jusqu'à leur place. Sur ordinateur, la table prend toute la fenêtre.\n\n" +
+    "Le sudoku. Trois niveaux de trente grilles, tout en pastels, avec un crayon pour noter et un coup de pouce si on bloque. Pas de chrono, pas de classement.\n\n" +
+    "La souris. Les 100 niveaux ont été refaits, plus variés.\n\n" +
+    "Scores. Compte les points d'une partie, manche après manche, et enregistre-les dans le carnet. Tu peux aussi taper un score au clavier. Ça tient sur un seul écran jusqu'à cinq joueurs, même sur téléphone.\n\n" +
+    "Combat. Un compteur de dégâts (avec le banc) et des points de vie pour 1 à 4 joueurs. Il y a même une couleur jaune pour les fans de Pikachu.\n\n" +
+    "Passez de belles fêtes, mangez trop, jouez beaucoup, et on se retrouve très vite au CLHUB ! 🎁\n\n" +
+    "Arthur",
+  path: "/jeux",
+  cta: "Aller jouer",
+};
+
 const TEMPLATES = [
+  { id: "noel", label: "Joyeux Noël", text: NOEL },
   { id: "salon-arene", label: "Le salon et l'arène", text: SALON_ARENE },
   { id: "arcade", label: "La borne d'arcade", text: ARCADE },
   { id: "salon", label: "Le salon", text: SALON },
@@ -120,7 +139,7 @@ export const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center 
  */
 export function AnnounceForm({ members, mailable }: { members: { id: string; name: string }[]; mailable: number }) {
   const [state, action, pending] = useActionState<AnnounceState, FormData>(announceAction, { status: "idle" });
-  const [a, setA] = useState<typeof BIBLIOTHEQUE>(SALON_ARENE);
+  const [a, setA] = useState<typeof BIBLIOTHEQUE>(NOEL);
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel>("mail");
