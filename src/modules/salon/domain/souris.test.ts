@@ -32,7 +32,7 @@ describe("La souris", () => {
   it("is the same for the same level, and asks for more slides as the levels go up", () => {
     expect(makeSouris(7)).toEqual(makeSouris(7));
     expect(makeSouris(40).moves).toBeGreaterThan(makeSouris(1).moves);
-    expect(makeSouris(LEVEL_COUNT).moves).toBeGreaterThanOrEqual(22);
+    expect(makeSouris(LEVEL_COUNT).moves).toBeGreaterThanOrEqual(40);
     for (let l = 2; l <= LEVEL_COUNT; l++) expect(makeSouris(l).moves).toBeGreaterThanOrEqual(makeSouris(l - 1).moves);
   });
 

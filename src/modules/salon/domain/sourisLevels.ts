@@ -1,7 +1,7 @@
 import type { Block, Layout } from "./souris";
 
 /**
- * The sixty levels of La souris, from the easiest to the most twisted. Each one is a board written block by block
+ * The hundred levels of La souris, from the easiest to the most twisted. Each one is a board written block by block
  * (h or v for the way it slides, its length, its row and its column; the first is the mouse) and was picked, among
  * thousands of random boards, for the number of slides it takes to free the mouse: the number written after it.
  * Every level is checked solvable, with exactly that number of slides, in sourisLevels.test.ts.
@@ -67,15 +67,55 @@ const CODES = [
   "h220 h340 h251 v333 h300 v215 h234 v222 h312 v245", // 23
   "h220 h340 h253 v323 h302 v215 h234 v222 h312 v245", // 24
   "h220 h340 h253 v323 h301 v215 h234 v222 h312 v245", // 24
+  "h221 h244 v314 h203 h311 v232 v243 v223 v215 v200", // 24
+  "h221 h244 v314 h202 h311 v232 v243 v223 v215 v210", // 24
+  "h221 h244 v304 h202 h311 v232 v243 v223 v215 v220", // 25
+  "h221 h244 v304 h202 h311 v232 v243 v223 v205 v210", // 25
+  "h221 h244 v304 h202 h311 v232 v243 v223 v205 v220", // 25
+  "h221 h244 v314 h202 h311 v242 v243 v223 v205 v220", // 25
+  "h221 h244 v304 h202 h311 v232 v243 v223 v205 v200 h250", // 25
+  "h221 h244 v304 h202 h311 v242 v243 v223 v225 v210", // 25
+  "h221 h244 v314 h203 h311 v242 v243 v223 v205 v200", // 25
+  "h220 h244 v304 h202 h311 v242 v243 v223 v205 v200", // 26
+  "h220 h244 v314 h203 h311 v232 v243 v223 v205 v200", // 26
+  "h221 h244 v304 h202 h311 v242 v243 v223 v205 v220 h254", // 26
+  "h220 h244 v304 h202 h311 v242 v243 v223 v315 v200 h250", // 26
+  "h220 h244 v304 h202 h311 v232 v243 v223 v305 v200", // 26
+  "h220 h244 v304 h202 h311 v222 v243 v223 v205 v200", // 27
+  "h220 h244 v314 h202 h311 v222 v243 v223 v305 v200", // 27
+  "h220 h244 v314 h203 h311 v222 v243 v223 v305 v200 h254", // 28
+  "h220 h244 v314 h301 h311 v222 v243 v223 v315 v200", // 28
+  "h220 h244 v304 h301 h311 v222 v243 v223 h254 v200", // 28
+  "h220 h244 v314 h301 h311 v222 v243 v223 v225 v200", // 28
+  "h220 h244 v304 h202 h311 v222 v243 v223 v205 v200 v225", // 30
+  "h220 h244 v314 h230 h311 v222 v243 v223 v215 v200", // 30
+  "h220 h244 v314 h301 h311 v232 v243 v223 h230 v200", // 32
+  "h220 h244 v314 h303 h311 v222 v243 v223 h230 v200", // 32
+  "h220 h244 v314 h303 h311 v232 v243 v223 h230 v200 v225", // 33
+  "h220 h244 v314 h302 h311 v232 v243 v223 h230 v200 v215", // 33
+  "h220 h244 v314 h301 h311 v222 v243 v223 h230 v200 v205", // 33
+  "h220 h244 v314 h301 h311 v222 v243 v223 h230 v200 v215", // 33
+  "h220 h244 v314 h301 h311 v222 v243 v223 h230 v200 v305", // 33
+  "h220 h244 v314 h230 h311 v232 v243 v223 v215 v200 h251", // 41
+  "h220 h244 v314 h230 h311 v222 v243 v223 v225 v200 h251", // 42
+  "h220 h244 v314 h230 h311 v232 v243 v223 h203 v200 h251", // 42
+  "h220 h244 v314 h301 h311 v222 v243 v223 h230 v200 h251", // 43
+  "h220 h244 v314 h230 h311 v232 v243 v223 h303 v200 h251", // 43
+  "h220 h244 v314 h230 h311 v232 v243 v223 h302 v200 h251", // 43
+  "h220 h244 v315 h230 h311 v232 v243 v223 h302 v200 h251", // 43
+  "h220 h244 v315 h230 h312 v222 v243 v223 h301 v200 h251", // 43
+  "h220 h244 v315 h303 h312 v232 v243 v223 h230 v200 h251", // 43
+  "h220 h244 v315 h301 h311 v232 v243 v223 h230 v200 h251", // 43
+  "h220 h244 v315 h301 h311 v222 v243 v223 h230 v200 h251", // 43
 ] as const;
 
 export const LEVEL_COUNT = CODES.length;
 
-/** The board of a level (1 to 60), decoded; a number out of range gives the nearest level. */
+/** The board of a level (1 to 100), decoded; a number out of range gives the nearest level. */
 export function levelLayout(level: number): Layout {
   const code = CODES[Math.min(Math.max(Math.trunc(level), 1), CODES.length) - 1]!;
   return code.split(" ").map((w): Block => ({ h: w[0] === "h", len: Number(w[1]), r: Number(w[2]), c: Number(w[3]) }));
 }
 
 /** The fewest slides each level asks for. */
-export const LEVEL_MOVES = [4,5,5,6,6,6,7,7,8,8,8,9,9,10,10,10,11,11,11,12,12,12,13,13,13,14,14,14,15,15,15,16,16,16,17,17,17,17,18,18,18,19,19,19,20,20,20,20,21,21,22,23,23,23,23,23,23,23,24,24] as const;
+export const LEVEL_MOVES = [4,5,5,6,6,6,7,7,8,8,8,9,9,10,10,10,11,11,11,12,12,12,13,13,13,14,14,14,15,15,15,16,16,16,17,17,17,17,18,18,18,19,19,19,20,20,20,20,21,21,22,23,23,23,23,23,23,23,24,24,24,24,25,25,25,25,25,25,25,26,26,26,26,26,27,27,28,28,28,28,30,30,32,32,33,33,33,33,33,41,42,42,43,43,43,43,43,43,43,43] as const;

@@ -55,7 +55,7 @@ export function slideRange(bs: Layout, pos: Positions, i: number): [number, numb
 export const isWon = (pos: Positions) => pos[0] === N - 2;
 
 /** The fewest slides (a slide is any distance in one go) that free the mouse, or null if there is none (or the search is too long). */
-export function solveMoves(bs: Layout, from: Positions = positionsOf(bs), cap = 60_000): number | null {
+export function solveMoves(bs: Layout, from: Positions = positionsOf(bs), cap = 150_000): number | null {
   const key = (p: Positions) => String.fromCharCode(...p.map((x) => x + 48));
   const seen = new Set([key(from)]);
   let frontier = [from];
