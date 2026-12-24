@@ -15,8 +15,8 @@ describe("stepDamage", () => {
 
 describe("readDamage", () => {
   it("reads back one counter, or two", () => {
-    expect(readDamage({ mine: 30, theirs: null })).toEqual({ mine: 30, theirs: null });
-    expect(readDamage({ mine: 30, theirs: 120 })).toEqual({ mine: 30, theirs: 120 });
+    expect(readDamage({ mine: 30, theirs: null })).toEqual({ ...EMPTY_DAMAGE, mine: 30 });
+    expect(readDamage({ mine: 30, theirs: 120 })).toEqual({ ...EMPTY_DAMAGE, mine: 30, theirs: 120 });
   });
   it("starts again from zero on anything odd", () => {
     expect(readDamage(null)).toEqual(EMPTY_DAMAGE);
@@ -24,7 +24,11 @@ describe("readDamage", () => {
     expect(readDamage({ mine: "a", theirs: undefined })).toEqual(EMPTY_DAMAGE);
   });
   it("keeps values to tens within 0..990", () => {
-    expect(readDamage({ mine: 4000, theirs: -50 })).toEqual({ mine: 990, theirs: 0 });
-    expect(readDamage({ mine: 33, theirs: 37 })).toEqual({ mine: 30, theirs: 40 });
+    expect(readDamage({ mine: 4000, theirs: -50 })).toEqual({ ...EMPTY_DAMAGE, mine: 990, theirs: 0 });
+    expect(readDamage({ mine: 33, theirs: 37 })).toEqual({ ...EMPTY_DAMAGE, mine: 30, theirs: 40 });
+  });
+  it("keeps each counter's background, one of the six, or falls back", () => {
+    expect(readDamage({ mine: 0, theirs: 0, mineColor: "vert", theirsColor: "noir" })).toMatchObject({ mineColor: "vert", theirsColor: "noir" });
+    expect(readDamage({ mine: 0, theirs: 0, mineColor: "turquoise", theirsColor: 3 })).toMatchObject({ mineColor: "rouge", theirsColor: "bleu" });
   });
 });

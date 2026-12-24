@@ -2,19 +2,23 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { DAMAGE_MAX, DAMAGE_STEP, EMPTY_DAMAGE, readDamage, stepDamage, type DamageState } from "@/modules/jeux/domain/damage";
+import { DAMAGE_COLORS, DAMAGE_MAX, DAMAGE_STEP, EMPTY_DAMAGE, readDamage, stepDamage, type DamageColor, type DamageState } from "@/modules/jeux/domain/damage";
 
 const STORAGE_KEY = "clhub:jeux:degats";
 
-/** The arena's colours: yellow digits, blue for the one across the board, red for you. */
+/** The arena's colours: yellow digits on a background of one's choice among six. */
 const YELLOW = "#ffcb05";
 const INK = "#1d2b6b";
 
 type Side = "mine" | "theirs";
 
-const SKIN: Record<Side, { background: string; edge: string }> = {
-  mine: { background: "linear-gradient(180deg, #e8412f 0%, #b3201a 100%)", edge: "#ff8a6b" },
-  theirs: { background: "linear-gradient(0deg, #3a6be0 0%, #213e9c 100%)", edge: "#8fb0ff" },
+const SKIN: Record<DamageColor, { name: string; from: string; to: string; edge: string }> = {
+  rouge: { name: "Rouge", from: "#e8412f", to: "#b3201a", edge: "#ff8a6b" },
+  bleu: { name: "Bleu", from: "#3a6be0", to: "#213e9c", edge: "#8fb0ff" },
+  vert: { name: "Vert", from: "#2fae5f", to: "#167a3d", edge: "#8ff0b0" },
+  violet: { name: "Violet", from: "#8e55e0", to: "#5a2fa8", edge: "#c9a6ff" },
+  rose: { name: "Rose", from: "#e2569c", to: "#a82a6b", edge: "#ffa6d0" },
+  noir: { name: "Noir", from: "#3a3f52", to: "#14171f", edge: "#9aa3bd" },
 };
 
 /** A drawn ball, no logo: red on top, white below, a band and a button. */
@@ -81,19 +85,42 @@ function StepButton({ label, direction, disabled, onStep, children }: { label: s
 }
 
 /** One counter. The one across the board is turned upside down so its player reads it the right way up. */
-function Counter({ side, value, who, target, flipped, big, onStep, onReset }: { side: Side; value: number; who: string; target: string; flipped?: boolean; big?: boolean; onStep: (d: 1 | -1) => void; onReset: () => void }) {
-  const skin = SKIN[side];
+function Counter({ color, value, who, target, flipped, big, onStep, onReset, onColor }: { color: DamageColor; value: number; who: string; target: string; flipped?: boolean; big?: boolean; onStep: (d: 1 | -1) => void; onReset: () => void; onColor: (c: DamageColor) => void }) {
+  const skin = SKIN[color];
+  const [picking, setPicking] = useState(false);
   return (
-    <section aria-label={target ? `Compteur ${who}` : "Compteur de dégâts"} className="relative flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-hidden px-4 pb-4 pt-3" style={{ background: skin.background, transform: flipped ? "rotate(180deg)" : undefined }}>
+    <section aria-label={target ? `Compteur ${who}` : "Compteur de dégâts"} className="relative flex min-h-0 flex-1 flex-col justify-between gap-2 overflow-hidden px-4 pb-4 pt-3" style={{ background: `linear-gradient(180deg, ${skin.from} 0%, ${skin.to} 100%)`, transform: flipped ? "rotate(180deg)" : undefined }}>
       <Ball size={big ? 340 : 230} className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[.09]" />
       <div className="relative flex items-center justify-between gap-2">
-        <span className="rounded-full px-3 py-1 text-sm font-extrabold uppercase tracking-wider" style={{ background: "rgba(0,0,0,.28)", color: "#fff", border: `2px solid ${skin.edge}` }}>
+        <span className="rounded-full px-2.5 py-1 text-xs font-extrabold uppercase tracking-wider" style={{ background: "rgba(0,0,0,.28)", color: "#fff", border: `2px solid ${skin.edge}` }}>
           {who}
         </span>
-        <button type="button" onClick={onReset} disabled={value === 0} aria-label={target ? `Remettre à 0 les dégâts ${target}` : "Remettre à 0 le compteur"} className="min-h-11 rounded-full px-4 text-sm font-bold text-white disabled:opacity-35 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: "rgba(0,0,0,.28)", border: "2px solid rgba(255,255,255,.4)" }}>
+        <button type="button" aria-expanded={picking} aria-label={target ? (flipped ? "Choisir la couleur du compteur de l'adversaire" : "Choisir la couleur de ton compteur") : "Choisir la couleur du compteur"} onClick={() => setPicking((v) => !v)} className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: "rgba(0,0,0,.28)", border: "2px solid rgba(255,255,255,.4)" }}>
+          <span aria-hidden="true" className="h-4 w-4 rounded-full" style={{ background: "conic-gradient(#e8412f, #3a6be0, #2fae5f, #8e55e0, #e2569c, #3a3f52, #e8412f)", border: "2px solid #fff" }} />
+          Couleur
+        </button>
+        <button type="button" onClick={onReset} disabled={value === 0} aria-label={target ? `Remettre à 0 les dégâts ${target}` : "Remettre à 0 le compteur"} className="min-h-11 whitespace-nowrap rounded-full px-3 text-sm font-bold text-white disabled:opacity-35 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white" style={{ background: "rgba(0,0,0,.28)", border: "2px solid rgba(255,255,255,.4)" }}>
           Remettre à 0
         </button>
       </div>
+      {picking && (
+        <div role="group" aria-label="Couleur de fond" className="absolute inset-x-3 top-[3.6rem] z-10 flex justify-between gap-1 rounded-2xl p-2" style={{ background: "rgba(10,12,30,.82)", border: "2px solid rgba(255,255,255,.3)" }}>
+          {DAMAGE_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-label={SKIN[c].name}
+              aria-pressed={c === color}
+              onClick={() => {
+                onColor(c);
+                setPicking(false);
+              }}
+              className="h-11 w-11 shrink-0 rounded-full focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+              style={{ background: `linear-gradient(180deg, ${SKIN[c].from}, ${SKIN[c].to})`, border: c === color ? "4px solid #fff" : "3px solid rgba(255,255,255,.35)" }}
+            />
+          ))}
+        </div>
+      )}
       <p role="status" aria-label={`Dégâts ${target}`.trim()} className="relative m-0 flex flex-1 flex-col items-center justify-center text-center font-display font-black leading-none tabular-nums" style={{ fontSize: big ? "min(34vw, 24dvh, 10rem)" : "min(26vw, 15dvh, 7.5rem)", color: YELLOW, WebkitTextStroke: `${big ? 7 : 5}px ${INK}`, paintOrder: "stroke fill", textShadow: `0 6px 0 ${INK}, 0 0 28px rgba(255,203,5,.35)` }}>
         {value}
         <span className="mt-2 text-xs font-extrabold uppercase tracking-[.3em]" style={{ color: "#fff", WebkitTextStroke: 0, textShadow: "none", opacity: 0.85 }}>
@@ -165,6 +192,7 @@ export function DamageCounter() {
 
   const step = (side: Side) => (d: 1 | -1) => setState((s) => (side === "mine" ? { ...s, mine: stepDamage(s.mine, d) } : { ...s, theirs: stepDamage(s.theirs ?? 0, d) }));
   const reset = (side: Side) => () => setState((s) => ({ ...s, [side]: 0 }));
+  const recolor = (side: Side) => (c: DamageColor) => setState((s) => (side === "mine" ? { ...s, mineColor: c } : { ...s, theirsColor: c }));
   const two = state.theirs !== null;
 
   const pill = "min-h-11 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white";
@@ -172,7 +200,7 @@ export function DamageCounter() {
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden" style={{ background: "#0e1330", color: "#fff", colorScheme: "dark", touchAction: "manipulation" }}>
-      {two && <Counter side="theirs" flipped value={state.theirs ?? 0} who="Adversaire" target="à l'adversaire" onStep={step("theirs")} onReset={reset("theirs")} />}
+      {two && <Counter color={state.theirsColor} flipped value={state.theirs ?? 0} who="Adversaire" target="à l'adversaire" onStep={step("theirs")} onReset={reset("theirs")} onColor={recolor("theirs")} />}
 
       {/* The strip across the middle: the way out, and the choice of one counter or two. */}
       <div className="relative flex shrink-0 items-center justify-between gap-2 px-3 py-2" style={{ background: "#10131f", borderTop: two ? "4px solid #10131f" : undefined, borderBottom: two ? "4px solid #10131f" : undefined }}>
@@ -191,7 +219,7 @@ export function DamageCounter() {
         )}
       </div>
 
-      <Counter side="mine" value={state.mine} who={two ? "Toi" : "Dégâts"} target={two ? "à toi" : ""} big={!two} onStep={step("mine")} onReset={reset("mine")} />
+      <Counter color={state.mineColor} value={state.mine} who={two ? "Toi" : "Dégâts"} target={two ? "à toi" : ""} big={!two} onStep={step("mine")} onReset={reset("mine")} onColor={recolor("mine")} />
     </div>
   );
 }
