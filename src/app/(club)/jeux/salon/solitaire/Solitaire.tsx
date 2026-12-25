@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RANK_LABELS, RANK_NAMES, SUITS, SUIT_NAMES, autoUp, canFinish, deal, destinations, drawStock, finishStep, hasMoves, isRed, isWon, move, readGame, type Card, type Dst, type Game, type Src, type TCard } from "@/modules/salon/domain/solitaire";
-import { P, SERIF } from "../palette";
+import { P, SERIF, WOOLS } from "../palette";
 
 const KEY = "salon-solitaire-v1";
 const HISTORY_MAX = 60;
@@ -108,11 +108,84 @@ function Slot({ mark, label, hint, onClick }: { mark?: string; label: string; hi
   );
 }
 
+const inFoundations = (g: Game) => g.foundations.reduce((n, f) => n + f.length, 0);
 const sameSrc = (a: Src | null, b: Src) => !!a && JSON.stringify(a) === JSON.stringify(b);
+
+/** The win: wool bobbles and leaves drift down over the table, and a card says well done. Nothing to catch, nothing to score. */
+function Cheer({ onClose, onNew }: { onClose: () => void; onNew: () => void }) {
+  const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const bits = Array.from({ length: calm ? 0 : 46 }, (_, i) => {
+    const w = WOOLS[i % WOOLS.length]!;
+    const leaf = i % 3 === 0;
+    return {
+      key: i,
+      left: (i * 37 + 11) % 100,
+      size: 10 + ((i * 7) % 14),
+      delay: ((i * 53) % 22) / 10,
+      dur: 4.2 + ((i * 17) % 30) / 10,
+      sway: ((i % 5) - 2) * 18,
+      color: leaf ? (i % 2 ? P.sage : P.sageD) : w.body,
+      ring: leaf ? "transparent" : w.deep,
+      leaf,
+    };
+  });
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
+      {bits.map((b) => (
+        <span
+          key={b.key}
+          aria-hidden
+          className="absolute block"
+          style={{
+            left: `${b.left}%`,
+            top: "-24px",
+            width: b.size,
+            height: b.leaf ? b.size * 1.5 : b.size,
+            background: b.color,
+            border: b.leaf ? "none" : `2px solid ${b.ring}`,
+            borderRadius: b.leaf ? "0 100% 0 100%" : "50%",
+            opacity: 0.9,
+            ["--sway" as string]: `${b.sway}px`,
+            animation: `salon-fall ${b.dur}s ${b.delay}s linear both`,
+          }}
+        />
+      ))}
+      <div className="absolute inset-0 grid place-items-center p-4">
+        <div role="dialog" aria-label="Bravo" className="pointer-events-auto w-full max-w-sm rounded-3xl border-2 p-6 text-center shadow-xl" style={{ background: P.paper, borderColor: P.sage, animation: calm ? undefined : "salon-pop .7s .25s ease-out both" }}>
+          <p className="text-4xl" aria-hidden>
+            🌿🃏🌿
+          </p>
+          <p className={`mt-2 text-2xl ${SERIF}`} style={{ color: P.sageInk }}>
+            Bravo, tout est monté !
+          </p>
+          <p className="mt-1 text-sm" style={{ color: P.muted }}>
+            Les quatre piles sont complètes. Prends le temps d’admirer, ou lance une autre donne.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <button type="button" className="min-h-11 rounded-full border-2 px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: P.sky, borderColor: P.skyD, color: P.ink, outlineColor: P.sageD }} onClick={onNew}>
+              Nouvelle donne
+            </button>
+            <button type="button" className="min-h-11 rounded-full border-2 px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: P.cream, borderColor: P.sage, color: P.ink, outlineColor: P.sageD }} onClick={onClose}>
+              Voir la table
+            </button>
+          </div>
+        </div>
+      </div>
+      <style>{`@keyframes salon-fall{0%{transform:translate(0,-30px) rotate(0)}50%{transform:translate(var(--sway),55vh) rotate(180deg)}100%{transform:translate(calc(var(--sway)*-1),112vh) rotate(360deg)}}@keyframes salon-pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}`}</style>
+    </div>
+  );
+}
 
 function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved) => void }) {
   const [sel, setSel] = useState<Src | null>(null);
   const won = isWon(game);
+  // The win is celebrated when it happens in front of us (not when a won game is merely reopened); a move back ends it.
+  const [wasWon, setWasWon] = useState(won);
+  const [cheer, setCheer] = useState(false);
+  if (won !== wasWon) {
+    setWasWon(won);
+    setCheer(won);
+  }
   const hints = useMemo(() => (sel ? destinations(game, sel) : []), [game, sel]);
   const hintTab = (p: number) => hints.some((d) => d.k === "tab" && d.p === p);
   const hintFound = (f: number) => hints.some((d) => d.k === "found" && d.f === f);
@@ -172,10 +245,39 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
     return () => window.removeEventListener("resize", forget);
   }, []);
 
+  /** The cards that can go up follow the first one on their own, one after the other, like a row of dominoes. */
+  const cascade = (from: Game, base: Game[]) => {
+    const steps: Game[] = [];
+    let g: Game = from;
+    for (let k = 0; k < 60; k++) {
+      const n = finishStep(g);
+      if (!n) break;
+      steps.push(n);
+      g = n;
+    }
+    if (!steps.length) return;
+    const lead = reduced() ? 0 : 320;
+    const gap = reduced() ? 0 : 210;
+    busy.current = true;
+    flyMs.current = 230;
+    steps.forEach((st, k) =>
+      setTimeout(() => {
+        save({ game: st, hist: base });
+        if (k === steps.length - 1) {
+          busy.current = false;
+          flyMs.current = 240;
+        }
+      }, lead + k * gap),
+    );
+  };
+
   const play = (next: Game | null) => {
     if (!next || busy.current) return false;
-    save({ game: next, hist: [...hist, game] });
+    const base = [...hist, game];
+    save({ game: next, hist: base });
     setSel(null);
+    // A card that went up to a foundation frees the others: they follow by themselves (one step back takes them all back).
+    if (inFoundations(next) > inFoundations(game)) cascade(next, base);
     return true;
   };
 
@@ -207,6 +309,19 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
     save({ game: { ...prev, draw: game.draw }, hist: hist.slice(0, -1) });
     setSel(null);
   };
+  // Ctrl+Z (Cmd+Z on a Mac) takes the last move back, like the button.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const again = () => {
     if (busy.current) return;
     save({ game: deal(game.seed, game.draw), hist: [...hist, game] });
@@ -390,7 +505,7 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
         {game.foundations.map((f, i) => {
           const c = f[f.length - 1];
           return (
-            <div key={i} data-drop={`found:${i}`} style={{ containerType: "inline-size" }}>
+            <div key={i} data-drop={`found:${i}`} style={{ containerType: "inline-size", animation: cheer && !reduced() ? `salon-pop .9s ${i * 0.18}s ease-out both` : undefined }}>
               {c ? (
                 <div data-card={`${c.s}-${c.r}`} data-zone="found" data-f={i} onPointerDown={(e) => grab(e, { k: "found", f: i })} style={{ touchAction: "none", cursor: "grab" }}>
                   <Face card={c} label={`Pile des ${SUIT_NAMES[i as 0]}s : ${cardName(c)}`} selected={sameSrc(sel, { k: "found", f: i })} hint={hintFound(i)} onClick={() => tapDst({ k: "found", f: i })} />
@@ -430,6 +545,8 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
           </div>
         ))}
       </div>
+
+      {cheer && <Cheer onClose={() => setCheer(false)} onNew={fresh} />}
 
       <p role="status" className={`mt-3 min-h-7 text-center text-lg ${SERIF}`} style={{ color: P.sageInk }}>
         {won ? "Toutes les cartes sont montées 🃏" : stuck ? "Plus aucun coup possible : essaie un coup en arrière, ou une nouvelle donne." : ""}

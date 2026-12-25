@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LEVELS, PEERS, conflicts, emptyCount, enter, gridOf, isDone, isGiven, newSudoku, pencil, placed, reveal, wrongCells, type Sudoku } from "@/modules/salon/domain/sudoku";
 import { GRIDS_PER_LEVEL } from "@/modules/salon/domain/sudokuGrids";
 import { MiniSudoku } from "../Decor";
@@ -146,6 +146,19 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
     keep({ ...game, entries: prev.entries, notes: prev.notes }, hist.slice(0, -1));
     setChecked(false);
   };
+  // Ctrl+Z (Cmd+Z on a Mac) takes the last move back, like the button.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   const restart = () => {
     if (game.entries.some(Boolean) || game.notes.some(Boolean)) apply({ ...game, entries: game.entries.map(() => 0), notes: game.notes.map(() => 0) });
     setSel(null);

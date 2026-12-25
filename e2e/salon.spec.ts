@@ -239,11 +239,31 @@ test("Le solitaire: « Tout monter » ends a game that is only a matter of going
   await page.getByRole("button", { name: "Tout monter" }).click();
   // The cards go up one after the other, each one visibly: it takes a few seconds.
   await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible({ timeout: 25_000 });
+  // The win is celebrated: a small window, with its two buttons.
+  await expect(page.getByRole("dialog", { name: "Bravo" })).toBeVisible();
+  await page.waitForTimeout(1800);
   await page.screenshot({ path: "test-results/solitaire-fin.png", fullPage: true });
+  await page.getByRole("dialog", { name: "Bravo" }).getByRole("button", { name: "Voir la table" }).click();
+  await expect(page.getByRole("dialog", { name: "Bravo" })).toHaveCount(0);
   await page.getByRole("button", { name: "Nouvelle donne" }).click();
   await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(7);
   await page.getByRole("button", { name: "Un coup en arrière" }).click();
   await expect(page.getByText("Toutes les cartes sont montées")).toBeVisible();
+});
+
+test("Le solitaire: a card that goes up frees the others, which follow by themselves; Ctrl+Z takes it all back", async ({ page }) => {
+  await page.goto("/jeux/salon/solitaire");
+  // A♥ on column 1, then 2♥ and 3♥ under nothing: A♥ goes up by a double tap, 2♥ (column 2) and 3♥ (column 3) follow on their own.
+  await page.evaluate((g) => window.localStorage.setItem("salon-solitaire-v1", g), savedGame({ tab: [[[1, 1]], [[1, 2]], [[1, 3]]] }));
+  await page.reload();
+  await page.getByRole("button", { name: "as de cœur, colonne 1" }).click();
+  await page.getByRole("button", { name: "as de cœur, colonne 1" }).click();
+  await expect(page.getByRole("button", { name: "Pile des cœurs : 3 de cœur" })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(0);
+  // One step back (Ctrl+Z) takes the three cards back.
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: "as de cœur, colonne 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "3 de cœur, colonne 3" })).toBeVisible();
 });
 
 /** Drags the card named so onto the middle of another element: real mouse movements, a few steps. */
@@ -324,6 +344,9 @@ test("Le sudoku: write, check, pencil, take back, change grid", async ({ page })
   await expect(cellOf(page, b)).toHaveAccessibleName(/notes : 4$/);
   await page.screenshot({ path: "test-results/sudoku-jeu.png", fullPage: true });
   await page.getByRole("button", { name: "✎ Crayon" }).click();
+  // Ctrl+Z takes the last step back too (the note goes).
+  await page.keyboard.press("Control+z");
+  await expect(cellOf(page, b)).toHaveAccessibleName(/vide$/);
 
   // Next grid, then back: what was written is still there; kept on the device too.
   await page.getByRole("button", { name: "Grille suivante" }).click();

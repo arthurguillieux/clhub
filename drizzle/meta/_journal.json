@@ -1450,6 +1450,13 @@
       "when": 1798142662396,
       "tag": "0206_jeux_noel_news",
       "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1798220642558,
+      "tag": "0207_jeux_noel_news2",
+      "breakpoints": true
     }
   ]
 }
