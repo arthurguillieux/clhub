@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { RANK_LABELS, RANK_NAMES, SUITS, SUIT_NAMES, autoUp, canFinish, deal, destinations, drawStock, finishStep, hasMoves, isRed, isWon, move, readGame, type Card, type Dst, type Game, type Src, type TCard } from "@/modules/salon/domain/solitaire";
-import { P, SERIF, WOOLS } from "../palette";
+import { P, SERIF } from "../palette";
+import { Cheer } from "../Cheer";
 
 const KEY = "salon-solitaire-v1";
 const HISTORY_MAX = 60;
@@ -110,71 +111,6 @@ function Slot({ mark, label, hint, onClick }: { mark?: string; label: string; hi
 
 const inFoundations = (g: Game) => g.foundations.reduce((n, f) => n + f.length, 0);
 const sameSrc = (a: Src | null, b: Src) => !!a && JSON.stringify(a) === JSON.stringify(b);
-
-/** The win: wool bobbles and leaves drift down over the table, and a card says well done. Nothing to catch, nothing to score. */
-function Cheer({ onClose, onNew }: { onClose: () => void; onNew: () => void }) {
-  const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const bits = Array.from({ length: calm ? 0 : 46 }, (_, i) => {
-    const w = WOOLS[i % WOOLS.length]!;
-    const leaf = i % 3 === 0;
-    return {
-      key: i,
-      left: (i * 37 + 11) % 100,
-      size: 10 + ((i * 7) % 14),
-      delay: ((i * 53) % 22) / 10,
-      dur: 4.2 + ((i * 17) % 30) / 10,
-      sway: ((i % 5) - 2) * 18,
-      color: leaf ? (i % 2 ? P.sage : P.sageD) : w.body,
-      ring: leaf ? "transparent" : w.deep,
-      leaf,
-    };
-  });
-  return (
-    <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
-      {bits.map((b) => (
-        <span
-          key={b.key}
-          aria-hidden
-          className="absolute block"
-          style={{
-            left: `${b.left}%`,
-            top: "-24px",
-            width: b.size,
-            height: b.leaf ? b.size * 1.5 : b.size,
-            background: b.color,
-            border: b.leaf ? "none" : `2px solid ${b.ring}`,
-            borderRadius: b.leaf ? "0 100% 0 100%" : "50%",
-            opacity: 0.9,
-            ["--sway" as string]: `${b.sway}px`,
-            animation: `salon-fall ${b.dur}s ${b.delay}s linear both`,
-          }}
-        />
-      ))}
-      <div className="absolute inset-0 grid place-items-center p-4">
-        <div role="dialog" aria-label="Bravo" className="pointer-events-auto w-full max-w-sm rounded-3xl border-2 p-6 text-center shadow-xl" style={{ background: P.paper, borderColor: P.sage, animation: calm ? undefined : "salon-pop .7s .25s ease-out both" }}>
-          <p className="text-4xl" aria-hidden>
-            🌿🃏🌿
-          </p>
-          <p className={`mt-2 text-2xl ${SERIF}`} style={{ color: P.sageInk }}>
-            Bravo, tout est monté !
-          </p>
-          <p className="mt-1 text-sm" style={{ color: P.muted }}>
-            Les quatre piles sont complètes. Prends le temps d’admirer, ou lance une autre donne.
-          </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <button type="button" className="min-h-11 rounded-full border-2 px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: P.sky, borderColor: P.skyD, color: P.ink, outlineColor: P.sageD }} onClick={onNew}>
-              Nouvelle donne
-            </button>
-            <button type="button" className="min-h-11 rounded-full border-2 px-5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" style={{ background: P.cream, borderColor: P.sage, color: P.ink, outlineColor: P.sageD }} onClick={onClose}>
-              Voir la table
-            </button>
-          </div>
-        </div>
-      </div>
-      <style>{`@keyframes salon-fall{0%{transform:translate(0,-30px) rotate(0)}50%{transform:translate(var(--sway),55vh) rotate(180deg)}100%{transform:translate(calc(var(--sway)*-1),112vh) rotate(360deg)}}@keyframes salon-pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}`}</style>
-    </div>
-  );
-}
 
 function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved) => void }) {
   const [sel, setSel] = useState<Src | null>(null);
@@ -546,7 +482,17 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
         ))}
       </div>
 
-      {cheer && <Cheer onClose={() => setCheer(false)} onNew={fresh} />}
+      {cheer && (
+        <Cheer
+          title="Bravo, tout est monté !"
+          text="Les quatre piles sont complètes. Prends le temps d’admirer, ou lance une autre donne."
+          emoji="🌿🃏🌿"
+          actions={[
+            { label: "Nouvelle donne", onClick: fresh, tone: "sky" },
+            { label: "Voir la table", onClick: () => setCheer(false), tone: "cream" },
+          ]}
+        />
+      )}
 
       <p role="status" className={`mt-3 min-h-7 text-center text-lg ${SERIF}`} style={{ color: P.sageInk }}>
         {won ? "Toutes les cartes sont montées 🃏" : stuck ? "Plus aucun coup possible : essaie un coup en arrière, ou une nouvelle donne." : ""}

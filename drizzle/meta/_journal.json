@@ -1457,6 +1457,13 @@
       "when": 1798220642558,
       "tag": "0207_jeux_noel_news2",
       "breakpoints": true
+    },
+    {
+      "idx": 208,
+      "version": "7",
+      "when": 1798220994239,
+      "tag": "0208_sudoku_fete_news",
+      "breakpoints": true
     }
   ]
 }

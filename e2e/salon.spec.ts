@@ -370,7 +370,14 @@ test("Le sudoku: the last cell ends the grid, and the next one is offered", asyn
   await page.reload();
   await cellOf(page, last).click();
   await page.getByRole("button", { name: `Écrire ${game.solution[last]}`, exact: true }).click();
-  await expect(page.getByText("Grille terminée")).toBeVisible();
+  await expect(page.getByText("Grille terminée 🧩")).toBeVisible();
+  // The grid is celebrated: a small window offers the next grid or the grid itself.
+  const bravo = page.getByRole("dialog", { name: "Bravo" });
+  await expect(bravo).toBeVisible();
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: "test-results/sudoku-fin.png", fullPage: true });
+  await bravo.getByRole("button", { name: "Voir la grille" }).click();
+  await expect(bravo).toHaveCount(0);
   await expect(page.getByRole("group", { name: "Niveau" }).getByRole("button", { name: /^Facile 1\/30/ })).toBeVisible();
   await page.getByRole("button", { name: "Grille suivante" }).last().click();
   await expect(page.getByRole("button", { name: /^Grille 2 sur 30/ })).toBeVisible();

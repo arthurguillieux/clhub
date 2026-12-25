@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { LEVELS, PEERS, conflicts, emptyCount, enter, gridOf, isDone, isGiven, newSudoku, pencil, placed, reveal, wrongCells, type Sudoku } from "@/modules/salon/domain/sudoku";
 import { GRIDS_PER_LEVEL } from "@/modules/salon/domain/sudokuGrids";
 import { MiniSudoku } from "../Decor";
+import { Cheer } from "../Cheer";
 import { P, SERIF } from "../palette";
 
 const KEY = "salon-sudoku-v1";
@@ -113,7 +114,7 @@ const on = (extra: { background: string; borderColor: string }) => ({ ...btnStyl
 const tone = (bg: string, edge: string) => on({ background: bg, borderColor: edge });
 
 /** One grid: the board, the digits, and the buttons. Re-mounted (key) whenever the grid changes. */
-function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Saved) => void }) {
+function Board({ game, saved, save, onNext }: { game: Sudoku; saved: Saved; save: (s: Saved) => void; onNext: (() => void) | null }) {
   const [sel, setSel] = useState<number | null>(null);
   const [pencilOn, setPencilOn] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -123,6 +124,13 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
 
   const grid = gridOf(game);
   const done = isDone(game);
+  // The grid just finished in front of us (not one reopened already done): a small celebration; a step back ends it.
+  const [wasDone, setWasDone] = useState(done);
+  const [cheer, setCheer] = useState(false);
+  if (done !== wasDone) {
+    setWasDone(done);
+    setCheer(done);
+  }
   const bad = useMemo(() => new Set(checked ? wrongCells(game) : []), [checked, game]);
   const clash = useMemo(() => conflicts(grid), [grid]);
   const count = placed(game);
@@ -187,6 +195,14 @@ function Board({ game, saved, save }: { game: Sudoku; saved: Saved; save: (s: Sa
 
   return (
     <>
+      {cheer && (
+        <Cheer
+          title="Grille terminée, bravo !"
+          text={onNext ? "Chaque chiffre est à sa place. La suivante t’attend, ou admire encore celle-ci." : "Chaque chiffre est à sa place. Tu viens de finir la dernière grille de ce niveau."}
+          emoji="🌿🧩🌿"
+          actions={[...(onNext ? [{ label: "Grille suivante", onClick: onNext, tone: "butter" as const }] : []), { label: "Voir la grille", onClick: () => setCheer(false), tone: "cream" as const }]}
+        />
+      )}
       <div role="group" aria-label="Grille de sudoku" className="mx-auto mt-3 grid w-full max-w-[26rem] overflow-hidden rounded-2xl border-[3px]" style={{ gridTemplateColumns: "repeat(9, minmax(0, 1fr))", borderColor: LINE, background: P.paper, boxShadow: "0 10px 24px -14px rgba(90,70,40,.4)" }}>
         {grid.map((d, i) => {
           const r = Math.floor(i / 9);
@@ -339,7 +355,7 @@ export function SudokuGame() {
         </div>
       )}
 
-      <Board key={key} game={game} saved={saved} save={save} />
+      <Board key={key} game={game} saved={saved} save={save} onNext={n < GRIDS_PER_LEVEL ? () => go(l, n + 1) : null} />
 
       {finished && n < GRIDS_PER_LEVEL && (
         <div className="mt-3 text-center">
