@@ -1,0 +1,1 @@
+ALTER TABLE "member" ADD COLUMN "show_presence" boolean DEFAULT true NOT NULL;

@@ -5,6 +5,7 @@ import { ServiceWorkerRegister } from "./ServiceWorkerRegister";
 import { UpdateBanner } from "@/core/ui/components/UpdateBanner";
 import { KonamiListener } from "@/core/ui/components/KonamiListener";
 import { ConsoleEasterEgg } from "@/core/ui/components/ConsoleEasterEgg";
+import { PresenceBeacon } from "@/core/presence/PresenceBeacon";
 import { cookies } from "next/headers";
 import { parseTheme, THEME_COOKIE, themeClass } from "@/core/ui/theme";
 
@@ -50,6 +51,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         {children}
         <ServiceWorkerRegister />
         <UpdateBanner />
+        <PresenceBeacon />
         <KonamiListener />
         <ConsoleEasterEgg />
       </body>

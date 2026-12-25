@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { isAdminModeActive } from "@/core/auth/admin";
+import { PresenceChip } from "@/core/presence/Presence";
 import { ProfileMenu } from "./ProfileMenu";
 import { SectionsMenu } from "./SectionsMenu";
 import { AdminGateLogo } from "./AdminGateLogo";
@@ -24,10 +25,11 @@ export async function Header({ user }: { user: HeaderUser }) {
 
   return (
     <header data-site-header="" className="relative z-50 border-b border-line-soft bg-surface print:hidden">
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-4xl items-center justify-between gap-2 px-4 sm:gap-4 py-3 sm:px-6">
         <AdminGateLogo />
 
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-3 sm:gap-5">
+          <PresenceChip />
           <Link href="/recherche" aria-label="Rechercher dans le club" title="Rechercher" className="-m-2 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" />

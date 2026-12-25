@@ -6,6 +6,7 @@ import { BottomNav } from "@/core/ui/components/BottomNav";
 import { MayThe4thBanner } from "@/core/ui/components/MayThe4thBanner";
 import { AdminModeBanner } from "@/core/ui/components/AdminModeBanner";
 import { Toaster } from "@/core/ui/components/Toaster";
+import { PresenceWindow } from "@/core/presence/Presence";
 import { Suspense } from "react";
 
 export default async function ClubLayout({ children }: { children: React.ReactNode }) {
@@ -32,6 +33,7 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
       </div>
       <BackToTop />
       <BottomNav />
+      <PresenceWindow />
       <Suspense>
         <Toaster />
       </Suspense>

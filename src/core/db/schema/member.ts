@@ -40,6 +40,8 @@ export const member = pgTable("member", {
   personalCalendarUrl: text("personal_calendar_url"),
   // How they last left « L'agenda en commun »: the calendars unticked, the view (modules/agenda/domain.ts).
   agendaPrefs: jsonb("agenda_prefs").notNull().default({}),
+  // Shown to the others in « Qui est là ? » while on the site (core/presence); nothing of it is stored.
+  showPresence: boolean("show_presence").notNull().default(true),
   // Flags for the three trigger-based secret achievements (src/core/achievements/catalog.ts)
   // that can't be computed from existing activity data — set once by the
   // easter-egg record actions in src/core/easterEggs/actions.ts, never reset.

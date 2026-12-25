@@ -25,6 +25,7 @@ import { RelativeTime } from "@/core/ui/components/RelativeTime";
 import { markAllNotificationsReadAction } from "./actions";
 import { vapidPublicKey } from "@/core/notifications/push";
 import { NotifInvite } from "./NotifInvite";
+import { PresenceCard } from "@/core/presence/Presence";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: { absolute: "LE CLHUB" } };
@@ -249,6 +250,8 @@ export default async function HomePage() {
         <p className="text-sm text-muted first-letter:uppercase">{today.format(new Date())}</p>
         <PageTitle>Salut {session.user.name} !</PageTitle>
       </header>
+
+      <PresenceCard />
 
       <NotifInvite publicKey={await vapidPublicKey()} />
 
