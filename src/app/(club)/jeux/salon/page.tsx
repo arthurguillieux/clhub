@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Hanging, MiniCards, MiniCube, MiniFlasks, MiniMouse, MiniSudoku, Plant, WoolBall } from "./Decor";
+import { DECORS } from "@/core/decor/decors";
 import { P, SERIF } from "./palette";
 import { Room } from "./Room";
 
@@ -36,6 +37,12 @@ export default function SalonPage() {
           ))}
           <path d="M108 106 l-9 12 l9 -4 l9 4z" fill="#c62f3b" />
         </g>
+        {/* Halloween: the night outside, a moon and a bat. */}
+        <g className="halloween-only">
+          <path d="M42 32 h62 v55 h-62z M112 32 h62 v55 h-62z M42 93 h62 v55 h-62z M112 93 h62 v55 h-62z" fill="#3b2f55" />
+          <circle cx="150" cy="60" r="15" fill="#f7e3a1" />
+          <path d="M58 58 q8 -8 12 0 l2 -4 l2 4 q4 -8 12 0 q-5 0 -7 6 q-3 -3 -7 2 q-4 -5 -7 -2 q-2 -6 -7 -6z" fill="#17101f" />
+        </g>
         <Hanging x={300} />
         <rect x="0" y="168" width="378" height="32" fill={P.wood} />
         <rect x="0" y="168" width="378" height="6" fill="#c8a97f" />
@@ -55,6 +62,18 @@ export default function SalonPage() {
           <circle cx="226" cy="146" r="3.2" fill="#7fb5da" />
           <circle cx="246" cy="152" r="3.2" fill="#c62f3b" />
         </g>
+        {/* Halloween: two pumpkins on the floor. */}
+        <g className="halloween-only">
+          {[[236, 148, 1], [268, 156, 0.62]].map(([x, y, k]) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(${k})`}>
+              <path d="M0 -20 q2 -10 10 -10" stroke="#6b8f3a" strokeWidth="5" fill="none" strokeLinecap="round" />
+              <ellipse cx="-13" rx="15" ry="19" fill="#d96a18" />
+              <ellipse cx="13" rx="15" ry="19" fill="#d96a18" />
+              <ellipse rx="14" ry="21" fill="#f08a24" />
+              <path d="M-15 -3 l6 -8 l6 8z M3 -3 l6 -8 l6 8z M-14 5 q14 14 28 0 l-5 1 l-3 4 l-4 -3 l-4 3 l-4 -3 l-4 1z" fill="#3a1a05" />
+            </g>
+          ))}
+        </g>
       </svg>
       <h1 className={`mt-4 text-4xl leading-tight ${SERIF}`} style={{ color: P.sageInk }}>
         Le salon du Clhub
@@ -62,9 +81,11 @@ export default function SalonPage() {
       <p className="mt-1 max-w-prose text-base" style={{ color: P.muted }}>
         Pour chiller mieux. Pas de chrono, pas de vies, pas de classement : juste le plaisir de dénouer, d’apprendre ou de tourner.
       </p>
-      <p className={`noel-only mt-2 text-base ${SERIF}`} style={{ color: P.sageD }}>
-        Le salon a mis son habit de Noël 🎄
-      </p>
+      {DECORS.map((d) => (
+        <p key={d.id} className={`${d.id}-only mt-2 text-base ${SERIF}`} style={{ color: P.sageD }}>
+          {d.salon}
+        </p>
+      ))}
       <ul className="mt-5 grid gap-3.5">
         {GAMES.map((g) => (
           <li key={g.href}>

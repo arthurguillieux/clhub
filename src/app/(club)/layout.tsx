@@ -7,6 +7,9 @@ import { MayThe4thBanner } from "@/core/ui/components/MayThe4thBanner";
 import { AdminModeBanner } from "@/core/ui/components/AdminModeBanner";
 import { Toaster } from "@/core/ui/components/Toaster";
 import { PresenceWindow } from "@/core/presence/Presence";
+import { DecorProvider } from "@/core/decor/DecorProvider";
+import { ClubOrnaments } from "@/core/decor/Ornaments";
+import { decorNow } from "@/core/decor/server";
 import { Suspense } from "react";
 
 export default async function ClubLayout({ children }: { children: React.ReactNode }) {
@@ -16,7 +19,7 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
   }
 
   return (
-    <>
+    <DecorProvider {...await decorNow()}>
       {/* For keyboard and screen-reader users: jump straight past the header. */}
       <a
         href="#contenu"
@@ -27,6 +30,7 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
       <Header user={session.user} />
       <AdminModeBanner />
       <MayThe4thBanner />
+      <ClubOrnaments />
       {/* Room under the content for the phone's shortcut bar. */}
       <div id="contenu" tabIndex={-1} className="pb-28 outline-none md:pb-0">
         {children}
@@ -37,6 +41,6 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
       <Suspense>
         <Toaster />
       </Suspense>
-    </>
+    </DecorProvider>
   );
 }

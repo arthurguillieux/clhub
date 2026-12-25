@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../core/decor/decor.css";
 
 /*
  * Trois réglages d'affichage (Réglages › Profil › Apparence, retenu dans le cookie `clhub_theme`

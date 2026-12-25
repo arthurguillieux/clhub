@@ -13,6 +13,7 @@ import { lastAnnouncementAt } from "@/modules/announcements/send";
 export const metadata: Metadata = { title: "Admin" };
 
 const ICONS = {
+  etoile: <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1z" />,
   boite: (
     <>
       <path d="M16.5 9.4 7.5 4.21" />
@@ -109,6 +110,7 @@ export default async function AdminPage() {
         <Group title="Le CLHUB" rows={[
           { href: "/admin/membres", title: "Membres", hint: "Inviter, changer un rôle, supprimer un compte", icon: "membres" },
           { href: "/admin/objets", title: "Objets", hint: "Les objets du club, les catégories des dons, l'export de la bibliothèque", icon: "boite" },
+          { href: "/admin/decor", title: "Décor du club", hint: "Noël, Halloween… ou suivre le calendrier", icon: "etoile" },
         ]} />
         <Group title="Communiquer" rows={[
           { href: "/admin/annonce", title: "Envoyer une annonce", hint: "Un mail, avec un essai pour toi d'abord", icon: "mail" },

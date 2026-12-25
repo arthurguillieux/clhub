@@ -1,0 +1,52 @@
+/*
+ * Les décors de saison : `data-decor` sur <html> (core/decor). Chacun ne change que les teintes d'appui et les
+ * surfaces, sur le sombre puis sur le clair ; le fond noir, les couleurs des quatre pôles et les sections qui ont
+ * leur propre direction artistique restent telles quelles.
+ */
+:root[data-decor="noel"]:not(:has([data-own-theme])) {
+  --primary: #5fe3a1; --primary-ink: #06140d; --accent: #ff5563; --accent-ink: #1a0407;
+  --surface: #101814; --surface-raised: #17221c; --line: #2b4035; --line-soft: #1a2620;
+  --news-ink: #ffb3ba; --news-bg: #241416; --news-line: #6b2d35;
+}
+:root[data-decor="halloween"]:not(:has([data-own-theme])) {
+  --primary: #ff9d42; --primary-ink: #1c0d00; --accent: #b98aff; --accent-ink: #12061f;
+  --surface: #17121c; --surface-raised: #211a29; --line: #40324f; --line-soft: #261e2f;
+  --news-ink: #ffc38a; --news-bg: #25180c; --news-line: #6b4420;
+}
+:root.light[data-decor="noel"]:not(:has([data-own-theme])) {
+  --primary: #1c7446; --primary-ink: #fff; --accent: #b3202d; --accent-ink: #fff;
+  --surface: #fff; --surface-raised: #edf4ef; --line: #cbdcd1; --line-soft: #e0ebe4;
+  --news-ink: #a01c28; --news-bg: #fcefef; --news-line: #f0cccf;
+}
+:root.light[data-decor="halloween"]:not(:has([data-own-theme])) {
+  --primary: #a84e00; --primary-ink: #fff; --accent: #6f35b0; --accent-ink: #fff;
+  --surface: #fff; --surface-raised: #f6eee6; --line: #e3d3c3; --line-soft: #efe4d9;
+  --news-ink: #8a4200; --news-bg: #fdf2e6; --news-line: #f0d7bb;
+}
+@media (prefers-color-scheme: light) {
+  :root.theme-auto[data-decor="noel"]:not(:has([data-own-theme])) {
+    --primary: #1c7446; --primary-ink: #fff; --accent: #b3202d; --accent-ink: #fff;
+    --surface: #fff; --surface-raised: #edf4ef; --line: #cbdcd1; --line-soft: #e0ebe4;
+    --news-ink: #a01c28; --news-bg: #fcefef; --news-line: #f0cccf;
+  }
+  :root.theme-auto[data-decor="halloween"]:not(:has([data-own-theme])) {
+    --primary: #a84e00; --primary-ink: #fff; --accent: #6f35b0; --accent-ink: #fff;
+    --surface: #fff; --surface-raised: #f6eee6; --line: #e3d3c3; --line-soft: #efe4d9;
+    --news-ink: #8a4200; --news-bg: #fdf2e6; --news-line: #f0d7bb;
+  }
+}
+
+@keyframes decor-fall { 0% { top: -14px; transform: translateX(0) rotate(0); } 50% { transform: translateX(var(--sw)) rotate(140deg); } 100% { top: 102%; transform: translateX(0) rotate(280deg); } }
+@keyframes decor-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.decor-bit { animation: decor-fall var(--d) linear var(--dl) infinite; opacity: 0.75; }
+.decor-leaf { border-radius: 0 100% 0 100%; }
+.decor-bulbs-a { animation: decor-twinkle 2.4s ease-in-out infinite; }
+.decor-bulbs-b { animation: decor-twinkle 2.4s ease-in-out 1.2s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .decor-bit { display: none; }
+  .decor-bulbs-a, .decor-bulbs-b { animation: none; }
+}
+
+/* Ce qui n'est là que pour un décor, dans le salon. */
+[data-salon-room]:not([data-decor="noel"]) .noel-only,
+[data-salon-room]:not([data-decor="halloween"]) .halloween-only { display: none; }

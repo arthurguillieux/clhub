@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { LogoHat } from "@/core/decor/Ornaments";
 import { unlockAdminAction, type UnlockAdminState } from "@/app/(club)/admin/actions";
 
 // Two seconds: on a phone, the first tap may first load the home page before the next two land.
@@ -48,9 +49,10 @@ export function AdminGateLogo() {
       <Link
         href="/"
         onClick={handleClick}
-        className="-mx-2 -my-3 px-2 py-3 font-display text-lg font-extrabold tracking-tight whitespace-nowrap text-ink"
+        className="relative -mx-2 -my-3 px-2 py-3 font-display text-lg font-extrabold tracking-tight whitespace-nowrap text-ink"
       >
         LE CL<span className="glow-text-primary text-primary">HUB</span>
+        <LogoHat />
       </Link>
 
       {open && (

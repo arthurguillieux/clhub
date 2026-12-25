@@ -39,3 +39,4 @@ export * from "./quiz";
 export * from "./arcade";
 export * from "./duel";
 export * from "./perudo";
+export * from "./clubSetting";

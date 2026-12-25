@@ -1485,6 +1485,20 @@
       "when": 1798222053986,
       "tag": "0211_presence_news",
       "breakpoints": true
+    },
+    {
+      "idx": 212,
+      "version": "7",
+      "when": 1798223815678,
+      "tag": "0212_club_setting",
+      "breakpoints": true
+    },
+    {
+      "idx": 213,
+      "version": "7",
+      "when": 1798223819575,
+      "tag": "0213_decor_news",
+      "breakpoints": true
     }
   ]
 }

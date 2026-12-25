@@ -69,8 +69,11 @@ test("agenda: an event at its hour, calendars to tick, month and week", async ({
   await expect(page).toHaveURL(/\/agenda\?month=2027-09-11/);
   await expect(page.getByRole("region", { name: "Ce jour-là" })).toContainText(`${title} · 19 h 30 – 23 h`);
 
+  // The view is saved too: wait for it, or the next wait would take its answer for the calendar's.
+  const viewSaved = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/agenda"));
   await page.getByRole("button", { name: "Semaine", exact: true }).click();
   await expect(page.getByRole("heading", { name: "6 – 12 septembre 2027" })).toBeVisible();
+  await viewSaved;
   const saturday = page.getByRole("button", { name: /^samedi 11 septembre/ });
   await expect(saturday).toContainText(title);
 

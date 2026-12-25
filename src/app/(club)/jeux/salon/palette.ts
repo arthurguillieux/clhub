@@ -1,3 +1,5 @@
+import type { DecorId } from "@/core/decor/decors";
+
 /** The Salon's pastels, as they are all year round. */
 export const PASTEL = {
   cream: "#fbf5ea",
@@ -20,26 +22,48 @@ export const PASTEL = {
   wood: "#d9bf9b",
 } as const;
 
-/** The same colours dressed for Christmas (fir, cranberry, gold, frost): the Room sets these variables while the décor is on. */
-export const NOEL_VARS: Record<string, string> = {
-  "--sl-cream": "#fbf3ea",
-  "--sl-paper": "#fffaf3",
-  "--sl-sage": "#a9c7a8",
-  "--sl-sageD": "#2f6b4a",
-  "--sl-sageInk": "#1f4d37",
-  "--sl-blush": "#f0b8b8",
-  "--sl-blushD": "#b8333f",
-  "--sl-butter": "#f6e3a1",
-  "--sl-butterD": "#c99a2e",
-  "--sl-sky": "#cfe3f0",
-  "--sl-skyD": "#5f8fb0",
-  "--sl-lilac": "#e3d3e6",
-  "--sl-lilacD": "#8f5a86",
-  "--sl-peach": "#f3cfb0",
-  "--sl-peachD": "#b86b3a",
-  "--sl-ink": "#40362f",
-  "--sl-muted": "#85766a",
-  "--sl-wood": "#cfa77a",
+/** The same colours dressed for a season (core/decor): the Room sets these variables while a décor is on. */
+export const DECOR_VARS: Record<DecorId, Record<string, string>> = {
+  noel: {
+    "--sl-cream": "#fbf3ea",
+    "--sl-paper": "#fffaf3",
+    "--sl-sage": "#a9c7a8",
+    "--sl-sageD": "#2f6b4a",
+    "--sl-sageInk": "#1f4d37",
+    "--sl-blush": "#f0b8b8",
+    "--sl-blushD": "#b8333f",
+    "--sl-butter": "#f6e3a1",
+    "--sl-butterD": "#c99a2e",
+    "--sl-sky": "#cfe3f0",
+    "--sl-skyD": "#5f8fb0",
+    "--sl-lilac": "#e3d3e6",
+    "--sl-lilacD": "#8f5a86",
+    "--sl-peach": "#f3cfb0",
+    "--sl-peachD": "#b86b3a",
+    "--sl-ink": "#40362f",
+    "--sl-muted": "#85766a",
+    "--sl-wood": "#cfa77a",
+  },
+  halloween: {
+    "--sl-cream": "#fbf1e6",
+    "--sl-paper": "#fffaf3",
+    "--sl-sage": "#cdb79c",
+    "--sl-sageD": "#7a4a8f",
+    "--sl-sageInk": "#4b2a5e",
+    "--sl-blush": "#f3c3a0",
+    "--sl-blushD": "#c2571c",
+    "--sl-butter": "#f7dc95",
+    "--sl-butterD": "#c98a1e",
+    "--sl-sky": "#d6cbe8",
+    "--sl-skyD": "#7d63a8",
+    "--sl-lilac": "#dccbea",
+    "--sl-lilacD": "#7d4fa6",
+    "--sl-peach": "#f7c896",
+    "--sl-peachD": "#c96a1c",
+    "--sl-ink": "#3d3036",
+    "--sl-muted": "#84727a",
+    "--sl-wood": "#b98f68",
+  },
 };
 
 /** The Salon's colours: soft, warm, the same whatever the club's theme. Each one reads a variable (set at Christmas) and falls back to its pastel. */

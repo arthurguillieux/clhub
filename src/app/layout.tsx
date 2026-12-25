@@ -6,6 +6,7 @@ import { UpdateBanner } from "@/core/ui/components/UpdateBanner";
 import { KonamiListener } from "@/core/ui/components/KonamiListener";
 import { ConsoleEasterEgg } from "@/core/ui/components/ConsoleEasterEgg";
 import { PresenceBeacon } from "@/core/presence/PresenceBeacon";
+import { decorNow } from "@/core/decor/server";
 import { cookies } from "next/headers";
 import { parseTheme, THEME_COOKIE, themeClass } from "@/core/ui/theme";
 
@@ -45,8 +46,9 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  const { club, off } = await decorNow();
   return (
-    <html lang="fr" className={`${bricolage.variable} ${themeClass(theme)} h-full antialiased`}>
+    <html lang="fr" data-decor={(!off && club) || undefined} className={`${bricolage.variable} ${themeClass(theme)} h-full antialiased`}>
       <body className="min-h-full flex flex-col bg-ground text-ink">
         {children}
         <ServiceWorkerRegister />
