@@ -328,7 +328,7 @@ export function SudokuGame() {
         <button type="button" aria-label="Grille précédente" className={`${btn} min-w-11 px-0`} style={tone(P.paper, LEVEL_TONES[l]!.bg)} disabled={n <= 1} onClick={() => go(l, n - 1)}>
           ‹
         </button>
-        <button type="button" aria-expanded={picking} aria-label={`Grille ${n} sur ${GRIDS_PER_LEVEL}, choisir une grille`} className={`${btn} min-w-40`} style={tone(LEVEL_TONES[l]!.bg + "66", LEVEL_TONES[l]!.bg)} onClick={() => setPicking((v) => !v)}>
+        <button type="button" aria-expanded={picking} aria-label={`Grille ${n} sur ${GRIDS_PER_LEVEL}, choisir une grille`} className={`${btn} min-w-40`} style={tone(`color-mix(in srgb, ${LEVEL_TONES[l]!.bg} 40%, transparent)`, LEVEL_TONES[l]!.bg)} onClick={() => setPicking((v) => !v)}>
           Grille {n} / {GRIDS_PER_LEVEL} {finished ? "✓" : ""}
         </button>
         <button type="button" aria-label="Grille suivante" className={`${btn} min-w-11 px-0`} style={tone(P.paper, LEVEL_TONES[l]!.bg)} disabled={n >= GRIDS_PER_LEVEL} onClick={() => go(l, n + 1)}>

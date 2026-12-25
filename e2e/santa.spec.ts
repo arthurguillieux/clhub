@@ -15,9 +15,13 @@ async function addGuest(page: Page, name: string, email: string) {
  * and writes their letter; the organizer sees nothing of the draw until they unmask it, archives
  * the event and starts next year's. The draw itself is unit-tested in modules/santa/domain.
  */
+// Dates from today on: a meal day gone by is folded away on the guest's page, and the next year's title follows the calendar.
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+const YEAR = new Date().getFullYear();
+
 test("secret santa: setup, exclusion, launch, gift, unmask, archive, next year", async ({ page, browser, baseURL }) => {
   await page.goto("/jeux/santa");
-  await page.getByLabel("Nom du Secret Santa").fill("Noël 2026");
+  await page.getByLabel("Nom du Secret Santa").fill(`Noël ${YEAR}`);
   await page.getByRole("button", { name: "Organiser un Secret Santa" }).click();
   await expect(page).toHaveURL(/\/santa\/[A-Z0-9]{6}\/panneau$/);
 
@@ -47,8 +51,8 @@ test("secret santa: setup, exclusion, launch, gift, unmask, archive, next year",
 
   // The meals can be turned on after the draw: everyone finds them on their page.
   await page.getByText("⚙️ Réglages").click();
-  await page.getByLabel("Premier jour").fill("2026-12-23");
-  await page.getByLabel("Dernier jour").fill("2026-12-24");
+  await page.getByLabel("Premier jour").fill(inDays(1));
+  await page.getByLabel("Dernier jour").fill(inDays(2));
   await page.getByRole("button", { name: "Activer les repas sur ces dates" }).click();
   await expect(page.getByRole("link", { name: "🍽️ Ouvrir les repas" })).toBeVisible();
 
@@ -111,8 +115,8 @@ test("secret santa: setup, exclusion, launch, gift, unmask, archive, next year",
   }).toPass({ timeout: 30_000 });
 
   await page.getByRole("button", { name: "🎄 Refaire pour l'année suivante" }).click();
-  await expect(page.getByRole("heading", { name: "Noël 2027" })).toBeVisible();
-  await expect(page.getByText("Le tirage évitera de refaire celui de « Noël 2026 »")).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Noël ${YEAR + 1}` })).toBeVisible();
+  await expect(page.getByText(`Le tirage évitera de refaire celui de « Noël ${YEAR} »`)).toBeVisible();
   await expect(page.getByText("Alice et Bob ne peuvent pas se tirer")).toBeVisible();
   await expect(page.locator("main.santa-blanc")).toBeVisible();
 });

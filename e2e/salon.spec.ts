@@ -383,3 +383,32 @@ test("Le sudoku: the last cell ends the grid, and the next one is offered", asyn
   await expect(page.getByRole("button", { name: /^Grille 2 sur 30/ })).toBeVisible();
   await expect(page.getByText("Grille terminée")).toHaveCount(0);
 });
+
+test("Le salon: dressed for Christmas in season, with a button to take the décor off; pastel the rest of the year", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-25T12:00:00"));
+  await page.goto("/jeux/salon");
+  const room = page.locator("[data-salon-room]");
+  await expect(room).toHaveAttribute("data-noel", "on");
+  await expect(page.getByText("Le salon a mis son habit de Noël")).toBeVisible();
+  await page.screenshot({ path: "test-results/salon-noel.png", fullPage: true });
+  // The décor follows into the games.
+  await page.goto("/jeux/salon/sudoku");
+  await expect(page.locator("[data-salon-room]")).toHaveAttribute("data-noel", "on");
+  await page.screenshot({ path: "test-results/salon-noel-sudoku.png", fullPage: true });
+  await page.goto("/jeux/salon/solitaire");
+  await expect(page.getByRole("button", { name: /, colonne \d/ })).toHaveCount(7);
+  await page.screenshot({ path: "test-results/salon-noel-solitaire.png", fullPage: true });
+  // Taken off, and still off after a reload.
+  await page.getByRole("button", { name: "Retirer le décor" }).click();
+  await expect(page.locator("[data-salon-room]")).toHaveAttribute("data-noel", "off");
+  await page.reload();
+  await expect(page.locator("[data-salon-room]")).toHaveAttribute("data-noel", "off");
+  await page.getByRole("button", { name: "Remettre le décor" }).click();
+  await expect(page.locator("[data-salon-room]")).toHaveAttribute("data-noel", "on");
+
+  // Out of season: no décor, no button.
+  await page.clock.setFixedTime(new Date("2026-07-14T12:00:00"));
+  await page.reload();
+  await expect(page.locator("[data-salon-room]")).toHaveAttribute("data-noel", "off");
+  await expect(page.getByRole("button", { name: /le décor$/ })).toHaveCount(0);
+});

@@ -1464,6 +1464,13 @@
       "when": 1798220994239,
       "tag": "0208_sudoku_fete_news",
       "breakpoints": true
+    },
+    {
+      "idx": 209,
+      "version": "7",
+      "when": 1798221681057,
+      "tag": "0209_salon_noel_news",
+      "breakpoints": true
     }
   ]
 }

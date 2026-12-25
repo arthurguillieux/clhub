@@ -25,18 +25,45 @@ export default function SalonPage() {
         <line x1="108" y1="28" x2="108" y2="152" stroke={P.wood} strokeWidth="5" />
         <line x1="38" y1="90" x2="178" y2="90" stroke={P.wood} strokeWidth="5" />
         <circle cx="150" cy="62" r="14" fill="#fff3b8" opacity=".9" />
+        {/* Christmas: snow behind the window and a wreath on it, both behind the plants. */}
+        <g className="noel-only">
+          {[[60, 50], [88, 74], [132, 48], [152, 112], [70, 118], [126, 106], [160, 74], [54, 90]].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="2.6" fill="#fff" opacity=".9" />
+          ))}
+          <circle cx="108" cy="90" r="17" fill="none" stroke={P.sageD} strokeWidth="7" />
+          {[[108, 73], [125, 90], [108, 107], [91, 90]].map(([x, y]) => (
+            <circle key={`b${x}-${y}`} cx={x} cy={y} r="3.2" fill="#c62f3b" />
+          ))}
+          <path d="M108 106 l-9 12 l9 -4 l9 4z" fill="#c62f3b" />
+        </g>
         <Hanging x={300} />
         <rect x="0" y="168" width="378" height="32" fill={P.wood} />
         <rect x="0" y="168" width="378" height="6" fill="#c8a97f" />
         <Plant x={64} y={150} w={46} pot={P.blush} />
         <Plant x={176} y={156} w={40} pot={P.sky} kind="monstera" />
         <Plant x={352} y={168} w={36} pot={P.butter} kind="grass" s={0.8} />
+        {/* Christmas: a little tree on the floor. */}
+        <g className="noel-only">
+          <rect x="232" y="158" width="9" height="12" fill="#8a6a45" />
+          <path d="M212 162 L236 118 L260 162Z" fill={P.sageD} />
+          <path d="M218 134 L236 94 L254 134Z" fill="#3b7d58" />
+          <path d="M225 108 L236 74 L247 108Z" fill="#4a8d66" />
+          <path d="M228 98 q8 -6 16 0 l-3 -8 h-10z M222 128 q14 -8 28 0 l-5 -8 h-18z M216 156 q20 -8 40 0 l-8 -10 h-24z" fill="#fff" opacity=".9" />
+          <polygon points="236,64 238.6,70 245,70.6 240.2,74.8 241.6,81 236,77.8 230.4,81 231.8,74.8 227,70.6 233.4,70" fill="#e8b33a" />
+          <circle cx="230" cy="112" r="3.2" fill="#c62f3b" />
+          <circle cx="242" cy="130" r="3.2" fill="#e8b33a" />
+          <circle cx="226" cy="146" r="3.2" fill="#7fb5da" />
+          <circle cx="246" cy="152" r="3.2" fill="#c62f3b" />
+        </g>
       </svg>
       <h1 className={`mt-4 text-4xl leading-tight ${SERIF}`} style={{ color: P.sageInk }}>
         Le salon du Clhub
       </h1>
       <p className="mt-1 max-w-prose text-base" style={{ color: P.muted }}>
         Pour chiller mieux. Pas de chrono, pas de vies, pas de classement : juste le plaisir de dénouer, d’apprendre ou de tourner.
+      </p>
+      <p className={`noel-only mt-2 text-base ${SERIF}`} style={{ color: P.sageD }}>
+        Le salon a mis son habit de Noël 🎄
       </p>
       <ul className="mt-5 grid gap-3.5">
         {GAMES.map((g) => (
