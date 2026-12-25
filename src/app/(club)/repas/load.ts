@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { isAdminModeActive } from "@/core/auth/admin";
 import { getSession } from "@/core/auth/session";
 import type { MenuEvent } from "@/core/db/schema";
-import { getMeal, getMealByToken, getMealView, guestOfKey, guestOfMember, type Actor, type MealView } from "@/modules/repas/data/meals";
+import { getMeal, getMealByToken, getMealView, guestOfKey, guestOfMember, childInvited, type Actor, type MealView } from "@/modules/repas/data/meals";
 
 /**
  * Who opens a meal, and what they may see: its organizer (or an admin in admin mode), one of its
@@ -27,7 +27,7 @@ export async function resolve(ref: MealRef) {
     memberId: session?.member.id ?? null,
   };
   // The club page is for its organizer, its guests, and anyone when it's open; the link is for everyone who has it.
-  const allowed = "token" in ref || actor.organizer || !!actor.guest || meal.open;
+  const allowed = "token" in ref || actor.organizer || !!actor.guest || meal.open || (!!session && (await childInvited(meal.id, session.member.id)));
   return allowed ? { meal, actor, session, admin } : null;
 }
 

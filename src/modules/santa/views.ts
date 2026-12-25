@@ -9,6 +9,8 @@ export interface OrgParticipant {
   id: string;
   name: string;
   isMember: boolean;
+  /** A member's child: their parents get the mails and hold the page. */
+  childId: string | null;
   /** The account, for a member: the panel says « Kazya » when the name here is « Marine ». */
   memberId: string | null;
   accountName: string | null;
@@ -86,6 +88,8 @@ export interface MeView {
   status: SantaStatus;
   archived: boolean;
   name: string;
+  /** This page is a child's, and one of their parents is reading it. */
+  child: boolean;
   letter: string;
   revealed: boolean;
   /** Who they give to — only once they've opened their gift. */

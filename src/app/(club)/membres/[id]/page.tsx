@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
+import { childrenOf } from "@/modules/children/data";
 import { getMemberProfile, getMemberProfileForEdit } from "@/modules/members/data/members";
 import { computeGaugeDays } from "@/core/achievements/stats";
 import { gaugePosition } from "@/core/achievements/gauge";
@@ -57,6 +58,7 @@ export default async function MemberProfilePage({
     isAdmin ? getMemberProfileForEdit(profile.id) : Promise.resolve(null),
     memberLife(profile.id),
   ]);
+  const children = await childrenOf(profile.id);
   const hasActivity = gaugeDays.lentDays > 0 || gaugeDays.borrowedDays > 0;
   // The lender / borrower balance belongs to « Partager », among the rest of the member's club life.
   const gauge = hasActivity ? gaugePosition(gaugeDays.lentDays, gaugeDays.borrowedDays) : null;
@@ -76,6 +78,12 @@ export default async function MemberProfilePage({
           joinedAt={profile.joinedAt}
           badges={badges}
         />
+        {children.length > 0 && (
+          <p className="mt-3 text-sm text-muted">
+            <span aria-hidden="true">🧸 </span>
+            {children.map((c) => `${c.label}${c.age ? ` (${c.age})` : ""}`).join(", ")}
+          </p>
+        )}
         {self && (
           // Discreet on purpose: the loans and borrowings have their own page, one tap away.
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">

@@ -19,12 +19,15 @@ export function OrgPanel({
   initialView,
   isCreator,
   members,
+  clubChildren,
 }: {
   code: string;
   initialView: OrgView;
   /** The creator picks co-organizers and can delete the event; co-organizers can do everything else. */
   isCreator: boolean;
   members: { id: string; name: string; isHost: boolean }[];
+  /** The members' children, to add: their parents hold the page. */
+  clubChildren: { id: string; name: string }[];
 }) {
   const [view, setView] = useState(initialView);
   const [busy, setBusy] = useState<string | null>(null);
@@ -111,6 +114,7 @@ export function OrgPanel({
       <Participants
         view={view}
         members={members}
+        clubChildren={clubChildren}
         busy={!!busy}
         onAddMember={(memberId, name) => send({ type: "addMember", memberId, name })}
         onAddGuest={(name, email) => send({ type: "addGuest", name, email })}
@@ -578,6 +582,7 @@ function Access({ view, busy, onPassword }: { view: OrgView; busy: boolean; onPa
 function Participants({
   view,
   members,
+  clubChildren,
   busy,
   onAddMember,
   onAddGuest,
@@ -590,6 +595,7 @@ function Participants({
 }: {
   view: OrgView;
   members: { id: string; name: string }[];
+  clubChildren: { id: string; name: string }[];
   busy: boolean;
   onAddMember: (memberId: string, name: string) => Promise<boolean>;
   onAddGuest: (name: string, email: string) => Promise<boolean>;
@@ -601,6 +607,8 @@ function Participants({
   onUnmask: (p: OrgParticipant) => void;
 }) {
   const launched = view.status === "launched";
+  const [childId, setChildId] = useState("");
+  const kids = clubChildren.filter((c) => !view.participants.some((p) => p.childId === c.id));
   const [memberId, setMemberId] = useState("");
   const [alias, setAlias] = useState("");
   const [name, setName] = useState("");
@@ -657,6 +665,29 @@ function Participants({
               >
                 Ajouter
               </button>
+            </div>
+          )}
+          {kids.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              <select value={childId} onChange={(e) => setChildId(e.target.value)} aria-label="Enfant du club à ajouter" className="santa-field min-h-11 min-w-0 flex-1 px-3 [color-scheme:dark]">
+                <option value="">Un enfant du club…</option>
+                {kids.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="santa-btn-ghost min-h-11 px-3 text-sm"
+                disabled={busy || !childId}
+                onClick={async () => {
+                  if (await send({ type: "addChild", childId })) setChildId("");
+                }}
+              >
+                Ajouter l&apos;enfant
+              </button>
+              <p className="w-full text-xs text-[var(--s-muted)]">Ses parents reçoivent le mail et tiennent sa page. Ils ne se tirent pas entre eux : tu peux retirer cette règle plus bas.</p>
             </div>
           )}
           <div className="flex flex-wrap gap-2">
@@ -725,14 +756,14 @@ function ParticipantRow({
   if (editing) {
     return (
       <li className="flex flex-wrap gap-2 py-2.5">
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={p.isMember ? "Nom affiché dans ce Secret Santa" : "Prénom"} className="santa-field min-h-10 min-w-28 flex-1 px-3 text-sm" />
-        {!p.isMember && <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Adresse mail" className="santa-field min-h-10 min-w-40 flex-[2] px-3 text-sm" />}
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={p.isMember || p.childId ? "Nom affiché dans ce Secret Santa" : "Prénom"} className="santa-field min-h-10 min-w-28 flex-1 px-3 text-sm" />
+        {!p.isMember && !p.childId && <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Adresse mail" className="santa-field min-h-10 min-w-40 flex-[2] px-3 text-sm" />}
         <button
           type="button"
           className="santa-btn min-h-10 px-3 text-sm"
           disabled={busy}
           onClick={async () => {
-            if (await (p.isMember ? onRename(p.id, name) : onUpdate(p.id, name, email))) setEditing(false);
+            if (await (p.isMember || p.childId ? onRename(p.id, name) : onUpdate(p.id, name, email))) setEditing(false);
           }}
         >
           Enregistrer
@@ -749,7 +780,7 @@ function ParticipantRow({
       <div className="min-w-0">
         <p className="font-semibold">{p.name}</p>
         <p className="truncate text-xs text-[var(--s-muted)]">
-          {p.isMember ? (p.accountName && p.accountName !== p.name ? `Membre du club : ${p.accountName}` : "Membre du club") : p.email}
+          {p.isMember ? (p.accountName && p.accountName !== p.name ? `Membre du club : ${p.accountName}` : "Membre du club") : p.childId ? "Enfant du club, ses parents tiennent sa page" : p.email}
           {launched && (
             <>
               {" · "}

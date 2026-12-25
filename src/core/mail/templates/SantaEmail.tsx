@@ -46,6 +46,7 @@ const textStyle = (theme: SantaTheme) => ({ color: PALETTES[theme].ink, fontSize
 
 export function SantaInviteEmail({
   name,
+  child = false,
   title,
   organizer,
   link,
@@ -55,6 +56,8 @@ export function SantaInviteEmail({
   theme,
 }: {
   name: string;
+  /** The mail goes to the parents of a child who takes part. */
+  child?: boolean;
   title: string;
   organizer: string;
   link: string;
@@ -68,11 +71,20 @@ export function SantaInviteEmail({
   return (
     <Frame theme={theme}>
       <p style={{ ...text, fontSize: "20px", fontWeight: 700, textAlign: "center" }}>{title}</p>
-      <p style={text}>Salut {name} !</p>
-      <p style={text}>
-        Le tirage du Secret Santa vient d&apos;avoir lieu, et tu en fais partie. Quelqu&apos;un t&apos;attend sous le sapin : ouvre ton cadeau pour
-        découvrir à qui tu vas offrir le tien. Chut, ça reste entre toi et le Père Noël.
-      </p>
+      {child ? (
+        <p style={text}>
+          Le tirage du Secret Santa vient d&apos;avoir lieu, et {name} en fait partie. C&apos;est toi qui tiens sa page : ouvre-la pour découvrir à qui
+          offrir un cadeau de sa part, et pour écrire sa lettre au Père Noël. Chut, ça reste entre vous et le Père Noël.
+        </p>
+      ) : (
+        <>
+          <p style={text}>Salut {name} !</p>
+          <p style={text}>
+            Le tirage du Secret Santa vient d&apos;avoir lieu, et tu en fais partie. Quelqu&apos;un t&apos;attend sous le sapin : ouvre ton cadeau pour
+            découvrir à qui tu vas offrir le tien. Chut, ça reste entre toi et le Père Noël.
+          </p>
+        </>
+      )}
       {message && <p style={{ ...text, borderLeft: `3px solid ${c.accent}`, paddingLeft: "12px", whiteSpace: "pre-wrap" }}>{message}</p>}
       {(budget || date) && (
         <p style={{ ...text, color: c.detail }}>
@@ -81,9 +93,9 @@ export function SantaInviteEmail({
           {date && <>Échange des cadeaux : {date}</>}
         </p>
       )}
-      <Button theme={theme} href={link} label="Découvrir qui je gâte" />
+      <Button theme={theme} href={link} label={child ? "Ouvrir sa page" : "Découvrir qui je gâte"} />
       <p style={{ color: c.muted, fontSize: "13px", lineHeight: 1.5, margin: "14px 0 0", textAlign: "center" }}>
-        Ce lien est personnel, garde-le pour toi. Sur ta page, tu pourras aussi écrire ta lettre au Père Noël. Une question sur
+        {child ? "Ce lien est réservé à ses parents, garde-le pour toi." : "Ce lien est personnel, garde-le pour toi. Sur ta page, tu pourras aussi écrire ta lettre au Père Noël."} Une question sur
         l&apos;organisation ? Demande à {organizer}.
       </p>
     </Frame>

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getEventByCode, getOrgView } from "@/modules/santa/data/events";
 import { checkOrganizer } from "@/modules/santa/host";
 import { asTheme } from "@/modules/santa/themes";
+import { listChildren } from "@/modules/children/data";
 import { listMembers } from "@/modules/members/data/members";
 import { SantaScene } from "../../Scene";
 import { JoinPrompt } from "./JoinPrompt";
@@ -28,6 +29,7 @@ export default async function SantaPanelPage({ params }: { params: Promise<{ cod
             initialView={await getOrgView(check.event)}
             isCreator={check.role === "host"}
             members={(await listMembers()).map((m) => ({ id: m.id, name: m.name, isHost: m.id === check.event.hostMemberId }))}
+            clubChildren={(await listChildren()).map((c) => ({ id: c.id, name: c.label }))}
           />
         ) : event ? (
           <JoinPrompt code={event.code} title={event.title} hasPassword={!!event.cohostPassword} />

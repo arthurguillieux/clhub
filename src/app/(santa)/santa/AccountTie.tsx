@@ -30,6 +30,8 @@ export function AccountTie({
   const chosen = members.find((m) => m.id === memberId);
   const candidates = members.filter((m) => !taken.has(m.id));
 
+  // A child has no account to tie: their parents hold the page.
+  if (p.childId) return null;
   return (
     <>
       {p.isMember ? (

@@ -1,3 +1,4 @@
+import { dropOrphans } from "@/modules/children/data";
 import { count, eq, or } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import {
@@ -213,5 +214,6 @@ export async function deleteMemberCascade(memberId: string): Promise<void> {
 
     // Cascades to member/account/session (onDelete: "cascade" on each).
     await tx.delete(user).where(eq(user.id, target.userId));
+    await dropOrphans(tx);
   });
 }

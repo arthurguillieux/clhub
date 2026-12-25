@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getSession } from "@/core/auth/session";
 import {
   LIMITS,
+  addChildParticipant,
   addCohost,
   addExclusion,
   addGuestParticipant,
@@ -84,6 +85,7 @@ const orgActionSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("theme"), theme: z.enum(SANTA_THEME_IDS) }),
   z.object({ type: z.literal("addMember"), memberId: id, name: name.nullish().or(z.literal("")) }),
+  z.object({ type: z.literal("addChild"), childId: id }),
   z.object({ type: z.literal("rename"), id, name }),
   z.object({ type: z.literal("linkMember"), id, memberId: id }),
   z.object({ type: z.literal("unlinkMember"), id }),
@@ -136,6 +138,8 @@ export async function santaOrgAction(code: string, action: unknown): Promise<Org
         return updateTheme(event, a.theme);
       case "addMember":
         return addMemberParticipant(event, a.memberId, a.name);
+      case "addChild":
+        return addChildParticipant(event, a.childId);
       case "rename":
         return renameParticipant(event, a.id, a.name);
       case "linkMember":

@@ -2,6 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import {
+  childParent,
   member,
   santaCohost,
   santaEvent,
@@ -15,6 +16,7 @@ import {
 } from "@/core/db/schema";
 import { sendMail } from "@/core/mail/send";
 import { SantaInviteEmail, SantaNoticeEmail } from "@/core/mail/templates/SantaEmail";
+import { childrenOf, getChild, parentsToTell } from "@/modules/children/data";
 import { hashPassword, verifyPassword } from "@/core/auth/sharedPassword";
 import { asTheme, type SantaTheme } from "../themes";
 import { MIN_PARTICIPANTS, draw, forbiddenPairs, nextYearTitle, type DrawResult, type Pair } from "../domain/draw";
@@ -65,11 +67,22 @@ export async function listForMember(memberId: string) {
     .innerJoin(santaEvent, eq(santaEvent.id, santaParticipant.eventId))
     .where(and(eq(santaParticipant.memberId, memberId), eq(santaEvent.status, "launched")))
     .orderBy(desc(santaEvent.launchedAt));
+  // Their children's pages are theirs to hold: the gift to find, the letter, the questions.
+  const children = await childrenOf(memberId);
+  const theirs = children.length
+    ? await db
+        .select({ title: santaEvent.title, token: santaParticipant.token, archivedAt: santaEvent.archivedAt, child: santaParticipant.name })
+        .from(santaParticipant)
+        .innerJoin(santaEvent, eq(santaEvent.id, santaParticipant.eventId))
+        .where(and(inArray(santaParticipant.childId, children.map((c) => c.id)), eq(santaEvent.status, "launched")))
+        .orderBy(desc(santaEvent.launchedAt))
+    : [];
+  const pages = [...participating.map((p) => ({ ...p, child: null as string | null })), ...theirs];
   return {
     organized: organized.map((e) => ({ ...e, role: e.hostMemberId === memberId ? ("host" as const) : ("cohost" as const) })),
-    participating: participating.filter((p) => !p.archivedAt),
+    participating: pages.filter((p) => !p.archivedAt),
     // Their past ones too: their page stays open, read-only, with what they gave and received.
-    past: participating.filter((p) => p.archivedAt),
+    past: pages.filter((p) => p.archivedAt),
   };
 }
 
@@ -156,9 +169,10 @@ export async function getOrgView(event: SantaEvent): Promise<OrgView> {
       id: p.id,
       name: p.name,
       isMember: !!p.memberId,
+      childId: p.childId,
       memberId: p.memberId,
       accountName: p.memberId ? (accountOf.get(p.memberId) ?? null) : null,
-      email: p.memberId ? null : p.email,
+      email: p.memberId || p.childId ? null : p.email,
       mailSent: !!p.mailSentAt,
       mailError: p.mailError,
       revealed: !!p.revealedAt,
@@ -226,7 +240,41 @@ export async function addMemberParticipant(event: SantaEvent, memberId: string, 
   if (already) return fail(`${found.name} participe déjà.`);
   const check = await checkNewParticipant(event, found.name);
   if (!check.ok) return check;
-  await db.insert(santaParticipant).values({ eventId: event.id, memberId, name: found.name, token: newToken() });
+  const [row] = await db.insert(santaParticipant).values({ eventId: event.id, memberId, name: found.name, token: newToken() }).returning({ id: santaParticipant.id });
+  await keepFamilyApart(event, row!.id);
+  return { ok: true };
+}
+
+/**
+ * A parent and their child never draw each other: the parents hold the child's page, they would know at
+ * once. Written as ordinary rules, for the organizer to see, and to take off (a family's own Secret Santa).
+ */
+async function keepFamilyApart(event: SantaEvent, participantId: string): Promise<void> {
+  const participants = await loadParticipants(event.id);
+  const p = participants.find((x) => x.id === participantId);
+  if (!p) return;
+  const family = p.childId
+    ? (await db.select({ id: childParent.memberId }).from(childParent).where(eq(childParent.childId, p.childId))).map((r) => r.id)
+    : p.memberId
+      ? (await db.select({ id: childParent.childId }).from(childParent).where(eq(childParent.memberId, p.memberId))).map((r) => r.id)
+      : [];
+  for (const other of participants) {
+    const id = p.childId ? other.memberId : other.childId;
+    if (id && family.includes(id)) await addExclusion(event, p.id, other.id, true);
+  }
+}
+
+/** A member's child: their parents get the mails, write the letter and answer the questions. */
+export async function addChildParticipant(event: SantaEvent, childId: string): Promise<Result> {
+  const blocked = inPreparation(event);
+  if (blocked) return blocked;
+  const kid = await getChild(childId);
+  if (!kid || !kid.parents.length) return fail("Enfant introuvable.");
+  if ((await loadParticipants(event.id)).some((p) => p.childId === childId)) return fail(`${kid.label} participe déjà.`);
+  const check = await checkNewParticipant(event, kid.label);
+  if (!check.ok) return check;
+  const [row] = await db.insert(santaParticipant).values({ eventId: event.id, childId, name: kid.label, token: newToken() }).returning({ id: santaParticipant.id });
+  await keepFamilyApart(event, row!.id);
   return { ok: true };
 }
 
@@ -256,7 +304,7 @@ export async function updateGuest(event: SantaEvent, id: string, name: string, e
   await db
     .update(santaParticipant)
     .set({ name: name.trim(), email: address, mailError: null, ...(addressChanged && { mailSentAt: null }) })
-    .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id), isNull(santaParticipant.memberId)));
+    .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id), isNull(santaParticipant.memberId), isNull(santaParticipant.childId)));
   return { ok: true };
 }
 
@@ -278,6 +326,7 @@ export async function linkParticipantToMember(event: SantaEvent, id: string, mem
   const participants = await loadParticipants(event.id);
   const target = participants.find((p) => p.id === id);
   if (!target) return fail("Participant introuvable.");
+  if (target.childId) return fail(`${target.name} est un enfant du club : ses parents s'en occupent.`);
   if (target.memberId) return fail(`${target.name} est déjà rattaché·e à un compte.`);
   const [account] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
   if (!account) return fail("Membre introuvable.");
@@ -287,6 +336,7 @@ export async function linkParticipantToMember(event: SantaEvent, id: string, mem
     .update(santaParticipant)
     .set({ memberId, email: null, mailError: null })
     .where(and(eq(santaParticipant.id, id), eq(santaParticipant.eventId, event.id), isNull(santaParticipant.memberId)));
+  if (event.status === "preparation") await keepFamilyApart(event, id);
   return { ok: true };
 }
 
@@ -370,18 +420,19 @@ async function organizerName(event: SantaEvent): Promise<string> {
   return row?.name ?? "Le CLHUB";
 }
 
-/** A participant's address: the one they gave, or their account's for a member. */
-async function addressOf(p: SantaParticipant): Promise<string | null> {
-  if (!p.memberId) return p.email;
+/** Where a participant's mails go: the address they gave, their account's for a member, their parents' for a child. */
+async function addressesOf(p: SantaParticipant): Promise<string[]> {
+  if (p.childId) return (await parentsToTell(p.childId)).map((x) => x.email);
+  if (!p.memberId) return p.email ? [p.email] : [];
   const [row] = await db.select({ email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, p.memberId)).limit(1);
-  return row?.email ?? null;
+  return row ? [row.email] : [];
 }
 
 /** Last year's pairs, carried over to this year's participants (matched by account or address). */
 async function lastYearsPairs(event: SantaEvent, participants: SantaParticipant[]): Promise<Pair[]> {
   if (!event.previousEventId) return [];
   const previous = await loadParticipants(event.previousEventId);
-  const identity = (p: SantaParticipant) => p.memberId ?? p.email?.toLowerCase() ?? p.id;
+  const identity = (p: SantaParticipant) => p.memberId ?? p.childId ?? p.email?.toLowerCase() ?? p.id;
   const now = new Map(participants.map((p) => [identity(p), p.id]));
   const before = new Map(previous.map((p) => [p.id, identity(p)]));
   return previous.flatMap((p): Pair[] => {
@@ -392,14 +443,15 @@ async function lastYearsPairs(event: SantaEvent, participants: SantaParticipant[
 }
 
 async function sendInvite(event: SantaEvent, p: SantaParticipant, organizer: string): Promise<void> {
-  const to = await addressOf(p);
+  const addresses = await addressesOf(p);
   try {
-    if (!to) throw new Error("Pas d'adresse mail");
+    if (!addresses.length) throw new Error("Pas d'adresse mail");
     const link = personalLink(p.token);
+    for (const to of addresses)
     await sendMail({
       to,
-      subject: `🎁 ${event.title} : découvre à qui tu offres ton cadeau`,
-      react: SantaInviteEmail({ name: p.name, title: event.title, organizer, link, budget: event.budget, date: longDate(event.exchangeDate), message: event.message, theme: asTheme(event.theme) }),
+      subject: p.childId ? `🎁 ${event.title} : découvre à qui ${p.name} offre son cadeau` : `🎁 ${event.title} : découvre à qui tu offres ton cadeau`,
+      react: SantaInviteEmail({ name: p.name, child: !!p.childId, title: event.title, organizer, link, budget: event.budget, date: longDate(event.exchangeDate), message: event.message, theme: asTheme(event.theme) }),
       devFallbackMessage: `Secret Santa link for ${to}:\n${link}`,
     });
     await db.update(santaParticipant).set({ mailSentAt: new Date(), mailError: null }).where(eq(santaParticipant.id, p.id));
@@ -503,7 +555,7 @@ export async function redoNextYear(event: SantaEvent, memberId: string): Promise
   for (const p of participants) {
     const [copy] = await db
       .insert(santaParticipant)
-      .values({ eventId: next.id, memberId: p.memberId, name: p.name, email: p.email, token: newToken() })
+      .values({ eventId: next.id, memberId: p.memberId, childId: p.childId, name: p.name, email: p.email, token: newToken() })
       .returning({ id: santaParticipant.id });
     if (copy) newIds.set(p.id, copy.id);
   }
@@ -559,6 +611,7 @@ export async function getMeView(token: string): Promise<MeView | null> {
     status: event.status as SantaStatus,
     archived: !!event.archivedAt,
     name: me.name,
+    child: !!me.childId,
     letter: me.letter,
     revealed,
     recipient: recipient ? { name: recipient.name, letter: recipient.letter } : null,
@@ -571,13 +624,12 @@ export async function getMeView(token: string): Promise<MeView | null> {
 /** For the notes between Santa and the person they drew: never fails the action that triggers it, and never names anyone. */
 async function notify(event: SantaEvent, to: SantaParticipant, heading: string, body: string, cta: string): Promise<void> {
   try {
-    const address = await addressOf(to);
-    if (!address) return;
     const link = personalLink(to.token);
+    for (const address of await addressesOf(to))
     await sendMail({
       to: address,
-      subject: `🎁 ${heading}`,
-      react: SantaNoticeEmail({ title: event.title, heading, body, link, cta, theme: asTheme(event.theme) }),
+      subject: `🎁 ${to.childId ? `Pour ${to.name} : ` : ""}${heading}`,
+      react: SantaNoticeEmail({ title: event.title, heading, body: to.childId ? `Ce message est pour ${to.name}, et c'est toi qui tiens sa page. ${body}` : body, link, cta, theme: asTheme(event.theme) }),
       devFallbackMessage: `Secret Santa notice for ${address} (${heading}):\n${link}`,
     });
   } catch (error) {

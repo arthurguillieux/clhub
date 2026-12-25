@@ -189,6 +189,8 @@ function GuestIdentity({ guest: g, invitable, self, busy, act, onDone }: { guest
             </button>
           </div>
         </div>
+      ) : g.child !== null ? (
+        <p className="repas-muted text-xs">Ses parents répondent pour cet enfant.</p>
       ) : g.member ? (
         !self && (
           <button type="button" className="repas-ghost self-start px-3 text-sm" onClick={() => setConfirm("unlink")}>
@@ -219,6 +221,7 @@ function GuestIdentity({ guest: g, invitable, self, busy, act, onDone }: { guest
 function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }) {
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [kids, setKids] = useState<string[]>([]);
   const [names, setNames] = useState("");
   const [copied, setCopied] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -229,6 +232,8 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
     .split(/[,\n]/)
     .map((n) => n.trim())
     .filter(Boolean);
+
+  const count = chosen.length + kids.length + typed.length;
 
   const copy = async () => {
     try {
@@ -248,12 +253,14 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
           <li key={g.id} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[var(--r-line)] text-sm last:border-0">
             <span className="flex-1">
               <b>{g.name}</b>
+              {g.child !== null && <span className="repas-muted"> (enfant{g.child ? `, ${g.child}` : ""})</span>}
               {g.accountName && g.accountName !== g.name && <span className="repas-muted"> ({g.accountName})</span>}
               <span className="repas-muted">
                 {" "}
                 · {g.status === "yes" ? `vient${g.plusOnes ? ` (+${g.plusOnes})` : ""}` : g.status === "maybe" ? "peut-être" : g.status === "no" ? "ne vient pas" : "pas de réponse"}
                 {g.vege ? " · végé" : ""}
-                {g.member ? "" : " · sans compte"}
+                {g.diet ? ` · ${g.diet}` : ""}
+                {g.member || g.child !== null ? "" : " · sans compte"}
                 {g.claims ? ` · ${g.claims} ${g.claims > 1 ? "choses" : "chose"}` : ""}
               </span>
             </span>
@@ -302,6 +309,23 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
               </div>
             </fieldset>
           )}
+          {view.children.length > 0 && (
+            <fieldset className="flex flex-col gap-1">
+              <legend className="repas-label mb-1">Des enfants du CLHUB</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {view.children.map((c) => {
+                  const on = kids.includes(c.id);
+                  return (
+                    <button key={c.id} type="button" aria-pressed={on} className={on ? "repas-btn px-3 text-sm" : "repas-ghost px-3 text-sm"} onClick={() => setKids(on ? kids.filter((x) => x !== c.id) : [...kids, c.id])}>
+                      {on ? "✓ " : ""}
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="repas-muted text-xs">Leurs parents reçoivent l&apos;invitation et répondent pour eux.</p>
+            </fieldset>
+          )}
           <label className="flex flex-col gap-1">
             <span className="repas-label">Des personnes sans compte</span>
             <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="Léa, Karim…" className="repas-field" />
@@ -311,18 +335,19 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
             <button
               type="button"
               className="repas-btn"
-              disabled={busy || (chosen.length === 0 && typed.length === 0)}
+              disabled={busy || count === 0}
               onClick={() =>
-                void act({ type: "invite", memberIds: chosen, names: typed }).then((e) => {
+                void act({ type: "invite", memberIds: chosen, childIds: kids, names: typed }).then((e) => {
                   if (!e) {
                     setChosen([]);
+                    setKids([]);
                     setNames("");
                     setPicking(false);
                   }
                 })
               }
             >
-              Inviter {chosen.length + typed.length || ""} {chosen.length + typed.length > 1 ? "personnes" : "personne"}
+              Inviter {count || ""} {count > 1 ? "personnes" : "personne"}
             </button>
             <button type="button" className="repas-ghost" onClick={() => setPicking(false)}>
               Annuler

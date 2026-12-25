@@ -82,6 +82,11 @@ export function MealScreen({ mealRef, initial, seed, signedIn }: { mealRef: Meal
           </button>
         </section>
       )}
+      {!me && view.mine.length > 0 && (
+        <section className="repas-card p-4">
+          <Children view={view} busy={busy} act={act} />
+        </section>
+      )}
       {me && <MyPart view={view} me={me} seed={seed} busy={busy} act={act} />}
       <Missing view={view} />
       <List view={view} busy={busy} act={act} />
@@ -137,7 +142,7 @@ function Header({ view }: { view: MealView }) {
 function WhoAreYou({ view, busy, act, signedIn }: { view: MealView; busy: boolean; act: Act; signedIn: boolean }) {
   const [name, setName] = useState("");
   const [asking, setAsking] = useState<GuestView | null>(null);
-  const free = view.guests.filter((g) => !g.member);
+  const free = view.guests.filter((g) => !g.member && g.child === null);
   return (
     <section className="repas-card flex flex-col gap-3 p-4">
       <p className="repas-title text-xl">Qui es-tu ?</p>
@@ -212,7 +217,35 @@ function MyPart({ view, me, seed, busy, act }: { view: MealView; me: GuestView; 
         </ul>
       )}
       <Response me={me} busy={busy} act={act} />
+      {view.mine.length > 0 && (
+        <div className="border-t border-[var(--r-line)] pt-3">
+          <Children view={view} busy={busy} act={act} />
+        </div>
+      )}
     </section>
+  );
+}
+
+/** One's own children: who comes along. They count at the table, each with their own diet. */
+function Children({ view, busy, act }: { view: MealView; busy: boolean; act: Act }) {
+  // The box answers the finger at once; the server's word replaces it as soon as it comes.
+  const [asked, setAsked] = useState<{ id: string; coming: boolean } | null>(null);
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="repas-label mb-1">{view.mine.length > 1 ? "Tes enfants viennent ?" : "Ton enfant vient ?"}</legend>
+      {view.mine.map((c) => (
+        <label key={c.id} className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" checked={asked?.id === c.id ? asked.coming : c.coming} disabled={busy} onChange={async (e) => {
+              const coming = e.target.checked;
+              setAsked({ id: c.id, coming });
+              await act({ type: "child", childId: c.id, coming });
+              setAsked(null);
+            }} className="h-5 w-5 accent-[var(--r-herb)]" />
+          <span className="font-semibold">{c.name} vient</span>
+        </label>
+      ))}
+      {view.me && <p className="repas-muted text-xs">Un enfant coché ici est déjà compté : ne l&apos;ajoute pas en plus dans « Avec moi ».</p>}
+    </fieldset>
   );
 }
 

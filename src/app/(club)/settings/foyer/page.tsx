@@ -4,8 +4,11 @@ import { getSession } from "@/core/auth/session";
 import { Container } from "@/core/ui/components/Container";
 import { Card } from "@/core/ui/components/Card";
 import { listMembersForAnnouncement } from "@/modules/announcements/send";
+import { myChildren } from "@/modules/children/data";
+import { parseDietaryTags } from "@/core/dietaryTags";
 import { householdNames, householdOf, householdsById, pendingInvites } from "@/modules/household/data";
 import { SettingsHead } from "../SettingsRow";
+import { Children } from "./Children";
 import { AnswerButtons, CancelInviteButton, InviteForm, LeaveButton } from "./FoyerControls";
 
 export const metadata: Metadata = { title: "Mon foyer" };
@@ -18,7 +21,7 @@ export default async function FoyerPage() {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
   const me = session.member.id;
-  const [home, invites, members, taken] = await Promise.all([householdOf(me), pendingInvites(me), listMembersForAnnouncement(), householdsById()]);
+  const [home, invites, members, taken, children] = await Promise.all([householdOf(me), pendingInvites(me), listMembersForAnnouncement(), householdsById(), myChildren(me)]);
   const others = home ? householdNames(home.members.filter((m) => m.id !== me).map((m) => m.name)) : null;
 
   return (
@@ -64,6 +67,21 @@ export default async function FoyerPage() {
           </>
         )}
       </Card>
+
+      <Children
+        home={(home?.members ?? []).filter((m) => m.id !== me)}
+        list={children.map((c) => ({
+          id: c.id,
+          label: c.label,
+          age: c.age,
+          name: c.row.name,
+          kind: c.row.kind as "fille" | "fils" | "",
+          bornOn: c.row.bornOn,
+          dietaryTags: parseDietaryTags(c.row.dietaryTags),
+          dietaryNotes: c.row.dietaryNotes,
+          others: c.parents.filter((p) => p.id !== me),
+        }))}
+      />
     </Container>
   );
 }

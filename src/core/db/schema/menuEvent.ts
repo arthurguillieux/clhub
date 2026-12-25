@@ -1,4 +1,5 @@
-import { pgTable, uuid, text, date, boolean, timestamp, primaryKey, integer, numeric, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, date, boolean, timestamp, primaryKey, integer, numeric, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { child } from "./child";
 import { member } from "./member";
 
 /**
@@ -61,6 +62,8 @@ export const mealGuest = pgTable(
       .notNull()
       .references(() => menuEvent.id, { onDelete: "cascade" }),
     memberId: uuid("member_id").references(() => member.id, { onDelete: "cascade" }),
+    /** A member's child: their parents answer for them, never the meal's link. */
+    childId: uuid("child_id").references(() => child.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     status: text("status"),
     plusOnes: integer("plus_ones").notNull().default(0),
@@ -68,7 +71,7 @@ export const mealGuest = pgTable(
     claimKey: text("claim_key"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("meal_guest_event_member_idx").on(t.eventId, t.memberId)],
+  (t) => [uniqueIndex("meal_guest_event_member_idx").on(t.eventId, t.memberId), uniqueIndex("meal_guest_event_child_idx").on(t.eventId, t.childId), index("meal_guest_child_idx").on(t.childId)],
 );
 
 /** A line of « qui ramène quoi »: something to bring, with or without an amount. */

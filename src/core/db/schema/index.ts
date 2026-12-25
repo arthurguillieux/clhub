@@ -34,6 +34,7 @@ export * from "./scoreBook";
 export * from "./reco";
 export * from "./push";
 export * from "./household";
+export * from "./child";
 export * from "./helpRequest";
 export * from "./quiz";
 export * from "./arcade";

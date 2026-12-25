@@ -89,7 +89,7 @@ export function MyPage({ token, initialView }: { token: string; initialView: MeV
       <header className={`relative text-center transition-[margin-top] duration-700 ease-out motion-reduce:transition-none ${reveal === "name" ? "mt-[18dvh]" : "mt-6"}`}>
         {reveal === "name" && <span aria-hidden="true" className="santa-burst pointer-events-none absolute top-1/2 left-1/2 -mt-16 -ml-16 h-32 w-32 rounded-full" />}
         <p className="santa-label">{view.title}</p>
-        <p className="mt-3 text-[var(--s-muted)]">{view.name}, tu offres ton cadeau à</p>
+        <p className="mt-3 text-[var(--s-muted)]">{view.child ? `${view.name} offre son cadeau à` : `${view.name}, tu offres ton cadeau à`}</p>
         <h1 className={`santa-title mt-1 ${nameSize(recipient?.name ?? "")} ${reveal === "name" ? "santa-name" : ""}`} style={{ color: "var(--s-green)" }}>
           {recipient?.name ?? "…"}
         </h1>
@@ -99,6 +99,8 @@ export function MyPage({ token, initialView }: { token: string; initialView: MeV
       {reveal !== "name" && (
         <div className={`flex flex-col gap-5 ${reveal === "arriving" ? "santa-arrive" : ""}`}>
           {closed && <p className="santa-panel p-3 text-center text-sm text-[var(--s-gold)]">Ce Secret Santa est terminé : cette page est gardée en souvenir.</p>}
+
+          {view.child && <p className="santa-panel p-3 text-center text-sm">Tu tiens cette page pour {view.name} : le cadeau à trouver, la lettre et les réponses aux questions, c&apos;est toi qui t&apos;en occupes.</p>}
 
           {view.meals && <MealsLink token={token} />}
 
@@ -138,7 +140,7 @@ export function MyPage({ token, initialView }: { token: string; initialView: MeV
 
           <hr className="border-[var(--s-line)]" />
 
-          <Letter letter={view.letter} closed={closed} onSave={(letter) => send({ type: "letter", letter })} />
+          <Letter child={view.child ? view.name : null} letter={view.letter} closed={closed} onSave={(letter) => send({ type: "letter", letter })} />
 
           {view.toAnswer.length > 0 && (
             <section className="santa-panel p-4">
@@ -175,9 +177,11 @@ function Gift({ view, error, onOpen }: { view: MeView; error: string; onOpen: ()
   return (
     <div className="mt-10 flex flex-col items-center text-center">
       <p className="santa-label">{view.title}</p>
-      <h1 className="santa-title mt-2 text-3xl">Salut {view.name} !</h1>
-      <p className="mt-2 max-w-sm text-[var(--s-muted)]">Une place t&apos;attend sous le sapin. Ouvre ton cadeau pour découvrir à qui tu offres le tien.</p>
-      <button type="button" onClick={open} aria-label="Ouvrir mon cadeau" className={`relative mt-8 ${opening ? "santa-gift-opening" : "santa-gift-idle"}`}>
+      <h1 className="santa-title mt-2 text-3xl">{view.child ? `Pour ${view.name}` : `Salut ${view.name} !`}</h1>
+      <p className="mt-2 max-w-sm text-[var(--s-muted)]">
+        {view.child ? "Tu tiens cette page pour ton enfant. Ouvre son cadeau pour découvrir à qui en offrir un de sa part." : "Une place t'attend sous le sapin. Ouvre ton cadeau pour découvrir à qui tu offres le tien."}
+      </p>
+      <button type="button" onClick={open} aria-label={view.child ? "Ouvrir son cadeau" : "Ouvrir mon cadeau"} className={`relative mt-8 ${opening ? "santa-gift-opening" : "santa-gift-idle"}`}>
         <svg viewBox="0 0 200 210" className="santa-gift h-52 w-52">
           <ellipse className="santa-gift-mound" cx="100" cy="197" rx="96" ry="11" />
           <rect className="santa-gift-box" x="34" y="92" width="132" height="104" rx="10" strokeWidth="4" />
@@ -192,7 +196,7 @@ function Gift({ view, error, onOpen }: { view: MeView; error: string; onOpen: ()
         {!opening && <span aria-hidden="true" className="santa-ledge absolute inset-x-[12%] top-[30.5%] h-px" />}
       </button>
       <button type="button" onClick={open} disabled={opening} className="santa-btn santa-ledge mt-8 min-h-14 px-8 text-lg">
-        {opening ? "Ça s'ouvre…" : "🎁 Ouvrir mon cadeau"}
+        {opening ? "Ça s'ouvre…" : view.child ? "🎁 Ouvrir son cadeau" : "🎁 Ouvrir mon cadeau"}
       </button>
       <p className="santa-note mt-3 text-xs text-[var(--s-muted)]">Assure-toi que personne ne regarde ton écran.</p>
       {error && (
@@ -253,18 +257,20 @@ function AskSection({ name, asked, closed, onAsk }: { name: string; asked: Quest
   );
 }
 
-function Letter({ letter, closed, onSave }: { letter: string; closed: boolean; onSave: (letter: string) => Promise<boolean> }) {
+function Letter({ child, letter, closed, onSave }: { /** The name of the child whose page it is, for their parents. */ child: string | null; letter: string; closed: boolean; onSave: (letter: string) => Promise<boolean> }) {
   const [text, setText] = useState(letter);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   return (
     <section className="santa-panel p-4">
-      <p className="santa-label">Ta lettre au Père Noël</p>
+      <p className="santa-label">{child ? `La lettre de ${child} au Père Noël` : "Ta lettre au Père Noël"}</p>
       {closed ? (
         <p className="mt-2 whitespace-pre-wrap">{letter || "Pas de lettre cette année."}</p>
       ) : (
         <>
-          <p className="mt-1 text-sm text-[var(--s-muted)]">Tes envies, tes goûts, ce dont tu n&apos;as surtout pas besoin. Seule la personne qui t&apos;a tiré·e la lira.</p>
+          <p className="mt-1 text-sm text-[var(--s-muted)]">
+            {child ? "Ses envies, son âge, sa taille, ce qu'il a déjà. Seule la personne qui l'a tiré la lira." : "Tes envies, tes goûts, ce dont tu n'as surtout pas besoin. Seule la personne qui t'a tiré·e la lira."}
+          </p>
           <textarea
             value={text}
             onChange={(e) => {
@@ -274,7 +280,7 @@ function Letter({ letter, closed, onSave }: { letter: string; closed: boolean; o
             maxLength={2000}
             rows={6}
             placeholder={"Cher Père Noël,\n\nCette année, j'ai été plutôt sage…"}
-            aria-label="Ta lettre au Père Noël"
+            aria-label={child ? "Sa lettre au Père Noël" : "Ta lettre au Père Noël"}
             className="santa-field mt-2 block w-full px-3 py-2"
           />
           <div className="mt-2 flex items-center gap-3">
@@ -288,7 +294,7 @@ function Letter({ letter, closed, onSave }: { letter: string; closed: boolean; o
                 setBusy(false);
               }}
             >
-              {busy ? "Envoi…" : letter ? "Mettre à jour ma lettre" : "Envoyer ma lettre"}
+              {busy ? "Envoi…" : letter ? (child ? "Mettre à jour sa lettre" : "Mettre à jour ma lettre") : child ? "Envoyer sa lettre" : "Envoyer ma lettre"}
             </button>
             {saved && <span className="text-sm text-[var(--s-green)]">Bien reçue au pôle Nord ✓</span>}
           </div>

@@ -36,7 +36,7 @@ export function ArchiveParticipants({ code, participants, members }: { code: str
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
             <div className="min-w-0">
               <p className="font-semibold">{p.name}</p>
-              <p className="truncate text-xs text-[var(--s-muted)]">{p.isMember ? (p.accountName && p.accountName !== p.name ? `Membre du club : ${p.accountName}` : "Membre du club") : "Invité·e"}</p>
+              <p className="truncate text-xs text-[var(--s-muted)]">{p.isMember ? (p.accountName && p.accountName !== p.name ? `Membre du club : ${p.accountName}` : "Membre du club") : p.childId ? "Enfant du club" : "Invité·e"}</p>
             </div>
             <AccountTie p={p} members={members} taken={taken} busy={busy} send={send} />
           </li>

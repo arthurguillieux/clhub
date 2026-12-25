@@ -38,9 +38,12 @@ export default async function SantaHomePage() {
           <div className="mt-3 flex flex-col gap-2">
             {participating.map((p) => (
               <Card key={p.token} className="flex items-center justify-between gap-3 p-4">
-                <p className="font-display font-bold text-ink">{p.title}</p>
+                <p className="font-display font-bold text-ink">
+                  {p.title}
+                  {p.child && <span className="block text-xs font-medium text-muted">pour {p.child}</span>}
+                </p>
                 <Link href={`/santa/moi/${p.token}`} className={link}>
-                  Voir ma page
+                  {p.child ? "Voir sa page" : "Voir ma page"}
                 </Link>
               </Card>
             ))}
@@ -54,9 +57,12 @@ export default async function SantaHomePage() {
           <div className="mt-3 flex flex-col gap-2">
             {past.map((p) => (
               <Card key={p.token} className="flex items-center justify-between gap-3 p-4">
-                <p className="font-display font-bold text-ink">{p.title}</p>
+                <p className="font-display font-bold text-ink">
+                  {p.title}
+                  {p.child && <span className="block text-xs font-medium text-muted">pour {p.child}</span>}
+                </p>
                 <Link href={`/santa/moi/${p.token}`} className={link}>
-                  Revoir ma page
+                  {p.child ? "Revoir sa page" : "Revoir ma page"}
                 </Link>
               </Card>
             ))}

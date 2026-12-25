@@ -1,5 +1,6 @@
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { boolean, date, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { child } from "./child";
 import { member } from "./member";
 
 /**
@@ -69,6 +70,8 @@ export const santaParticipant = pgTable(
       .notNull()
       .references(() => santaEvent.id, { onDelete: "cascade" }),
     memberId: uuid("member_id").references(() => member.id, { onDelete: "set null" }),
+    /** A member's child: the mails go to their parents, who hold the page for them. */
+    childId: uuid("child_id").references(() => child.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     email: text("email"),
     token: text("token").notNull().unique(),
@@ -86,7 +89,7 @@ export const santaParticipant = pgTable(
     guests: integer("guests").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("santa_participant_event_idx").on(t.eventId), index("santa_participant_member_idx").on(t.memberId)],
+  (t) => [index("santa_participant_event_idx").on(t.eventId), index("santa_participant_member_idx").on(t.memberId), uniqueIndex("santa_participant_event_child_idx").on(t.eventId, t.childId)],
 );
 
 /** « `fromId` can't draw `toId` » — and the other way round too when `mutual`. */

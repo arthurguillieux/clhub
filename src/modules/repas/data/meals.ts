@@ -1,14 +1,16 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { item, mealClaim, mealGuest, mealItem, member, menuEvent, menuResponse, user, type MealGuest, type MenuEvent } from "@/core/db/schema";
-import { parseDietaryTags } from "@/core/dietaryTags";
+import { child, item, mealClaim, mealGuest, mealItem, member, menuEvent, menuResponse, user, type MealGuest, type MenuEvent } from "@/core/db/schema";
+import { dietaryTagLabel, parseDietaryTags } from "@/core/dietaryTags";
 import { sendMail } from "@/core/mail/send";
 import { MealEmail } from "@/core/mail/templates/MealEmail";
 import { createNotification } from "@/core/notifications";
 import { afterRemoval } from "@/core/notifications/removed";
 import { formatFrench, today, type CalendarDate } from "@/core/date";
 import { wantsEmail } from "@/core/notifications/preferences";
+import { childrenOf, getChild, isParent, listChildren, parentsToTell } from "@/modules/children/data";
+import { ageLabel, isBaby } from "@/modules/children/domain";
 import { createExpenseEvent } from "@/modules/caisse/data/events";
 import { amount, coverage, feast, restOf, type Category } from "../domain/list";
 import type { Proposal } from "../domain/templates";
@@ -25,7 +27,7 @@ export const mealLink = (token: string) => `${appUrl()}/repas/invitation/${token
 export interface Actor {
   organizer: boolean;
   guest: MealGuest | null;
-  /** A signed-in member who isn't a guest (yet): they may join an open meal. */
+  /** The signed-in member, guest or not: they may join an open meal, and answer for their children. */
   memberId: string | null;
 }
 
@@ -52,6 +54,14 @@ export async function guestOfKey(mealId: string, key: string | null): Promise<Me
   return row ?? null;
 }
 
+/** Is one of this member's children invited? Then the meal is theirs to see, and to answer for them. */
+export async function childInvited(mealId: string, memberId: string): Promise<boolean> {
+  const ids = (await childrenOf(memberId)).map((c) => c.id);
+  if (!ids.length) return false;
+  const [row] = await db.select({ id: mealGuest.id }).from(mealGuest).where(and(eq(mealGuest.eventId, mealId), inArray(mealGuest.childId, ids))).limit(1);
+  return !!row;
+}
+
 // ───────── Reading ─────────
 
 export interface GuestView {
@@ -61,6 +71,10 @@ export interface GuestView {
   /** Organizers only: the account behind a member guest, and its name when the one here differs (« Marine » for Kazya). */
   memberId: string | null;
   accountName: string | null;
+  /** A member's child: « 5 ans », or an empty string when their age isn't known. Null for everyone else. */
+  child: string | null;
+  /** Organizers only: a child's diet and allergies, as their parents wrote them. */
+  diet: string | null;
   status: string | null;
   plusOnes: number;
   vege: boolean;
@@ -111,21 +125,26 @@ export interface MealView {
   caisseEventId: string | null;
   /** The club's members, to invite (organizer only). */
   members: { id: string; name: string }[];
+  /** The members' children, to invite (organizer only): those not on the list yet. */
+  children: { id: string; name: string }[];
+  /** The signed-in member's own children: they say who comes along. */
+  mine: { id: string; name: string; coming: boolean }[];
 }
 
 export async function getMealView(meal: MenuEvent, actor: Actor): Promise<MealView> {
   const guests = await db
-    .select({ guest: mealGuest, tags: member.dietaryTags, account: user.name })
+    .select({ guest: mealGuest, tags: member.dietaryTags, account: user.name, child })
     .from(mealGuest)
     .leftJoin(member, eq(member.id, mealGuest.memberId))
     .leftJoin(user, eq(user.id, member.userId))
+    .leftJoin(child, eq(child.id, mealGuest.childId))
     .where(eq(mealGuest.eventId, meal.id))
     .orderBy(asc(mealGuest.createdAt));
   const items = await db.select().from(mealItem).where(eq(mealItem.eventId, meal.id)).orderBy(asc(mealItem.position), asc(mealItem.createdAt));
   const claims = items.length ? await db.select().from(mealClaim).where(inArray(mealClaim.itemId, items.map((i) => i.id))).orderBy(asc(mealClaim.createdAt)) : [];
   const [organizer] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, meal.createdById)).limit(1);
   const nameOf = new Map(guests.map((g) => [g.guest.id, g.guest.name]));
-  const isVege = (g: (typeof guests)[number]) => g.guest.vege ?? parseDietaryTags(g.tags).some((t) => t === "vegetarien" || t === "vegan");
+  const isVege = (g: (typeof guests)[number]) => g.guest.vege ?? parseDietaryTags(g.child?.dietaryTags ?? g.tags).some((t) => t === "vegetarien" || t === "vegan");
   const me = actor.guest;
 
   // Material lines: what the Prêtothèque already has (a word of 4 letters or more in common).
@@ -164,6 +183,8 @@ export async function getMealView(meal: MenuEvent, actor: Actor): Promise<MealVi
     member: !!g.guest.memberId,
     memberId: actor.organizer ? g.guest.memberId : null,
     accountName: actor.organizer ? g.account : null,
+    child: g.child ? (ageLabel(g.child.bornOn, today()) ?? "") : null,
+    diet: actor.organizer && g.child ? [...parseDietaryTags(g.child.dietaryTags).filter((t) => t !== "vegetarien" && t !== "vegan").map((t) => dietaryTagLabel(t).toLowerCase()), g.child.dietaryNotes].filter(Boolean).join(", ") || null : null,
     status: g.guest.status,
     plusOnes: g.guest.plusOnes,
     vege: isVege(g),
@@ -172,11 +193,16 @@ export async function getMealView(meal: MenuEvent, actor: Actor): Promise<MealVi
   }));
   const coming = guests.filter((g) => g.guest.status === "yes");
   const counted = coming.length ? coming : guests.filter((g) => g.guest.status !== "no");
-  const vege = counted.filter(isVege).length;
-  const total = counted.reduce((s, g) => s + 1 + g.guest.plusOnes, 0);
+  // The shopping list: a baby in a cradle eats no raclette.
+  const eating = counted.filter((g) => !g.child || !isBaby(g.child.bornOn, today()));
+  const vege = eating.filter(isVege).length;
+  const total = eating.reduce((s, g) => s + 1 + g.guest.plusOnes, 0);
   const members = actor.organizer
     ? await db.select({ id: member.id, name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).orderBy(asc(user.name))
     : [];
+  const invitedChildren = new Set(guests.flatMap((g) => (g.guest.childId ? [g.guest.childId] : [])));
+  const children = actor.organizer ? (await listChildren()).filter((c) => !invitedChildren.has(c.id)).map((c) => ({ id: c.id, name: c.label })) : [];
+  const mine = actor.memberId ? (await childrenOf(actor.memberId)).map((c) => ({ id: c.id, name: c.label, coming: guests.some((g) => g.guest.childId === c.id && g.guest.status === "yes") })) : [];
 
   return {
     id: meal.id,
@@ -198,12 +224,15 @@ export async function getMealView(meal: MenuEvent, actor: Actor): Promise<MealVi
     counts: { vege, meat: Math.max(0, total - vege) },
     caisseEventId: meal.caisseEventId,
     members,
+    children,
+    mine,
   };
 }
 
 /** The meals a member sees: the ones they organize or are invited to, and the open ones. */
 export async function listMealsFor(memberId: string, admin: boolean) {
-  const mine = db.select({ id: mealGuest.eventId }).from(mealGuest).where(eq(mealGuest.memberId, memberId));
+  const childIds = (await childrenOf(memberId)).map((c) => c.id);
+  const mine = db.select({ id: mealGuest.eventId }).from(mealGuest).where(childIds.length ? or(eq(mealGuest.memberId, memberId), inArray(mealGuest.childId, childIds)) : eq(mealGuest.memberId, memberId));
   const meals = await db
     .select({ meal: menuEvent, organizer: user.name })
     .from(menuEvent)
@@ -228,7 +257,7 @@ export async function listMealsFor(memberId: string, admin: boolean) {
         place: meal.place,
         organizer,
         mine: meal.createdById === memberId,
-        invited: !!myGuest,
+        invited: !!myGuest || guests.some((g) => g.eventId === meal.id && !!g.childId && childIds.includes(g.childId)),
         coming: guests.filter((g) => g.eventId === meal.id && g.status === "yes").reduce((s, g) => s + 1 + g.plusOnes, 0),
         feast: feast(its.map((i) => ({ quantity: i.quantity, claims: claims.filter((c) => c.itemId === i.id) }))),
         myClaims: myGuest ? claims.filter((c) => c.guestId === myGuest.id).length : 0,
@@ -267,19 +296,21 @@ export async function updateMeal(meal: MenuEvent, input: MealInput): Promise<Res
 
 /** Its guests, its list and the answers to the old « menus » go with it; a Caisse opened for it stays. The members who hadn't said no are told, unless it's over. */
 export async function deleteMeal(meal: MenuEvent, byId: string | null): Promise<void> {
-  const guests = await db.select({ memberId: mealGuest.memberId, status: mealGuest.status }).from(mealGuest).where(eq(mealGuest.eventId, meal.id));
+  const guests = await db.select({ memberId: mealGuest.memberId, childId: mealGuest.childId, status: mealGuest.status }).from(mealGuest).where(eq(mealGuest.eventId, meal.id));
   await db.transaction(async (tx) => {
     await tx.delete(menuResponse).where(eq(menuResponse.eventId, meal.id));
     await tx.delete(menuEvent).where(eq(menuEvent.id, meal.id));
   });
-  const told = meal.eventDate >= today() ? guests.flatMap((g) => (g.memberId && g.memberId !== byId && g.status !== "no" ? [g.memberId] : [])) : [];
+  const concerned = meal.eventDate >= today() ? guests.filter((g) => g.status !== "no") : [];
+  const parents = (await Promise.all(concerned.flatMap((g) => (g.childId ? [parentsToTell(g.childId)] : [])))).flat().map((p) => p.id);
+  const told = [...new Set([...concerned.flatMap((g) => (g.memberId ? [g.memberId] : [])), ...parents])].filter((id) => id !== byId);
   await afterRemoval({ kinds: "meal.", key: "mealId", value: meal.id }, { memberIds: told, text: `🍽️ Le potluck « ${meal.title} » (${formatFrench(meal.eventDate as CalendarDate)}) est annulé.` });
 }
 
 // ───────── The guests ─────────
 
 /** Club members invited (they hear of it) and first names without an account (they come through the link). */
-export async function inviteGuests(meal: MenuEvent, organizerName: string, input: { memberIds: string[]; names: string[] }): Promise<Result> {
+export async function inviteGuests(meal: MenuEvent, organizerName: string, input: { memberIds: string[]; childIds?: string[]; names: string[] }): Promise<Result> {
   const added: string[] = [];
   if (input.memberIds.length) {
     const people = await db.select({ id: member.id, name: user.name, email: user.email, prefs: member.notifPrefs }).from(member).innerJoin(user, eq(user.id, member.userId)).where(inArray(member.id, input.memberIds));
@@ -288,6 +319,20 @@ export async function inviteGuests(meal: MenuEvent, organizerName: string, input
       if (!row) continue;
       added.push(p.name);
       await notify(meal, { id: p.id, email: p.email, prefs: p.prefs }, "meal.invited", `${organizerName} t'invite : ${meal.title}`, [`Le ${frDate(meal.eventDate)}${meal.time ? ` à ${meal.time}` : ""}${meal.place ? `, ${meal.place}` : ""}.`, "Dis si tu viens, et choisis ce que tu ramènes."], "Voir le potluck");
+    }
+  }
+  // A child's invitation goes to their parents, who answer for them.
+  for (const childId of input.childIds ?? []) {
+    const kid = await getChild(childId);
+    if (!kid) continue;
+    const byParent = await isParent(childId, meal.createdById);
+    const [row] = await db.insert(mealGuest).values({ eventId: meal.id, childId, name: kid.label, status: byParent ? "yes" : null }).onConflictDoNothing().returning({ id: mealGuest.id });
+    if (!row) continue;
+    added.push(kid.label);
+    for (const p of await parentsToTell(childId)) {
+      // One mail is enough for the parent who is invited too, just now.
+      if (p.id === meal.createdById || input.memberIds.includes(p.id)) continue;
+      await notify(meal, p, "meal.invited", `${organizerName} invite ${kid.label} : ${meal.title}`, [`Le ${frDate(meal.eventDate)}${meal.time ? ` à ${meal.time}` : ""}${meal.place ? `, ${meal.place}` : ""}.`, "C'est à toi de répondre pour ton enfant."], "Répondre pour ton enfant");
     }
   }
   for (const raw of input.names) {
@@ -317,7 +362,7 @@ export async function linkGuestToMember(meal: MenuEvent, guestId: string, member
   const [row] = await db
     .update(mealGuest)
     .set({ memberId, claimKey: null })
-    .where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id), isNull(mealGuest.memberId)))
+    .where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id), isNull(mealGuest.memberId), isNull(mealGuest.childId)))
     .returning({ id: mealGuest.id });
   return row ? { ok: true } : fail("Cet invité est déjà rattaché à un compte.");
 }
@@ -341,10 +386,30 @@ export async function joinMeal(meal: MenuEvent, memberId: string, name: string):
   return { ok: true };
 }
 
+/**
+ * A parent brings their child along, or not after all. Allowed when they are invited themselves, when
+ * the child is, or when the meal is open to the club.
+ */
+export async function setChildComing(meal: MenuEvent, actor: Actor, childId: string, coming: boolean): Promise<Result> {
+  if (!actor.memberId || !(await isParent(childId, actor.memberId))) return fail("Seuls ses parents peuvent répondre pour cet enfant.");
+  const [row] = await db.select().from(mealGuest).where(and(eq(mealGuest.eventId, meal.id), eq(mealGuest.childId, childId))).limit(1);
+  if (!row && !actor.guest && !actor.organizer && !meal.open) return fail("Ce repas est sur invitation.");
+  if (row) await db.update(mealGuest).set({ status: coming ? "yes" : "no" }).where(eq(mealGuest.id, row.id));
+  else if (coming) {
+    const kid = await getChild(childId);
+    await db.insert(mealGuest).values({ eventId: meal.id, childId, name: kid!.label, status: "yes" }).onConflictDoNothing();
+  }
+  if (coming && row?.status !== "yes" && actor.memberId !== meal.createdById) {
+    const name = row?.name ?? (await getChild(childId))!.label;
+    await createNotification({ memberId: meal.createdById, kind: "meal.response", entityRef: `menu:${meal.id}`, payload: { mealId: meal.id, title: meal.title, name } });
+  }
+  return { ok: true };
+}
+
 /** « C'est moi » on the link: this browser now speaks for that guest (a new key, the old browser lets go). */
 export async function claimGuest(meal: MenuEvent, guestId: string): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
   const key = randomBytes(24).toString("base64url");
-  const [row] = await db.update(mealGuest).set({ claimKey: key }).where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id), isNull(mealGuest.memberId))).returning({ id: mealGuest.id });
+  const [row] = await db.update(mealGuest).set({ claimKey: key }).where(and(eq(mealGuest.id, guestId), eq(mealGuest.eventId, meal.id), isNull(mealGuest.memberId), isNull(mealGuest.childId))).returning({ id: mealGuest.id });
   return row ? { ok: true, key } : fail("Ce prénom n'est pas sur la liste des invités sans compte.");
 }
 
@@ -516,7 +581,7 @@ export async function duplicateMeal(meal: MenuEvent, date: string): Promise<Menu
     .returning();
   if (!row) throw new Error("meal not duplicated");
   const guests = await db.select().from(mealGuest).where(eq(mealGuest.eventId, meal.id));
-  if (guests.length) await db.insert(mealGuest).values(guests.map((g) => ({ eventId: row.id, memberId: g.memberId, name: g.name, vege: g.vege, status: g.memberId === meal.createdById ? "yes" : null })));
+  if (guests.length) await db.insert(mealGuest).values(guests.map((g) => ({ eventId: row.id, memberId: g.memberId, childId: g.childId, name: g.name, vege: g.vege, status: g.memberId === meal.createdById ? "yes" : null })));
   const items = await db.select().from(mealItem).where(eq(mealItem.eventId, meal.id));
   if (items.length) await db.insert(mealItem).values(items.map((i) => ({ eventId: row.id, label: i.label, quantity: i.quantity, unit: i.unit, category: i.category, position: i.position })));
   return row;

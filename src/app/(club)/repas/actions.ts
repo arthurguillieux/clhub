@@ -27,6 +27,7 @@ import {
   unlinkGuest,
   removeItem,
   setBought,
+  setChildComing,
   setResponse,
   unclaimItem,
   updateItem,
@@ -99,6 +100,7 @@ const schema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("refresh") }),
   z.object({ type: z.literal("respond"), status: z.enum(["yes", "maybe", "no"]), plusOnes: z.number().int().min(0).max(10), vege: z.boolean().nullable() }),
   z.object({ type: z.literal("join") }),
+  z.object({ type: z.literal("child"), childId: id, coming: z.boolean() }),
   z.object({ type: z.literal("iam"), guestId: id }),
   z.object({ type: z.literal("notme") }),
   z.object({ type: z.literal("addSelf"), name: z.string().trim().min(1, "Il manque ton prénom.").max(40) }),
@@ -109,7 +111,7 @@ const schema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("unclaim"), itemId: id }),
   z.object({ type: z.literal("bought"), claimId: id, bought: z.boolean() }),
   z.object({ type: z.literal("update"), ...mealFields }),
-  z.object({ type: z.literal("invite"), memberIds: z.array(id).max(60), names: z.array(z.string().max(40)).max(40) }),
+  z.object({ type: z.literal("invite"), memberIds: z.array(id).max(60), childIds: z.array(id).max(60).default([]), names: z.array(z.string().max(40)).max(40) }),
   z.object({ type: z.literal("removeGuest"), guestId: id }),
   z.object({ type: z.literal("renameGuest"), guestId: id, name: z.string().trim().min(1, "Il manque le prénom.").max(40) }),
   z.object({ type: z.literal("linkMember"), guestId: id, memberId: id }),
@@ -152,6 +154,8 @@ export async function mealAction(ref: MealRef, input: unknown): Promise<MealResu
       case "join":
         if (!session) return { ok: false, error: "Connecte-toi pour te joindre au repas." };
         return joinMeal(meal, session.member.id, session.user.name);
+      case "child":
+        return setChildComing(meal, actor, a.childId, a.coming);
       case "iam": {
         const done = await claimGuest(meal, a.guestId);
         if (!done.ok) return done;
@@ -193,7 +197,7 @@ export async function mealAction(ref: MealRef, input: unknown): Promise<MealResu
       }
       case "invite": {
         const no = needOrganizer();
-        return no ? { ok: false, error: no } : inviteGuests(meal, session?.user.name ?? "L'organisateur", { memberIds: a.memberIds, names: a.names });
+        return no ? { ok: false, error: no } : inviteGuests(meal, session?.user.name ?? "L'organisateur", { memberIds: a.memberIds, childIds: a.childIds, names: a.names });
       }
       case "removeGuest": {
         const no = needOrganizer();
