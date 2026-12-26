@@ -1,12 +1,12 @@
 import { sizeOf } from "../domain/house";
 import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
-import { reached, say, somewhere, turnTo, walk } from "./actors";
+import { enter, reached, say, somewhere, turnTo, walk } from "./actors";
 import { world } from "./state";
 
 /**
  * Life at home. Nobody runs about: one goes to the sofa, to the stove, to the shelves, stays there a while, and goes
- * on. The children do run. Mine does the same once I have left it alone for a moment, and obeys as soon as I am back.
+ * on. The children do run. In the Agora, those who are busy in a corner of the club do the same in theirs. Mine does the same once I have left it alone for a moment, and obeys as soon as I am back.
  */
 
 /** How one busies oneself with each piece: the pose, how high its seat is, what may be said. */
@@ -40,10 +40,24 @@ const BUSY = {
   telescope: { pose: "look" },
   juke: { pose: "hands", says: ["♪ ♫ ♪"] },
   train: { pose: "look" },
+  // In the Agora.
+  ecran: { pose: "look" },
+  presentoir: { pose: "read" },
+  outils: { pose: "hands" },
+  comptoir: { pose: "hands" },
+  duel: { pose: "hands", says: ["À toi !", "Bien joué !"] },
+  panneau: { pose: "look" },
+  grand: { pose: "look" },
+  cadeaux: { pose: "look" },
 };
 const CHAT = ["Ça va ?", "On joue, ce soir ?", "Un café ?", "Tu as vu l'agenda ?", "Belle journée !"];
 
-const homeNow = () => world.homes[world.scene.i];
+/** What there is to do: all that is at home, or what is in one's corner of the Agora. */
+const around = (q) => {
+  const { t, i } = world.scene;
+  if (t == "home") return world.homes[i].items;
+  return t == "agora" && q.corner ? world.stage.items.filter((o) => o.z == q.corner) : [];
+};
 const samePiece = (a, b) => a.k == b.k && a.x == b.x && a.y == b.y && a.r == b.r;
 
 /** From a piece's own plan, its centre being 0,0, to the room's. */
@@ -90,15 +104,14 @@ export function getUp(q) {
 }
 /** After the scenery was drawn again: who sits on something that has moved gets up. */
 export function settleDown() {
-  const h = world.scene.t == "home" && !world.edit ? homeNow() : null;
-  for (const q of world.cast) if (q.job && !h?.items.some((o) => samePiece(o, q.job.o))) getUp(q);
+  for (const q of world.cast) if (q.job && (world.edit || !around(q).some((o) => samePiece(o, q.job.o)))) getUp(q);
 }
 
 /** What next: somewhere near rather than at the other end, never twice the same. */
 function next(q) {
   const dice = Math.random();
   if (q.kid && dice < 0.6) return walk(q, ...somewhere());
-  const mate = pick(world.cast.filter((z) => z != q && !z.dog && !z.path));
+  const mate = pick(world.cast.filter((z) => z != q && !z.dog && !z.path && (world.scene.t == "home" || z.corner == q.corner)));
   if (mate && dice < 0.16) {
     const by = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [Math.round(mate.x) + x, Math.round(mate.y) + y]).filter(reached);
     if (by.length) {
@@ -108,17 +121,27 @@ function next(q) {
       return;
     }
   }
-  const all = homeNow()
-    .items.filter((o) => !q.was || !samePiece(o, q.was))
+  const all = around(q)
+    .filter((o) => !q.was || !samePiece(o, q.was))
     .flatMap(placesAt)
     .filter((p) => !taken(q, p))
     .map((p) => ({ p, n: (p.how.seat ? 2.2 : 1) / (1 + Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y) / 5) }));
-  if (!all.length) return walk(q, ...somewhere());
+  if (!all.length) return world.scene.t == "home" ? walk(q, ...somewhere()) : null;
   let r = Math.random() * all.reduce((s, x) => s + x.n, 0);
   begin(q, (all.find((x) => (r -= x.n) <= 0) ?? all[0]).p);
 }
 
-/** One moment of someone at home. `alone`: they decide for themselves. */
+/** Comes on stage already busy in their corner of the Agora; `from`: walks there from the door. */
+export function settleIn(q, middle, from) {
+  const free = around(q).flatMap(placesAt).filter((p) => !taken(q, p));
+  // Seats first: one is there to stay.
+  const p = pick(free.filter((f) => f.seat)) ?? pick(free);
+  enter(q, ...(from ?? p?.cell ?? middle));
+  if (p) begin(q, p);
+  else if (from) walk(q, ...middle);
+}
+
+/** One moment of someone at home, or in their corner of the Agora. `alone`: they decide for themselves. */
 export function liveAtHome(q, walking, t, dt, alone) {
   const j = q.job;
   if (j?.on) {
@@ -146,7 +169,7 @@ export function liveAtHome(q, walking, t, dt, alone) {
       return;
     }
     j.on = true;
-    j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.5 : 1);
+    j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.5 : world.scene.t == "agora" ? 3 : 1);
     if (j.how.says && Math.random() < (j.mate ? 1 : 0.3)) say(q, pick(j.how.says));
     return;
   }

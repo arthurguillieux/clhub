@@ -7,6 +7,7 @@ import { toast } from "@/core/ui/components/Toaster";
 import { saveHouseAction } from "../actions";
 import type { House } from "../domain/house";
 import { seasonOf } from "../domain/season";
+import { cornerOf } from "../domain/whereabouts";
 import type { VillageData, VillageWorld } from "../types";
 
 /** The village's data, asked for once and shared by the band and the page; asked again each time one of them opens. */
@@ -112,7 +113,7 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
   }, [wanted]);
   return useMemo(() => {
     if (!village) return null;
-    const here = new Map((others ?? []).map((h) => [h.id, h.place.label]));
+    const here = new Map((others ?? []).map((h) => [h.id, h.place]));
     const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
     return {
       me: village.me,
@@ -121,7 +122,7 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
       trophies: village.trophies,
       notes: village.notes,
       chest: village.chests.length > 0,
-      people: village.people.map(({ id, name, look }) => ({ id, name, look, online: here.has(id) || (id === village.me && shown), doing: here.get(id) ?? null })),
+      people: village.people.map(({ id, name, look }) => ({ id, name, look, online: here.has(id) || (id === village.me && shown), doing: here.get(id)?.label ?? null, corner: cornerOf(here.get(id)) })),
     };
   }, [village, others, decor, shown]);
 }

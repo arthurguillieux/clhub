@@ -23,8 +23,8 @@ import {
 } from "./actors";
 import { drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
-import { agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
-import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown } from "./life";
+import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
+import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
 import { PIECES } from "./furniture";
 import { SEASONS, nightOf } from "./seasons";
 import {
@@ -265,7 +265,7 @@ function build() {
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : [10, 14]);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : AGORA_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
@@ -301,8 +301,9 @@ function build() {
       e.onclick = () => touch(l.t);
     }
     labels.append(e);
-    return { e, x: l.x, y: l.y, z: l.z, t: l.t };
+    return { e, x: l.x, y: l.y, z: l.z, t: l.t, inside: l.inside };
   });
+  nameAgora();
   world.cast.forEach(dress);
   lightUp();
   mark();
@@ -312,11 +313,37 @@ function build() {
 // ───────── Going somewhere ─────────
 
 const others = () => world.people.filter((q) => q != world.me && q.on);
+/** Whoever is busy somewhere in the club is in the matching corner of the Agora, and so neither in the streets nor at home. */
+const inside = (q) => q != world.me && q.on && !!q.corner;
+const belongs = (q) => {
+  const { t, i } = world.scene;
+  if (q == world.me || q.kid || q.dog) return true;
+  if (!q.on) return false;
+  return t == "band" || (t == "agora" ? inside(q) : !inside(q) && (t != "home" || world.homes[i].who.includes(q.id)));
+};
+/** The middle of someone's corner, in cells. */
+const cornerAt = (q) => {
+  const [, , x, y] = CORNERS[q.corner] ?? CORNERS.arene;
+  return [Math.floor(x), Math.floor(y)];
+};
+/** The sign of the Agora says who is in there. */
+function nameAgora() {
+  const names = others().filter(inside).map((q) => q.n);
+  for (const { e, inside: sign } of signs) {
+    if (!sign) continue;
+    e.querySelector("small")?.remove();
+    if (!names.length) continue;
+    const who = document.createElement("small");
+    who.textContent = " " + names.slice(0, 3).join(", ") + (names.length > 3 ? ` et ${names.length - 3} autre${names.length > 4 ? "s" : ""}` : "");
+    e.append(who);
+  }
+}
 const kidsOut = (h) => h.kids.filter((k) => !k.baby);
 const awake = (h) => h.who.some(online);
-/** The cells in front of a house's door, in the village. */
-/** The way out of the Agora, onto the road. */
+/** The way out of the Agora, onto the road; and the way in, seen from inside. */
 const AGORA_DOOR = [21, 28];
+const AGORA_ENTRY = [10, 14];
+/** The cells in front of a house's door, in the village. */
 const doorOf = (i) => {
   const [x, y] = doorstep(world.homes[i])[0];
   return [world.lots[i][0] + x, world.lots[i][1] + y];
@@ -346,8 +373,13 @@ function go(scene, at) {
     const n = those.length + 1,
       middle = Math.round((world.band.cx / stage.w) * n - 0.5);
     me.moved = false;
+    // Those in the Agora stand the closest to it.
+    const free = Array.from({ length: n }, (_, i) => i).filter((i) => i != middle).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+    const outside = those.filter((q) => !inside(q));
+    const places = new Map([[me, middle], ...those.filter(inside).map((q) => [q, free.shift()])]);
+    free.sort((a, b) => a - b).forEach((place, i) => places.set(outside[i], place));
     [me, ...those].forEach((q, i) => {
-      const place = i == 0 ? middle : i <= middle ? i - 1 : i;
+      const place = places.get(q);
       enter(q, clamp(Math.round(((place + 0.5) * stage.w) / n), 1, stage.w - 2), 9 + (i % 2));
       q.hx = q.x;
       q.a = 0;
@@ -371,6 +403,7 @@ function go(scene, at) {
       [38, 30],
     ];
     others()
+      .filter(belongs)
       .slice(0, coarse ? 7 : 12)
       .forEach((q, i) => enter(q, ...spots[i % spots.length]));
     homes.forEach((h, i) => {
@@ -382,21 +415,11 @@ function go(scene, at) {
         .forEach((k, j) => enter(k, x + 2 + j, y));
     });
   } else if (scene.t == "agora") {
-    enter(me, ...(at ?? [10, 14]));
-    const spots = [
-      [8, 12],
-      [12, 12],
-      [5, 3],
-      [11, 5],
-      [15, 5],
-      [4, 12],
-      [15, 13],
-      [18, 13],
-      [7, 5],
-    ];
+    enter(me, ...(at ?? AGORA_ENTRY));
     others()
-      .slice(0, 9)
-      .forEach((q, i) => enter(q, ...spots[i]));
+      .filter(belongs)
+      .slice(0, 12)
+      .forEach((q) => settleIn(q, cornerAt(q)));
   } else {
     const h = homes[scene.i];
     enter(me, ...(at ?? entryOf(h)));
@@ -404,7 +427,7 @@ function go(scene, at) {
     if (awake(h)) kidsOut(h).forEach((k) => enter(k, ...somewhere()));
     h.who
       .map((id) => world.people.find((p) => p.id == id))
-      .filter((q) => q && q != me && q.on)
+      .filter((q) => q && q != me && belongs(q))
       .forEach((q) => {
         enter(q, ...somewhere());
         setTimeout(() => say(q, scene.i == mine() ? "Te voilà !" : pick(GREETINGS)), 500);
@@ -588,13 +611,12 @@ function pop(t) {
 
 /** Every so often, one of the others goes for a stroll. */
 function stroll(t) {
-  if (t < nextLife || still || world.scene.t == "home") return;
+  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora") return;
   nextLife = t + 2600;
-  const those = world.cast.filter((q) => q != world.me && !q.dog);
+  const those = world.cast.filter((q) => q != world.me && !q.dog && !q.off);
   const q = those[turn++ % those.length];
   if (!q || q.path) return;
   if (world.scene.t == "band") return walk(q, clamp(q.hx + ((Math.random() * 3 - 1) | 0), 1, world.stage.w - 2), Math.random() < 0.5 ? 9 : 10);
-  if (world.scene.t != "village") return walk(q, ...somewhere());
   if (q.kid) {
     const [x, y] = world.lots[q.home];
     return walk(q, x + 2 + ((Math.random() * (PLOT - 4)) | 0), y + 2 + ((Math.random() * (PLOT - 4)) | 0));
@@ -746,9 +768,12 @@ function pinAll() {
   signs.forEach((l) => pin(l.e, l.x, l.y, l.z));
   const { t } = world.scene,
     f = t == "village" ? 0.84 : 1,
-    far = t != "band" && view.d > (t == "village" ? 62 : 46);
-  world.cast.forEach((q) => {
-    pin(q.e, q.x + 0.5, q.y + 0.5, -0.05, " translateY(9px)");
+    // In the Agora one comes to see who is there: always named.
+    far = t != "band" && t != "agora" && view.d > (t == "village" ? 62 : 46);
+  world.cast.forEach((q, n) => {
+    // Side by side, one name goes under the other.
+    const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
+    pin(q.e, q.x + 0.5, q.y + 0.5, -0.05, ` translateY(${under ? 32 : 9}px)`);
     q.e.style.opacity = far && q != world.me ? 0 : 1;
     pin(q.b, q.x + 0.5, q.y + 0.5, 2 * f, " translateY(-16px)");
   });
@@ -790,11 +815,18 @@ function frame() {
     stand(q);
     if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
     else {
-      const home = world.scene.t == "home";
-      if (home) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
-      if (home && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
+      const { t: scene } = world.scene;
+      const lives = scene == "home" || (scene == "agora" && q != world.me);
+      if (lives) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
+      if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
-      if (world.scene.t == "band" && !walking) turnTo(q, 0, dt * 0.5);
+      if (scene == "band" && !walking) turnTo(q, 0, dt * 0.5);
+      // Through the door, and gone.
+      if (q.off && !walking) {
+        leaveStage(q);
+        world.cast = world.cast.filter((z) => z != q);
+        continue;
+      }
     }
     if (q.sayT && q.sayT < t) {
       q.sayT = 0;
@@ -1080,11 +1112,12 @@ export function pause(yes) {
 export const onceShown = (f) => (whenShown = f);
 
 let known = "";
+let knownPlaces = "";
 /** Who lives there and who is here now (ui/types.ts › VillageWorld). Draws again only what has changed. */
 export function update(data) {
   const before = new Map(world.people.map((p) => [p.id, p]));
   world.people = data.people.map((p) =>
-    Object.assign(before.get(p.id) ?? { id: p.id, x: 0, y: 0, a: 0 }, { n: p.name, o: p.look, on: p.online, doing: p.doing }),
+    Object.assign(before.get(p.id) ?? { id: p.id, x: 0, y: 0, a: 0 }, { n: p.name, o: p.look, on: p.online, doing: p.doing, corner: p.corner }),
   );
   for (const [id, q] of before) if (!data.people.some((p) => p.id == id)) leaveStage(q, true);
   world.me = world.people.find((p) => p.id == data.me);
@@ -1138,11 +1171,19 @@ export function update(data) {
     data.chest,
     data.notes,
   ]);
+  const moved_ = JSON.stringify(data.people.filter((p) => p.online).map((p) => [p.id, p.corner]));
+  const moved = moved_ != knownPlaces;
+  knownPlaces = moved_;
   const changed = now_ != known || loose;
   loose = false;
   known = now_;
   if (stopped || !world.me) return;
-  if (!changed) return world.cast.forEach((q) => (q.dog ? null : dress(q)));
+  if (!changed) {
+    world.cast.forEach((q) => (q.dog ? null : dress(q)));
+    if (!moved) return;
+    nameAgora();
+    return t == "band" || (t == "home" && !world.homes[i]) ? undefined : comeAndGo();
+  }
   if (t == "home" && !world.homes[i]) return go({ t: "village" });
   if (t == "band") {
     const { x, moved } = world.me;
@@ -1154,14 +1195,7 @@ export function update(data) {
   }
   // Elsewhere I stay where I am; those who left go, those who came arrive.
   build();
-  const here = (q) => q == world.me || q.kid || q.dog || q.on;
-  world.cast.filter((q) => !here(q)).forEach((q) => leaveStage(q));
-  world.cast = world.cast.filter(here);
-  const home = world.homes[i];
-  others()
-    .filter((q) => !world.cast.includes(q) && (t != "home" || home.who.includes(q.id)))
-    .slice(0, 12)
-    .forEach((q) => enter(q, ...somewhere()));
+  comeAndGo();
   // A dog that has just arrived comes out at once.
   world.homes.forEach((h, j) => {
     const dog = h.dogs[0];
@@ -1169,6 +1203,31 @@ export function update(data) {
     const [x, y] = t == "home" ? somewhere() : doorOf(j);
     callDog(dog, x, y);
   });
+}
+
+/** Those who have gone elsewhere leave the stage, by the door of the Agora when that is where they go; those who come arrive. */
+function comeAndGo() {
+  const { t } = world.scene;
+  for (const q of [...world.cast]) {
+    if (belongs(q)) {
+      // Another corner: they walk there.
+      if (t == "agora" && q != world.me && q.job && q.job.o.z != q.corner) settleIn(q, cornerAt(q), [Math.round(q.x), Math.round(q.y)]);
+      q.off = false;
+      continue;
+    }
+    if (q.on && !still && !world.edit && t != "home") {
+      getUp(q);
+      walk(q, ...(t == "agora" ? AGORA_ENTRY : AGORA_DOOR));
+      q.off = true;
+    } else {
+      leaveStage(q);
+      world.cast = world.cast.filter((z) => z != q);
+    }
+  }
+  others()
+    .filter((q) => belongs(q) && !world.cast.includes(q))
+    .slice(0, 12)
+    .forEach((q) => (t == "agora" ? settleIn(q, cornerAt(q), AGORA_ENTRY) : enter(q, ...somewhere())));
 }
 
 export function goTo(scene, homeId) {

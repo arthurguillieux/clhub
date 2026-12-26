@@ -81,8 +81,10 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   expect(csv.status()).toBe(200);
   expect(await csv.text()).toContain("id;rayon;titre;auteur;annee;isbn;genres");
 
-  // « Envoyer une annonce »: the Joyeux Noël text ready, its preview, a test to oneself (logged, not mailed, here).
+  // « Envoyer une annonce »: the village's text ready, Joyeux Noël one click away, its preview, a test to oneself (logged, not mailed, here).
   await page.goto("/admin/annonce");
+  await expect(page.getByLabel("Objet du mail")).toHaveValue(/Le village du CLHUB/);
+  await page.getByRole("button", { name: "Joyeux Noël" }).click();
   await expect(page.getByLabel("Objet du mail")).toHaveValue(/Joyeux Noël du CLHUB/);
   await expect(page.getByText("Joyeux Noël !").last()).toBeVisible();
   await page.getByRole("button", { name: "M'envoyer un essai" }).click();

@@ -73,7 +73,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   season: Season;
   /** A chest waits at my door. */
   chest: boolean;
-  people: { id: string; name: string; look: Look; online: boolean; doing: string | null }[];
+  people: { id: string; name: string; look: Look; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
 export type Scene = "band" | "village" | "agora" | "home";

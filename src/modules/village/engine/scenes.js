@@ -483,7 +483,7 @@ export function villageScene() {
   ag.position.set(21, 3.2, 21);
   D(ag, "agora");
   acts.push({ x: 20.5, y: 26, t: "go", n: "Entrer dans l'Agora", k: -0.5 });
-  labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big" });
+  labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big", inside: 1 });
   return {
     x0: world.bounds.x0,
     y0: world.bounds.y0,
@@ -592,7 +592,7 @@ export function bandScene() {
   for (let q = 3; q < w; q += 9) lampPost(b, q, 8.1, m.lit);
   if (m.dec) dressBand(b, m.dec, w);
   G.push(b.group());
-  labs.push({ x: cx, y: 2.6, z: 8.9, n: "L'Agora", c: "big" });
+  labs.push({ x: cx, y: 2.6, z: 8.9, n: "L'Agora", c: "big", inside: 1 });
   acts.push({ x: cx, y: 9.5, rd: 4, t: "go", n: "Entrer dans l'Agora" });
   return {
     w,
@@ -850,7 +850,7 @@ export function homeScene(i) {
 }
 
 /** The corners of the Agora: their name, colour and place. What they open is the page's business (ui/places.ts). */
-const CORNERS = {
+export const CORNERS = {
   fete: ["L'espace fête", "#39ffb0", 10, 8.5],
   salon: ["Le salon", "#ffcc29", 3, 3],
   media: ["La médiathèque", "#ff9a5a", 10, 2],
@@ -869,7 +869,8 @@ export function agoraScene() {
     G = [],
     bl = new Set(),
     acts = [],
-    labs = [];
+    labs = [],
+    items = [];
   surroundings(b, m, w, h);
   b.box(0, 0, -0.35, w, h, 0.35, "#efe6d6", "mb", 0);
   const Hh = 4.6,
@@ -944,8 +945,9 @@ export function agoraScene() {
   }
   G.push(b.group());
   const a = (k, x, y, z, c = 0, r = 0, g) => {
-    const o = { k, x, y, c, r, g },
+    const o = { k, x, y, c, r, g, z: k == "borne" ? k : z },
       q = pieceModel(o);
+    items.push(o);
     q.position.set(x, 0, y);
     q.userData.t = k == "borne" ? "borne" : "z:" + z;
     G.push(q);
@@ -1026,6 +1028,7 @@ export function agoraScene() {
     bl,
     acts,
     labs,
+    items,
     LT: [
       [2, 1.2, 0.8, "#ff8a3a"],
       [10, 8.7, 3.2, hall ? "#9aff6a" : "#ffd08a"],
