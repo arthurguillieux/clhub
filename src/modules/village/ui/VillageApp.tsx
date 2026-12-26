@@ -31,7 +31,7 @@ import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "online" } | { kind: "say" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
 
 /** An admin tries it: so long before midnight, in ms. */
 const TRIAL_MS = 40_000;
@@ -61,6 +61,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const decor = useDecorating(engine, mine);
   const editing = !!decor.where;
 
+  // Said once, until it is done.
+  const [untold, setUntold] = useState(false);
   const openWorkshop = () => {
     if (!portraits) import("../engine/portraits").then(setPortraits, () => toast("L'atelier n'a pas pu s'ouvrir. Réessaie."));
   };
@@ -191,9 +193,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     );
   };
 
-  const go = (t: Scene, home: string | null = null) => {
+  /** On foot, by the doors. */
+  const go = (t: Scene, home: string | null = null, enters = true) => {
     setPanel(null);
-    engine.current?.goTo(t, home);
+    engine.current?.setInset(0, 0);
+    engine.current?.walkTo(t, home, enters);
   };
   const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
@@ -213,6 +217,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onShown={(e) => {
             engine.current = e;
             setShown(true);
+            setUntold(matchMedia("(pointer: coarse)").matches && !localStorage.getItem(LED));
             // The television waits for a click: without one, a browser keeps silent.
             if (night) {
               if (!tv && (tonight || trying)) void join(e);
@@ -232,6 +237,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             setRevealing(false);
           }}
           onNear={setNear}
+          onLead={() => {
+            if (!untold) return;
+            setUntold(false);
+            localStorage.setItem(LED, "1");
+          }}
           onFind={keep}
           onBuild={build}
           onWater={water}
@@ -279,7 +289,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 )}
                 {shown && !editing && !panel && !tv && (
                   <button type="button" onClick={() => setPanel({ kind: "say" })} className={PILL}>
-                    <span aria-hidden="true" className="mr-1.5">💬</span> Dire quelque chose
+                    <span aria-hidden="true" className="sm:mr-1.5">💬</span> <span className="max-sm:sr-only">Dire quelque chose</span>
                   </button>
                 )}
                 {shown && !editing && !panel && !!data?.souvenirs.length && (
@@ -336,6 +346,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               )}
               {!panel && !editing && (
                 <div className="vg-hud pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  {untold && <p className="rounded-full bg-[#0c0c14]/85 px-4 py-2 text-sm font-semibold text-white">Glisse ton doigt pour te promener</p>}
                   {near && (
                     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
                       {near.map((c) => (
@@ -348,7 +359,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                   <nav aria-label="Se déplacer" className="pointer-events-auto flex max-w-full gap-1 overflow-x-auto max-[400px]:gap-0 rounded-full bg-[#0c0c14]/85 p-1 text-white shadow-xl">
                     <Tab on={scene.t === "village"} onClick={() => go("village")}>Village</Tab>
                     <Tab on={!!here && here === mine} onClick={() => go("home", mine?.id ?? null)}>Chez moi</Tab>
-                    <Tab on={!!here && here !== mine} onClick={() => setPanel({ kind: "homes" })}>Les voisins</Tab>
                     <Tab on={scene.t === "agora"} onClick={() => go("agora")}>L&apos;Agora</Tab>
                   </nav>
                 </div>
@@ -376,14 +386,13 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 world={world}
                 inside={scene.home}
                 portraits={portraits}
-                onEnter={(id) => go("home", id)}
+                onEnter={(id) => go("home", id, id === mine?.id)}
                 onSee={(corner) => go(corner ? "agora" : "village")}
                 onLook={openLook}
                 onWave={wave}
                 onDecorate={decorate}
                 onCustom={openCustom}
                 onHousehold={() => setPanel({ kind: "household" })}
-                onHome={(id) => setPanel({ kind: "home", home: id })}
                 onNotes={(id) => setPanel({ kind: "piece", piece: "liege", who: null, home: id })}
                 onDates={() => setPanel({ kind: "corner", corner: "affiche" })}
                 voice={voices[data.me] ?? null}
@@ -405,6 +414,9 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     </main>
   );
 }
+
+/** This device has already led its villager with a finger. */
+const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
@@ -443,7 +455,6 @@ interface BodyProps {
   voice: string | null;
   voices: Record<string, string>;
   onSay: (text: string) => Promise<boolean>;
-  onHome: (home: string) => void;
   onNotes: (home: string) => void;
   onDates: () => void;
   onDecorate: (where: "in" | "out") => void;
@@ -453,7 +464,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLook, onWave, onHome, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -491,7 +502,7 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
           <div className="flex flex-wrap gap-2">
             {home && !home.members.includes(data.me) && (
               <Button variant="ghost" onClick={() => onEnter(home.id)}>
-                Entrer {title(home).replace(/^C/, "c")}
+                Aller {title(home).replace(/^C/, "c")}
               </Button>
             )}
             <LinkButton variant="ghost" href={`/membres/${p.id}`}>
@@ -629,31 +640,6 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
       </>
     );
   }
-  if (panel.kind === "homes")
-    return (
-      <>
-        <Head>Les voisins</Head>
-        <div className="overflow-y-auto px-5 pb-6">
-          <ul className="divide-y divide-line-soft">
-            {data.homes.filter((h) => !h.members.includes(data.me)).map((h) => (
-              <li key={h.id}>
-                <button type="button" onClick={() => onHome(h.id)} className="flex min-h-13 w-full items-center gap-3 text-left text-sm hover:underline">
-                  <span className="min-w-0 flex-1 truncate font-semibold">{title(h)}</span>
-                  {h.members.some((m) => m !== data.me && person(m)?.online) && <Here />}
-                  <span aria-hidden="true" className="text-muted">
-                    ›
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Button variant="ghost" className="mt-4" onClick={onReplay}>
-            Revoir la découverte
-          </Button>
-        </div>
-      </>
-    );
-
   if (panel.kind === "custom" || panel.kind === "household") {
     const mine = data.homes.find((h) => h.members.includes(data.me));
     if (!mine) return null;
@@ -684,6 +670,7 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
           <div className="mt-3 grid gap-2">
             <RowButton label="Mon avatar" onClick={() => onLook(null)} />
             <RowButton label="Le foyer" note={data.household.length ? "enfants, chiens, toit" : "enfants, chiens"} onClick={onHousehold} />
+            <RowButton label="Revoir la découverte" onClick={onReplay} />
           </div>
         </div>
       </>
@@ -726,7 +713,7 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
           ))}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
-          {inside !== home.id && <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>}
+          {inside !== home.id && <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Y aller"}</Button>}
           <Button variant="ghost" onClick={() => onNotes(home.id)}>
             {mine ? "Les petits mots" : "Laisser un mot"}
           </Button>

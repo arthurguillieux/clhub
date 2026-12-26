@@ -2,7 +2,7 @@ import * as T from "three";
 import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
 import { rise } from "../domain/wild";
-import { clamp, now, pick, radial, still, tex } from "./bricks";
+import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
 import { dogModel, villager } from "./people";
 import { bfs } from "./scenes";
 import { space, target, wholeDistance } from "./space";
@@ -12,7 +12,7 @@ import { world } from "./state";
 
 const shadow = new T.Mesh(
   new T.CircleGeometry(0.52, 24),
-  new T.MeshBasicMaterial({ map: tex(radial, 1, 128), color: "#17142c", transparent: true, opacity: 0.62, depthWrite: false }),
+  bend(new T.MeshBasicMaterial({ map: tex(radial, 1, 128), color: "#17142c", transparent: true, opacity: 0.62, depthWrite: false })),
 );
 shadow.rotation.x = -Math.PI / 2;
 shadow.position.y = 0.03;

@@ -51,6 +51,8 @@ export function tendPlant(j) {
     const away = Math.hypot(at.x - me.x, at.y - me.y) || 1;
     can = { g: canModel(), t: now(), at, id, home: h.id, up: o.k == "pothos" ? 1.95 : { monstera: 1.35, figuier: 1.45, oiseau: 1.3, palmier: 1.3 }[o.k] ?? 1.05, way: Math.atan2(at.x - me.x, at.y - me.y), ux: (at.x - me.x) / away, uy: (at.y - me.y) / away, next: 0 };
     me.pat = can.t + POUR;
+    // Left alone, I would go about my own business: not with the can in my hand.
+    me.rest = can.t + POUR + 2500;
     space.add(can.g);
     pour(POUR / 1000);
   });

@@ -289,6 +289,9 @@ effectuée pour de vrai au moins une fois.
       phrase au-dessus de sa tête, cinq minutes, en mémoire (`data/voices.ts`, `/api/village/paroles`), et plus aucune
       phrase automatique ; panneau de l'Agora à tous (`village_note.home_id` vide, migration 0229) ; un mot se laisse
       aussi à la boîte aux lettres, panneau de liège ou pas.
+- [x] **Le village : à pied, au doigt, et de très loin** (26/12/2026) — plus de téléportation : `walkTo` va jusqu'à la porte
+      et la passe ; un doigt qui glisse mène son personnage (`lead`, `engine/village.js`), deux doigts déplacent la vue ;
+      en reculant, le sol s'enroule en petite planète (`domain/planet.ts`, `engine/planet.js`, `ROUND` dans `bricks.js`).
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

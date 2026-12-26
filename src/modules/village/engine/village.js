@@ -51,9 +51,9 @@ import {
   space,
   target,
   view,
-  wholeDistance,
 } from "./space";
 import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
+import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
 import { online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { plantsOf } from "../domain/plants";
@@ -592,6 +592,10 @@ function touch(t) {
   if (k == "view") return admire(), found("panorama");
   if (k == "sky") return lookUp(a);
   if (k == "back") return comeBack();
+  if (aloft()) {
+    descend();
+    if (k == "land") return;
+  }
   if (k == "skates") {
     Object.assign(target, { d: Math.min(target.d, 21), p: 0.62 });
     return lace();
@@ -609,7 +613,8 @@ function touch(t) {
   if (k == "beast") return meetBeast(a, found);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
-  if (k == "agora") return go({ t: "agora" });
+  // Touching a building doesn't open its door: one goes there.
+  if (k == "agora") return walkTo("agora", null, false);
   if (k == "enter") return go({ t: "home", i: +a });
   if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
   if (k == "note") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: world.homes[+a].id });
@@ -649,6 +654,43 @@ hearWatering((home, plant) => on.onWater?.(home, plant));
 // ───────── The loop ─────────
 
 const keys = new Set();
+/** A finger that slides leads my villager, from where it was laid: which way on the screen, and how far, 0 to 1. */
+let stick = null;
+const REACH = 58;
+const ring = document.createElement("i");
+ring.className = "vg-stick";
+ring.append(document.createElement("i"));
+/** A finger leads; a mouse has the arrows of the keyboard, and moves the view. */
+const leads = (e) => e.pointerType != "mouse" && !world.edit && !popping && world.scene.t != "band" && !aloft() && !shaking() && !partying();
+function lead(e) {
+  let dx = e.clientX - stick.x,
+    dy = e.clientY - stick.y;
+  const l = Math.hypot(dx, dy) || 1;
+  // Too far, the ring follows the finger: turning round is always a small move.
+  if (l > REACH) {
+    stick.x += dx * (1 - REACH / l);
+    stick.y += dy * (1 - REACH / l);
+    dx *= REACH / l;
+    dy *= REACH / l;
+  }
+  const m = Math.min(1, l / REACH);
+  Object.assign(stick, { kx: dx / Math.min(l, REACH), ky: -dy / Math.min(l, REACH), m: m < 0.16 ? 0 : 0.35 + 0.65 * m });
+  const r = canvas.getBoundingClientRect();
+  ring.style.transform = `translate(${stick.x - r.left}px,${stick.y - r.top}px)`;
+  ring.firstChild.style.transform = `translate(${dx}px,${dy}px)`;
+}
+function letLead() {
+  stick = null;
+  ring.remove();
+}
+/** What the arrows or the finger ask: right, up, and how fast. */
+function asking() {
+  if (stick) return stick.m ? [stick.kx, stick.ky, stick.m] : null;
+  const kx = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0),
+    ky = (keys.has("u") ? 1 : 0) - (keys.has("d") ? 1 : 0),
+    l = Math.hypot(kx, ky);
+  return l ? [kx / l, ky / l, 1] : null;
+}
 const v3 = new T.Vector3();
 let last = 0;
 let frames = 0;
@@ -674,22 +716,21 @@ let whenShown = null;
 
 /** Which way the arrows go, seen from where the camera is. */
 function wanted() {
-  const kx = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0),
-    ky = (keys.has("u") ? 1 : 0) - (keys.has("d") ? 1 : 0);
-  if (!kx && !ky) return null;
-  const s = Math.sin(view.a),
-    c = Math.cos(view.a),
-    l = Math.hypot(kx, ky);
-  return [(kx * c - ky * s) / l, (-kx * s - ky * c) / l];
+  const q = asking();
+  if (!q) return null;
+  const [kx, ky] = q,
+    s = Math.sin(view.a),
+    c = Math.cos(view.a);
+  return [kx * c - ky * s, -kx * s - ky * c];
 }
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
   if (world.edit) return false;
-  const kx = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0),
-    ky = (keys.has("u") ? 1 : 0) - (keys.has("d") ? 1 : 0);
-  if ((!kx && !ky) || !world.cast.includes(me)) return false;
+  const asked = asking();
+  if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
+    const kx = Math.sign(asked[0]);
     if (!kx) return false;
     me.path = null;
     me.moved = true;
@@ -701,7 +742,7 @@ function steer(dt) {
   }
   me.path = null;
   const [dx, dy] = wanted(),
-    v = dt * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
+    v = dt * asked[2] * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
   if (me.job) getUp(me);
   me.byHand = true;
   const moved = push(me, dx * v, dy * v);
@@ -980,10 +1021,22 @@ function touchPerson(q) {
   lookAround();
 }
 
+/** From the little planet back to where I stand. */
+function descend() {
+  slowUntil = now() + 1800;
+  land();
+}
+
 /** What there is to do where I stand. */
 function lookAround() {
   let best = null,
     least = 9;
+  if (aloft() && !popping) {
+    if (near?.t == "land") return;
+    near = { t: "land", n: "Redescendre" };
+    lightUp();
+    return on.onNear?.([near]);
+  }
   const { me, scene, stage } = world;
   if (!world.edit && !popping && (scene.t != "band" || me.moved))
     for (const a of stage.acts) {
@@ -1074,11 +1127,15 @@ function frame() {
   flying(t);
   if (popping) pop(t);
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
+  if (settle(t, pointers.size)) slowUntil = t + 2200;
   aim(t, dt);
   drift(t);
   chestLife(t);
   blowDust(t);
   skyLife(t);
+  const round = planetLife(t, sky, renderer.getPixelRatio());
+  if (flakes) flakes.visible = round < 0.05;
+  labels.style.opacity = round ? clamp(1 - round * 12, 0, 1) : "";
   wateringLife(t);
   if (wondersLife(t, dt)) shadowsDue = true;
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
@@ -1101,6 +1158,7 @@ function frame() {
     outOrIn();
     lookAround();
     doorway();
+    throughDoor();
   }
   if (!dancing && !partying()) stroll(t);
 }
@@ -1211,10 +1269,11 @@ canvas.addEventListener("pointerdown", (e) => {
     letGo();
     build();
   }
+  letLead();
   if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, at: now(), from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey, on: world.edit ? under(e.clientX, e.clientY) : null };
   else if (grip) {
     const [a, b] = [...pointers.values()];
-    grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])] };
+    grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])], middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], turned: 0 };
   }
 });
 canvas.addEventListener("pointermove", (e) => {
@@ -1224,8 +1283,18 @@ canvas.addEventListener("pointermove", (e) => {
   const side = (a) => (world.scene.t == "village" ? a : clamp(a, 0.1, 1.47));
   if (world.scene.t != "band" && pointers.size > 1 && grip.pinch) {
     const [a, b] = [...pointers.values()];
-    target.d = clamp((grip.from.d * grip.pinch[0]) / Math.hypot(a[0] - b[0], a[1] - b[1]), 7, wholeDistance() * 1.2);
-    target.a = side(grip.from.a + Math.atan2(b[1] - a[1], b[0] - a[0]) - grip.pinch[1]);
+    pull((grip.from.d * grip.pinch[0]) / Math.hypot(a[0] - b[0], a[1] - b[1]));
+    // Two fingers are never quite straight: the view only turns once they really do.
+    let w = Math.atan2(b[1] - a[1], b[0] - a[0]) - grip.pinch[1];
+    w = Math.atan2(Math.sin(w), Math.cos(w));
+    if (!grip.turned && Math.abs(w) > 0.24) grip.turned = Math.sign(w) * 0.24;
+    if (grip.turned) target.a = side(grip.from.a + w - grip.turned);
+    const mx = (a[0] + b[0]) / 2 - grip.middle[0],
+      my = (a[1] + b[1]) / 2 - grip.middle[1];
+    if (!aloft() && (grip.slid || Math.hypot(mx, my) > 14)) {
+      grip.slid = true;
+      slideView(mx, my);
+    }
     return;
   }
   const dx = e.clientX - grip.x,
@@ -1250,11 +1319,28 @@ canvas.addEventListener("pointermove", (e) => {
     target.x = seen > w ? w / 2 : clamp(grip.from.x - (dx * bandHeight()) / world.height, seen / 2 - 4, w - seen / 2 + 4);
     return;
   }
-  if (grip.turn) {
+  // One finger of the two was lifted: the other doesn't start anything.
+  if (grip.pinch) return;
+  if (stick || leads(e)) {
+    if (!stick) {
+      on.onLead?.();
+      stick = { x: grip.x, y: grip.y, m: 0 };
+      bound = null;
+      obey();
+      labels.append(ring);
+    }
+    return lead(e);
+  }
+  // The planet turns under the finger.
+  if (grip.turn || aloft()) {
     target.a = side(grip.from.a - dx * 0.007);
     target.p = clamp(grip.from.p + dy * 0.005, 0.16, 1.35);
     return;
   }
+  slideView(dx, dy);
+});
+/** The view slides with the hand, in pixels from where it took hold. */
+function slideView(dx, dy) {
   const k = (2 * view.d * Math.tan((lens.fov * Math.PI) / 360)) / world.height,
     s = Math.sin(view.a),
     c = Math.cos(view.a),
@@ -1265,9 +1351,10 @@ canvas.addEventListener("pointermove", (e) => {
   target.follow = false;
   target.x = clamp(grip.from.x + r * c - f * s, x0 - 2, x1 + 2);
   target.y = clamp(grip.from.y - r * s - f * c, y0 - 2, y1 + 2);
-});
+}
 function release(e) {
   clearTimeout(pressing);
+  letLead();
   if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
   const { moved, on: found } = grip;
   secret(moved ? swiped(e) : "ba");
@@ -1280,6 +1367,7 @@ function release(e) {
   }
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping) return;
+  if (aloft()) return descend();
   // What was open closes, unless what is touched opens something else.
   on.onAway?.();
   if (world.scene.t == "band") return on.onEnter?.(null);
@@ -1351,6 +1439,8 @@ function keydown(e) {
       return nudge(k);
     }
     e.preventDefault();
+    if (aloft()) descend();
+    bound = null;
     keys.add(k);
   } else if (e.key == "Enter" && at == document.body && near) {
     e.preventDefault();
@@ -1359,7 +1449,10 @@ function keydown(e) {
 }
 addEventListener("keydown", keydown);
 addEventListener("keyup", (e) => keys.delete(ARROWS[e.key]));
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => {
+  keys.clear();
+  letLead();
+});
 
 // A phone may take the graphics back: everything is drawn again when they return.
 canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
@@ -1377,7 +1470,8 @@ const watcher = new ResizeObserver(() => {
   measure();
   // The band isn't the same on a phone and on a computer.
   if (world.scene.t == "band" && wasPhone != isPhone()) return go({ t: "band" });
-  if (framed) fit();
+  if (aloft()) target.d = farthest();
+  else if (framed) fit();
 });
 
 // ───────── What the page can ask ─────────
@@ -1577,6 +1671,37 @@ function comeAndGo() {
     .forEach((q) => (t == "agora" ? settleIn(q, cornerAt(q), AGORA_ENTRY) : enter(q, ...somewhere())));
 }
 
+/** The door one is walking to, to go through it. */
+let bound = null;
+const atDoor = (d) => Math.hypot(d.x - world.me.x, d.y - world.me.y) < 1.5;
+/** On foot, through the doors: out of where I am, along the paths, up to that door; and through it if `enters`. */
+export function walkTo(scene, homeId, enters = true) {
+  const { me } = world,
+    i = homeId ? world.homes.findIndex((h) => h.id == homeId) : mine();
+  if (world.edit || shaking() || popping || !me) return;
+  if (aloft()) descend();
+  bound = null;
+  if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
+  if (world.scene.t != "village") touch("ville");
+  if (scene == "village") return;
+  const door = world.stage.acts.find((a) => a.t == (scene == "agora" ? "go" : "enter:" + i));
+  if (!door) return goTo(scene, homeId);
+  obey();
+  walk(me, ...(scene == "agora" ? [21, 27] : [door.x, door.y]), true);
+  // A garden that leaves no way to its door doesn't lock anyone out.
+  if (!me.path && !atDoor(door)) return goTo(scene, homeId);
+  target.d = Math.min(target.d, 40);
+  target.follow = true;
+  if (enters) bound = door;
+}
+/** There at last, or gone elsewhere meanwhile. */
+function throughDoor() {
+  if (!bound || world.me.path) return;
+  const door = bound;
+  bound = null;
+  if (world.scene.t == "village" && atDoor(door)) touch(door.t);
+}
+
 export function goTo(scene, homeId) {
   const i = homeId ? world.homes.findIndex((h) => h.id == homeId) : mine();
   if (scene == "home" && i < 0) scene = "village";
@@ -1586,13 +1711,13 @@ export function goTo(scene, homeId) {
 export function act(t) {
   if (near) touch(t ?? near.t);
 }
-export const zoom = (k) => (target.d = clamp(target.d * k, 7, wholeDistance() * 1.2));
+export const zoom = (k) => pull(target.d * k);
 export const turnView = (a) => (target.a = world.scene.t == "village" ? target.a + a : clamp(target.a + a, 0.1, 1.47));
 /** What a panel covers, in pixels from the right and from the bottom. */
 export function setInset(right, bottom) {
   const framed = world.me && !stopped && isFit();
   world.inset = [right / 2, bottom / 2];
-  if (framed) fit();
+  if (framed && !aloft()) fit();
 }
 /** What the others really say, and me: by member. It stays over their head as long as it is there. */
 export function voices(all) {

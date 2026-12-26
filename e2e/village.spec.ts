@@ -181,7 +181,7 @@ test("the village: midnight in the Agora", async ({ page }) => {
 
 /** The rink, a line over my head, a word for everyone in the Agora and one in a letterbox. */
 test("the village: skating, speaking up, and words for the others", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   await setRole("admin");
   const line = `Qui patine ? ${Date.now() % 10_000}`;
   await page.route("**/api/village", async (r) => {
@@ -206,8 +206,18 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
   await page.getByRole("button", { name: "Effacer la bulle" }).click();
   await expect(page.locator(".vg-voice")).toHaveCount(0);
 
+  // Far enough, the village is a little planet.
+  const down = page.getByRole("button", { name: "Redescendre" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "S'éloigner" }).click();
+    await expect(down).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await down.click();
+  await expect(down).toHaveCount(0);
+
+  // No door opens from afar: one goes there on foot, and in through the door.
   await page.getByLabel("Se déplacer").getByRole("button", { name: "L'Agora" }).click();
-  await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click");
+  await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
   await page.getByLabel("Laisser un mot").fill(line);
   await page.getByRole("button", { name: "Épingler" }).click();
@@ -302,6 +312,10 @@ test("the village: my chest and the cork board", async ({ page }) => {
   const dry = async () => (await (await page.request.get("/api/village")).json()).thirsty[after.home.id]?.length ?? 0;
   const thirst = await dry();
   expect(thirst).toBeGreaterThan(0);
+  // Chance at its worst: the villager soon goes about their own business, but not with the can in their hand.
+  await page.addInitScript(() => {
+    Math.random = () => 0.01;
+  });
   await page.goto(`/village?chez=${after.home.id}`);
   await page.getByRole("button", { name: /^Arroser/ }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
   await expect.poll(dry, { timeout: 60_000 }).toBe(thirst - 1);

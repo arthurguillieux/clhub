@@ -1618,6 +1618,13 @@
       "when": 1798317447518,
       "tag": "0230_nouveautes_patinoire",
       "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1798318326300,
+      "tag": "0231_nouveautes_planete",
+      "breakpoints": true
     }
   ]
 }

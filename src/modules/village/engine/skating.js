@@ -1,6 +1,6 @@
 import * as T from "three";
 import { byTheIce, glide, iceAt, ontoIce, towards } from "../domain/ice";
-import { Batch, clamp, now, still } from "./bricks";
+import { Batch, bend, clamp, now, still } from "./bricks";
 import { say, turnTo, walk } from "./actors";
 import { burst } from "./dust";
 import { upright } from "./shake";
@@ -109,7 +109,7 @@ function mark(x, y, px, py) {
   if (!lines) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(new Float32Array(MOST * 18), 3).setUsage(T.DynamicDrawUsage));
-    const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.75, depthWrite: false, side: T.DoubleSide }));
+    const m = new T.Mesh(g, bend(new T.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.75, depthWrite: false, side: T.DoubleSide })));
     m.frustumCulled = false;
     m.raycast = () => {};
     space.add(m);

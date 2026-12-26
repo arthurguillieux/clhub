@@ -19,6 +19,8 @@ export interface Listeners {
   onDrop?(tag: string, x: number, y: number): void;
   onNudge?(dx: number, dy: number): void;
   onRoom?(x: number, y: number): void;
+  /** A finger leads my villager. */
+  onLead?(): void;
   /** Something for the album (domain/souvenirs.ts). */
   onFind?(souvenir: string): void;
   /** The next part of the snowman, from 1 up. */
@@ -33,6 +35,8 @@ export function pause(yes: boolean): void;
 export function setRhythm(ms: number): void;
 export function onceShown(f: () => void): void;
 export function goTo(scene: Scene, homeId?: string | null): void;
+/** On foot: out of here, along the paths, up to that door; through it unless `enters` is false. */
+export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): void;
 export function act(choice?: string): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;

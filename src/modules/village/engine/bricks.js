@@ -110,16 +110,32 @@ export const radial = (g, s) => {
 
 export const uB = { value: new T.Vector2(50, 0) };
 
-const BD = "uniform vec2 uB;\n";
+/** The village rolled up into a planet: its centre and its curvature, 0 when it is flat (domain/planet.ts › rolled). */
+export const uG = { value: new T.Vector3(21, 21, 0) };
+const ROUND = `uniform vec3 uG;
+vec4 rolled(vec4 w){vec2 d=w.xz-uG.xy;float r=max(length(d),1e-4),q=min(r*uG.z,3.14159),R=1./uG.z,h=sin(q*.5);
+w.y*=1.-.93*smoothstep(66.,76.,r)*min(1.,uG.z*60.);
+return vec4(uG.xy+d/r*sin(q)*(R+w.y),w.y*cos(q)-2.*R*h*h,1.).xzyw;}
+`;
+const BD = "uniform vec2 uB;\n" + ROUND;
+const ROLL = `
+if(uG.z>0.){vec4 gw=modelMatrix*vec4(transformed,1.);mvPosition=viewMatrix*rolled(gw);
+#if defined(STANDARD) && !defined(FLAT_SHADED)
+vec2 gd=gw.xz-uG.xy;float gr=max(length(gd),1e-4),gq=min(gr*uG.z,3.14159);gd/=gr;
+vec3 gn=inverseTransformDirection(vNormal,viewMatrix);float ga=dot(gn.xz,gd),gy=gn.y;
+gn.xz+=gd*(ga*cos(gq)+gy*sin(gq)-ga);gn.y=gy*cos(gq)-ga*sin(gq);vNormal=normalize((viewMatrix*vec4(gn,0.)).xyz);
+#endif
+}`;
 
-const bend = (m) => {
+export const bend = (m) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uB = uB;
+    s.uniforms.uG = uG;
     s.vertexShader =
       BD +
       s.vertexShader.replace(
         "#include <project_vertex>",
-        "#include <project_vertex>\nfloat bq=max(0.,-mvPosition.z-uB.x);mvPosition.y-=uB.y*bq*bq;gl_Position=projectionMatrix*mvPosition;",
+        "#include <project_vertex>" + ROLL + "\nfloat bq=max(0.,-mvPosition.z-uB.x);mvPosition.y-=uB.y*bq*bq;gl_Position=projectionMatrix*mvPosition;",
       );
   };
   return m;
@@ -237,14 +253,15 @@ export const MAT = {
 const NOS = new Set(["on", "tw", "tw2", "wi", "gs", "po"]);
 
 const HV =
-  "attribute float s;varying vec3 c;uniform float uS;uniform vec2 uB;void main(){c=color;vec4 m=modelViewMatrix*vec4(position,1.);float bq=max(0.,-m.z-uB.x);m.y-=uB.y*bq*bq;gl_Position=projectionMatrix*m;gl_PointSize=s*uS/-m.z;}";
+  ROUND +
+  "attribute float s;varying vec3 c;uniform float uS;uniform vec2 uB;void main(){c=color;vec4 m=modelViewMatrix*vec4(position,1.);if(uG.z>0.)m=viewMatrix*rolled(modelMatrix*vec4(position,1.));float bq=max(0.,-m.z-uB.x);m.y-=uB.y*bq*bq;gl_Position=projectionMatrix*m;gl_PointSize=s*uS/-m.z;}";
 
 export const uS = { value: 800 };
 
 export const uO = { value: 1 };
 
 const HALO = new T.ShaderMaterial({
-  uniforms: { uS: uS, uB: uB, uO: uO },
+  uniforms: { uS, uB, uG, uO },
   vertexShader: HV,
   fragmentShader: "varying vec3 c;uniform float uO;void main(){float a=max(0.,1.-length(gl_PointCoord-.5)*2.);gl_FragColor=vec4(c*a*a*a*uO,1.);}",
   vertexColors: true,
@@ -254,7 +271,7 @@ const HALO = new T.ShaderMaterial({
 });
 
 export const PUFF = new T.ShaderMaterial({
-  uniforms: { uS: uS, uB: uB, uA: { value: 0.9 } },
+  uniforms: { uS, uB, uG, uA: { value: 0.9 } },
   vertexShader: HV,
   fragmentShader:
     "varying vec3 c;uniform float uA;void main(){float a=max(0.,1.-length(gl_PointCoord-.5)*2.);gl_FragColor=vec4(c,smoothstep(0.,.7,a)*uA);}",
@@ -583,7 +600,7 @@ export const DM = {};
 
 const dmat = (t) =>
   DM[t] ||
-  (DM[t] = new T.MeshBasicMaterial({
+  (DM[t] = bend(new T.MeshBasicMaterial({
     map: (() => {
       const c = document.createElement("canvas");
       c.width = c.height = 128;
@@ -597,4 +614,4 @@ const dmat = (t) =>
       return x;
     })(),
     transparent: true,
-  }));
+  })));
