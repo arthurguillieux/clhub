@@ -8,6 +8,7 @@ import { overlaps } from "../domain/shape";
 
 // The drawings only need a page to paint their textures on: this one paints nothing.
 const paint: unknown = new Proxy(() => paint, { get: (_, k) => (k === "measureText" ? () => ({ width: 10 }) : k === Symbol.toPrimitive ? () => 0 : paint), set: () => true, apply: () => paint });
+vi.stubGlobal("Path2D", class {});
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {} }));
 vi.stubGlobal("document", { createElement: () => ({ getContext: () => paint, style: {}, width: 1, height: 1 }) });
 

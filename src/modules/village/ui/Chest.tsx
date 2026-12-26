@@ -70,7 +70,7 @@ export function ChestBody({ data, mine, portraits, engine, decor, onDecorate, on
   return (
     <>
       <h2 className="shrink-0 px-5 pt-4 pr-14 pb-2 font-display text-xl font-extrabold">{chest.title}</h2>
-      <div className="min-h-0 overflow-y-auto px-5 pb-6">
+      <div data-keep={step === "shut" ? undefined : ""} className="min-h-0 overflow-y-auto px-5 pb-6">
         <p className="text-sm whitespace-pre-line text-muted">{chest.text}</p>
         {step !== "open" ? (
           <Button className="mt-4 min-h-12 px-6 text-base" disabled={step === "opening"} onClick={open}>

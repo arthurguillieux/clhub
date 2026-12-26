@@ -382,7 +382,11 @@ export function dogLife(q, w, t, k, dt) {
     e = Math.min(1, dt * 0.01),
     to = (o, p, v) => {
       o[p] += (v - o[p]) * e;
-    };
+    },
+    sits = q.mode == "assis" && !w && !(q.joy > t);
+  // Sitting: the back goes down, the chest up, over legs that stay where they are.
+  to(I.rotation, "x", sits ? -0.7 : 0);
+  to(I.position, "z", sits ? 0.45 : 0);
   if (w) {
     for (const [i, v] of [
       [0, s],
@@ -415,6 +419,14 @@ export function dogLife(q, w, t, k, dt) {
     to(Q.rotation, "x", 0.7);
     Q.rotation.z = Math.sin(t * 0.034) * 0.95 * k;
     if (q.spin > t) q.a += dt * 0.0101 * k;
+  } else if (sits) {
+    L.forEach((l, i) => to(l.rotation, "x", i < 2 ? 0.7 : -0.8));
+    to(I.position, "y", 0);
+    to(C.rotation, "x", 0.58);
+    to(C.position, "y", 1.1);
+    C.rotation.z = Math.sin(t * 0.0009 + q.n.length) * 0.16 * k;
+    to(Q.rotation, "x", 1.25);
+    Q.rotation.z = Math.sin(t * 0.007) * 0.3 * k;
   } else {
     const f = q.mode == "flaire";
     to(C.rotation, "z", 0);
@@ -438,10 +450,18 @@ export function dogLife(q, w, t, k, dt) {
     }
     q.mode = b == "lit" ? "" : b;
     q.till = t + (b == "flaire" ? 2300 : 1700);
+    // Then it sits for a while, more often than not.
+    if (Math.random() < 0.75) q.pause = 4500 + Math.random() * 7500;
     if (b == "salut") say(q, "❤️", 1700);
     return;
   }
   if (t < (q.till || 0) || still || world.edit) return;
+  if (q.pause) {
+    q.mode = "assis";
+    q.till = t + q.pause;
+    q.pause = 0;
+    return;
+  }
   const n = (q.seg = (q.seg + 1) % 6),
     r = () => Math.random();
   q.mode = "";

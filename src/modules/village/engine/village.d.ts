@@ -7,6 +7,8 @@ export interface Listeners {
   /** What can be done where I stand (« Entrer chez Léa »), or null. */
   onNear?(choices: Near): void;
   onOpen?(what: Opened): void;
+  /** Touched elsewhere: what is open can close. Comes before what the touch itself opens. */
+  onAway?(): void;
   onScene?(scene: { t: Scene; home: string | null }): void;
   /** The band was touched: on someone's doorstep, their home. */
   onEnter?(home: string | null): void;

@@ -31,6 +31,8 @@ export interface VillageHome {
 }
 
 export interface Trophy {
+  /** The game it was won at: its logo makes the trophy. */
+  game?: string;
   icon: string;
   label: string;
   /** 1 to 3 on an arcade podium; none: a badge. */

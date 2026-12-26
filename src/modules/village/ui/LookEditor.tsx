@@ -140,7 +140,7 @@ export function LookEditor({ portraits, who, onDone }: Props) {
 
   if (saved)
     return (
-      <div className="flex flex-col items-center gap-3 p-5 text-center">
+      <div data-keep="" className="flex flex-col items-center gap-3 p-5 text-center">
         {/* eslint-disable-next-line @next/next/no-img-element -- drawn here, a moment ago */}
         <img src={portrait(look, { head: true, size: 320 })} alt="" className="h-40 w-40 rounded-full bg-gradient-to-b from-[#8fb4f5] to-[#ffd9c4]" />
         <h2 className="font-display text-xl font-extrabold">Utiliser cet avatar dans tout le CLHUB ?</h2>
@@ -157,7 +157,7 @@ export function LookEditor({ portraits, who, onDone }: Props) {
     );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-keep="" className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-4 px-5 pb-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- redrawn at each change */}
         <img src={portrait(look, { size: 320 })} alt="Aperçu de l'avatar" className="h-32 w-32 shrink-0 rounded-card bg-gradient-to-b from-[#8fb4f5] to-[#ffd9c4] md:h-44 md:w-44" />

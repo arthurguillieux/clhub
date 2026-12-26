@@ -6,7 +6,7 @@ import { world } from "./state";
 
 /**
  * Life at home. Nobody runs about: one goes to the sofa, to the stove, to the shelves, stays there a while, and goes
- * on. The children do run. In the Agora, those who are busy in a corner of the club do the same in theirs. Mine does the same once I have left it alone for a moment, and obeys as soon as I am back.
+ * on. The children play a while, and stop to look around. In the Agora, those who are busy in a corner of the club do the same in theirs. Mine does the same once I have left it alone for a moment, and obeys as soon as I am back.
  */
 
 /** How one busies oneself with each piece: the pose, how high its seat is, what may be said. */
@@ -110,7 +110,7 @@ export function settleDown() {
 /** What next: somewhere near rather than at the other end, never twice the same. */
 function next(q) {
   const dice = Math.random();
-  if (q.kid && dice < 0.6) return walk(q, ...somewhere());
+  if (q.kid && dice < 0.35) return walk(q, ...somewhere());
   const mate = pick(world.cast.filter((z) => z != q && !z.dog && !z.path && (world.scene.t == "home" || z.corner == q.corner)));
   if (mate && dice < 0.16) {
     const by = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [Math.round(mate.x) + x, Math.round(mate.y) + y]).filter(reached);
@@ -162,14 +162,15 @@ export function liveAtHome(q, walking, t, dt, alone) {
     return;
   }
   if (q.up) q.up = Math.abs(q.up) < 0.01 ? 0 : q.up * (1 - Math.min(1, dt * 0.009));
-  if (walking) return;
+  // Arrived somewhere with nothing to do there: one stops for a while all the same.
+  if (walking) return void (j || (q.rest = t + (q.kid ? 4000 : 2500) + Math.random() * 6000));
   if (j) {
     if (Math.hypot(q.x - j.cell[0], q.y - j.cell[1]) > 0.7) {
       q.job = null;
       return;
     }
     j.on = true;
-    j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.5 : world.scene.t == "agora" ? 3 : 1);
+    j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.8 : world.scene.t == "agora" ? 3 : 1);
     if (j.how.says && Math.random() < (j.mate ? 1 : 0.3)) say(q, pick(j.how.says));
     return;
   }

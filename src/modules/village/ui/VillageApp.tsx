@@ -18,6 +18,7 @@ import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
 import { VillageStage } from "./Stage";
 import { loadEngine, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
+import { TrophyArt } from "./TrophyArt";
 import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
@@ -39,6 +40,11 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
   const [portraits, setPortraits] = useState<Portraits | null>(null);
   const side = useRef<HTMLElement>(null);
   const close = useCallback(() => setPanel(null), []);
+  /** The village was touched beside the panel: it closes, unless something is being made in it (`data-keep`: an avatar, a chest just opened) or written. */
+  const leave = () => {
+    const writing = [...(side.current?.querySelectorAll("textarea") ?? [])].some((t) => t.value.trim());
+    if (!writing && !side.current?.querySelector("[data-keep]")) setPanel(null);
+  };
 
   const mine = data?.homes.find((h) => h.members.includes(data.me)) ?? null;
   const decor = useDecorating(engine, mine);
@@ -134,6 +140,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             setRevealing(false);
           }}
           onNear={setNear}
+          onAway={leave}
           onScene={(s) => {
             setScene(s);
             setPanel(null);
@@ -378,14 +385,12 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onW
       <>
         <Head>{mine ? "Tes trophées" : `Les trophées : ${person(panel.who ?? "")?.name ?? "un membre"}`}</Head>
         <div className="overflow-y-auto px-5 pb-6">
-          {list.length === 0 && <p className="text-sm text-muted">Rien encore. Les podiums de la borne et les écussons s&apos;accrocheront ici.</p>}
-          <ul className="vg-lines divide-y divide-line-soft">
+          {list.length === 0 && <p className="text-sm text-muted">L&apos;étagère attend son premier trophée : un podium à la borne d&apos;arcade, ou un badge.</p>}
+          <ul className="vg-shelves">
             {list.map((t) => (
-              <li key={t.label} className="flex min-h-12 items-center gap-3 text-sm">
-                <span aria-hidden="true" className="text-2xl">
-                  {t.icon}
-                </span>
-                {t.label}
+              <li key={t.label}>
+                <TrophyArt trophy={t} />
+                <span>{t.label}</span>
               </li>
             ))}
           </ul>

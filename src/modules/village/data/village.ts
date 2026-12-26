@@ -21,8 +21,8 @@ import { givenTo, markOpened, openedBy, sentChests } from "./chests";
 import { countUnread, papers } from "./notes";
 import { homeOf, progressOf } from "./prizes";
 
-/** A trophy board has six places. */
-const ON_THE_BOARD = 6;
+/** The shelf shows the first twelve; the panel lists them all. */
+const MOST = 30;
 
 async function trophies(): Promise<Record<string, Trophy[]>> {
   const [scores, badges] = await Promise.all([
@@ -39,11 +39,11 @@ async function trophies(): Promise<Record<string, Trophy[]>> {
   const give = (id: string, t: Trophy) => (out[id] ??= []).push(t);
   for (const g of GAMES) {
     const played = scores.rows.filter((r) => r.game === g.id).map((r) => ({ memberId: r.memberId as string, best: Number(r.score), at: new Date(r.at as string).getTime() }));
-    for (const p of podium(played, g.better === "low")) give(p.memberId, { icon: gameIcon(g.id), label: `${["1er", "2e", "3e"][p.rank - 1]} à ${g.name}`, rank: p.rank });
+    for (const p of podium(played, g.better === "low")) give(p.memberId, { game: g.id, icon: gameIcon(g.id), label: `${["1er", "2e", "3e"][p.rank - 1]} à ${g.name.replace(/ ([!?])/g, "\u00a0$1")}`, rank: p.rank });
   }
   for (const t of Object.values(out)) t.sort((a, b) => a.rank! - b.rank!);
   for (const b of badges) give(b.memberId, { icon: b.icon, label: b.name });
-  for (const id in out) out[id] = out[id]!.slice(0, ON_THE_BOARD);
+  for (const id in out) out[id] = out[id]!.slice(0, MOST);
   return out;
 }
 
@@ -141,10 +141,12 @@ export async function loadVillage(me: string): Promise<VillageData> {
   const feast = festivityOf(decorOn(await decorMode(), now));
   const saved = await settled(all);
   const ground = lots(1 + Math.max(0, ...all.map((r) => saved.get(r.id)?.plot ?? 0)));
-  const homes = all.map((r) => {
+  const homes = all.flatMap((r) => {
     const children = kidsAt.get(r.id) ?? [];
     const own = saved.get(r.id);
-    const plot = own?.plot ?? 0;
+    const plot = own?.plot;
+    // They left the club while the village was being read: no plot, so no house, rather than one on top of the first.
+    if (plot == null) return [];
     // Two people move in together: they start from the house one of them had made.
     const from = own?.house ? own : r.members.map((id) => saved.get(id)).find((s) => s?.house);
     const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(ground[plot]!), children, feast, from);

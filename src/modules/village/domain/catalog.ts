@@ -44,7 +44,7 @@ export const FURNITURE = {
   manger: { n: "Grande table", w: 3, d: 1, wood: true },
   biblio: { n: "Bibliothèque", w: 2, d: 1, use: true, wood: true },
   borne: { n: "Borne d'arcade", w: 1, d: 1, col: true, use: true, one: true },
-  tableau: { n: "Tableau de chasse", w: 3, d: 1, use: true, over: 0.55 },
+  tableau: { n: "Étagère à trophées", w: 3, d: 1, use: true, over: 0.55, wood: true },
   liege: { n: "Panneau de liège", w: 2, d: 1, use: true, wood: true },
   lit: { n: "Lit", w: 2, d: 3, col: true, wood: true },
   berceau: { n: "Berceau", w: 1, d: 1, col: true, wood: true },

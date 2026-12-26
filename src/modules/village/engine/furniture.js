@@ -6,15 +6,17 @@ import { GIFTS_INSIDE } from "./gifts";
 import { gameIcon } from "./icons";
 import { nameOf, world } from "./state";
 import { sizeOf } from "../domain/house";
-import { Batch, DG, lightness, shade } from "./bricks";
+import { Batch, lightness, shade } from "./bricks";
 import { gift, pine, pumpkin, snowman } from "./nature";
 import { buildVillager } from "./people";
+import { EXAMPLE, PLACES, standAt, trophiesMesh } from "./trophies";
 
 export const WD = "#a8703f";
 
 const BK = ["#d9443f", "#e8b33a", "#4a90d9", "#8f57c9", "#4fae76", "#f0e2c4"];
 
-const MET = ["#ffcc33", "#d5dbe6", "#d08a4e"];
+/** Those of whoever the shelf is of; a few to show what it is for, in the catalogue. */
+const trophiesOf = (i) => (i.w ? (world.trophies[i.w] ?? []) : EXAMPLE);
 
 export const PIECES = {
   canape: {
@@ -55,6 +57,21 @@ export const PIECES = {
       [2, 0.35, 0.7, 0.35, 0.35, 0.14, "#7fae4a"],
       [2.5, 0.4, 0.7, 0.2, 0.2, 0.35, "#4a90d9"],
     ],
+  },
+  tableau: {
+    b: () => [
+      [0.04, 0, 0.58, 2.92, 0.06, 1.96, "#8a5a35"],
+      [0, 0, 0.55, 0.08, 0.42, 1.99, WD],
+      [2.92, 0, 0.55, 0.08, 0.42, 1.99, WD],
+      ...[0.55, 1.22, 1.89].map((z) => [0.06, 0, z, 2.88, 0.42, 0.06, "#d09a63"]),
+      [0, 0, 2.43, 3, 0.45, 0.16, WD],
+    ],
+    // The foot of each trophy.
+    x3: (b, i) =>
+      trophiesOf(i).slice(0, PLACES).forEach((_, n) => {
+        const [x, z] = standAt(n);
+        b.box(x - 0.16, 0.18, z, 0.32, 0.2, 0.05, "#2b2430", "gl", 0.015);
+      }),
   },
   liege: {
     b: () => [
@@ -316,7 +333,6 @@ lavabo:{b:()=>[[.15,.05,0,.7,.55,.75,'#d9b48a'],[.08,.02,.75,.84,.65,.14,'#fffff
 commode:{b:()=>[[.12,.08,0,.76,.6,.6,WD],[.18,.68,.08,.64,.03,.2,'#c98f5a'],[.18,.68,.34,.64,.03,.2,'#c98f5a']],x3:b=>b.cyl(.5,.38,.6,.04,.1,.25,'#f1ece0').cyl(.5,.38,.85,.12,.2,.24,'#ffe3a0','on').halo(.5,.38,.95,1.6,'#a8702a'),},
 pouf:{b:()=>[],x3:(b,i)=>b.sph(.5,.5,.25,.42,pieceColor(i.c),'m',1,1,.65,18)},
 photo:{b:()=>[],x3:b=>{for(const a of[.5,2.6,4.7])b.mat(new T.Matrix4().compose(new T.Vector3(.5+Math.cos(a)*.16,.55,.5+Math.sin(a)*.16),new T.Quaternion().setFromEuler(new T.Euler(Math.sin(a)*-.28,0,Math.cos(a)*.28)),new T.Vector3(1,1,1)),()=>b.cyl(0,0,-.58,.02,.025,1.16,'#33334a','me',6));b.box(.28,.38,1.12,.44,.24,.3,'#22222e','gl').cyl(.5,.5,1.4,.06,.06,.06,'#22222e').box(.4,.6,1.18,.2,.2,.18,'#33334a','gl',.08).sph(.5,.8,1.27,.07,'#5fb0ff','gl')}},
-tableau:{b:()=>[[0,0,.55,3,.12,2.05,'#5a3a24'],[.1,.12,.65,2.8,.03,1.85,'#23233a']]},
 };
 
 // Its « Bois » is a hair away from the wood of the drawings: a cushion of that colour isn't painted with the legs.
@@ -439,75 +455,6 @@ const DETAILS = {
   ecran: (b) => b.halo(2, 0.6, 1.5, 4, "#1f4f78"),
 };
 
-/* a member's trophies: six at most, crowns (gold, silver, bronze) and badges */
-const CROWN = "M-22-4L-27-34L-12-21L0-42L12-21L27-34L22-4Z";
-const SHIELD = "M-20-42H20V-18Q20-3 0 4Q-20-3-20-18Z";
-function crown(g, x, y, k, rank, icon) {
-  g.save();
-  g.translate(x, y);
-  g.scale(k, k);
-  const q = g.createLinearGradient(0, -40, 0, 0);
-  q.addColorStop(0, shade(MET[rank], 1.25));
-  q.addColorStop(1, shade(MET[rank], 0.72));
-  g.fillStyle = q;
-  g.strokeStyle = "#3a2408";
-  g.lineWidth = 2;
-  g.fill(new Path2D(CROWN));
-  g.stroke(new Path2D(CROWN));
-  g.fillStyle = "#fff";
-  g.beginPath();
-  g.arc(0, -10, 12, 0, 7);
-  g.fill();
-  g.font = "16px sans-serif";
-  g.fillText(icon, 0, -9);
-  g.restore();
-}
-function badge(g, x, y, icon) {
-  g.save();
-  g.translate(x, y);
-  g.scale(2.3, 2.3);
-  g.fillStyle = "#3b3b66";
-  g.fill(new Path2D(SHIELD));
-  g.strokeStyle = "#ffcc33";
-  g.lineWidth = 3;
-  g.stroke(new Path2D(SHIELD));
-  g.font = "22px sans-serif";
-  g.fillStyle = "#fff";
-  g.fillText(icon, 0, -20);
-  g.restore();
-}
-function boardTexture(name, trophies) {
-  const c = document.createElement("canvas");
-  c.width = 672;
-  c.height = 444;
-  const g = c.getContext("2d");
-  const q = g.createLinearGradient(0, 0, 0, 444);
-  q.addColorStop(0, "#2d2d4d");
-  q.addColorStop(1, "#1c1c30");
-  g.fillStyle = q;
-  g.fillRect(0, 0, 672, 444);
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillStyle = "#ffd76a";
-  g.font = "800 50px system-ui, sans-serif";
-  g.fillText(name, 336, 44, 620);
-  for (let i = 0; i < 6; i++) {
-    const x = 120 + (i % 3) * 216,
-      y = 162 + ((i / 3) | 0) * 178,
-      t = trophies[i];
-    g.fillStyle = "rgba(255,255,255,.07)";
-    g.beginPath();
-    g.arc(x, y, 76, 0, 7);
-    g.fill();
-    if (t?.rank) crown(g, x, y + 50, 2.5, t.rank - 1, t.icon);
-    else if (t) badge(g, x, y + 44, t.icon);
-  }
-  const t = new T.CanvasTexture(c);
-  t.encoding = T.sRGBEncoding;
-  t.anisotropy = 8;
-  return t;
-}
-
 const MORE = { ...FESTIVE_INSIDE, ...PRIZES_INSIDE, ...GIFTS_INSIDE };
 for (const k in MORE) PIECES[k] = { b: () => [], x3: MORE[k] };
 // Sizes, names and lights are the catalogue's: one truth for the rules and the drawing.
@@ -537,21 +484,12 @@ export const pieceModel = (i, h) => {
   const b = new Batch();
   buildPiece(b, h ? { ...i, notes: h.notes } : i);
   const G = b.group();
-  if (i.k == "tableau" && h) {
-    const m = new T.Mesh(
-        DG,
-        new T.MeshStandardMaterial({
-          map: boardTexture(nameOf(i.w), world.trophies[i.w] ?? []),
-          roughness: 0.6,
-          emissive: "#ffffff",
-          emissiveIntensity: 0.12,
-        }),
-      ),
+  if (i.k == "tableau") {
+    const m = trophiesMesh(i.w ? nameOf(i.w) : "", trophiesOf(i)),
       P = new T.Group();
     P.position.set(sizeOf(i)[0] / 2, 0, sizeOf(i)[1] / 2);
     P.rotation.y = (-(i.r || 0) * Math.PI) / 2;
-    m.scale.set(2.7, 1.78, 1);
-    m.position.set(0, 1.575, -0.34);
+    m.position.set(-1.5, 0, -0.5);
     P.add(m);
     G.add(P);
   }

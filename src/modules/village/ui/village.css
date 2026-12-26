@@ -156,8 +156,10 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
 /* The feast: a night with its string of lights. */
 .vg-panel[data-look="party"] { --surface: #2a1446; --ink: #fff3fb; --muted: #dfc6f5; --line: #c04dff; --line-soft: rgb(255 255 255 / 0.16); --primary: #ffcc29; --primary-ink: #2a1400; padding-top: 14px; background-image: radial-gradient(circle, #ff5f6d 4px, transparent 5px), radial-gradient(circle, #ffd24d 4px, transparent 5px), radial-gradient(circle, #5fe3a1 4px, transparent 5px); background-size: 72px 16px; background-position: 6px 4px, 30px 7px, 54px 4px; background-repeat: repeat-x; }
 
-/* The trophy board: brass plates on dark wood. */
+/* The trophy shelf: three to a board, on dark wood. */
 .vg-panel[data-look="trophy"] { --surface: #3d2412; --ink: #fff1d6; --muted: #e6c99d; --line: #8a5a35; --line-soft: transparent; --primary: #ffd35c; --primary-ink: #33200a; border: 10px solid #6b4120; border-radius: 10px; }
-.vg-panel[data-look="trophy"] .vg-lines { display: grid; gap: 10px; padding-bottom: 14px; }
-.vg-panel[data-look="trophy"] .vg-lines > li { border: 0; padding: 6px 14px; border-radius: 4px; color: #33200a; background: linear-gradient(170deg, #ffe9a6, #d6a63f 60%, #f0cf78); box-shadow: 0 3px 6px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.7); }
+.vg-shelves { display: grid; grid-template-columns: repeat(3, 1fr); row-gap: 14px; margin-top: 6px; }
+.vg-shelves > li { display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 0.75rem; line-height: 1.25; }
+.vg-shelves svg { width: 76px; height: 89px; filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.4)); }
+.vg-shelves span { width: 100%; flex: 1; padding: 13px 4px 0; background: linear-gradient(#b9814c, #8a5a35) top / 100% 9px no-repeat; }
 @media (prefers-reduced-motion: reduce) { .vg-panel[data-look], .vg-turn { animation: none; } }

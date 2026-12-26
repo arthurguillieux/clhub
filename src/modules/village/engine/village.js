@@ -634,7 +634,12 @@ function stroll(t) {
   nextLife = t + 2600;
   const those = world.cast.filter((q) => q != world.me && !q.dog && !q.off && !(q.tag > t));
   const q = those[turn++ % those.length];
-  if (!q || q.path) return;
+  if (!q) return;
+  // One arrives, and stays there a moment.
+  if (q.path) return void (q.stay = 0);
+  q.stay ||= t + 4000 + Math.random() * (q.kid ? 7000 : 5000);
+  if (t < q.stay) return;
+  q.stay = 0;
   if (world.scene.t == "band") return walk(q, clamp(q.hx + ((Math.random() * 3 - 1) | 0), 1, world.stage.w - 2), Math.random() < 0.5 ? 9 : 10);
   if (q.kid) {
     const [x, y] = world.lots[q.home];
@@ -1115,6 +1120,8 @@ function release(e) {
   }
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping) return;
+  // What was open closes, unless what is touched opens something else.
+  on.onAway?.();
   if (world.scene.t == "band") return on.onEnter?.(null);
   const who = personAt(e.clientX, e.clientY);
   if (who) return touchPerson(who);
