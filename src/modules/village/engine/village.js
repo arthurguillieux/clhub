@@ -56,6 +56,7 @@ import {
 import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
 import { MUSEUM_ENTRY, museumScene } from "./museum";
+import { WING_DOOR, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { plantsOf } from "../domain/plants";
@@ -246,11 +247,11 @@ function build() {
       delete grounds[k];
     }
   const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumScene(i) : homeScene(i));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? (i < 0 ? wingScene() : museumScene(i)) : homeScene(i));
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? MUSEUM_ENTRY : AGORA_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? (i < 0 ? WING_ENTRY : MUSEUM_ENTRY) : AGORA_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
@@ -435,7 +436,7 @@ function go(scene, at, evening = false) {
         .forEach((k, j) => enter(k, x + 2 + j, y));
     });
   } else if (scene.t == "musee") {
-    enter(me, ...(at ?? MUSEUM_ENTRY));
+    enter(me, ...(at ?? (scene.i < 0 ? WING_ENTRY : MUSEUM_ENTRY)));
   } else if (scene.t == "agora") {
     enter(me, ...(at ?? AGORA_ENTRY));
     others()
@@ -619,13 +620,16 @@ function touch(t) {
   // From room to room, through the doors.
   if (k == "musee") return walkThrough("vernissage");
   if (k == "salle") return walkThrough("vers:" + a);
-  if (k == "vernissage") return go({ t: "musee", i: world.entrance });
+  if (k == "vernissage") return go({ t: "musee", i: world.founders.length ? -1 : world.entrance });
   if (k == "vers") {
     const from = world.scene.i;
-    return go({ t: "musee", i: +a }, +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
+    return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
   }
+  if (k == "founder") return on.onOpen?.({ kind: "founder", who: a });
   if (k == "work") return on.onOpen?.({ kind: "work", work: a });
   if (k == "hang") return on.onOpen?.({ kind: "hang" });
+  // The rooms are behind the founders' wing, when there is one.
+  if (k == "ville" && world.scene.t == "musee" && world.scene.i >= 0 && world.founders.length) return go({ t: "musee", i: -1 }, [1, Math.floor(WING_DOOR[1])]);
   if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
@@ -1105,6 +1109,7 @@ function frame() {
   const dancing = shakeLife(t, { sun, daylight });
   if (wasDancing && !dancing) light();
   wasDancing = dancing;
+  wingLife(t);
   const fete = partyLife(t, dt, { sun, daylight, light, sky: sky.material.color });
   const iced = !dancing && !fete && skateLife(t, dt, wanted());
   const byHand = !dancing && !fete && !iced && steer(dt);
@@ -1564,6 +1569,7 @@ export function update(data) {
   world.me = world.people.find((p) => p.id == data.me);
   world.season = data.season;
   world.sun = sunHeight(Date.now());
+  world.founders = data.founders.flatMap((f) => data.people.filter((p) => p.id == f.id).map((p) => ({ id: p.id, n: p.name, look: p.look })));
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
@@ -1617,6 +1623,7 @@ export function update(data) {
       .filter((p) => p.online)
       .map((p) => p.id)
       .sort(),
+    world.founders,
     data.trophies,
     data.chest,
     data.notes,
@@ -1642,6 +1649,7 @@ export function update(data) {
     return t == "band" || (t == "home" && !world.homes[i]) ? undefined : comeAndGo();
   }
   if (t == "home" && !world.homes[i]) return go({ t: "village" });
+  if (t == "musee" && i < 0 && !world.founders.length) return go({ t: "agora" });
   if (t == "band") {
     const { x, moved } = world.me;
     const eye = target.x;
@@ -1699,7 +1707,7 @@ export function walkTo(scene, homeId, enters = true) {
   bound = null;
   if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
   if (world.scene.t == "musee") {
-    touch("ville");
+    while (world.scene.t == "musee") touch("ville");
     if (scene == "agora") return;
   }
   if (world.scene.t != "village") touch("ville");
@@ -1814,3 +1822,4 @@ try {
   start = Math.max(0, (Number(localStorage.getItem(QUALITY_KEY)) || 0) - 1);
 } catch {}
 setLevel(SOFT ? 4 : start);
+export { portraitOf } from "./wing";

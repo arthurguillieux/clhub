@@ -1,3 +1,4 @@
+import type { Founder } from "./domain/founders";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import type { Festivity } from "./domain/catalog";
 import type { Chest } from "./domain/chests";
@@ -63,6 +64,8 @@ export interface VillageData {
   souvenirs: { k: string; day: string }[];
   /** Today's snowman: who put each part, in order. */
   snowman: string[];
+  /** Whose portraits hang in the founders' wing of the museum, in order. */
+  founders: Founder[];
   /** Whose birthday it is today. */
   birthdays: string[];
   /** By home: the plants that would like some water today (domain/plants.ts). */
@@ -122,7 +125,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "thirsty"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty"> {
   /** The souvenirs I have. */
   found: string[];
   season: Season;
@@ -143,5 +146,6 @@ export type Opened =
   /** A frame of the museum; or an empty one, for something more. */
   | { kind: "work"; work: string }
   | { kind: "hang" }
+  | { kind: "founder"; who: string }
   /** Another villager; `wave`: say hello at once. */
   | { kind: "person"; who: string; wave?: boolean };

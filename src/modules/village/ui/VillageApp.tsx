@@ -25,6 +25,7 @@ import { VillageStage } from "./Stage";
 import { loadEngine, patchVillage, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
+import { FounderBody } from "./Founder";
 import { HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices } from "./Say";
 import { AGORA_BOARD } from "../domain/catalog";
@@ -404,6 +405,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 world={world}
                 inside={scene.home}
                 works={works}
+                engine={engine}
                 onMuseum={reloadMuseum}
                 onHung={(work) => {
                   wanted.current = work;
@@ -444,7 +446,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" ? "album" : p.kind === "work" || p.kind === "hang" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" ? "album" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 
@@ -472,6 +474,7 @@ interface BodyProps {
   portraits: Portraits | null;
   /** The museum: what hangs there, to ask again after a change, to stand in front of what was just hung. */
   works: Work[] | null;
+  engine: React.RefObject<Engine | null>;
   onMuseum: () => Promise<void>;
   onHung: (work: string) => Promise<void>;
   onEnter: (home: string) => void;
@@ -492,7 +495,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, onMuseum, onHung, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, engine, onMuseum, onHung, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -618,6 +621,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, onMuseum, onH
       </>
     );
   }
+  if (panel.kind === "founder") return <FounderBody key={panel.who} id={panel.who} data={data} engine={engine} />;
   if (panel.kind === "hang")
     return <HangBody onHung={onHung} />;
   if (panel.kind === "work") {

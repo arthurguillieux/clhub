@@ -295,6 +295,9 @@ effectuée pour de vrai au moins une fois.
 - [x] **Le musée du CLHUB** (27/12/2026) — une porte au fond de l'Agora, une salle par année plus les expositions
       (`EXHIBITIONS`, `domain/museum.ts`), 7 cadres par salle ; photos en base (`museum_work`, jamais dans `/uploads`,
       qui est public), servies par `/api/village/musee/[id]` aux seuls membres ; mots sous les cadres (`museum_word`)
+- [x] **L'aile des fondateurs** (27/12/2026) — l'entrée du musée (`engine/wing.js`, scène `musee` numéro -1) : les membres
+      choisis dans Admin › Le village (`club_setting` `village.founders`), peints d'après leur avatar (`engine/oil.js`) ;
+      sans fondateur choisi, on entre directement dans les salles
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

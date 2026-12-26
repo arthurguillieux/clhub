@@ -11,6 +11,7 @@ import { householdLabel } from "@/modules/village/domain/homes";
 import { isBare } from "@/modules/village/domain/house";
 import { HomeVillage } from "@/modules/village/ui/HomeVillage";
 import { Chests } from "./Chests";
+import { FoundersPicker } from "./FoundersPicker";
 import { ModePicker } from "./ModePicker";
 import { PlanPicker } from "./PlanPicker";
 
@@ -30,7 +31,7 @@ export const metadata: Metadata = { title: "Le village (admin)" };
 export default async function VillageAdminPage() {
   const session = await requireAdmin();
   const [mode, chests] = await Promise.all([villageMode(), chestsForAdmin()]);
-  const { homes, people } = mode === "closed" ? { homes: [], people: [] } : await loadVillage(session.member.id);
+  const { homes, people, founders } = mode === "closed" ? { homes: [], people: [], founders: [] } : await loadVillage(session.member.id);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "un membre";
   return (
     <Container>
@@ -48,6 +49,13 @@ export default async function VillageAdminPage() {
           left={giftsLeft(chests)}
           sent={chests.map((c) => ({ ...c, day: c.sentAt.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" }) }))}
         />
+      )}
+      {mode !== "closed" && (
+        <section aria-label="L'aile des fondateurs" className="mt-8">
+          <h2 className="font-display text-lg font-extrabold">L&apos;aile des fondateurs</h2>
+          <p className="mt-1 text-sm text-muted">Leur portrait à l&apos;huile, à l&apos;entrée du musée, d&apos;après leur avatar du moment. Chacun peut graver sa devise sous le sien. La première fois, une ligne l&apos;annonce dans les Nouveautés.</p>
+          <FoundersPicker members={people.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr"))} initial={founders.map((f) => f.id)} />
+        </section>
       )}
       {mode !== "closed" && (
         <section aria-label="L'essayer" className="mt-8">

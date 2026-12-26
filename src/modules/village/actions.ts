@@ -7,6 +7,7 @@ import { getSession } from "@/core/auth/session";
 import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
+import { writeMotto } from "./data/founders";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
@@ -136,4 +137,8 @@ export async function writeMuseumWordAction(work: string, text: string, word?: s
 }
 export async function eraseMuseumWordAction(id: string): Promise<boolean> {
   return eraseWord(await visitor(), String(id));
+}
+/** The motto under my own portrait, in the founders' wing. */
+export async function writeMottoAction(text: string): Promise<boolean> {
+  return writeMotto((await visitor()).id, String(text));
 }

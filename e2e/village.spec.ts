@@ -23,6 +23,7 @@ async function reset() {
   await sql(`delete from village_souvenir where member_id = ${ME}`);
   await sql(`update member set birthday = null where id = ${ME}`);
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
+  await sql("delete from club_setting where key = 'village.founders'");
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql(`delete from village_home where member_id in (select m.id from member m join "user" u on u.id = m.user_id where u.email = '${NEXT_DOOR}')`);
@@ -62,6 +63,15 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await choose(/Entre admins/);
     await expect(news(page)).toBeVisible();
     await expect(page.getByRole("link", { name: "Entrer au village" })).toBeVisible();
+
+    // Whose portraits hang in the founders' wing.
+    const wing = page.getByRole("region", { name: "L'aile des fondateurs" });
+    await wing.getByLabel(/^Portrait 1/).selectOption({ index: 1 });
+    await wing.getByRole("button", { name: "Accrocher les portraits" }).click();
+    await expect(page.getByText("Les portraits sont accrochés")).toBeVisible();
+    expect(await sql("select value from club_setting where key = 'village.founders'")).toHaveLength(1);
+    await sql("delete from club_setting where key = 'village.founders'");
+    await sql("delete from changelog_entry where summary like '%aile des fondateurs%'");
 
     // A chest for every house: chosen from pictures, sent, reworded, taken back.
     const chests = page.getByRole("region", { name: "Les coffres" });
@@ -228,12 +238,13 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
   await expect(word).toHaveCount(0);
 });
 
-/** In the museum: something hung on the wall, looked at, talked about, taken down. */
+/** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
 test("the village: the museum", async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
   const title = `Le dessin ${Date.now() % 10_000}`;
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'motto', null)) from member where id = ${ME}`);
   await page.route("**/api/village", async (r) => {
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
@@ -242,6 +253,14 @@ test("the village: the museum", async ({ page }) => {
   await page.getByRole("button", { name: "Personnaliser" }).waitFor({ timeout: 120_000 });
   await page.getByLabel("Se déplacer").getByRole("button", { name: "L'Agora" }).click();
   await page.locator(".vg-lb", { hasText: "Le musée" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.locator(".vg-lb.vg-plate").dispatchEvent("click", undefined, { timeout: 90_000 });
+  await expect(page.locator(".vg-ancestor canvas")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Écrire ma devise" }).click();
+  await page.getByLabel("Ta devise").fill("Toujours gourmands");
+  await page.getByRole("button", { name: "Graver sur la plaque" }).click();
+  await expect(page.getByText("« Toujours gourmands »")).toBeVisible();
+  await page.getByRole("button", { name: "Fermer le panneau" }).click();
+  await page.locator(".vg-lb", { hasText: "Les salles" }).dispatchEvent("click");
   await page.locator(".vg-lb", { hasText: "Accrocher un souvenir" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator('input[type="file"]').first().setInputFiles("public/icons/icon-192.png");
   await page.getByLabel("Titre").fill(title);

@@ -40,6 +40,8 @@ export function goTo(scene: Scene, homeId?: string | null): void;
 export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): void;
 /** What hangs in the museum, room by room, and the room its door opens on. */
 export function exhibit(rooms: Room[], entrance: number): void;
+/** A copy of that founder's portrait, painted now if it wasn't yet. */
+export function portraitOf(id: string): HTMLCanvasElement | null;
 /** Goes in front of that frame; false: it hangs no more. */
 export function showWork(id: string): boolean;
 export function act(choice?: string): void;

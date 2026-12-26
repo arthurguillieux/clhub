@@ -269,3 +269,5 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
 button.vg-lb.vg-plate { max-width: 132px; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; border-radius: 3px; background: #e9cc82; color: #35240c; font-size: 12px; }
 button.vg-lb.vg-plate:hover { background: #f7e3ac; }
 button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35240c; }
+.vg-ancestor { padding: 16px; }
+.vg-ancestor canvas { display: block; width: auto; height: min(50dvh, 480px); max-width: 100%; box-shadow: 0 0 0 3px rgb(60 35 8 / 0.7); }

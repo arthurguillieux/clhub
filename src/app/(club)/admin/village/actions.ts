@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/core/auth/admin";
 import { announceOpening, parseVillageMode, saveVillageMode } from "@/modules/village/data/access";
 import { sendChest, updateChest, withdrawChest } from "@/modules/village/data/chests";
+import { hangFounders } from "@/modules/village/data/founders";
 import { loadPlan, planOf } from "@/modules/village/data/village";
 
 export async function setVillageModeAction(mode: string): Promise<void> {
@@ -12,6 +13,13 @@ export async function setVillageModeAction(mode: string): Promise<void> {
   await saveVillageMode(wanted);
   if (wanted === "open") await announceOpening();
   revalidatePath("/", "layout");
+}
+
+/** Whose portraits hang in the founders' wing of the museum, from left to right. */
+export async function hangFoundersAction(ids: string[]): Promise<void> {
+  await requireAdmin();
+  await hangFounders(Array.isArray(ids) ? ids.map(String) : []);
+  revalidatePath("/admin/village");
 }
 
 const UUID = /^[0-9a-f-]{36}$/i;

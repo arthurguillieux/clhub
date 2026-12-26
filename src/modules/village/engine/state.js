@@ -48,6 +48,8 @@ export const world = {
   /** The rooms of the museum (domain/museum.ts › roomsOf), and the one its door opens on. */
   rooms: [],
   entrance: 0,
+  /** Those of the founders' wing: { id, n, look }. */
+  founders: [],
   /** I walk softly, so as not to scare anyone. */
   soft: false,
   /** The souvenirs I have already (domain/souvenirs.ts). */
