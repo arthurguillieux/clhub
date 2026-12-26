@@ -373,6 +373,8 @@ export function setRoom(before: House, n: number, set: Partial<Pick<Room, "t" | 
   if (!settle(h, gate)) return null;
   return { house: h, at: n, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
 }
+/** The same walls in every room. */
+export const paintRooms = (h: House, w: number): Change => ({ house: { ...h, rooms: h.rooms.map((a) => ({ ...a, w })) } });
 /** Puts in the room what such a room usually holds, around what is there. */
 export function furnishRoom(before: House, n: number): Change | null {
   const h: House = { ...before, items: [...before.items] };

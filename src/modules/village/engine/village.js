@@ -362,6 +362,7 @@ const doorOf = (i) => {
 };
 
 function go(scene, at, evening = false) {
+  if (scene.t == "home" && !world.homes[scene.i]?.up) scene = { t: "village" };
   obey();
   endShake(true);
   leaveParty();
@@ -635,8 +636,9 @@ function touch(t) {
   if (k == "go") return go({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
   if (k == "agora") return walkTo("agora", null, false);
+  if (k == "raise") return on.onOpen?.({ kind: "raise" });
   if (k == "enter") return go({ t: "home", i: +a });
-  if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
+  if (k == "house" || k == "mail" || k == "plot") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
   if (k == "note") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: world.homes[+a].id });
   // What opens nothing is for my villager: they go and sit there, or see to it.
   if (k == "it" && tendPlant(+a)) return;
@@ -854,6 +856,67 @@ function chestLife(t) {
   });
   p.needsUpdate = z.needsUpdate = true;
   if (s > 2) sparks = gone(sparks);
+}
+/** The first gate one goes through: my plot, from a little way off. */
+export function showPlot() {
+  if (world.scene.t != "village") go({ t: "village" });
+  const i = mine();
+  if (i < 0) return;
+  lookAt(world.lots[i][0] + PLOT / 2, world.lots[i][1] + PLOT / 2, isPhone() ? 40 : 30);
+  target.p = 0.5;
+}
+/** My house appears: { i, t0, show, up }. */
+let magic = null;
+const GATHER = 2300;
+export function conjure(show) {
+  showPlot();
+  if (still || mine() < 0) return Promise.resolve(show());
+  return new Promise((done) => (magic = { i: mine(), t0: now(), next: 0, show, done, up: null }));
+}
+const GOLD_DUST = ["#fff3c0", "#ffe26a", "#39ffb0", "#8ec5ff", "#ff9fd8"];
+function castSpell(t) {
+  if (!magic) return;
+  const s = t - magic.t0,
+    [x, y] = world.lots[magic.i].map((v) => v + PLOT / 2);
+  if (!magic.up) {
+    // Round and round, closer and higher each time.
+    if (t > magic.next && s < GATHER) {
+      magic.next = t + 70;
+      const u = s / GATHER;
+      for (const k of [0, 2.094, 4.189]) {
+        const a = k + u * 9,
+          r = 7 * (1 - u) + 0.6;
+        burst(t, x + Math.cos(a) * r, y + Math.sin(a) * r, 0.2 + u * u * 5, { n: 5, colors: GOLD_DUST, from: 0.05, wide: 0.35, up: 0.7, fall: 0.6, life: 1.1, size: 0.24 });
+      }
+    }
+    if (s < GATHER) return;
+    magic.show();
+    magic.up = -1;
+    return;
+  }
+  if (magic.up == -1) {
+    // The page has answered: the house is there, still flat.
+    if (!world.homes[magic.i]?.up) return void (s > GATHER + 6000 && endSpell());
+    const [ox, oy] = world.lots[magic.i];
+    magic.G = world.stage.G.filter((g) => !Object.values(grounds).includes(g) && !g.userData.tall && g.position.x >= ox - 0.5 && g.position.x < ox + PLOT && g.position.z >= oy - 0.5 && g.position.z < oy + PLOT);
+    magic.up = t;
+    burst(t, x, y, 1, { n: 130, colors: GOLD_DUST, from: 1, wide: 4.6, up: 8, fall: 4.4, life: 2.8, size: 0.3 });
+    burst(t, x, y, 0.3, { n: 60, colors: ["#ffffff", "#fff3c0"], from: 2.4, wide: 6, up: 1.2, fall: 1.4, life: 1.6, size: 0.42 });
+  }
+  let done = true;
+  magic.G.forEach((g, n) => {
+    const u = clamp((t - magic.up - (g.userData.t?.startsWith("house:") ? 0 : 420 + n * 55)) / 900, 0, 1),
+      w = u - 1;
+    if (u < 1) done = false;
+    g.scale.y = Math.max(0.01, 1 + 3.4 * w * w * w + 2.4 * w * w);
+  });
+  shadowsDue = true;
+  if (done) endSpell();
+}
+function endSpell() {
+  magic?.G?.forEach((g) => (g.scale.y = 1));
+  magic?.done();
+  magic = null;
 }
 /** In front of my chest, close. */
 export function showChest() {
@@ -1147,6 +1210,7 @@ function frame() {
   wildLife(t, dt);
   flying(t);
   if (popping) pop(t);
+  castSpell(t);
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
   if (settle(t, pointers.size)) slowUntil = t + 2200;
   aim(t, dt);
@@ -1580,18 +1644,22 @@ export function update(data) {
   const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs]).map((q) => [q.id, q]));
   world.homes = data.homes.map((h, home) => ({
     ...h.house,
+    // Nobody has come yet: a plot kept for them, and nothing on it.
+    ...(h.up ? {} : { yard: [], fence: 0 }),
+    up: h.up,
     id: h.id,
     who: h.members,
+    came: h.members.filter((id) => data.people.find((p) => p.id == id)?.came),
     notes: data.notes[h.id] ?? [],
     // Which of its things would like some water: where they are in `items`.
     dry: new Map((data.thirsty[h.id] ?? []).flatMap((id) => (plantsOf(h.house.items).has(id) ? [[plantsOf(h.house.items).get(id), id]] : []))),
     word: data.words[h.id] ?? null,
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
-    kids: h.kids.map((k) =>
+    kids: (h.up ? h.kids : []).map((k) =>
       Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, o: k.look, home }),
     ),
-    dogs: h.house.dogs.map((d, j) => {
+    dogs: (h.up ? h.house.dogs : []).map((d, j) => {
       const id = `${h.id}-${j}`;
       return Object.assign(actors.get(id) ?? { id, dog: 1, x: 0, y: 0, a: 0, seg: 0 }, { n: d.n, o: { coat: d.c }, home });
     }),
@@ -1618,7 +1686,7 @@ export function update(data) {
   // What the scenery is made of: the houses, who is in, the season. A look or a place that changes doesn't rebuild it.
   const now_ = JSON.stringify([
     airKey(),
-    data.homes.map((h) => [h.id, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
+    data.homes.map((h) => [h.id, h.up, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
     data.people
       .filter((p) => p.online)
       .map((p) => p.id)
@@ -1712,7 +1780,7 @@ export function walkTo(scene, homeId, enters = true) {
   }
   if (world.scene.t != "village") touch("ville");
   if (scene == "village") return;
-  const door = world.stage.acts.find((a) => a.t == (scene == "agora" ? "go" : "enter:" + i));
+  const door = world.stage.acts.find((a) => a.t == (scene == "agora" ? "go" : world.homes[i]?.up ? "enter:" + i : i == mine() ? "raise" : "plot:" + i));
   if (!door) return goTo(scene, homeId);
   obey();
   walk(me, ...(scene == "agora" ? [21, 27] : [door.x, door.y]), true);

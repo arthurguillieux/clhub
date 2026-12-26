@@ -7,7 +7,7 @@ import { toast } from "@/core/ui/components/Toaster";
 import { prizesAction } from "../actions";
 import { choicesOf, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, STYLE_NAMES, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
 import { pieceKey } from "../domain/chests";
-import { addPiece, dress, emptyStore, furnishRoom, installStore, nameOfPiece, paintPiece, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
+import { addPiece, dress, emptyStore, furnishRoom, installStore, nameOfPiece, paintPiece, paintRooms, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
 import {
   CLADDINGS, FENCES, FLOOR_COLORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
 } from "../domain/house";
@@ -27,7 +27,7 @@ const SHELVES: [name: string, kinds: string][] = [
   ["Salon", "canape fauteuil pouf table manger tapis chem lampe tv piano biblio aqua liege"],
   ["Plantes", "monstera figuier oiseau palmier fougere calathea oxalis pilea orchidee sanse cactus grasses pothos plante"],
   ["Chambre", "lit berceau armoire commode bureau"],
-  ["Murs", "cadres etagere miroir rideaux horloge pothos liege"],
+  ["Au mur", "cadres etagere miroir rideaux horloge pothos liege"],
   ["Cuisine", "fourneau frigo ilot ardoise recettes"],
   ["Salle de bain", "baignoire douche lavabo wc machine"],
   ["Loisirs", "borne photo"],
@@ -46,6 +46,7 @@ const TO_WIN = "À gagner";
 const HOUSE = "La maison";
 const FACADE = "Façade";
 const ROOF = "Toit";
+const PAINT = "Peinture";
 const INSIDE_NAMES = ["Pêche", "Vert d'eau", "Lilas", "Rose", "Bleu", "Jaune", "Blanc", "Bleu gris", "Ardoise", "Terracotta"];
 const FLOOR_NAMES = ["Chêne", "Noyer", "Sable", "Gris bleu", "Bois sombre", "Vert gris"];
 
@@ -452,7 +453,9 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
     ...(store.length ? [[TO_PLACE, []] as [string, string[]]] : []),
     ...(gifts.length ? [["Reçus", gifts] as [string, string[]]] : []),
     ...(festivity && feast.length ? [[FEASTS[festivity].name, feast] as [string, string[]]] : []),
-    ...CATALOGUE[where],
+    ...CATALOGUE[where].slice(0, 1),
+    ...(where === "in" ? [[PAINT, []] as [string, string[]]] : []),
+    ...CATALOGUE[where].slice(1),
     ...(where === "out" ? [HOUSE, FACADE, ROOF].map((n): [string, string[]] => [n, []]) : []),
     [TO_WIN, []],
   ];
@@ -492,6 +495,8 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
         <Prizes key={where} {...props} progress={progress} onAdd={add} />
       ) : kinds.length ? (
         <Objects key={name + (styled ? style : "")} {...props} name={name} kinds={kinds} style={style} onAdd={add} />
+      ) : where === "in" ? (
+        <Paint decor={decor} house={house} />
       ) : (
         <Outside key={name} {...props} tab={name} festivity={festivity} />
       )}
@@ -513,6 +518,32 @@ function Objects({ where, portraits, name, kinds, style, onAdd }: ShelfProps & {
         <Card key={k} name={nameOfPiece(where, k)} src={portraits && i < drawn ? portraits.pieceThumb(where, k, 0, undefined, undefined, (pieceOf(where, k)?.sty && style) || undefined) : null} onClick={() => onAdd(k)} />
       ))}
     </Strip>
+  );
+}
+
+/** The walls of every room, without having to find its floor under the furniture. */
+function Paint({ decor, house }: Pick<ShelfProps, "decor" | "house">) {
+  const { rooms } = house;
+  const name = (n: number) => {
+    const alike = rooms.flatMap((r, i) => (r.t === rooms[n]!.t ? [i] : []));
+    return ROOM_KINDS[rooms[n]!.t] + (alike.length > 1 ? ` ${alike.indexOf(n) + 1}` : "");
+  };
+  const [at, setAt] = useState(-1);
+  const room = rooms[at];
+  const same = rooms.every((r) => r.w === rooms[0]!.w) ? rooms[0]!.w : -1;
+  return (
+    <>
+      <div role="group" aria-label="Quels murs" className="vg-strip flex shrink-0 gap-1 overflow-x-auto px-3 text-sm">
+        {[-1, ...rooms.keys()].map((n) => (
+          <button key={n} type="button" aria-pressed={n === (room ? at : -1)} onClick={() => setAt(n)} className={`min-h-11 shrink-0 border-b-2 px-2 ${n === (room ? at : -1) ? "border-primary font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            {n < 0 ? "Toute la maison" : name(n)}
+          </button>
+        ))}
+      </div>
+      <Strip label={PAINT}>
+        <Dots title="Murs" names={INSIDE_NAMES} colors={INSIDE_COLORS} value={room ? room.w : same} onPick={(w) => decor.apply((h) => (room ? setRoom(h, at, { w }, decor.gate) : paintRooms(h, w)))} />
+      </Strip>
+    </>
   );
 }
 

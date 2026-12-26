@@ -129,7 +129,7 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
       founders: village.founders,
       thirsty: village.thirsty,
       chest: village.chests.length > 0,
-      people: village.people.map(({ id, name, look }) => ({ id, name, look, online: here.has(id) || (id === village.me && shown), doing: here.get(id)?.label ?? null, corner: cornerOf(here.get(id)) })),
+      people: village.people.map(({ id, name, look, came }) => ({ id, name, look, came, online: here.has(id) || (id === village.me && shown), doing: here.get(id)?.label ?? null, corner: cornerOf(here.get(id)) })),
     };
   }, [village, others, decor, shown]);
 }

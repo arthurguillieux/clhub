@@ -30,7 +30,11 @@ async function reset() {
   await sql(`delete from "user" where email = '${NEXT_DOOR}'`);
   await sql("delete from changelog_entry where summary like 'Le village du CLHUB est ouvert%'");
 }
-test.beforeEach(reset);
+/** My house stands already, but in the first test: there, it is made to appear. */
+test.beforeEach(async () => {
+  await reset();
+  await sql(`insert into village_member (member_id, raised_at) values (${ME}, now())`);
+});
 test.afterEach(reset);
 
 const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le village du CLHUB/ });
@@ -39,6 +43,7 @@ const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le vi
 test("the village: opened by an admin, discovered by a member", async ({ page }) => {
   test.setTimeout(240_000);
   await setRole("admin");
+  await sql(`delete from village_member where member_id = ${ME}`);
   const next = randomUUID();
   await sql(`insert into "user" (id, name, email, email_verified) values ($1, 'Voisin', $2, true)`, [next, NEXT_DOOR]);
   await sql("insert into member (user_id, role) values ($1, 'member')", [next]);
@@ -63,6 +68,9 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await choose(/Entre admins/);
     await expect(news(page)).toBeVisible();
     await expect(page.getByRole("link", { name: "Entrer au village" })).toBeVisible();
+
+    // Who has come, and who hasn't yet.
+    await expect(page.getByRole("region", { name: "Qui est venu" }).locator("div", { hasText: "Pas encore venus" })).toContainText("Voisin");
 
     // Whose portraits hang in the founders' wing.
     const wing = page.getByRole("region", { name: "L'aile des fondateurs" });
@@ -148,6 +156,8 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Entrer au village" }).or(page.getByRole("link", { name: "Le village ›" }))).toBeVisible({ timeout: 60_000 });
     await expect(news(page)).toHaveCount(0);
+    await page.waitForTimeout(2500);
+    await page.screenshot({ path: "test-results/village-band.png" });
 
     // On 31 December, from 23:30: straight to the Agora. The server's own clock is out of reach, so that this page's is believed.
     const late = await page.context().newPage();
@@ -157,8 +167,18 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await expect(late.getByRole("link", { name: /Minuit dans.*Rejoindre l'Agora/ })).toHaveAttribute("href", "/village?minuit=1");
     await late.close();
 
-    // A bear, kept.
+    // My plot is empty: the first thing to do is to make my house appear. Then a bear, kept.
+    const mineNow = async () => {
+      const all = await (await page.request.get("/api/village")).json();
+      return { up: all.homes.find((h: { members: string[] }) => h.members.includes(all.me)).up, chests: all.chests.length };
+    };
+    expect(await mineNow()).toEqual({ up: false, chests: 0 });
     await page.goto("/village?avatar=1");
+    await page.getByRole("button", { name: "Faire apparaître ma maison" }).click({ timeout: 90_000 });
+    await expect(page.getByRole("heading", { name: "Te voilà chez toi !" })).toBeVisible({ timeout: 60_000 });
+    expect((await mineNow()).up).toBe(true);
+    expect((await mineNow()).chests).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Créer mon avatar" }).click();
     await page.getByRole("button", { name: "Ours" }).click({ timeout: 90_000 });
     await page.getByRole("button", { name: "Enregistrer l'avatar" }).click();
     await page.getByRole("button", { name: "Non, seulement au village" }).click({ timeout: 60_000 });
@@ -313,6 +333,9 @@ test("the village: decorating my home", async ({ page }) => {
 
   await press("Dedans");
   await tray.getByRole("tab", { name: "Salon" }).click();
+  await shelf("Peinture");
+  await tray.getByRole("group", { name: "Murs", exact: true }).getByRole("button").nth(4).click(); // the whole house at once
+  await tray.getByRole("tab", { name: "Salon" }).click();
   await press("Piano");
   await expect(bubble("Piano")).toBeVisible();
   await press("Rétro");
@@ -327,6 +350,7 @@ test("the village: decorating my home", async ({ page }) => {
   await expect.poll(async () => (await kept())?.items.some((o: { k: string }) => o.k === "piano")).toBe(true);
   await expect.poll(async () => (await kept()).items.some((o: { k: string; s?: number }) => o.k === "canape" && o.s === 3)).toBe(true);
   expect((await kept()).lv).toBe(2);
+  expect((await kept()).rooms.every((r: { w: number }) => r.w === 4)).toBe(true);
   expect((await kept()).yard.some((o: { k: string; r: number }) => o.k === "banc" && o.r === 0.5)).toBe(true);
 });
 

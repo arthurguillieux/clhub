@@ -298,6 +298,9 @@ effectuée pour de vrai au moins une fois.
 - [x] **L'aile des fondateurs** (27/12/2026) — l'entrée du musée (`engine/wing.js`, scène `musee` numéro -1) : les membres
       choisis dans Admin › Le village (`club_setting` `village.founders`), peints d'après leur avatar (`engine/oil.js`) ;
       sans fondateur choisi, on entre directement dans les salles
+- [x] **Les terrains réservés** (27/12/2026) — une maison n'apparaît (`village_member.raised_at`) qu'à la première visite de quelqu'un
+      du foyer, qui la fait sortir de terre (`engine/village.js` › `conjure`) ; avant, un terrain vide et une pancarte.
+      Admin › Le village dit qui est venu. Rétroactif : ceux qui avaient déjà découvert le village ont gardé leur maison
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

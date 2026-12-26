@@ -51,6 +51,25 @@ export default async function VillageAdminPage() {
         />
       )}
       {mode !== "closed" && (
+        <section aria-label="Qui est venu" className="mt-8">
+          <h2 className="font-display text-lg font-extrabold">Qui est venu</h2>
+          <p className="mt-1 text-sm text-muted">Au village, une maison n&apos;apparaît qu&apos;à la première visite. Avant, c&apos;est un terrain vide avec un nom sur la pancarte.</p>
+          <dl className="mt-3 space-y-3 text-sm">
+            {[
+              { title: "Déjà venus", list: people.filter((p) => p.came) },
+              { title: "Pas encore venus", list: people.filter((p) => !p.came) },
+            ].map((g) => (
+              <div key={g.title}>
+                <dt className="font-semibold">
+                  {g.title} ({g.list.length})
+                </dt>
+                <dd className="text-muted">{g.list.length ? g.list.map((p) => p.name).join(", ") : "Personne"}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      {mode !== "closed" && (
         <section aria-label="L'aile des fondateurs" className="mt-8">
           <h2 className="font-display text-lg font-extrabold">L&apos;aile des fondateurs</h2>
           <p className="mt-1 text-sm text-muted">Leur portrait à l&apos;huile, à l&apos;entrée du musée, d&apos;après leur avatar du moment. Chacun peut graver sa devise sous le sien. La première fois, une ligne l&apos;annonce dans les Nouveautés.</p>

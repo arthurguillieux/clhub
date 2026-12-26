@@ -23,6 +23,8 @@ export interface VillageHome {
   /** The household's id, or the member's. */
   id: string;
   members: string[];
+  /** The house stands: someone who lives there has come and made it appear. Otherwise the plot waits, empty. */
+  up: boolean;
   /** Which plot it stands on (domain/lots.ts). */
   plot: number;
   house: House;
@@ -43,7 +45,7 @@ export interface Trophy {
 /** What /api/village answers: the village without what changes every minute (who is here comes from the presence). */
 export interface VillageData {
   me: string;
-  people: { id: string; name: string; look: Look; made: boolean }[];
+  people: { id: string; name: string; look: Look; made: boolean; /** They have been to the village. */ came: boolean }[];
   homes: VillageHome[];
   trophies: Record<string, Trophy[]>;
   /** I live with someone, and whether I took a house of my own. */
@@ -131,7 +133,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   season: Season;
   /** A chest waits at my door. */
   chest: boolean;
-  people: { id: string; name: string; look: Look; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
+  people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
 export type Scene = "band" | "village" | "agora" | "home" | "musee";
@@ -143,6 +145,8 @@ export type Opened =
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
   | { kind: "corner"; corner: string }
   | { kind: "chest" }
+  /** My plot, still empty. */
+  | { kind: "raise" }
   /** A frame of the museum; or an empty one, for something more. */
   | { kind: "work"; work: string }
   | { kind: "hang" }

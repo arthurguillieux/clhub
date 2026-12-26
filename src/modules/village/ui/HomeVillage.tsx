@@ -54,6 +54,7 @@ function Reveal({ onClose }: { onClose: (seen: boolean) => void }) {
     const d = box.current;
     if (d && !d.open) d.showModal();
   }, []);
+  const bare = !!world?.homes.some((h) => !h.up && h.members.includes(world.me));
   const stuck = step === "fail" || (offline && !world);
   return (
     <dialog ref={box} aria-label="Le village du CLHUB" onClose={() => onClose(seen)} className={`fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-[#232a63] p-0 text-white ${step === "titles" ? "vg-revealing" : ""}`}>
@@ -78,7 +79,9 @@ function Reveal({ onClose }: { onClose: (seen: boolean) => void }) {
           <p className="mt-1.5 text-sm text-muted">
             {stuck
               ? "Vérifie ta connexion, puis réessaie. Si ça recommence, cet appareil n'affiche sans doute pas la 3D."
-              : "Tout le club y a sa maison, la tienne comprise, et l'Agora est au milieu. Tu le retrouveras en haut de l'accueil."}
+              : bare
+                ? "Un terrain t'y attend, avec ton nom sur la pancarte. À toi d'y faire apparaître ta maison."
+                : "Tout le club y a sa place, et l'Agora est au milieu. Tu le retrouveras en haut de l'accueil."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {stuck ? (
@@ -90,10 +93,18 @@ function Reveal({ onClose }: { onClose: (seen: boolean) => void }) {
               </>
             ) : (
               <>
-                <LinkButton href="/village?avatar=1">Créer mon avatar</LinkButton>
-                <LinkButton href="/village" variant="ghost">
-                  Me promener
-                </LinkButton>
+                {bare ? (
+                  <LinkButton href="/village">
+                    <span aria-hidden="true">✨</span> Faire apparaître ma maison
+                  </LinkButton>
+                ) : (
+                  <>
+                    <LinkButton href="/village?avatar=1">Créer mon avatar</LinkButton>
+                    <LinkButton href="/village" variant="ghost">
+                      Me promener
+                    </LinkButton>
+                  </>
+                )}
                 <Button variant="ghost" onClick={() => box.current?.close()}>
                   Plus tard
                 </Button>

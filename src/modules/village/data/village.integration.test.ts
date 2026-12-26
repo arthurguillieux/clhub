@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageHome, villageSnowman } from "@/core/db/schema";
+import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageMember, villageHome, villageSnowman } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
 import { gateOf, lots, PLOT } from "../domain/lots";
@@ -21,7 +21,7 @@ import { isPlant } from "../domain/plants";
 import { waterPlant } from "./plants";
 import { albumOf, birthdaysOn, buildSnowman, keepSouvenir, snowmanOf } from "./souvenirs";
 import { preview } from "./preview";
-import { loadPlan, loadVillage, openChest, planOf, saveHouse, saveLook, saveOwnHouse } from "./village";
+import { loadPlan, loadVillage, openChest, planOf, raiseHouse, saveHouse, saveLook, saveOwnHouse } from "./village";
 import { PLAIN_LOOK } from "../domain/look";
 
 describe("the plots", () => {
@@ -132,6 +132,23 @@ describe("a house of the village", () => {
     expect(house.items.filter((o) => o.k === "tableau").map((o) => o.w).sort()).toEqual([lea, sam].sort());
   });
 
+  it("appears once someone who lives there has come, and stays", async () => {
+    const seen = async (me: string) => {
+      const v = await loadVillage(me);
+      return { up: v.homes.find((h) => h.members.includes(me))!.up, came: v.people.find((p) => p.id === me)!.came, chests: v.chests.length };
+    };
+    expect(await seen(lea)).toEqual({ up: false, came: false, chests: 0 });
+    await raiseHouse(lea);
+    expect(await seen(lea)).toMatchObject({ up: true, came: true });
+    expect((await seen(lea)).chests).toBeGreaterThan(0);
+    expect(await seen(sam)).toMatchObject({ up: true, came: false }); // under the same roof
+    expect(await seen(noe)).toMatchObject({ up: false });
+    const first = (await db.select().from(villageMember).where(eq(villageMember.memberId, lea)))[0]!.raisedAt;
+    await raiseHouse(lea);
+    expect((await db.select().from(villageMember).where(eq(villageMember.memberId, lea)))[0]!.raisedAt).toEqual(first);
+    await raiseHouse(noe);
+  });
+
   it("is given what its chests hold, once one of its people has opened them", async () => {
     const { house, plot, rev } = await home(sam);
     const withFlag = addPiece(house, "out", "drapeau", [2, 2], gate(plot))!.house;
@@ -217,6 +234,7 @@ describe("a house of the village", () => {
     // Not open to members yet: it would give the village away.
     expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("no");
     await db.update(member).set({ role: "admin" }).where(inArray(member.id, [lea, noe]));
+    await db.delete(villageMember).where(eq(villageMember.memberId, noe));
     // An admin who hasn't gone in yet mustn't learn of it from the bell either.
     expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("no");
     await addNote(noe, { id: lea, name: "Léa" }, "Coucou", 1);

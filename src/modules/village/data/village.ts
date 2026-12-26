@@ -118,7 +118,7 @@ export async function loadVillage(me: string): Promise<VillageData> {
   const now = today();
   const [people, kids, parents, boards, sent, opened, board, unread, souvenirs, snowman, birthdays, watered, wing] = await Promise.all([
     db
-      .select({ id: member.id, name: user.name, number: member.memberNumber, look: villageMember.look, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
+      .select({ id: member.id, name: user.name, number: member.memberNumber, look: villageMember.look, raisedAt: villageMember.raisedAt, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
       .from(member)
       .innerJoin(user, eq(user.id, member.userId))
       .leftJoin(villageMember, eq(villageMember.memberId, member.id))
@@ -159,19 +159,21 @@ export async function loadVillage(me: string): Promise<VillageData> {
     // Two people move in together: they start from the house one of them had made.
     const from = own?.house ? own : r.members.map((id) => saved.get(id)).find((s) => s?.house);
     const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(ground[plot]!), children, feast, from);
-    return { id: r.id, members: r.members, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
+    return { id: r.id, members: r.members, up: people.some((p) => p.raisedAt && r.members.includes(p.id)), plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
   });
   const mine = people.find((p) => p.id === me);
-  const mates = homes.find((h) => h.members.includes(me))?.members ?? [me];
+  const at = homes.find((h) => h.members.includes(me));
+  const mates = at?.members ?? [me];
   return {
     me,
-    people: people.map((p) => ({ id: p.id, name: p.name, look: p.look ? readLook(p.look) : defaultLook(p.id), made: !!p.look })),
+    people: people.map((p) => ({ id: p.id, name: p.name, look: p.look ? readLook(p.look) : defaultLook(p.id), made: !!p.look, came: !!p.raisedAt })),
     homes,
     trophies: boards,
     household: mine?.householdId ? people.filter((p) => p.householdId === mine.householdId && p.id !== me).map((p) => p.name) : [],
     ownHouse: !!mine?.ownHouse,
     festivity: feast,
-    chests: pendingChests(opened.get(me) ?? [], sent.filter((c) => !c.withdrawn), feast).map(({ id, title, text, pieces }) => ({ id, title, text, pieces })),
+    // They wait at the door: there has to be one.
+    chests: !at?.up ? [] : pendingChests(opened.get(me) ?? [], sent.filter((c) => !c.withdrawn), feast).map(({ id, title, text, pieces }) => ({ id, title, text, pieces })),
     granted: givenTo(mates, opened, sent),
     ...board,
     unread,
@@ -188,6 +190,9 @@ const put = (memberId: string, set: Partial<typeof villageMember.$inferInsert>) 
 
 export const saveLook = (memberId: string, look: Look) => put(memberId, { look });
 export const markDiscovered = (memberId: string) => put(memberId, { discoveredAt: new Date() });
+/** Their house appears, for good; once it stands, nothing changes. */
+export const raiseHouse = (memberId: string) =>
+  db.insert(villageMember).values({ memberId, raisedAt: new Date() }).onConflictDoUpdate({ target: villageMember.memberId, set: { raisedAt: sql`coalesce(${villageMember.raisedAt}, now())` } });
 export const saveOwnHouse = (memberId: string, ownHouse: boolean) => put(memberId, { ownHouse });
 const prizesIn = (h: House | null) => (h ? [...[...h.items, ...h.store].map((o) => prizeOf("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => prizeOf("out", o.k))].filter((p) => !!p) : []);
 

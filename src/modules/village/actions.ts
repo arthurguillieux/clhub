@@ -14,7 +14,7 @@ import { homeOf, progressOf } from "./data/prizes";
 import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { waveTo, type Waved } from "./data/waves";
-import { markDiscovered, openChest, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
+import { markDiscovered, openChest, raiseHouse, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
 import type { House } from "./domain/house";
 import { readLook, type Look } from "./domain/look";
 import type { Progress } from "./domain/prizes";
@@ -31,6 +31,11 @@ export async function discoverVillageAction(): Promise<void> {
   const { member } = await villager();
   // An admin trying it before the others will discover it again with them.
   if ((await villageMode()) === "open") await markDiscovered(member.id);
+}
+
+/** The first thing one does there: my house appears on the plot that was kept for me. */
+export async function raiseHouseAction(): Promise<void> {
+  await raiseHouse((await villager()).member.id);
 }
 
 /** « Coucou ! » to someone, wherever they are in the club. */

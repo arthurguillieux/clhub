@@ -105,7 +105,7 @@ function footprints() {
 }
 /** Homes in an order that is the same on everybody's screen. */
 const sleepsAt = () => {
-  const ids = world.homes.map((h) => h.id).sort(),
+  const ids = world.homes.filter((h) => h.up).map((h) => h.id).sort(),
     n = catHome(Date.now(), new Date().getHours(), ids.length);
   return n == null ? -1 : world.homes.findIndex((h) => h.id == ids[n]);
 };
@@ -161,7 +161,7 @@ export function callWonders() {
     act(SNOWMAN[0] + 0.5, SNOWMAN[1] + 0.5, "snow", n < PARTS.length ? PARTS[n] : "Admirer le bonhomme de neige", { rd: 1.7 });
     if (!world.found.has("moufle")) put("steps", footprints(), 0, 0, 0);
   }
-  world.homes.forEach((h, j) => h.who.some((id) => world.birthdays.includes(id)) && balloons(j));
+  world.homes.forEach((h, j) => h.up && h.who.some((id) => world.birthdays.includes(id)) && balloons(j));
   if (!m.night) roost(true);
 }
 /** The first look at the snowman of the day: it doesn't pop up, it was there. */
@@ -187,12 +187,12 @@ function roofOf(i) {
 }
 /** It chooses the roof one is the most likely to walk by. `first`: it is there already. */
 function roost(first) {
-  if (!world.homes.length) return;
+  if (!world.homes.some((h) => h.up)) return;
   let p = find("pigeon");
   const { me } = world;
   const far = (i) => Math.hypot(world.lots[i][0] + 8 - me.x, world.lots[i][1] + 8 - me.y);
-  const homes = world.homes.map((_, i) => i).filter((i) => i != p?.home && far(i) > 9).sort((a, b) => far(a) - far(b));
-  const home = pick(homes.slice(0, 3)) ?? 0,
+  const homes = world.homes.map((_, i) => i).filter((i) => world.homes[i].up && i != p?.home && far(i) > 9).sort((a, b) => far(a) - far(b));
+  const home = pick(homes.slice(0, 3)) ?? world.homes.findIndex((h) => h.up),
     to = roofOf(home);
   if (!to) return;
   if (!p) p = put("pigeon", pigeon(), to[0], to[1], to[2], { t: "pigeon" });

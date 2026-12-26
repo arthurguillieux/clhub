@@ -46,6 +46,8 @@ import { deName, nameOf, online, personOf, together, world } from "./state";
 const family = (h) => together([...h.names, ...h.kids.filter((k) => k.named).map((k) => k.n)]);
 const awake = (h) => h.who.some(online);
 const gate = (i) => world.gates[i];
+/** What a plot says while nobody has come. */
+const reserved = (h) => "Réservé : " + together(h.names);
 const isMine = (i) => i === mine();
 /** « Chez nous » or « chez moi ». */
 const ours = (h) => (h.who.length + h.kids.length > 1 ? "nous" : "moi");
@@ -338,6 +340,68 @@ function squareTree(n, m, s) {
   return b.group();
 }
 
+/** A plot that waits for its house: four stakes, a string of pennants, a sign by the gate; on mine, something shimmers already. */
+function barePlot(i, m) {
+  const [ox, oy] = world.lots[i],
+    b = new Batch(),
+    g = gate(i),
+    E = PLOT - 0.6,
+    stakes = [
+      [0.6, 0.6],
+      [E, 0.6],
+      [E, E],
+      [0.6, E],
+    ],
+    top = g[1] == 0,
+    flags = ["#ff7a6b", "#ffd25a", "#5fc48f", "#6aa8ff"];
+  world.seed = i * 37 + 5;
+  for (const [x, y] of stakes) b.cyl(x, y, 0, 0.07, 0.09, 1.15, "#a8794a", "m", 8).sph(x, y, 1.18, 0.1, "#fff3d6", "m", 1, 1, 1, 8);
+  const string = (p, q) => {
+    const n = Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]) / 0.62);
+    for (let k = 1; k < n; k++) {
+      const u = k / n,
+        [x, y] = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u],
+        z = 1.08 - Math.sin(u * Math.PI) * 0.3,
+        w = 0.17,
+        along = Math.abs(p[1] - q[1]) < 0.01;
+      const f = [along ? [x - w, y, z] : [x, y - w, z], along ? [x + w, y, z] : [x, y + w, z], [x, y, z - 0.34]];
+      b.poly(f, flags[(k + i) % 4]);
+    }
+  };
+  // Open where the gate will be.
+  stakes.forEach((p, k) => {
+    const q = stakes[(k + 1) % 4],
+      isGate = p[1] == q[1] && (top ? p[1] < 1 : p[1] > 1);
+    if (!isGate) return string(p, q);
+    const [l, r] = p[0] < q[0] ? [p, q] : [q, p],
+      [u, v] = [
+        [g[0] - 0.3, p[1]],
+        [g[0] + 2.3, p[1]],
+      ];
+    for (const [x, y] of [u, v]) b.cyl(x, y, 0, 0.07, 0.09, 1.15, "#a8794a", "m", 8);
+    string(l, u);
+    string(v, r);
+  });
+  // The sign: a small house drawn on a board.
+  const [sx, sy] = [g[0] - 1.6, top ? 1.7 : PLOT - 1.7];
+  b.at(sx, sy, 0, 0, 1, () => {
+    b.cyl(-0.42, 0, 0, 0.05, 0.06, 1.3, "#8a6244").cyl(0.42, 0, 0, 0.05, 0.06, 1.3, "#8a6244").box(-0.72, -0.05, 0.72, 1.44, 0.12, 0.92, "#c99a5f", "wv", 0.03);
+    b.box(-0.24, 0.07, 0.84, 0.48, 0.03, 0.34, "#fff6e2", "m", 0).poly([[-0.34, 0.09, 1.18], [0.34, 0.09, 1.18], [0, 0.09, 1.5]], "#d2524a").box(-0.06, 0.1, 0.84, 0.12, 0.02, 0.2, "#8a6244", "m", 0);
+  });
+  if (m.snow) b.box(sx - 0.74, sy - 0.08, 1.63, 1.48, 0.2, 0.07, "#ffffff", "sn");
+  if (isMine(i)) {
+    for (let k = 0; k < 26; k++) {
+      const a = k * 2.4,
+        r = 0.6 + (k % 7) * 0.62;
+      b.sph(PLOT / 2 + Math.cos(a) * r, PLOT / 2 + Math.sin(a) * r, 0.35 + ((k * 5) % 9) * 0.24, 0.06 + (k % 3) * 0.02, ["#ffe27a", "#ffffff", "#8ff5da"][k % 3], k % 2 ? "tw" : "tw2", 1, 1, 1, 6);
+    }
+    b.pool(PLOT / 2 - 4.5, PLOT / 2 - 4.5, 0.08, 9, 9, "#ffe08a").halo(PLOT / 2, PLOT / 2, 2.7, 4.4, "#6a5c26");
+  }
+  const G = b.group();
+  G.position.set(ox, 0, oy);
+  G.userData.t = isMine(i) ? "raise" : "plot:" + i;
+  return G;
+}
 function plotModel(i, m) {
   const h = world.homes[i],
     [ox, oy] = world.lots[i],
@@ -409,6 +473,14 @@ export function villageScene() {
   const adB = (q, ox = 0, oy = 0) => q.forEach(([x, y]) => bl.add(x + ox + "," + (y + oy)));
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
+    if (!h.up) {
+      G.push(barePlot(i, m));
+      const [u, v] = world.gates[i],
+        t = isMine(i) ? "raise" : "plot:" + i;
+      labs.push({ x: ox + PLOT / 2, y: oy + PLOT / 2, z: isMine(i) ? 2.6 : 1.4, n: isMine(i) ? "Ton terrain" : reserved(h), t, c: isMine(i) ? "me" : "kept" });
+      acts.push({ x: ox + u + 0.5, y: oy + (v ? v - 1 : 2), t, n: isMine(i) ? "Faire apparaître ma maison" : "Lire la pancarte", rd: isMine(i) ? 9 : 2.2 });
+      return;
+    }
     const shell = [h.rooms.map((a) => [a.x, a.y, a.t]), h.clad, h.wall, h.fr, h.win, h.lv, h.roof, h.sh, h.hr];
     D(
       keep(() => plotModel(i, m), "plot", i, ox, oy, shell, h.hx, h.hy, h.fence, h.yard),
@@ -540,13 +612,14 @@ export function bandScene() {
     labs = [],
     smoke = [],
     ph = world.width <= 640,
-    l0 = world.homes.map((h, i) => i).filter((i) => i != mine()),
+    own = world.homes[mine()]?.up ? mine() : null,
+    l0 = world.homes.map((h, i) => i).filter((i) => i != mine() && world.homes[i].up),
     l1 = l0.filter((i) => awake(world.homes[i])),
     asleep = l0.filter((i) => !l1.includes(i)),
     // On a phone: my house, and one more, somebody's who is here if possible; the same one until the page is left.
     l = ph
-      ? [mine(), l0.includes(world.guest) ? world.guest : (world.guest = pick(l1.length ? l1 : l0))].filter((i) => i != null)
-      : [mine(), ...l1, ...asleep],
+      ? [own, l0.includes(world.guest) ? world.guest : (world.guest = pick(l1.length ? l1 : l0))].filter((i) => i != null)
+      : [own, ...l1, ...asleep].filter((i) => i != null),
     GA = ph ? 6.4 : 7.2,
     acts = [],
     Lf = l.filter((_, i) => i % 2 == 0),
@@ -700,6 +773,13 @@ export function homeScene(i) {
     dr = doorRoom(h),
     Hh = 2.9,
     xm = m.dec == "noel" && h.lights;
+  /** A low wall between two rooms: each side is the colour of the room it looks into. */
+  const partition = (x, y, l, along, before, after) => {
+    const paint = (a) => INSIDE_COLORS[(a?.w ?? 0) % 10];
+    for (const [s, a] of [[-0.06, before ?? after], [0, after ?? before]])
+      b.box(x + (along ? s : 0), y + (along ? 0 : s), 0, along ? 0.06 : l, along ? l : 0.06, 0.92, shade(paint(a), along ? 0.96 : 1), "pl", 0);
+    b.box(x - (along ? 0.075 : 0), y - (along ? 0 : 0.075), 0.92, along ? 0.15 : l, along ? l : 0.15, 0.04, "#fbf7ee", "m", 0.01);
+  };
   h.rooms.forEach((a) => {
     const X = a.x * ROOM,
       V = a.y * ROOM,
@@ -752,13 +832,11 @@ export function homeScene(i) {
       if (!W && a.x == mx)
         for (let j = 0; j < 15; j++) b.bulb(X + 0.12, V + (j * ROOM) / 15, 2.72 - Math.sin((j / 15) * Math.PI * 3) ** 2 * 0.22, j, 0.06);
     }
-    const Z = 0.95,
-      q = "#f4efe4";
     const n1 = roomAt(h, a.x + 1, a.y),
       n2 = roomAt(h, a.x, a.y + 1);
     if (n1 && !flowsInto(a, n1))
-      for (const y of [0, 1, 4, 5]) if (!h.gaps?.includes(X + ROOM + "," + (V + y))) b.box(X + ROOM - 0.06, V + y, 0, 0.12, 1, Z, q, "pl", 0.01);
-    if (n2 && !flowsInto(a, n2)) for (const x of [0, 4]) b.box(X + x, V + ROOM - 0.06, 0, 2, 0.12, Z, q, "pl", 0.02);
+      for (const y of [0, 1, 4, 5]) if (!h.gaps?.includes(X + ROOM + "," + (V + y))) partition(X + ROOM, V + y, 1, true, a, n1);
+    if (n2 && !flowsInto(a, n2)) for (const x of [0, 4]) partition(X + x, V + ROOM, 2, false, a, n2);
     if (!n2) {
       const fc = FRAMES[h.fr];
       if (h.win == 2) {
@@ -777,20 +855,23 @@ export function homeScene(i) {
           );
         }
         b.box(X, V + ROOM - 0.06, 2.32, ROOM, 0.07, 0.07, fc, "m", 0.01);
-      } else b.box(X + (a == dr ? 2 : 0), V + ROOM - 0.08, 0, ROOM - (a == dr ? 2 : 0), 0.08, 0.14, "#fbf7ee", "m", 0.01);
+      } else b.box(X + (a == dr ? 2 : 0), V + ROOM - 0.08, 0, ROOM - (a == dr ? 2 : 0), 0.08, 0.2, c, "pl", 0.01);
     }
-    if (!n1) b.box(X + ROOM - 0.08, V, 0, 0.08, ROOM, 0.14, "#fbf7ee", "m", 0.01);
+    if (!n1) b.box(X + ROOM - 0.08, V, 0, 0.08, ROOM, 0.2, shade(c, 0.94), "pl", 0.01);
   });
   b.box(e[0] - 0.45, e[1] + 0.3, 0.01, 1.9, 0.62, 0.04, "#8a5a35", "pl", 0.01);
   for (const c of h.walls ?? []) {
     const [o, x, y] = c.split(",").map((v, n) => (n ? +v : v));
-    b.box(x - 0.05, y - 0.05, 0, o == "v" ? 0.1 : 1.1, o == "v" ? 1.1 : 0.1, 0.95, "#f4efe4", "pl", 0.01);
+    const on = (u, v) => roomAt(h, Math.floor(u / ROOM), Math.floor(v / ROOM));
+    partition(x, y, 1, o == "v", o == "v" ? on(x - 1, y) : on(x, y - 1), on(x, y));
   }
   G.push(b.group());
+  // Rugs lie one over the other, and over the mat of the entrance: never at the same height.
+  let rugs = 0;
   h.items.forEach((o, j) => {
     const dry = !world.edit && h.dry.has(j);
     const g = keep(() => pieceModel(dry ? { ...o, dry } : o, h), "it", j, dry, o.k, o.c, o.r, o.t, o.b, o.s, o.w, o.g, o.k == "liege" ? h.notes : 0, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
-    g.position.set(o.x, PIECES[o.k].flat ? j * 0.0006 : 0, o.y);
+    g.position.set(o.x, PIECES[o.k].flat ? ++rugs * 0.024 : 0, o.y);
     g.userData.t = "it:" + j;
     G.push(g);
     if (onFloor(o.k)) cellsOf(o).forEach((q) => bl.add(q + ""));
@@ -858,8 +939,9 @@ export function homeScene(i) {
       G.push(c);
       labs.push({ x: l.x + w / 2 + dx, y: l.y + 0.7, z: bb ? 1.7 : 1.75, n: n + " dort", t: "dort:" + tag, c: "zz" });
     };
+  // Who has never come isn't asleep there: they aren't there at all.
   h.who.forEach((n, j) => {
-    if (!online(n) && lit) couche(lit, personOf(n).o, h.who.length > 1 ? (j ? 0.5 : -0.5) : 0, 1, n, nameOf(n));
+    if (!online(n) && lit && h.came.includes(n)) couche(lit, personOf(n).o, h.who.length > 1 ? (j ? 0.5 : -0.5) : 0, 1, n, nameOf(n));
   });
   if (!world.edit) {
     const ber = h.items.filter((o) => o.k == "berceau"),

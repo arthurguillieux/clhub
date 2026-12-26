@@ -19,6 +19,8 @@ export const villageMember = pgTable("village_member", {
   look: jsonb("look"),
   /** When they saw the village come out of the ground; until then the home page only shows the button. */
   discoveredAt: timestamp("discovered_at", { withTimezone: true }),
+  /** When they made their house appear on its plot: until someone of the home has, the plot is kept for them, empty. */
+  raisedAt: timestamp("raised_at", { withTimezone: true }),
   /** Lives with someone, and would rather have a house to themselves. */
   ownHouse: boolean("own_house").notNull().default(false),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
