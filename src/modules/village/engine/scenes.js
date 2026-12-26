@@ -25,6 +25,7 @@ import { NOTE_COLORS } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
+import { HILL, PLACES, WILD, inWild, wildBlocks } from "../domain/wild";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
@@ -33,6 +34,8 @@ import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
 import { lampPost, leafyTree, pine, pumpkin } from "./nature";
 import { villager } from "./people";
 import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
+import { wildGround } from "./wild";
+import { catIsOut } from "./wonders";
 import { GARDEN_PIECES, buildGardenPiece } from "./yard";
 import { deName, nameOf, online, personOf, together, world } from "./state";
 
@@ -212,7 +215,7 @@ function groundOf(k) {
   world.seed = 11;
   soil(b, 21, 21, m.g);
   const far = Math.max(102, world.bounds.y1 + 60);
-  for (const a of WAYS) for (let q = -60; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
+  for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
   for (const a of world.roads) for (let q = -60; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
   const near = (x, y, d) => world.lots.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
   const pond = [
@@ -230,7 +233,7 @@ function groundOf(k) {
       v = (x > -7 && x < 49 && y > -7 && y < 49) || near(x, y, 1.6),
       ro = WAYS.some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
     // Nothing tall between the camera and the houses, nor on the pond.
-    if (v || ro || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
+    if (v || ro || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
     const s = 0.9 + rand() * 1.1;
     if (m.snow || rand() < 0.45)
       pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
@@ -260,8 +263,8 @@ function groundOf(k) {
     }
   for (const [x, y, q] of [
     [-46, -30, 34],
-    [-20, -58, 38],
-    [30, -62, 42],
+    [-24, -94, 38],
+    [34, -100, 42],
     [-62, 16, 36],
     [84, -30, 34],
   ])
@@ -290,11 +293,8 @@ function groundOf(k) {
   ])
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
   b.at(21, 21, 0.06, 0, 1, () => buildAgora(b, m));
-  // The walk from the road to its door, and a tree in each corner of its square.
+  // The walk from the road to its door,.
   for (const y of [27.1, 28.1]) for (const x of [20.15, 21.15]) b.box(x, y, 0.05, 0.8, 0.8, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05);
-  for (const [x, y] of SQUARE)
-    if (m.snow) pine(b, x + 0.5, y + 0.5, 1.05, m.snow, 0, "#3f7a55");
-    else leafyTree(b, x + 0.5, y + 0.5, 1, m.leaf);
   if (m.dec)
     dressStreets(
       b,
@@ -302,9 +302,7 @@ function groundOf(k) {
       world.roads.filter((y) => y < 30),
       (x, y) => !near(x, y, 0),
     );
-  if (m.dec == "noel") pine(b, 16.6, 25.6, 1.75, 1, 1);
-  else if (m.dec) for (let i = 0; i < 5; i++) pumpkin(b, 16.2 + (i % 3) * 0.7, 25.2 + (i > 1) * 0.7, 1 + (i % 2) * 0.5);
-  else leafyTree(b, 16.4, 25.6, 1.6, m.leaf);
+  if (m.dec == "hall") for (let i = 0; i < 5; i++) pumpkin(b, 16.2 + (i % 3) * 0.7, 25.2 + (i > 1) * 0.7, 1 + (i % 2) * 0.5);
   b.at(25.7, 25.7, 0.07, 0, 1, () =>
     b
       .cyl(0, 0, 0, 0.95, 1, 0.32, "#d9d0c2", "st", 24)
@@ -312,7 +310,9 @@ function groundOf(k) {
       .cyl(0, 0, 0.2, 0.1, 0.16, 0.75, "#d9d0c2")
       .cyl(0, 0, 0.9, 0.42, 0.12, 0.14, "#d9d0c2"),
   );
-  const G = b.group();
+  const G = new T.Group();
+  // Apart, so that one isn't drawn while only the other is seen.
+  G.add(b.group(), wildGround(m));
   G.traverse((o) => {
     if (o.geometry) {
       o.geometry.computeBoundingSphere();
@@ -324,6 +324,16 @@ function groundOf(k) {
     }
   });
   return (grounds[k] = G);
+}
+
+/** The trees of the square, apart from its ground: they can be shaken. The last one is the tall one, by the door. */
+const squareTrees = (m) => [...SQUARE.map(([x, y]) => [x + 0.5, y + 0.5, 1.05]), ...(m.dec == "hall" ? [] : [[16.5, 25.6, m.snow ? 1.75 : 1.6]])];
+function squareTree(n, m, s) {
+  const b = new Batch();
+  world.seed = n * 17 + 3;
+  if (m.snow) pine(b, 0, 0, s, m.snow, n == 4 && m.dec == "noel", n == 4 ? undefined : "#3f7a55");
+  else leafyTree(b, 0, 0, s, m.leaf);
+  return b.group();
 }
 
 function plotModel(i, m) {
@@ -484,16 +494,30 @@ export function villageScene() {
       if ((Math.hypot(x - 20.5, y - 20.5) < 5 && !((x == 20 || x == 21) && y > 25)) || (x < 17 && y > 24) || (x > 24 && y > 24)) bl.add(x + "," + y);
   adB(SQUARE);
   if (m.dec) adB(STREET_CELLS);
+  squareTrees(m).forEach(([x, y, s], n) => {
+    const g = D(
+      keep(() => squareTree(n, m, s), "tree", n),
+      "shake:" + n,
+    );
+    g.position.set(x, 0.05, y);
+    g.rotation.set(0, 0, 0);
+    g.userData.tall = s * 2.3;
+    acts.push({ x: x - 0.5, y: y - 0.5, t: "shake:" + n, n: m.snow ? "Secouer le sapin" : "Secouer l'arbre", rd: n == 4 ? 2.4 : 1.7, k: 0.3 });
+  });
   const ag = new T.Mesh(new T.CylinderGeometry(4.8, 5.3, 6.5, 16), new T.MeshBasicMaterial({ visible: false }));
   ag.position.set(21, 3.2, 21);
   D(ag, "agora");
   acts.push({ x: 20.5, y: 26, t: "go", n: "Entrer dans l'Agora", k: -0.5 });
   labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big", inside: 1 });
+  wildBlocks(!!m.snow).forEach((c) => bl.add(c));
+  if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: p.n, t: "walk:" + p.at, c: "far" });
+  acts.push({ x: HILL.x + 0.6, y: HILL.y + 1, rd: 2.2, t: "view", n: "Regarder dans la longue-vue" });
+  const { x0, y0, x1, y1 } = world.bounds;
   return {
-    x0: world.bounds.x0,
-    y0: world.bounds.y0,
-    w: world.bounds.x1,
-    h: world.bounds.y1,
+    x0: Math.min(x0, WILD.x0),
+    y0: WILD.y0,
+    w: Math.max(x1, WILD.x1),
+    h: y1,
     G,
     chest: stageChest,
     bl,
@@ -501,7 +525,7 @@ export function villageScene() {
     labs,
     smoke,
     name: "Le village",
-    ok: () => true,
+    ok: (x, y) => (x >= x0 && x < x1 && y >= y0) || inWild(x, y),
     pass: () => true,
     snow: m.dec ? (m.dec == "hall" ? 2 : 1) : 0,
   };
@@ -974,7 +998,8 @@ export function agoraScene() {
   a("fauteuil", 4, 2, "salon", 4, 1);
   a("table", 2, 2, "salon");
   a("plante", 0, 0, "salon");
-  a("chat", 4, 4, "salon");
+  // At night it sleeps at someone's: only its cushion is left.
+  a(catIsOut() ? "pouf" : "chat", 4, 4, "salon", catIsOut() ? 1 : 0);
   a("biblio", 3, 0, "salon");
   a("ecran", 8, 0, "media");
   a("biblio", 7, 1, "media", 0, 3);

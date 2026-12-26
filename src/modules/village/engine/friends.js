@@ -33,7 +33,7 @@ function goBeside(q, other) {
   if (cells.length) walk(q, ...cells.sort((a, b) => far(a) - far(b))[0]);
 }
 /** I go beside them, then do it; where I stand when they aren't here. */
-function beside(q, then) {
+export function beside(q, then) {
   const { me } = world;
   obey();
   getUp(me);

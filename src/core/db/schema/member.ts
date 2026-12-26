@@ -29,6 +29,8 @@ export const member = pgTable("member", {
   // caisse event's default share count for this member; adjustable per
   // event from there (docs/03-roadmap.md, Caisse commune).
   householdSize: integer("household_size").notNull().default(1),
+  // « MM-DD », theirs to give or not: never the year. The village puts balloons on their letterbox that day.
+  birthday: text("birthday"),
   invitedById: uuid("invited_by_id").references((): AnyPgColumn => member.id),
   notifPrefs: jsonb("notif_prefs").notNull().default({}),
   // Generated lazily on first request for the iCal feed URL — null until then.

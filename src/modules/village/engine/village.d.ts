@@ -19,6 +19,10 @@ export interface Listeners {
   onDrop?(tag: string, x: number, y: number): void;
   onNudge?(dx: number, dy: number): void;
   onRoom?(x: number, y: number): void;
+  /** Something for the album (domain/souvenirs.ts). */
+  onFind?(souvenir: string): void;
+  /** The next part of the snowman, from 1 up. */
+  onBuild?(step: number): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -43,6 +47,8 @@ export function hang(element: HTMLElement | null): void;
 export function spot(): [number, number];
 export function speak(text: string): void;
 export function danceNow(everyone?: boolean): void;
+/** One of the rare surprises, at once: dindon, minuit, avril, etoile, arc, aurore, danse. */
+export function surprise(name: string): void;
 export function reveal(): void;
 /** « Coucou ! »: mine goes and waves at them; theirs waves at me. */
 export function waveAt(member: string): void;

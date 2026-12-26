@@ -4,6 +4,7 @@ import { FLOOR_COLORS, INSIDE_COLORS, ROOM } from "../domain/house";
 import { Batch, DG, MAT, shade } from "./bricks";
 import { pieceModel } from "./furniture";
 import { houseModel } from "./houses";
+import { isScene, keepsake } from "./keepsakes";
 import { villager } from "./people";
 import { SEASONS } from "./seasons";
 import { world } from "./state";
@@ -65,6 +66,8 @@ export const portrait = (look, options = {}) =>
 /** A piece of furniture (« in ») or of a garden (« out »). */
 export const pieceThumb = (where, k, c = 0, t, b, s) =>
   picture(`${where}|${k}|${c}|${t}|${b}|${s}|${world.season}`, () => (where == "in" ? pieceModel({ k, x: 0, y: 0, c, r: 0, t, b, s }) : gardenModel({ k, c, r: 0, t, b }, SEASONS[world.season])), { size: 120, ...(where == "in" && FURNITURE[k]?.wall && { a: 0.28, p: 0.08 }) });
+/** A page of the album. */
+export const keepThumb = (k) => picture("k" + k, () => keepsake(k), { size: 220, a: isScene(k) ? 0.35 : 0.3, p: isScene(k) ? 0.16 : 0.42, zoom: 1.12 });
 /** A whole house, from its front. */
 export const houseThumb = (house, size = 140) => picture("h" + JSON.stringify(house) + world.season, () => houseModel(house, { ...SEASONS[world.season], lit: 0, off: 1 }), { size, a: 0.45, p: 0.42 });
 /** The living room, as it is furnished. */

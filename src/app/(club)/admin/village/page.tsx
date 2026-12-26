@@ -14,6 +14,17 @@ import { Chests } from "./Chests";
 import { ModePicker } from "./ModePicker";
 import { PlanPicker } from "./PlanPicker";
 
+/** What only comes now and then: engine/village.js › surprise. */
+const SURPRISES = [
+  ["dindon", "Le dindon en cavale"],
+  ["danse", "Le code secret, dans l'Agora"],
+  ["minuit", "Minuit pile"],
+  ["avril", "Le 1er avril"],
+  ["etoile", "L'étoile filante"],
+  ["arc", "L'arc-en-ciel"],
+  ["aurore", "L'aurore boréale"],
+];
+
 export const metadata: Metadata = { title: "Le village (admin)" };
 
 export default async function VillageAdminPage() {
@@ -46,6 +57,15 @@ export default async function VillageAdminPage() {
           </LinkButton>
           <p className="mt-6 text-sm text-muted">Ce que chacun trouvera en haut de son accueil le jour de l&apos;ouverture, toi compris. Touche-le pour voir la surprise, autant de fois que tu veux :</p>
           <HomeVillage state="new" trying />
+          <h2 className="mt-8 font-display text-lg font-extrabold">Les surprises</h2>
+          <p className="mt-1 text-sm text-muted">Elles viennent quand elles veulent. Touche-en une pour la voir tout de suite : toi seul la verras, et ton album n&apos;en gardera rien.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {SURPRISES.map(([k, name]) => (
+              <LinkButton key={k} href={`/village?essai=${k}`} variant="ghost">
+                {name}
+              </LinkButton>
+            ))}
+          </div>
           <h2 className="mt-8 font-display text-lg font-extrabold">Charger un plan</h2>
           <p className="mt-1 text-sm text-muted">Une maison préparée dans un fichier prend la place d&apos;une autre, jardin et meubles compris. Ses habitants la décorent ensuite comme d&apos;habitude.</p>
           <PlanPicker

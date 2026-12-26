@@ -42,7 +42,7 @@ export default async function EditMyProfilePage() {
       <section className="mt-8">
         <SectionTitle>Ce que les autres voient</SectionTitle>
         <Card className="mt-3 p-5">
-          <ProfileForm name={session.user.name} bio={session.member.bio} phone={session.member.phone} householdSize={session.member.householdSize} />
+          <ProfileForm name={session.user.name} bio={session.member.bio} phone={session.member.phone} birthday={session.member.birthday} householdSize={session.member.householdSize} />
         </Card>
       </section>
     </Container>

@@ -70,9 +70,15 @@ export async function updateProfile(
 
   await auth.api.updateUser({ body: { name: trimmedName }, headers: await headers() });
 
+  // A day and a month, or nothing; a day that doesn't exist (31/02) is not one.
+  const [day, month] = [Number(formData.get("birthDay")), Number(formData.get("birthMonth"))];
+  const real = day >= 1 && month >= 1 && month <= 12 && new Date(2024, month - 1, day).getDate() === day;
+  if (!real && (day || month)) return { status: "error", message: "Ce jour n'existe pas : choisis le jour et le mois de ton anniversaire, ou laisse les deux vides." };
+
   await db
     .update(member)
     .set({
+      birthday: real ? `${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` : null,
       bio: typeof bio === "string" && bio.trim() !== "" ? bio.trim() : null,
       phone: typeof phone === "string" && phone.trim() !== "" ? phone.trim() : null,
       householdSize,

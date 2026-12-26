@@ -7,8 +7,9 @@ import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Near } from "../engine/village";
 import { awaitAnswer, usePresence } from "@/core/presence/store";
-import { discoverVillageAction, waveAction } from "../actions";
+import { discoverVillageAction, keepSouvenirAction, snowmanAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
+import { AlbumBody, FoundCard } from "./Album";
 import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
 import { Decorate } from "./Decorate";
@@ -17,17 +18,17 @@ import { LookEditor } from "./LookEditor";
 import { PreviewBody } from "./Preview";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
 import { VillageStage } from "./Stage";
-import { loadEngine, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
+import { loadEngine, patchVillage, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
 import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "custom" } | { kind: "household" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
 
-/** The village, full screen. `start`: straight into a home, to its cork board, to the avatar or to my chest. */
-export function VillageApp({ start, discovered }: { start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean }) {
+/** The village, full screen. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
+export function VillageApp({ start, discovered, trying = null }: { start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
@@ -67,6 +68,32 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
     setPanel({ kind: "chest" });
     openWorkshop();
   };
+  // Something for my album. It is kept at once, and shows itself for a while.
+  const [found, setFound] = useState<string | null>(null);
+  useEffect(() => {
+    if (!found) return;
+    const timer = setTimeout(() => setFound(null), 8000);
+    return () => clearTimeout(timer);
+  }, [found]);
+  const keep = (k: string) => {
+    openWorkshop();
+    setFound(k);
+    // Seen because an admin asked for it: it stays to be found.
+    if (trying) return;
+    const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    patchVillage((d) => (d.souvenirs.some((s) => s.k === k) ? d : { ...d, souvenirs: [...d.souvenirs, { k, day }] }));
+    keepSouvenirAction(k).catch(() => toast("Ce souvenir n'a pas pu être gardé. Il t'attendra au même endroit."));
+  };
+  const openAlbum = () => {
+    setFound(null);
+    setPanel({ kind: "album" });
+    openWorkshop();
+  };
+  const build = (step: number) =>
+    snowmanAction(step).then(
+      (snowman) => patchVillage((d) => ({ ...d, snowman })),
+      () => toast("La neige n'a pas tenu. Réessaie."),
+    );
   const decorate = (where: "in" | "out") => {
     setPanel(null);
     openWorkshop();
@@ -136,6 +163,10 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
           onShown={(e) => {
             engine.current = e;
             setShown(true);
+            if (trying) {
+              if (trying === "danse") e.goTo("agora");
+              setTimeout(() => e.surprise(trying), 1500);
+            }
             if (!discovered) discoverVillageAction().catch(() => {});
             else if (start.look) openLook(null);
             else if (start.chest) openChest(e);
@@ -146,6 +177,8 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             setRevealing(false);
           }}
           onNear={setNear}
+          onFind={keep}
+          onBuild={build}
           onAway={leave}
           onScene={(s) => {
             setScene(s);
@@ -182,12 +215,18 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                     Personnaliser
                   </button>
                 )}
+                {shown && !editing && !panel && !!data?.souvenirs.length && (
+                  <button type="button" onClick={openAlbum} className={PILL}>
+                    Mon album
+                  </button>
+                )}
               </div>
             )}
           </header>
+          <div aria-live="polite">{found && !panel && !editing && <FoundCard key={found} k={found} portraits={portraits} onOpen={openAlbum} />}</div>
           {/* Where I am, when the bar below doesn't say it: words, and nothing to touch. */}
           {here && here !== mine && !lost && !editing && (
-            <p className="pointer-events-none absolute inset-x-0 top-17 px-4 text-center font-display text-xl font-extrabold text-white [text-shadow:0_1px_3px_#14141d,0_2px_12px_rgb(10_10_25/0.9)] md:top-4">{title}</p>
+            <p className="pointer-events-none absolute left-0 top-17 max-w-[62%] px-5 font-display text-xl font-extrabold text-white [text-shadow:0_1px_3px_#14141d,0_2px_12px_rgb(10_10_25/0.9)] md:inset-x-0 md:top-4 md:max-w-none md:text-center">{title}</p>
           )}
 
           {lost && data && <FlatVillage data={data} />}
@@ -275,7 +314,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" ? "album" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 
@@ -327,6 +366,13 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onW
       </>
     );
   }
+  if (panel.kind === "album")
+    return (
+      <>
+        <Head>Ton album de souvenirs</Head>
+        <AlbumBody found={data.souvenirs} portraits={portraits} />
+      </>
+    );
   if (panel.kind === "person") {
     const p = person(panel.who);
     const home = data.homes.find((h) => h.members.includes(panel.who));
@@ -498,7 +544,10 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onW
             return (
               <li key={id} className="flex min-h-13 items-center gap-3 text-sm">
                 <Link href={id === data.me ? "/membres/moi" : `/membres/${id}`} className="min-w-0 flex-1 hover:underline">
-                  <b className="block truncate">{p?.name}</b>
+                  <b className="block truncate">
+                    {p?.name}
+                    {data.birthdays.includes(id) && <span className="font-semibold"> 🎈 {id === data.me ? "Joyeux anniversaire !" : "C'est son anniversaire !"}</span>}
+                  </b>
                   <span className="block text-xs text-muted">{id === data.me ? "Toi" : p?.online ? p.doing : "Pas là en ce moment"}</span>
                 </Link>
                 {id !== data.me && p?.online && <Here />}

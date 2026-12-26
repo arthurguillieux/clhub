@@ -20,6 +20,7 @@ import type { Trophy, VillageData, VillageKid } from "../types";
 import { givenTo, markOpened, openedBy, sentChests } from "./chests";
 import { countUnread, papers } from "./notes";
 import { homeOf, progressOf } from "./prizes";
+import { albumOf, birthdaysOn, snowmanOf } from "./souvenirs";
 
 /** The shelf shows the first twelve; the panel lists them all. */
 const MOST = 30;
@@ -111,7 +112,8 @@ async function settled(all: Roof[]): Promise<Map<string, Saved>> {
 
 /** The whole village, as this member sees it. */
 export async function loadVillage(me: string): Promise<VillageData> {
-  const [people, kids, parents, boards, sent, opened, board, unread] = await Promise.all([
+  const now = today();
+  const [people, kids, parents, boards, sent, opened, board, unread, souvenirs, snowman, birthdays] = await Promise.all([
     db
       .select({ id: member.id, name: user.name, number: member.memberNumber, look: villageMember.look, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
       .from(member)
@@ -126,9 +128,11 @@ export async function loadVillage(me: string): Promise<VillageData> {
     openedBy(),
     papers(),
     countUnread(me),
+    albumOf(me),
+    snowmanOf(now),
+    birthdaysOn(now),
   ]);
   const all = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse })));
-  const now = today();
   const kidsAt = new Map<string, (VillageKid & { girl: boolean })[]>();
   for (const k of kids) {
     const theirs = parents.filter((p) => p.childId === k.id).map((p) => p.memberId);
@@ -166,6 +170,9 @@ export async function loadVillage(me: string): Promise<VillageData> {
     granted: givenTo(mates, opened, sent),
     ...board,
     unread,
+    souvenirs,
+    snowman,
+    birthdays,
   };
 }
 

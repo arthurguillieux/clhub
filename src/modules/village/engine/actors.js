@@ -1,6 +1,7 @@
 import * as T from "three";
 import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
+import { rise } from "../domain/wild";
 import { clamp, now, pick, radial, still, tex } from "./bricks";
 import { dogModel, villager } from "./people";
 import { bfs } from "./scenes";
@@ -81,7 +82,9 @@ const onDeck = ({ x, y }) => {
   return 0;
 };
 export const stand = (q) => {
-  q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 + onDeck(q) : 0.02) + (q.up || 0), q.y + 0.5);
+  // What they stand on: a terrace, the hill.
+  q.base = world.scene.t == "village" ? onDeck(q) + rise(q.x + 0.5, q.y + 0.5) : 0;
+  q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 : 0.02) + q.base + (q.up || 0), q.y + 0.5);
   q.g.rotation.y = q.a;
 };
 export const turnTo = (q, a, dt) => {
@@ -295,6 +298,8 @@ export function push(q, dx, dy) {
 
 /** How fast one goes, in cells a millisecond. At home one walks, a little quicker when called; only children run. */
 export const paceOf = (q) => {
+  if (q.pace) return q.pace;
+  if (q == world.me && world.soft) return 0.0024;
   // A dog trots (1.15) or dashes (2); neither it nor a child goes so fast that one can't follow them.
   const dash = q.dog ? Math.min(q.vif || 1.15, 1.6) : 1;
   if (world.scene.t == "village") return q.dog ? 0.0036 * dash : q.kid ? 0.0042 : 0.0056;
@@ -338,7 +343,8 @@ export function animate(q, walking, t, k, dt) {
     A[0].rotation.x = -s * 0.7;
     A[1].rotation.x = s * 0.7;
     I.position.y = Math.abs(s) * 0.09;
-    I.rotation.set(0, 0, 0);
+    // On tiptoe, bent forward.
+    I.rotation.set(q == world.me && world.soft ? 0.3 : 0, 0, 0);
   } else if (q.dance > t) {
     const s = Math.sin(t * 0.011) * k;
     L[0].rotation.x = s * 0.35;

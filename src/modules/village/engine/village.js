@@ -2,6 +2,7 @@ import * as T from "three";
 import { chestSpot } from "../domain/chests";
 import { doorstep, entryOf } from "../domain/house";
 import { gateOf, lots, PLOT, roads } from "../domain/lots";
+import { WILD, rise } from "../domain/wild";
 import {
   animate,
   bringBack,
@@ -22,11 +23,14 @@ import {
   walk,
 } from "./actors";
 import { crown, drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
+import { blowDust, burst, dots, gone, sweepDust } from "./dust";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, hello, meet, stroke, tagAlong, treat, wait, waveTo } from "./friends";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
 import { PIECES } from "./furniture";
+import { clearSky, skyLife, skyNear, trySky } from "./heavens";
+import { end as endShake, shakeLife, shaking, startShake } from "./shake";
 import { air, airKey, nightOf, sunHeight } from "./sun";
 import {
   bandHeight,
@@ -47,6 +51,8 @@ import {
   wholeDistance,
 } from "./space";
 import { online, world } from "./state";
+import { beastGroups, beastNear, callWild, dismissWild, meetBeast, pinCry, wildLife } from "./wildlife";
+import { callWonders, dismissWonders, hearWonders, meetWonder, runTurkey, settleSnowman, strikeMidnight, turnOver, wonderGroups, wonderNear, wondersLife } from "./wonders";
 
 /**
  * The village itself: one engine for the whole visit, whose picture moves from the home page's band to the
@@ -151,41 +157,11 @@ let smoke = null;
 let flakes = null;
 let signs = [];
 
-const dots = (n, mat, f) => {
-  const g = new T.BufferGeometry(),
-    p = [],
-    s = [],
-    c = [];
-  for (let i = 0; i < n; i++) {
-    const [x, y, z, q, k] = f(i),
-      l = linear(k);
-    p.push(x, z, y);
-    s.push(q);
-    c.push(l.r, l.g, l.b);
-  }
-  g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
-  g.setAttribute("s", new T.Float32BufferAttribute(s, 1));
-  g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
-  const m = new T.Points(g, mat);
-  m.frustumCulled = false;
-  m.raycast = () => {};
-  m.renderOrder = 4;
-  space.add(m);
-  return m;
-};
-const gone = (m) => {
-  if (m) {
-    space.remove(m);
-    m.geometry.dispose();
-  }
-  return null;
-};
-
 function light() {
   const m = air(),
     bd = world.scene.t == "band",
     inn = world.scene.t != "village" && !bd,
-    c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
+    c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : away ? [20, -27] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
   daylight.color.set(inn ? (m.lit ? "#ffe9d2" : "#f4f4ff") : m.hs);
   daylight.groundColor.set(inn ? "#c99f86" : m.hg);
   daylight.intensity = inn ? (m.night || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
@@ -196,7 +172,7 @@ function light() {
   sun.target.position.set(c[0], 0, c[1]);
   sun.target.updateMatrixWorld();
   const s = sun.shadow.camera,
-    q = bd ? world.stage.w * 0.56 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
+    q = bd ? world.stage.w * 0.56 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : away ? 40 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
   s.left = s.bottom = -q;
   s.right = s.top = q;
   s.near = 1;
@@ -311,6 +287,8 @@ function build() {
   });
   nameAgora();
   world.cast.forEach(dress);
+  callWild();
+  callWonders();
   lightUp();
   mark();
   shadowsDue = true;
@@ -323,7 +301,7 @@ const others = () => world.people.filter((q) => q != world.me && q.on);
 const inside = (q) => q != world.me && q.on && !!q.corner;
 const belongs = (q) => {
   const { t, i } = world.scene;
-  if (q == world.me || q.kid || q.dog) return true;
+  if (q == world.me || q.kid || q.dog || shaking()) return true;
   if (!q.on) return false;
   return t == "band" || (t == "agora" ? inside(q) : !inside(q) && (t != "home" || world.homes[i].who.includes(q.id)));
 };
@@ -358,6 +336,9 @@ const GREETINGS = ["Bienvenue !", "Entre donc !", "Un thé ?"];
 
 function go(scene, at, evening = false) {
   obey();
+  endShake(true);
+  sweepDust();
+  if (world.scene.t != scene.t) settleSnowman();
   world.evening = evening;
   world.scene = scene;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
@@ -444,6 +425,7 @@ function go(scene, at, evening = false) {
   fit();
   snap();
   near = null;
+  if (scene.t == "village" && !evening) turnOver();
   on.onNear?.(null);
   on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null });
 }
@@ -520,6 +502,36 @@ export function nudge(k) {
   on.onNudge?.(...(Math.abs(dx) > Math.abs(dy) + 0.02 || (Math.abs(Math.abs(dx) - Math.abs(dy)) <= 0.02 && kx) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]));
 }
 
+/** Out in the nature: the shadows are drawn there, and one looks from higher up, over the trees. */
+let away = false;
+function outOrIn() {
+  const { me, scene, edit } = world,
+    out = scene.t == "village" && !edit && me.y < (away ? WILD.y1 - 2 : WILD.y1 - 4);
+  if (out == away) return;
+  away = out;
+  if (scene.t != "village") return;
+  target.p = out ? 0.88 : 0.52;
+  target.d = out ? Math.min(target.d, 27) : Math.max(target.d, 34);
+  target.follow = true;
+  light();
+  shadowsDue = true;
+}
+/** From the top of the hill, the whole village at one's feet. */
+function admire() {
+  target.follow = false;
+  Object.assign(target, { x: 21, y: 16, d: isPhone() ? 105 : 84, a: Math.PI - 0.55, p: 0.5 });
+}
+
+/** The eye goes up: a wish for the star, a while for the rest. */
+function lookUp(k) {
+  if (k == "voeu") say(world.me, "✨ …", 3000);
+  else {
+    target.follow = true;
+    Object.assign(target, { d: 26, p: 0.16 });
+  }
+  found(k);
+}
+
 /** Something was touched, or chosen when near it: « enter:2 », « it:5 », « z:salon »… */
 function touch(t) {
   if (world.scene.t == "band" && t == "chest") return on.onOpen?.({ kind: "chest" });
@@ -527,7 +539,16 @@ function touch(t) {
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit) return;
+  if (world.edit || shaking()) return;
+  if (k == "walk") return walk(world.me, ...a.split(",").map(Number), true);
+  if (k == "view") return admire(), found("panorama");
+  if (k == "sky") return lookUp(a);
+  if (meetWonder(k, a)) return;
+  if (k == "soft") {
+    world.soft = true;
+    return say(world.me, "🤫 Chut…");
+  }
+  if (k == "beast") return meetBeast(a, found);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   if (k == "agora") return go({ t: "agora" });
@@ -552,6 +573,14 @@ function touch(t) {
   if (k == "treat" && friend) treat(friend);
   if (k == "hello" && friend) hello(friend);
 }
+
+/** One more for my album, if I haven't it yet. */
+function found(k) {
+  if (world.found.has(k)) return;
+  world.found.add(k);
+  on.onFind?.(k);
+}
+hearWonders({ found, build: (step) => on.onBuild?.(step) });
 
 // ───────── The loop ─────────
 
@@ -602,7 +631,7 @@ function steer(dt) {
     l = Math.hypot(kx, ky),
     dx = (kx * c - ky * s) / l,
     dy = (-kx * s - ky * c) / l,
-    v = dt * (scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
+    v = dt * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
   if (me.job) getUp(me);
   me.byHand = true;
   const moved = push(me, dx * v, dy * v);
@@ -766,9 +795,9 @@ function aim(t, dt) {
   for (const k of ["x", "y", "d", "a", "p"]) view[k] += (target[k] - view[k]) * e;
   view.ox += (ox - view.ox) * e;
   view.oy += (oy - view.oy) * e;
-  const cp = Math.cos(view.p),
-    up = lookHeight(),
-    { t: scene } = world.scene;
+  const scene = world.scene.t,
+    cp = Math.cos(view.p),
+    up = lookHeight() + (scene == "village" ? rise(view.x, view.y) : 0);
   lens.position.set(view.x + Math.sin(view.a) * cp * view.d, up + Math.sin(view.p) * view.d, view.y + Math.cos(view.a) * cp * view.d);
   lens.lookAt(view.x, up, view.y);
   lens.setViewOffset(world.width, world.height, view.ox, view.oy, world.width, world.height);
@@ -820,10 +849,11 @@ function pinAll() {
   world.cast.forEach((q, n) => {
     // Side by side, one name goes under the other.
     const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
-    pin(q.e, q.x + 0.5, q.y + 0.5, -0.05, ` translateY(${under ? 32 : 9}px)`);
+    pin(q.e, q.x + 0.5, q.y + 0.5, (q.base || 0) - 0.05, ` translateY(${under ? 32 : 9}px)`);
     q.e.style.opacity = far && q != world.me ? 0 : 1;
-    pin(q.b, q.x + 0.5, q.y + 0.5, (q.dog ? 1.2 : 2) * f, " translateY(-16px)");
+    pin(q.b, q.x + 0.5, q.y + 0.5, (q.base || 0) + (q.dog ? 1.2 : 2) * f, " translateY(-16px)");
   });
+  pinCry(pin);
 }
 
 /** Anyone on stage but me. */
@@ -832,7 +862,7 @@ const isOther = (q) => q != world.me && !q.off;
 function personAt(X, Y) {
   const r = canvas.getBoundingClientRect(),
     at = (q, z) => {
-      project(v3.set(q.x + 0.5, z, q.y + 0.5));
+      project(v3.set(q.x + 0.5, z + (q.base || 0), q.y + 0.5));
       return [((v3.x + 1) * r.width) / 2 + r.left, ((1 - v3.y) * r.height) / 2 + r.top];
     };
   let best = null,
@@ -902,13 +932,22 @@ function lookAround() {
       least = d - 1;
       best = meet(q);
     }
+  if (!world.edit && !popping && scene.t == "village") {
+    const wild = beastNear();
+    if (wild && (!best || wild.d < 2)) best = wild;
+  }
+  if (!world.edit && !popping) best = wonderNear() ?? best;
   if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
-  if (best == near) return;
+  // The sky is for wherever one stands: beside the rest, never instead of it.
+  const up = popping ? null : skyNear();
+  if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
+  if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
   lightUp();
   on.onNear?.(best ? (best.all ?? [{ t: best.t, n: best.n }]) : null);
 }
 
+let wasDancing = false;
 function frame() {
   if (stopped) return;
   requestAnimationFrame(frame);
@@ -920,8 +959,13 @@ function frame() {
   last = t;
   frames++;
   if (popping) shadowsDue = true;
-  const byHand = steer(dt);
+  const dancing = shakeLife(t, { sun, daylight });
+  if (wasDancing && !dancing) light();
+  wasDancing = dancing;
+  const byHand = !dancing && steer(dt);
   for (const q of [...world.cast]) {
+    // The dancer first, then all of them: they only listen to the music.
+    if (dancing && (q == world.me || dancing == 2 || !q.g?.visible)) continue;
     const walking = follow(q, dt) || (q == world.me && byHand);
     const led = q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
@@ -948,12 +992,16 @@ function frame() {
     }
   }
   daylightPasses(t);
+  wildLife(t, dt);
   flying(t);
   if (popping) pop(t);
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
   aim(t, dt);
   drift(t);
   chestLife(t);
+  blowDust(t);
+  skyLife(t);
+  if (wondersLife(t, dt)) shadowsDue = true;
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
   if (shadowsDue && frames % 3 == 0) {
     renderer.shadowMap.needsUpdate = true;
@@ -966,11 +1014,12 @@ function frame() {
     whenShown = null;
     f();
   }
-  if (frames % 6 == 0) {
+  if (frames % 6 == 0 && !dancing) {
+    outOrIn();
     lookAround();
     doorway();
   }
-  stroll(t);
+  if (!dancing) stroll(t);
 }
 
 // ───────── Mouse, fingers, keyboard ─────────
@@ -1002,15 +1051,18 @@ const ray = (X, V) => {
 const groundAt = (X, Y) => {
   ray(X, Y);
   const o = caster.ray.origin,
-    d = caster.ray.direction,
-    t = -(o.y - 0.1) / d.y;
-  return t > 0 ? [o.x + d.x * t, o.z + d.z * t] : null;
+    d = caster.ray.direction;
+  let t = -(o.y - 0.1) / d.y;
+  if (!(t > 0)) return null;
+  // On the hill, the ground comes to meet the finger.
+  if (world.scene.t == "village") for (let i = 0; i < 12; i++) t += (-(o.y - 0.1 - rise(o.x + d.x * t, o.z + d.z * t)) / d.y - t) * 0.7;
+  return [o.x + d.x * t, o.z + d.z * t];
 };
 const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      world.stage.G.filter((g) => g != grounds[airKey()]),
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...wonderGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -1076,7 +1128,7 @@ canvas.addEventListener("pointerdown", (e) => {
     letGo();
     build();
   }
-  if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey, on: world.edit ? under(e.clientX, e.clientY) : null };
+  if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, at: now(), from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey, on: world.edit ? under(e.clientX, e.clientY) : null };
   else if (grip) {
     const [a, b] = [...pointers.values()];
     grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])] };
@@ -1125,7 +1177,8 @@ canvas.addEventListener("pointermove", (e) => {
     c = Math.cos(view.a),
     r = -dx * k,
     f = (dy * k) / Math.sin(view.p),
-    [x0, y0, x1, y1] = extent();
+    wild = world.scene.t == "village" && !world.edit,
+    [x0, y0, x1, y1] = extent().map((v, n) => (wild && n == 0 ? Math.min(v, WILD.x0) : wild && n == 1 ? WILD.y0 : v));
   target.follow = false;
   target.x = clamp(grip.from.x + r * c - f * s, x0 - 2, x1 + 2);
   target.y = clamp(grip.from.y - r * s - f * c, y0 - 2, y1 + 2);
@@ -1134,6 +1187,7 @@ function release(e) {
   clearTimeout(pressing);
   if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
   const { moved, on: found } = grip;
+  secret(moved ? swiped(e) : "ba");
   grip = null;
   if (holding()) {
     const q = drop();
@@ -1166,12 +1220,46 @@ canvas.addEventListener(
   { passive: false },
 );
 
+// ───────── The code everyone tries one day ─────────
+
+const CODE = ["u", "u", "d", "d", "l", "r", "l", "r", "b", "a"];
+let typed = 0;
+/** One more key, or one more swipe of a finger: « ba » is a tap, which stands for either letter. */
+function secret(k) {
+  if (world.edit || popping || world.scene.t == "band") return void (typed = 0);
+  typed = k == CODE[typed] || (k == "ba" && typed > 7) ? typed + 1 : k == "u" ? (typed == 2 ? 2 : 1) : 0;
+  if (typed < CODE.length) return;
+  typed = 0;
+  everyoneDances();
+}
+/** A finger that goes quickly one way: which. */
+function swiped(e) {
+  const dx = e.clientX - grip.x,
+    dy = e.clientY - grip.y,
+    far = Math.max(Math.abs(dx), Math.abs(dy));
+  if (grip.pinch || far < 36 || now() - grip.at > 600) return "";
+  return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "r" : "l") : dy > 0 ? "d" : "u";
+}
+/** In the Agora, much more than that. */
+function everyoneDances() {
+  keys.clear();
+  near = null;
+  on.onNear?.(null);
+  if (startShake(coarse || level > 1 ? 20 : 40)) return;
+  danceNow(true);
+  burst(now(), world.me.x + 0.5, world.me.y + 0.5, (world.me.base || 0) + 1.4, { n: 50, colors: ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"], wide: 1.8, up: 4, fall: 4, life: 2.2, size: 0.15 });
+  say(world.me, "🎶 Tout le monde danse !", 3000);
+}
+
 const ARROWS = { ArrowRight: "r", ArrowLeft: "l", ArrowUp: "u", ArrowDown: "d" };
 function keydown(e) {
   const at = document.activeElement;
-  const free = !at || at == document.body || host?.contains(at);
+  // On its own page, a button just clicked doesn't keep the arrows: only what is written in or chosen from does.
+  const free = !at || at == document.body || host?.contains(at) || (world.scene.t != "band" && !at.closest("input, textarea, select, [contenteditable], [role=radiogroup], .vg-panel"));
   if (stopped || hidden || !free || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
   const k = ARROWS[e.key];
+  if (!e.repeat) secret(k ?? e.key.toLowerCase());
+  if (shaking()) return k && e.preventDefault();
   if (k) obey();
   if (k && (world.scene.t != "band" || k == "l" || k == "r")) {
     if (world.edit) {
@@ -1232,6 +1320,8 @@ export function mount(element, scene, homeId, listeners, asReveal) {
 /** Stops, unless another element has taken the engine meanwhile. */
 export function unmount(element) {
   if (host != element) return;
+  endShake(true);
+  sweepDust();
   stopped = true;
   watcher.disconnect();
   keys.clear();
@@ -1246,6 +1336,9 @@ let resting = 0;
 function rest() {
   strike();
   prune(discard);
+  dismissWild();
+  dismissWonders();
+  clearSky();
   smoke = gone(smoke);
   flakes = gone(flakes);
   for (const k in grounds) {
@@ -1280,6 +1373,9 @@ export function update(data) {
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.unread = data.unread;
+  data.found.forEach((k) => world.found.add(k));
+  world.snowman = data.snowman;
+  world.birthdays = data.birthdays;
   const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs]).map((q) => [q.id, q]));
   world.homes = data.homes.map((h, home) => ({
     ...h.house,
@@ -1329,6 +1425,8 @@ export function update(data) {
     data.notes,
     data.words,
     data.unread,
+    data.snowman,
+    data.birthdays,
   ]);
   const moved_ = JSON.stringify(data.people.filter((p) => p.online).map((p) => [p.id, p.corner]));
   const moved = moved_ != knownPlaces;
@@ -1409,8 +1507,17 @@ export function setInset(right, bottom) {
 export const speak = (text) => say(world.me, text);
 export const danceNow = (all) =>
   world.cast.filter((q) => !q.dog && (all || q == world.me)).forEach((q, i) => setTimeout(() => dance(q, 6000), i * 150));
-/** Those on stage around a corner of the Agora. */
-export const whoIsHere = () => world.cast.filter((q) => q != world.me && !q.dog && !q.kid).map((q) => q.n);
+/** One of the surprises, at once: for who wants to see them all. */
+const SURPRISES = {
+  dindon: runTurkey,
+  minuit: strikeMidnight,
+  avril: () => turnOver(true),
+  etoile: () => trySky("voeu", 12_000),
+  arc: () => trySky("arc", 60_000),
+  aurore: () => trySky("aurore", 60_000),
+  danse: everyoneDances,
+};
+export const surprise = (name) => SURPRISES[name]?.();
 
 /** The village comes out of the ground under a camera that swoops down on it. For the first time one sees it. */
 export function reveal() {

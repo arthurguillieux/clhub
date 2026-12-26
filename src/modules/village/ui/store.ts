@@ -123,6 +123,9 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
       notes: village.notes,
       words: village.words,
       unread: village.unread,
+      found: village.souvenirs.map((s) => s.k),
+      snowman: village.snowman,
+      birthdays: village.birthdays,
       chest: village.chests.length > 0,
       people: village.people.map(({ id, name, look }) => ({ id, name, look, online: here.has(id) || (id === village.me && shown), doing: here.get(id)?.label ?? null, corner: cornerOf(here.get(id)) })),
     };

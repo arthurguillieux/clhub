@@ -9,6 +9,7 @@ import { isParent } from "@/modules/children/data";
 import { mayVisit, villageMode } from "./data/access";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
+import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { waveTo, type Waved } from "./data/waves";
 import { markDiscovered, openChest, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
 import type { House } from "./domain/house";
@@ -77,6 +78,16 @@ export async function writeNoteAction(homeId: string, text: string, color: numbe
 export async function removeNoteAction(id: string): Promise<void> {
   const { member } = await villager();
   if (typeof id === "string") await removeNote(id, member.id);
+}
+
+/** Something for my album. */
+export async function keepSouvenirAction(k: string): Promise<boolean> {
+  const { member } = await villager();
+  return typeof k === "string" && keepSouvenir(member.id, k);
+}
+/** The next part of today's snowman; who has put what, in order. */
+export async function snowmanAction(step: number): Promise<string[]> {
+  return buildSnowman((await villager()).member.id, Number(step));
 }
 
 /** How far my home is on what can be won for it. */

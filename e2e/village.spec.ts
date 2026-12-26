@@ -20,6 +20,8 @@ async function reset() {
   await setRole("member");
   await sql(`delete from village_member where member_id = ${ME}`);
   await sql(`delete from village_chest_opened where member_id = ${ME}`);
+  await sql(`delete from village_souvenir where member_id = ${ME}`);
+  await sql(`update member set birthday = null where id = ${ME}`);
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
@@ -263,4 +265,25 @@ test("the village: on a device without 3D", async ({ page }) => {
   });
   await page.goto("/village");
   await expect(page.getByText("Cet appareil n'affiche pas la 3D")).toBeVisible({ timeout: 90_000 });
+});
+
+/** What I came across, and my day on my own profile. */
+test("the village: my album and my birthday", async ({ page }) => {
+  test.setTimeout(240_000);
+  await setRole("admin");
+  const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(5);
+  await page.goto("/membres/moi/modifier");
+  await page.getByLabel("Jour de ton anniversaire").selectOption(String(Number(day.slice(3))));
+  await page.getByLabel("Mois de ton anniversaire").selectOption(String(Number(day.slice(0, 2))));
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).first().click();
+  await expect.poll(async () => (await sql(`select birthday from member where id = ${ME}`))[0]?.birthday).toBe(day);
+  const seen = await (await page.request.get("/api/village")).json();
+  expect(seen.birthdays).toContain(seen.me);
+
+  await sql(`insert into village_souvenir (member_id, souvenir) values (${ME}, 'plume')`);
+  await page.goto("/village");
+  await page.getByRole("button", { name: "Mon album" }).click({ timeout: 120_000 });
+  const album = page.getByRole("listitem");
+  await expect(album.filter({ hasText: "Une plume de fuyard" })).toBeVisible();
+  await expect(album.filter({ hasText: "un bonhomme attend des bras" })).toBeVisible();
 });

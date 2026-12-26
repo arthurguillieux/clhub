@@ -1,0 +1,121 @@
+/** The few sounds of the village, made here note by note; each only comes from a gesture. Where there is no sound, nothing breaks. */
+
+let audio = null;
+let out = null;
+function open() {
+  try {
+    audio ??= new AudioContext();
+    void audio.resume();
+    if (!out) {
+      out = audio.createDynamicsCompressor();
+      out.threshold.value = -16;
+      out.ratio.value = 8;
+      out.connect(audio.destination);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+/** A note: its shape, its pitch (and the one it slides to), when, how long, how loud. */
+function note(to, { type = "sine", f, f2 = f, at, last, gain = 0.2, attack = 0.004, detune = 0 }) {
+  const o = audio.createOscillator(),
+    g = audio.createGain();
+  o.type = type;
+  o.detune.value = detune;
+  o.frequency.setValueAtTime(f, at);
+  if (f2 != f) o.frequency.exponentialRampToValueAtTime(f2, at + last * 0.8);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + last);
+  o.connect(g).connect(to);
+  o.start(at);
+  o.stop(at + last + 0.02);
+}
+let hiss = null;
+/** A puff of noise: hats, claps, the breath of the wind that rises. */
+function noise(to, { at, last, gain = 0.2, f = 6000, f2 = f, q = 1, type = "bandpass", attack = 0.002 }) {
+  if (!hiss) {
+    hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = audio.createBufferSource(),
+    k = audio.createBiquadFilter(),
+    g = audio.createGain();
+  s.buffer = hiss;
+  s.loop = true;
+  k.type = type;
+  k.Q.value = q;
+  k.frequency.setValueAtTime(f, at);
+  if (f2 != f) k.frequency.exponentialRampToValueAtTime(f2, at + last);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(gain, at + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + last);
+  s.connect(k).connect(g).connect(to);
+  s.start(at);
+  s.stop(at + last + 0.02);
+}
+
+/** The bell of the Agora: three strokes. */
+export function ring() {
+  if (!open()) return;
+  for (const [n, d] of [0, 0.62, 1.24].entries())
+    for (const [k, gain, last] of [[1, 0.2, 2.6], [2.01, 0.12, 1.9], [2.76, 0.09, 1.3], [5.4, 0.05, 0.6]]) note(out, { f: 523 * k, at: audio.currentTime + 0.05 + d, last, gain: gain * (1 - n * 0.12) });
+}
+
+/** The beats of the dance: a minute holds 138; four bars before the drop, eight after. */
+export const BEAT = 60 / 138;
+export const DROP = 16 * BEAT;
+export const DANCE = DROP + 32 * BEAT;
+let playing = null;
+/** A rhythm of our own, in the spirit of that dance: someone alone first, then everybody. Its start, in seconds from now. */
+export function playShake() {
+  if (!open()) return;
+  stopShake();
+  const bus = (playing = audio.createGain()),
+    t0 = audio.currentTime + 0.06,
+    at = (beat) => t0 + beat * BEAT,
+    hz = (n) => 146.8 * 2 ** (n / 12);
+  bus.gain.value = 0.75;
+  bus.connect(out);
+  // Alone: a bouncing little tune, claps, and a drum that hurries.
+  const tune = [0, null, 0, 3, null, 0, -2, null, 0, null, 0, 5, null, 3, 0, null];
+  for (let bar = 0; bar < 4; bar++)
+    tune.forEach((n, i) => {
+      if (n != null && !(bar == 3 && i > 11)) for (const d of [-7, 7]) note(bus, { type: "square", f: hz(n + 12), at: at(bar * 4 + i / 4), last: 0.13, gain: 0.045, detune: d });
+    });
+  for (let b = 0; b < 15; b++) {
+    if (b % 2) noise(bus, { at: at(b), last: 0.13, gain: 0.22, f: 1700, q: 0.8 });
+    if (b < 12) note(bus, { f: 120, f2: 48, at: at(b), last: 0.16, gain: 0.32 });
+  }
+  for (let i = 0; i < 12; i++) noise(bus, { at: at(12 + (i < 4 ? i / 2 : 2 + (i - 4) / 8)), last: 0.07, gain: 0.1 + i * 0.012, f: 2400, q: 0.6 });
+  note(bus, { type: "sawtooth", f: 180, f2: 1500, at: at(8), last: 7 * BEAT, gain: 0.05, attack: 5 * BEAT });
+  noise(bus, { at: at(8), last: 7 * BEAT, gain: 0.09, f: 500, f2: 7000, q: 0.9, attack: 5 * BEAT });
+  // All together: a bass that slides, one clap a bar, hats that roll, and the tune turned grumpy.
+  const bass = [[0, 0, 1.4], [1.5, 0, 0.45], [2.75, 3, 0.7], [3.5, -2, 0.5]],
+    growl = [[0, 12, 0.3], [0.75, 12, 0.3], [1.5, 15, 0.45], [2.5, 10, 0.3], [3.25, 12, 0.3]];
+  note(bus, { f: 160, f2: 32, at: at(16), last: 1.4, gain: 0.7 });
+  noise(bus, { at: at(16), last: 1.5, gain: 0.2, f: 7000, f2: 700, q: 0.5 });
+  for (let bar = 0; bar < 8; bar++) {
+    const b = 16 + bar * 4;
+    for (const [d, n, l] of bass) {
+      note(bus, { f: hz(n - 12) * 1.9, f2: hz(n - 24), at: at(b + d), last: l * BEAT * 1.5, gain: 0.5 });
+      note(bus, { type: "triangle", f: hz(n - 12), f2: hz(n - 12.2), at: at(b + d), last: l * BEAT, gain: 0.13 });
+    }
+    for (const d of [0, 0.012, 0.026]) noise(bus, { at: at(b + 2) + d, last: 0.17, gain: 0.25, f: 1500, q: 0.7 });
+    for (let i = 0; i < 16; i++) {
+      const roll = bar % 2 && i > 11;
+      for (let k = 0; k < (roll ? 2 : 1); k++) noise(bus, { at: at(b + i / 4 + k / 8), last: 0.035, gain: i % 4 ? 0.05 : 0.085, f: 9000, type: "highpass" });
+    }
+    for (const [d, n, l] of growl) for (const e of [-14, 0, 14]) note(bus, { type: "sawtooth", f: hz(n) * (bar % 4 == 3 ? 1.122 : 1), f2: hz(n - 1), at: at(b + d), last: l * BEAT * 1.6, gain: 0.05, detune: e });
+  }
+  note(bus, { f: 120, f2: 26, at: at(48), last: 1.6, gain: 0.6 });
+}
+export function stopShake() {
+  if (!playing) return;
+  const p = playing;
+  playing = null;
+  p.gain.setTargetAtTime(0, audio.currentTime, 0.05);
+  setTimeout(() => p.disconnect(), 400);
+}

@@ -41,6 +41,13 @@ export const world = {
   /** On a phone's band, the house beside mine; and where the Agora stands in the band. */
   guest: -1,
   band: { cx: 0 },
+  /** I walk softly, so as not to scare anyone. */
+  soft: false,
+  /** The souvenirs I have already (domain/souvenirs.ts). */
+  found: new Set(),
+  /** Who put each part of today's snowman; whose birthday it is. */
+  snowman: [],
+  birthdays: [],
   /** The drawing's own dice, and how dark the surroundings are. */
   seed: 7,
   dim: 1,

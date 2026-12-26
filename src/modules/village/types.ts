@@ -59,6 +59,12 @@ export interface VillageData {
   words: Record<string, Word>;
   /** How many words at home I haven't read. */
   unread: number;
+  /** My album: what I found, and on which day. */
+  souvenirs: { k: string; day: string }[];
+  /** Today's snowman: who put each part, in order. */
+  snowman: string[];
+  /** Whose birthday it is today. */
+  birthdays: string[];
 }
 export interface Word {
   text: string;
@@ -114,7 +120,9 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays"> {
+  /** The souvenirs I have. */
+  found: string[];
   season: Season;
   /** A chest waits at my door. */
   chest: boolean;

@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { child } from "./child";
 import { household } from "./household";
 import { member } from "./member";
@@ -71,6 +71,32 @@ export const villageChestOpened = pgTable(
     openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.memberId, t.chest] })],
+);
+
+/** The album of each: what they found (domain/souvenirs.ts), and when. */
+export const villageSouvenir = pgTable(
+  "village_souvenir",
+  {
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    souvenir: text("souvenir").notNull(),
+    foundAt: timestamp("found_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.souvenir] })],
+);
+
+/** The snowman of the day, built together: who put each part, from 1 up. It melts overnight. */
+export const villageSnowman = pgTable(
+  "village_snowman",
+  {
+    day: date("day", { mode: "string" }).notNull(),
+    step: integer("step").notNull(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.step] })],
 );
 
 /** A word left on the cork board of a home, by those who live there or who came by. */

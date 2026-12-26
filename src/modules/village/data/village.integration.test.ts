@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageHome } from "@/core/db/schema";
+import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageHome, villageSnowman } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
 import { gateOf, lots, PLOT } from "../domain/lots";
@@ -16,6 +16,8 @@ import { addNote, editNote, notesOf, removeNote } from "./notes";
 import { beat, leave } from "@/core/presence/registry";
 import { takeWaves } from "@/core/presence/waves";
 import { waveTo } from "./waves";
+import { today } from "@/core/date";
+import { albumOf, birthdaysOn, buildSnowman, keepSouvenir, snowmanOf } from "./souvenirs";
 import { preview } from "./preview";
 import { loadPlan, loadVillage, openChest, planOf, saveHouse, saveLook, saveOwnHouse } from "./village";
 import { PLAIN_LOOK } from "../domain/look";
@@ -256,6 +258,46 @@ describe("a house of the village", () => {
     } finally {
       await db.delete(recipe).where(eq(recipe.id, r!.id));
     }
+  });
+
+  it("fills an album, one of each, each their own", async () => {
+    for (const k of ["gland", "plume", "gland"]) expect(await keepSouvenir(lea, k)).toBe(true);
+    expect(await keepSouvenir(lea, "inconnu")).toBe(false);
+    const { souvenirs } = await loadVillage(lea);
+    expect(souvenirs.map((s) => s.k)).toEqual(["gland", "plume"]);
+    expect(souvenirs[0]!.day).toBe(today());
+    expect(await albumOf(sam)).toEqual([]);
+  });
+
+  it("builds one snowman a day, a part each, whoever is first", async () => {
+    // The one of the real club, if it has begun today, is put back.
+    const kept = await db.select().from(villageSnowman);
+    await db.delete(villageSnowman);
+    try {
+      await db.insert(villageSnowman).values({ day: "2020-01-01", step: 1, memberId: sam });
+      expect(await buildSnowman(lea, 2)).toEqual([]);
+      const two = await Promise.all([buildSnowman(lea, 1), buildSnowman(noe, 1)]);
+      const first = (await snowmanOf(today()))[0]!;
+      for (const seen of two) expect(seen).toEqual([first]);
+      expect(await snowmanOf("2020-01-01")).toEqual([]);
+      for (const [n, who] of [sam, lea, noe, sam].entries()) await buildSnowman(who, n + 2);
+      const whole = [first, sam, lea, noe, sam];
+      expect(await buildSnowman(lea, 6)).toEqual(whole);
+      expect((await loadVillage(noe)).snowman).toEqual(whole);
+    } finally {
+      await db.delete(villageSnowman);
+      if (kept.length) await db.insert(villageSnowman).values(kept);
+    }
+  });
+
+  it("knows whose birthday it is, the 29th of February too", async () => {
+    const ours = async (day: string) => (await birthdaysOn(day)).filter((id) => [lea, sam, noe].includes(id));
+    await db.update(member).set({ birthday: "02-29" }).where(eq(member.id, lea));
+    await db.update(member).set({ birthday: "02-28" }).where(eq(member.id, sam));
+    expect((await ours("2027-02-28")).sort()).toEqual([lea, sam].sort());
+    expect(await ours("2028-02-28")).toEqual([sam]);
+    expect(await ours("2028-02-29")).toEqual([lea]);
+    expect(await ours("2027-03-01")).toEqual([]);
   });
 
   it("goes with its household, and leaves its plot", async () => {
