@@ -1,0 +1,987 @@
+import * as T from "three";
+import { doorstep, entryOf } from "../domain/house";
+import { gateOf, lots, PLOT, roads } from "../domain/lots";
+import {
+  animate,
+  bringBack,
+  callDog,
+  dance,
+  dogLife,
+  dress,
+  enter,
+  follow,
+  layer,
+  leaveStage,
+  openWays,
+  push,
+  say,
+  somewhere,
+  stand,
+  turnTo,
+  walk,
+} from "./actors";
+import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
+import { agoraScene, bandScene, coarse, grounds, homeScene, mine, villageScene } from "./scenes";
+import { SEASONS, nightOf } from "./seasons";
+import {
+  bandHeight,
+  bandWidth,
+  extent,
+  fit,
+  isFit,
+  isPhone,
+  lens,
+  lookAt,
+  lookHeight,
+  project,
+  shift,
+  snap,
+  space,
+  target,
+  view,
+  wholeDistance,
+} from "./space";
+import { online, world } from "./state";
+
+/**
+ * The village itself: one engine for the whole visit, whose picture moves from the home page's band to the
+ * full page and back. The page mounts it, gives it who lives there, and hears what is touched.
+ */
+
+let host = null;
+let stopped = true;
+let hidden = false;
+/** What the page listens to: { onNear(label | null), onOpen(what), onScene({ t, home }), onEnter() }. */
+let on = {};
+
+// ───────── The picture ─────────
+
+const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+const canvas = renderer.domElement;
+canvas.className = "vg-canvas";
+canvas.setAttribute("role", "img");
+canvas.setAttribute("aria-label", "Le village en trois dimensions");
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+const labels = document.createElement("div");
+labels.className = "vg-labels";
+layer.el = labels;
+
+const sky = new T.Mesh(
+  new T.SphereGeometry(190, 24, 40),
+  new T.MeshBasicMaterial({ side: T.BackSide, vertexColors: true, fog: false, toneMapped: false }),
+);
+const daylight = new T.HemisphereLight();
+const sun = new T.DirectionalLight();
+sun.castShadow = true;
+sun.shadow.mapSize.set(coarse ? 1536 : 2048, coarse ? 1536 : 2048);
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.03;
+const lamps = [0, 1, 2, 3].map(() => new T.PointLight("#ffb060", 0, 9, 2));
+space.add(sky, daylight, sun, sun.target, ...lamps);
+
+// ───────── Fluid first: five levels of finish, chosen by how fast this device really draws ─────────
+
+const QUALITY_KEY = "clhub-village-q";
+/** No graphics card: straight to the lightest. */
+const SOFT = (() => {
+  try {
+    const g = renderer.getContext(),
+      e = g.getExtension("WEBGL_debug_renderer_info");
+    return /swiftshader|llvmpipe|software|basic render/i.test(e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : "");
+  } catch {
+    return false;
+  }
+})();
+const tried = new Set();
+let level = 0;
+let pace = { from: 0, n: 0, mean: 16, last: 0 };
+const settlePace = (ms) => (pace = { ...pace, from: now() + ms, n: 0, mean: 16 });
+function setLevel(q) {
+  level = q;
+  const d = devicePixelRatio || 1;
+  renderer.setPixelRatio([Math.min(d, coarse ? 1.6 : 2), Math.min(d, 1), 0.8, 0.65, SOFT ? 0.35 : 0.5][q]);
+  sun.castShadow = q < 3;
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setSize(world.width, world.height, false);
+  settlePace(700);
+  try {
+    localStorage.setItem(QUALITY_KEY, String(q));
+  } catch {}
+}
+/** The screen's own rhythm, in ms between two pictures: a phone saving its battery only shows 30 a second, whatever we draw. */
+let rhythm = 16;
+export const setRhythm = (ms) => (rhythm = ms);
+function judge(t) {
+  const g = t - pace.last;
+  pace.last = t;
+  if (SOFT || g > 500 || t < pace.from) return;
+  pace.n++;
+  pace.mean += (g - pace.mean) * 0.06;
+  if (pace.n > 50 && level < 4 && pace.mean > Math.max(level == 3 ? 45 : 22, rhythm * 1.35)) {
+    tried.add(level);
+    setLevel(Math.min(4, level + (pace.mean > Math.max(40, rhythm * 2) && level < 2 ? 2 : 1)));
+  } else if (pace.n > 240 && level > 0 && pace.mean < Math.max(17.8, rhythm * 1.08) && !tried.has(level - 1)) setLevel(level - 1);
+}
+/** How long between two pictures: on battery and slow devices, fewer. */
+const beatOf = () => (SOFT ? 400 : level == 4 ? 150 : level == 3 || (coarse && world.scene.t == "band") ? 30 : 0);
+
+function measure() {
+  const w = host?.clientWidth || 800,
+    h = host?.clientHeight || 220;
+  if (w != world.width || h != world.height || lens.aspect != w / h) {
+    Object.assign(world, { width: w, height: h });
+    renderer.setSize(w, h, false);
+    lens.aspect = w / h;
+  }
+  lens.updateProjectionMatrix();
+}
+
+// ───────── The stage ─────────
+
+let smoke = null;
+let flakes = null;
+let signs = [];
+
+const dots = (n, mat, f) => {
+  const g = new T.BufferGeometry(),
+    p = [],
+    s = [],
+    c = [];
+  for (let i = 0; i < n; i++) {
+    const [x, y, z, q, k] = f(i),
+      l = linear(k);
+    p.push(x, z, y);
+    s.push(q);
+    c.push(l.r, l.g, l.b);
+  }
+  g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+  g.setAttribute("s", new T.Float32BufferAttribute(s, 1));
+  g.setAttribute("color", new T.Float32BufferAttribute(c, 3));
+  const m = new T.Points(g, mat);
+  m.frustumCulled = false;
+  m.raycast = () => {};
+  m.renderOrder = 4;
+  space.add(m);
+  return m;
+};
+const gone = (m) => {
+  if (m) {
+    space.remove(m);
+    m.geometry.dispose();
+  }
+  return null;
+};
+
+function light() {
+  const m = SEASONS[world.season],
+    bd = world.scene.t == "band",
+    inn = world.scene.t != "village" && !bd,
+    c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : [21, 21];
+  daylight.color.set(inn ? (m.lit ? "#ffe9d2" : "#f4f4ff") : m.hs);
+  daylight.groundColor.set(inn ? "#c99f86" : m.hg);
+  daylight.intensity = inn ? (m.ny || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
+  sun.color.set(inn ? (m.lit ? "#ffd9b0" : "#fff1d8") : m.sc);
+  sun.intensity = inn ? (m.ny || world.season == "hall" ? 0.42 : m.lit ? 0.62 : 1.05) : m.si;
+  const o = inn ? [9, 26, 17] : m.sp;
+  sun.position.set(c[0] + o[0], o[1], c[1] + o[2]);
+  sun.target.position.set(c[0], 0, c[1]);
+  sun.target.updateMatrixWorld();
+  const s = sun.shadow.camera,
+    q = bd ? world.stage.w * 0.56 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : 39;
+  s.left = s.bottom = -q;
+  s.right = s.top = q;
+  s.near = 1;
+  s.far = 110;
+  s.updateProjectionMatrix();
+  renderer.toneMappingExposure = inn ? 1.05 : m.ex;
+  uO.value = inn ? 0.8 : m.glow;
+  MAT.po.opacity = inn ? 0.35 : 0.42 * m.glow;
+  MAT.dm.emissiveIntensity = m.lit ? 0.5 : 0.05;
+  const A = linear(m.hor),
+    Bc = linear(m.top),
+    g = sky.geometry,
+    p = g.attributes.position,
+    k = [];
+  // Seen from above, the village only shows the bottom of the sky: the evening comes down lower there.
+  const [low, high] = world.scene.t == "village" ? [-22, 40] : [0, 110];
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(0, Math.min(1, (p.getY(i) - low) / (high - low))),
+      q = A.clone().lerp(Bc, Math.pow(t, 0.7));
+    k.push(q.r, q.g, q.b);
+  }
+  g.setAttribute("color", new T.Float32BufferAttribute(k, 3));
+  space.fog = new T.Fog(new T.Color(inn && m.lit ? nightOf(m) : m.hor), inn ? 48 : 78, inn ? 110 : 175);
+  const L = (world.stage.LT || [])
+    .slice()
+    .sort((a, b) => (b[3] == "#ff8a3a") - (a[3] == "#ff8a3a"))
+    .slice(0, 4);
+  lamps.forEach((l, i) => {
+    const q = L[i];
+    l.intensity = q ? (m.lit ? 1.9 : 0.5) : 0;
+    if (q) {
+      l.color.set(q[3]);
+      l.position.set(q[0], q[2] + 0.25, q[1]);
+    }
+  });
+}
+
+/** Takes the scenery down. */
+function strike() {
+  (world.stage.G ?? []).forEach((g) => {
+    space.remove(g);
+    if (Object.values(grounds).includes(g)) return;
+    g.traverse((o) => {
+      if (o.geometry && o.geometry != DG) o.geometry.dispose();
+      if (o.isMesh && o.geometry == DG && o.material.map && !Object.values(DM).includes(o.material)) {
+        o.material.map.dispose();
+        o.material.dispose();
+      }
+    });
+  });
+  world.stage = {};
+}
+
+/** Sets the stage again for the current scene. Those on it stay. */
+function build() {
+  settlePace(1300);
+  strike();
+  // One ground is kept, this season's: it is the heaviest thing there is.
+  for (const k in grounds)
+    if (k != world.season) {
+      grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
+      delete grounds[k];
+    }
+  const { t, i } = world.scene;
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : homeScene(i));
+  stage.G.forEach((g) => space.add(g));
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? [21, 27] : [10, 14]);
+  world.cast.forEach((q) => {
+    if (t != "band") bringBack(q);
+    if (q.act) stage.acts.push(q.act);
+  });
+  light();
+  smoke = gone(smoke);
+  flakes = gone(flakes);
+  if (stage.smoke?.length) smoke = dots(stage.smoke.length * 6, PUFF, () => [0, 0, 0, 0.5, SEASONS[world.season].lit ? "#8e8fae" : "#e8eef6"]);
+  if (stage.snow && !still) {
+    const leaves = stage.snow == 2;
+    const n = leaves ? 160 : coarse ? 350 : 700;
+    flakes = dots(n, PUFF, (j) => [0, 0, 0, leaves ? 0.2 : 0.09 + (j % 4) * 0.025, leaves ? ["#e0802e", "#b4552d", "#d9a92e"][j % 3] : "#ffffff"]);
+    flakes.userData.r = Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random(), 0.6 + Math.random() * 0.8]);
+  }
+  labels.replaceChildren();
+  signs = stage.labs.map((l) => {
+    const e = document.createElement(l.t && t != "band" ? "button" : "span");
+    e.className =
+      "vg-lb " +
+      (l.c ?? "")
+        .split(" ")
+        .filter(Boolean)
+        .map((c) => "vg-" + c)
+        .join(" ");
+    e.textContent = l.n;
+    if (l.al) e.setAttribute("aria-label", l.al);
+    if (l.col) e.style.color = l.col;
+    if (l.t && t != "band") {
+      e.type = "button";
+      e.onclick = () => touch(l.t);
+    }
+    labels.append(e);
+    return { e, x: l.x, y: l.y, z: l.z };
+  });
+  world.cast.forEach(dress);
+  shadowsDue = true;
+}
+
+// ───────── Going somewhere ─────────
+
+const others = () => world.people.filter((q) => q != world.me && q.on);
+const kidsOut = (h) => h.kids.filter((k) => !k.baby);
+const awake = (h) => h.who.some(online);
+/** The cells in front of a house's door, in the village. */
+const doorOf = (i) => {
+  const [x, y] = doorstep(world.homes[i])[0];
+  return [world.lots[i][0] + x, world.lots[i][1] + y];
+};
+const GREETINGS = ["Bienvenue !", "Entre donc !", "Un thé ?"];
+
+function go(scene, at) {
+  world.scene = scene;
+  canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
+  lens.fov = scene.t == "band" ? 6 : 28;
+  measure();
+  world.edit = false;
+  world.cast.forEach((q) => leaveStage(q));
+  world.cast = [];
+  keys.clear();
+  build();
+  target.a = 0.78;
+  target.p = scene.t == "village" ? 0.52 : 0.66;
+  const { me, stage, homes } = world;
+  if (scene.t == "band") {
+    // Those of my house and of the one beside it first: on a phone there is room for three.
+    const seen = [mine(), world.guest].flatMap((i) => homes[i]?.who ?? []);
+    const those = others()
+      .sort((a, b) => seen.includes(b.id) - seen.includes(a.id))
+      .slice(0, isPhone() ? 3 : 14);
+    const n = those.length + 1,
+      middle = Math.round((world.band.cx / stage.w) * n - 0.5);
+    me.moved = false;
+    [me, ...those].forEach((q, i) => {
+      const place = i == 0 ? middle : i <= middle ? i - 1 : i;
+      enter(q, clamp(Math.round(((place + 0.5) * stage.w) / n), 1, stage.w - 2), 9 + (i % 2));
+      q.hx = q.x;
+      q.a = 0;
+    });
+    homes.forEach((h, i) => {
+      const door = stage.acts.find((a) => a.t == "enter:" + i);
+      if (door && h.dogs[0] && awake(h)) callDog(h.dogs[0], clamp(Math.round(door.x) + 2, 1, stage.w - 2), 9);
+    });
+  } else if (scene.t == "village") {
+    enter(me, ...(at ?? (mine() < 0 ? [21, 27] : doorOf(mine()))));
+    const spots = [
+      [13, 13],
+      [28, 18],
+      [21, 27],
+      [28, 32],
+      [14, 34],
+      [28, 6],
+      [6, 14],
+      [14, 22],
+      [28, 24],
+      [36, 28],
+    ];
+    others()
+      .slice(0, coarse ? 7 : 12)
+      .forEach((q, i) => enter(q, ...spots[i % spots.length]));
+    homes.forEach((h, i) => {
+      if (!awake(h)) return;
+      const [x, y] = doorOf(i);
+      if (h.dogs[0]) callDog(h.dogs[0], x + 1, y + 1);
+      kidsOut(h)
+        .slice(0, 3)
+        .forEach((k, j) => enter(k, x + 2 + j, y));
+    });
+  } else if (scene.t == "agora") {
+    enter(me, ...(at ?? [10, 14]));
+    const spots = [
+      [8, 12],
+      [12, 12],
+      [5, 3],
+      [11, 5],
+      [15, 5],
+      [4, 12],
+      [15, 13],
+      [18, 13],
+      [7, 5],
+    ];
+    others()
+      .slice(0, 9)
+      .forEach((q, i) => enter(q, ...spots[i]));
+  } else {
+    const h = homes[scene.i];
+    enter(me, ...(at ?? entryOf(h)));
+    h.dogs.slice(0, 1).forEach((d) => callDog(d, ...somewhere()));
+    if (awake(h)) kidsOut(h).forEach((k) => enter(k, ...somewhere()));
+    h.who
+      .map((id) => world.people.find((p) => p.id == id))
+      .filter((q) => q && q != me && q.on)
+      .forEach((q) => {
+        enter(q, ...somewhere());
+        setTimeout(() => say(q, scene.i == mine() ? "Te voilà !" : pick(GREETINGS)), 500);
+      });
+  }
+  if (scene.t != "band") me.a = scene.t == "village" ? 0.6 : Math.PI;
+  fit();
+  snap();
+  near = null;
+  on.onNear?.(null);
+  on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null });
+}
+
+/** Something was touched, or chosen when near it: « enter:2 », « it:5 », « z:salon »… */
+function touch(t) {
+  if (world.scene.t == "band") return on.onEnter?.(t.startsWith("enter:") ? world.homes[+t.slice(6)].id : null);
+  const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
+  const home = world.homes[world.scene.i];
+  if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? [21, 27] : doorOf(world.scene.i));
+  if (k == "go") return go({ t: "agora" });
+  if (k == "agora") return go({ t: "agora" });
+  if (k == "enter") return go({ t: "home", i: +a });
+  if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
+  if (k == "it") return on.onOpen?.({ kind: "piece", piece: home.items[+a].k, who: home.items[+a].w ?? null, home: home.id });
+  if (k == "dort")
+    return on.onOpen?.({
+      kind: "asleep",
+      home: home.id,
+      who: a.startsWith("kid:") ? null : a,
+      kid: a.startsWith("kid:") ? home.kids[+a.slice(4)]?.id : null,
+    });
+  if (k == "z") return on.onOpen?.({ kind: "corner", corner: a });
+  if (k == "borne") return on.onOpen?.({ kind: "corner", corner: "borne" });
+  if (k == "dog") {
+    const dog = world.cast.find((q) => q.dog && q.id == a);
+    if (dog) say(dog, "Ouaf !");
+  }
+}
+
+// ───────── The loop ─────────
+
+const keys = new Set();
+const v3 = new T.Vector3();
+let last = 0;
+let frames = 0;
+let shadowsDue = true;
+let turn = 0;
+let nextLife = 0;
+let near = null;
+/** The reveal: when the houses started to pop up, and until when the camera takes its time. */
+let popping = 0;
+let slowUntil = 0;
+let whenShown = null;
+
+/** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
+function steer(dt) {
+  const { me, scene, stage } = world;
+  const kx = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0),
+    ky = (keys.has("u") ? 1 : 0) - (keys.has("d") ? 1 : 0);
+  if ((!kx && !ky) || !world.cast.includes(me)) return false;
+  if (scene.t == "band") {
+    if (!kx) return false;
+    me.path = null;
+    me.moved = true;
+    me.x = clamp(me.x + kx * dt * 0.0055, 0.5, stage.w - 1.5);
+    turnTo(me, (kx * Math.PI) / 2, dt);
+    const v = bandWidth();
+    if (v < stage.w - 4) target.x = clamp(me.x + 0.5, v / 2 - 4, stage.w - v / 2 + 4);
+    return true;
+  }
+  me.path = null;
+  const s = Math.sin(view.a),
+    c = Math.cos(view.a),
+    l = Math.hypot(kx, ky),
+    dx = (kx * c - ky * s) / l,
+    dy = (-kx * s - ky * c) / l,
+    v = dt * (scene.t == "village" ? 0.0062 : 0.0044);
+  const moved = push(me, dx * v, dy * v);
+  turnTo(me, Math.atan2(dx, dy), dt);
+  target.follow = true;
+  const lim = scene.t == "village" ? 34 : 26;
+  if (target.d > lim) target.d += (lim - target.d) * Math.min(1, dt * 0.004);
+  return moved;
+}
+
+/** The houses come out of the ground one after the other, then the people. */
+function pop(t) {
+  let done = true;
+  world.stage.G.forEach((g, i) => {
+    const u = clamp((t - popping - (g == grounds[world.season] ? 0 : 450 + i * 24)) / 680, 0, 1),
+      w = u - 1;
+    if (u < 1) done = false;
+    g.scale.y = Math.max(0.01, 1 + 2.7 * w * w * w + 1.7 * w * w);
+  });
+  world.cast.forEach((q, i) => {
+    const u = clamp((t - popping - 1900 - i * 120) / 450, 0, 1);
+    if (u < 1) done = false;
+    q.g.scale.setScalar(Math.max(0.01, 0.84 * (q.kid ? 0.74 : q.dog ? 0.7 : 1) * u));
+  });
+  if (done) popping = 0;
+}
+
+/** Every so often, one of the others goes for a stroll. */
+function stroll(t) {
+  if (t < nextLife || still) return;
+  nextLife = t + 2600;
+  const those = world.cast.filter((q) => q != world.me && !q.dog);
+  const q = those[turn++ % those.length];
+  if (!q || q.path) return;
+  if (world.scene.t == "band") return walk(q, clamp(q.hx + ((Math.random() * 3 - 1) | 0), 1, world.stage.w - 2), Math.random() < 0.5 ? 9 : 10);
+  if (world.scene.t != "village") return walk(q, ...somewhere());
+  if (q.kid) {
+    const [x, y] = world.lots[q.home];
+    return walk(q, x + 2 + ((Math.random() * 8) | 0), y + 2 + ((Math.random() * 8) | 0));
+  }
+  walk(
+    q,
+    ...pick([
+      [14, 6],
+      [6, 14],
+      [28, 14],
+      [14, 22],
+      [28, 24],
+      [21, 27],
+      [34, 28],
+      [28, 34],
+      [14, 36],
+      [21, 14],
+    ]),
+  );
+}
+
+function drift(t) {
+  if (!still) {
+    MAT.tw.color.setScalar(0.62 + 0.38 * Math.sin(t * 0.0026));
+    MAT.tw2.color.setScalar(0.62 + 0.38 * Math.sin(t * 0.0026 + 2.4));
+  }
+  if (smoke) {
+    const a = smoke.geometry.attributes.position,
+      z = smoke.geometry.attributes.s;
+    world.stage.smoke.forEach(([x, y, h], i) => {
+      for (let j = 0; j < 6; j++) {
+        const u = ((still ? 0 : t) * 0.00016 + j / 6 + i * 0.13) % 1,
+          n = i * 6 + j;
+        a.setXYZ(n, x + u * u * 1.3 + Math.sin(u * 7 + i) * 0.1, h + u * 2.4, y - u * 0.5);
+        z.setX(n, (0.2 + u * 0.9) * (1 - u * 0.55));
+      }
+    });
+    a.needsUpdate = z.needsUpdate = true;
+  }
+  if (flakes) {
+    const a = flakes.geometry.attributes.position,
+      q = Math.min(60, view.d * 1.1),
+      wrap = (v, o) => (((v % q) + q) % q) - q / 2 + o;
+    flakes.userData.r.forEach((r, i) => {
+      const x = r[0] * q + Math.sin(t * 0.0006 * r[3] + i) * 0.8 + t * 0.0004,
+        z = (1 - ((t * 0.00006 * r[3] * (22 / q) * 2.2 + r[1]) % 1)) * q * 0.62;
+      a.setXYZ(i, wrap(x - view.x, view.x), z, wrap(r[2] * q - view.y, view.y));
+    });
+    a.needsUpdate = true;
+  }
+}
+
+function aim(t, dt) {
+  if (target.follow) {
+    target.x = world.me.x + 0.5;
+    target.y = world.me.y + 0.5;
+  }
+  const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : 0.0065)),
+    [ox, oy] = shift();
+  for (const k of ["x", "y", "d", "a", "p"]) view[k] += (target[k] - view[k]) * e;
+  view.ox += (ox - view.ox) * e;
+  view.oy += (oy - view.oy) * e;
+  const cp = Math.cos(view.p),
+    up = lookHeight(),
+    { t: scene } = world.scene;
+  lens.position.set(view.x + Math.sin(view.a) * cp * view.d, up + Math.sin(view.p) * view.d, view.y + Math.cos(view.a) * cp * view.d);
+  lens.lookAt(view.x, up, view.y);
+  lens.setViewOffset(world.width, world.height, view.ox, view.oy, world.width, world.height);
+  lens.updateMatrixWorld();
+  uB.value.set(view.d + 2, scene == "village" ? 0.0058 : 0);
+  sky.position.set(view.x, -6, view.y);
+  const [a, b] = scene == "band" ? [16, 95] : scene == "village" ? [45, 150] : [40, 110];
+  space.fog.near = view.d + a * 0.75;
+  space.fog.far = view.d + b;
+  uS.value = (world.height * renderer.getPixelRatio()) / 2 / Math.tan((lens.fov * Math.PI) / 360);
+}
+
+/** Puts something of the page over a point of the space. */
+function pin(el, x, y, z, more = "") {
+  project(v3.set(x, z, y));
+  const X = ((v3.x + 1) * world.width) / 2,
+    Y = ((1 - v3.y) * world.height) / 2,
+    off = v3.z > 1 || X < -90 || Y < -40 || X > world.width + 90 || Y > world.height + 40;
+  el.style.visibility = off ? "hidden" : "";
+  if (!off) el.style.transform = `translate(-50%,-50%) translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)${more}`;
+}
+function pinAll() {
+  signs.forEach((l) => pin(l.e, l.x, l.y, l.z));
+  const { t } = world.scene,
+    f = t == "village" ? 0.84 : 1,
+    far = t != "band" && view.d > (t == "village" ? 62 : 46);
+  world.cast.forEach((q) => {
+    pin(q.e, q.x + 0.5, q.y + 0.5, -0.05, " translateY(9px)");
+    q.e.style.opacity = far && q != world.me ? 0 : 1;
+    pin(q.b, q.x + 0.5, q.y + 0.5, 2 * f, " translateY(-16px)");
+  });
+}
+
+/** What there is to do where I stand. */
+function lookAround() {
+  let best = null,
+    least = 9;
+  const { me, scene, stage } = world;
+  if (!world.edit && !popping && (scene.t != "band" || me.moved))
+    for (const a of stage.acts) {
+      const d = Math.hypot(a.x - me.x, a.y - me.y) + (a.k || 0);
+      if (d < (a.rd || 1.5) && d < least) {
+        best = a;
+        least = d;
+      }
+    }
+  if (best == near) return;
+  near = best;
+  on.onNear?.(best?.n ?? null);
+}
+
+function frame() {
+  if (stopped) return;
+  requestAnimationFrame(frame);
+  if (document.hidden || hidden) return;
+  const t = now();
+  judge(t);
+  if (t - last < beatOf()) return;
+  const dt = Math.min(level == 4 ? 160 : 60, t - last);
+  last = t;
+  frames++;
+  if (popping) shadowsDue = true;
+  const byHand = steer(dt);
+  for (const q of [...world.cast]) {
+    const walking = follow(q, dt) || (q == world.me && byHand);
+    stand(q);
+    if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
+    else {
+      animate(q, walking, t, still ? 0 : 1);
+      if (world.scene.t == "band" && !walking) turnTo(q, 0, dt * 0.5);
+    }
+    if (q.sayT && q.sayT < t) {
+      q.sayT = 0;
+      q.b.hidden = true;
+    }
+  }
+  if (popping) pop(t);
+  aim(t, dt);
+  drift(t);
+  // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
+  if (shadowsDue && frames % 3 == 0) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowsDue = !!popping;
+  }
+  renderer.render(space, lens);
+  pinAll();
+  if (whenShown) {
+    const f = whenShown;
+    whenShown = null;
+    f();
+  }
+  if (frames % 6 == 0) lookAround();
+  stroll(t);
+}
+
+// ───────── Mouse, fingers, keyboard ─────────
+
+const pointers = new Map();
+const caster = new T.Raycaster();
+const V2 = new T.Vector2();
+let grip = null;
+
+const ray = (X, V) => {
+  const r = canvas.getBoundingClientRect();
+  V2.set(((X - r.left) / r.width) * 2 - 1, 1 - ((V - r.top) / r.height) * 2);
+  const tx = V2.x,
+    ty = V2.y;
+  caster.setFromCamera(V2, lens);
+  if (uB.value.y)
+    for (let i = 0; i < 6; i++) {
+      const o = caster.ray.origin,
+        d = caster.ray.direction,
+        k = -(o.y - 0.1) / d.y;
+      if (!(k > 0) || k > 140) break;
+      project(v3.copy(d).multiplyScalar(k).add(o));
+      V2.x += tx - v3.x;
+      V2.y += ty - v3.y;
+      caster.setFromCamera(V2, lens);
+    }
+};
+/** The point of the ground under the finger. */
+const groundAt = (X, Y) => {
+  ray(X, Y);
+  const o = caster.ray.origin,
+    d = caster.ray.direction,
+    t = -(o.y - 0.1) / d.y;
+  return t > 0 ? [o.x + d.x * t, o.z + d.z * t] : null;
+};
+const hit = (X, V) => {
+  ray(X, V);
+  const o = caster
+    .intersectObjects(
+      world.stage.G.filter((g) => g != grounds[world.season]),
+      true,
+    )
+    .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
+  let g = o && o.object;
+  while (g && !g.userData.t) g = g.parent;
+  return g || null;
+};
+
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("pointerdown", (e) => {
+  document.activeElement?.blur?.();
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  canvas.setPointerCapture(e.pointerId);
+  if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey };
+  else if (grip) {
+    const [a, b] = [...pointers.values()];
+    grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])] };
+  }
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId) || !grip) return;
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  // Inside, two walls stand: the camera stays on the open side.
+  const side = (a) => (world.scene.t == "village" ? a : clamp(a, 0.1, 1.47));
+  if (world.scene.t != "band" && pointers.size > 1 && grip.pinch) {
+    const [a, b] = [...pointers.values()];
+    target.d = clamp((grip.from.d * grip.pinch[0]) / Math.hypot(a[0] - b[0], a[1] - b[1]), 7, wholeDistance() * 1.2);
+    target.a = side(grip.from.a + Math.atan2(b[1] - a[1], b[0] - a[0]) - grip.pinch[1]);
+    return;
+  }
+  const dx = e.clientX - grip.x,
+    dy = e.clientY - grip.y;
+  if (!grip.moved && Math.hypot(dx, dy) < 7) return;
+  grip.moved = true;
+  if (world.scene.t == "band") {
+    const seen = bandWidth(),
+      { w } = world.stage;
+    target.x = seen > w ? w / 2 : clamp(grip.from.x - (dx * bandHeight()) / world.height, seen / 2 - 4, w - seen / 2 + 4);
+    return;
+  }
+  if (grip.turn) {
+    target.a = side(grip.from.a - dx * 0.007);
+    target.p = clamp(grip.from.p + dy * 0.005, 0.16, 1.35);
+    return;
+  }
+  const k = (2 * view.d * Math.tan((lens.fov * Math.PI) / 360)) / world.height,
+    s = Math.sin(view.a),
+    c = Math.cos(view.a),
+    r = -dx * k,
+    f = (dy * k) / Math.sin(view.p),
+    [x0, y0, x1, y1] = extent();
+  target.follow = false;
+  target.x = clamp(grip.from.x + r * c - f * s, x0 - 2, x1 + 2);
+  target.y = clamp(grip.from.y - r * s - f * c, y0 - 2, y1 + 2);
+});
+function release(e) {
+  if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
+  const { moved } = grip;
+  grip = null;
+  if (moved || e.type == "pointercancel" || popping) return;
+  if (world.scene.t == "band") return on.onEnter?.(null);
+  const g = hit(e.clientX, e.clientY);
+  if (g) return touch(g.userData.t);
+  const q = groundAt(e.clientX, e.clientY);
+  if (q) walk(world.me, Math.floor(q[0]), Math.floor(q[1]));
+}
+canvas.addEventListener("pointerup", release);
+canvas.addEventListener("pointercancel", release);
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (world.scene.t == "band") return;
+    e.preventDefault();
+    zoom(e.deltaY > 0 ? 1.1 : 0.91);
+  },
+  { passive: false },
+);
+
+const ARROWS = { ArrowRight: "r", ArrowLeft: "l", ArrowUp: "u", ArrowDown: "d" };
+function keydown(e) {
+  const at = document.activeElement;
+  const free = !at || at == document.body || host?.contains(at);
+  if (stopped || hidden || !free || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  const k = ARROWS[e.key];
+  if (k && (world.scene.t != "band" || k == "l" || k == "r")) {
+    e.preventDefault();
+    keys.add(k);
+  } else if (e.key == "Enter" && at == document.body && near) {
+    e.preventDefault();
+    act();
+  }
+}
+addEventListener("keydown", keydown);
+addEventListener("keyup", (e) => keys.delete(ARROWS[e.key]));
+addEventListener("blur", () => keys.clear());
+
+// A phone may take the graphics back: everything is drawn again when they return.
+canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
+canvas.addEventListener("webglcontextrestored", () => {
+  for (const k in grounds) delete grounds[k];
+  if (world.me) build();
+});
+
+const watcher = new ResizeObserver(() => {
+  if (stopped || !world.me) return;
+  const wasPhone = isPhone(),
+    framed = isFit() && !popping;
+  measure();
+  // The band isn't the same on a phone and on a computer.
+  if (world.scene.t == "band" && wasPhone != isPhone()) return go({ t: "band" });
+  if (framed) fit();
+});
+
+// ───────── What the page can ask ─────────
+
+/** Shows the engine in an element of the page: `scene` is « band », « village », « agora » or « home » (with the home's id). */
+export function mount(element, scene, homeId, listeners, asReveal) {
+  clearTimeout(resting);
+  host = element;
+  on = listeners;
+  hidden = false;
+  element.append(canvas, labels);
+  watcher.disconnect();
+  watcher.observe(element);
+  measure();
+  if (asReveal) reveal();
+  else goTo(scene, homeId);
+  if (stopped) {
+    stopped = false;
+    last = now();
+    requestAnimationFrame(frame);
+  }
+}
+/** Stops, unless another element has taken the engine meanwhile. */
+export function unmount(element) {
+  if (host != element) return;
+  stopped = true;
+  watcher.disconnect();
+  keys.clear();
+  canvas.remove();
+  labels.remove();
+  host = null;
+  on = {};
+  resting = setTimeout(rest, 60_000);
+}
+/** Nobody has looked at the village for a minute: the memory it took goes back to the device. */
+let resting = 0;
+function rest() {
+  strike();
+  smoke = gone(smoke);
+  flakes = gone(flakes);
+  for (const k in grounds) {
+    grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
+    delete grounds[k];
+  }
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setSize(1, 1, false);
+  world.width = 0;
+}
+/** Nothing is drawn while the band is out of sight. */
+export function pause(yes) {
+  hidden = yes;
+  settlePace(700);
+}
+
+/** Calls back once the first picture is really there. */
+export const onceShown = (f) => (whenShown = f);
+
+let known = "";
+/** Who lives there and who is here now (ui/types.ts › VillageWorld). Draws again only what has changed. */
+export function update(data) {
+  const before = new Map(world.people.map((p) => [p.id, p]));
+  world.people = data.people.map((p) =>
+    Object.assign(before.get(p.id) ?? { id: p.id, x: 0, y: 0, a: 0 }, { n: p.name, o: p.look, on: p.online, doing: p.doing }),
+  );
+  for (const [id, q] of before) if (!data.people.some((p) => p.id == id)) leaveStage(q, true);
+  world.me = world.people.find((p) => p.id == data.me);
+  world.season = data.season;
+  world.trophies = data.trophies;
+  const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs]).map((q) => [q.id, q]));
+  world.homes = data.homes.map((h, home) => ({
+    ...h.house,
+    id: h.id,
+    who: h.members,
+    names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
+    lights: 1,
+    kids: h.kids.map((k) =>
+      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, o: k.look, home }),
+    ),
+    dogs: h.house.dogs.map((d, j) => {
+      const id = `${h.id}-${j}`;
+      return Object.assign(actors.get(id) ?? { id, dog: 1, x: 0, y: 0, a: 0, seg: 0 }, { n: d.n, o: { coat: d.c }, home });
+    }),
+  }));
+  if (world.lots.length != world.homes.length) {
+    const all = lots(world.homes.length);
+    world.lots = all.map((l) => [l.x, l.y]);
+    world.gates = all.map(gateOf);
+    world.roads = roads(all);
+    world.bounds = {
+      x0: Math.min(0, ...all.map((l) => l.x - 1)),
+      x1: Math.max(42, ...all.map((l) => l.x + PLOT + 1)),
+      y1: Math.max(42, ...all.map((l) => l.y + PLOT + 1)),
+    };
+    for (const k in grounds) {
+      grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
+      space.remove(grounds[k]);
+      delete grounds[k];
+    }
+  }
+  const { t, i } = world.scene;
+  // What the scenery is made of: the houses, who is in, the season. A look or a place that changes doesn't rebuild it.
+  const now_ = JSON.stringify([
+    data.season,
+    data.homes.map((h) => [h.id, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
+    data.people
+      .filter((p) => p.online)
+      .map((p) => p.id)
+      .sort(),
+    data.trophies,
+  ]);
+  const changed = now_ != known;
+  known = now_;
+  if (stopped || !world.me) return;
+  if (!changed) return world.cast.forEach((q) => (q.dog ? null : dress(q)));
+  if (t == "home" && !world.homes[i]) return go({ t: "village" });
+  if (t == "band") {
+    const { x, moved } = world.me;
+    const eye = target.x;
+    go({ t: "band" });
+    if (moved) Object.assign(world.me, { x: clamp(x, 0.5, world.stage.w - 1.5), moved });
+    if (moved && bandWidth() < world.stage.w - 4) view.x = target.x = eye;
+    return;
+  }
+  // Elsewhere I stay where I am; those who left go, those who came arrive.
+  build();
+  const here = (q) => q == world.me || q.kid || q.dog || q.on;
+  world.cast.filter((q) => !here(q)).forEach((q) => leaveStage(q));
+  world.cast = world.cast.filter(here);
+  const home = world.homes[i];
+  others()
+    .filter((q) => !world.cast.includes(q) && (t != "home" || home.who.includes(q.id)))
+    .slice(0, 12)
+    .forEach((q) => enter(q, ...somewhere()));
+}
+
+export function goTo(scene, homeId) {
+  const i = homeId ? world.homes.findIndex((h) => h.id == homeId) : mine();
+  if (scene == "home" && i < 0) scene = "village";
+  go(scene == "home" ? { t: "home", i } : { t: scene });
+}
+/** Does what the « near » button says. */
+export function act() {
+  if (near) touch(near.t);
+}
+export const zoom = (k) => (target.d = clamp(target.d * k, 7, wholeDistance() * 1.2));
+export const turnView = (a) => (target.a = world.scene.t == "village" ? target.a + a : clamp(target.a + a, 0.1, 1.47));
+/** What a panel covers, in pixels from the right and from the bottom. */
+export function setInset(right, bottom) {
+  const framed = world.me && !stopped && isFit();
+  world.inset = [right / 2, bottom / 2];
+  if (framed) fit();
+}
+export const speak = (text) => say(world.me, text);
+export const danceNow = (all) =>
+  world.cast.filter((q) => !q.dog && (all || q == world.me)).forEach((q, i) => setTimeout(() => dance(q, 6000), i * 150));
+/** Those on stage around a corner of the Agora. */
+export const whoIsHere = () => world.cast.filter((q) => q != world.me && !q.dog && !q.kid).map((q) => q.n);
+
+/** The village comes out of the ground under a camera that swoops down on it. For the first time one sees it. */
+export function reveal() {
+  go({ t: "village" });
+  if (still) return;
+  lookAt(21, 24, isPhone() ? 92 : 64);
+  target.p = 0.42;
+  snap();
+  Object.assign(view, { d: target.d * 1.7, a: target.a - 2.4, p: 1.05 });
+  popping = now();
+  slowUntil = popping + 4300;
+}
+
+let start = 0;
+try {
+  start = Math.max(0, (Number(localStorage.getItem(QUALITY_KEY)) || 0) - 1);
+} catch {}
+setLevel(SOFT ? 4 : start);

@@ -1,0 +1,936 @@
+import * as T from "three";
+import {
+  FLOOR_COLORS,
+  FRAMES,
+  INSIDE_COLORS,
+  OUTSIDE,
+  ROOM,
+  cellsOf,
+  doorRoom,
+  doorstep,
+  entryOf,
+  flowsInto,
+  houseCells,
+  passage,
+  roomAt,
+  sizeOf,
+  spanOf,
+  takenOutside,
+  yardCellsOf,
+} from "../domain/house";
+import { PLOT } from "../domain/lots";
+import { Batch, base, pick, rand, shade } from "./bricks";
+import { PIECES, pieceColor, pieceModel } from "./furniture";
+import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
+import { lampPost, leafyTree, pine, pumpkin } from "./nature";
+import { villager } from "./people";
+import { SEASONS, glassOf, nightOf, windowSky } from "./seasons";
+import { GARDEN_PIECES, buildGardenPiece } from "./yard";
+import { deName, nameOf, online, personOf, together, world } from "./state";
+
+/** Everyone who lives there, for the label over the roof. */
+const family = (h) => together([...h.names, ...h.kids.filter((k) => k.named).map((k) => k.n)]);
+const awake = (h) => h.who.some(online);
+const gate = (i) => world.gates[i];
+const inPlot = ([x, y]) => x >= 0 && y >= 0 && x < PLOT && y < PLOT;
+const isMine = (i) => i === mine();
+/** « Chez nous » or « chez moi ». */
+const ours = (h) => (h.who.length + h.kids.length > 1 ? "nous" : "moi");
+
+/* ---- chemins ---- */
+export const bfs = (s, g, ok, near) => {
+  const K = (a) => a[0] + "," + a[1],
+    fr = { [K(s)]: null },
+    Q = [s];
+  let best = s;
+  const ds = (b) => Math.abs(b[0] - g[0]) + Math.abs(b[1] - g[1]);
+  for (let i = 0; i < Q.length; i++) {
+    const a = Q[i];
+    if (ds(a) < ds(best)) best = a;
+    if (!ds(a)) break;
+    for (const [dx, dy] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]) {
+      const n = [a[0] + dx, a[1] + dy];
+      if (K(n) in fr || !ok(n, a)) continue;
+      fr[K(n)] = a;
+      Q.push(n);
+    }
+  }
+  if (!near && ds(best)) return [];
+  const o = [];
+  for (let a = best; a && K(a) != K(s); a = fr[K(a)]) o.unshift(a);
+  return o;
+};
+
+/* ---- la ville ---- */
+export const mine = () => world.homes.findIndex((h) => h.who.includes(world.me.id));
+
+function buildAgora(b, m) {
+  const v = "#fff4e2";
+  b.cyl(0, 0, 0, 5.9, 5.95, 0.07, m.rd, "pv", 48)
+    .cyl(0, 0, 0.05, 5.3, 5.4, 0.16, "#d9d0c2", "st", 48)
+    .cyl(0, 0, 0.2, 5, 5.1, 0.16, "#e6ded0", "st", 48)
+    .cyl(0, 0, 0.35, 4.7, 4.8, 0.14, "#efe8da", "m", 48)
+    .cyl(0, 0, 0.45, 4, 4, 2.6, v, "pl", 48);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2,
+      cx = Math.cos(a),
+      cy = Math.sin(a);
+    b.at(cx * 4.45, cy * 4.45, 0.47, 0, 1, () =>
+      b.cyl(0, 0, 0, 0.19, 0.2, 0.12, v).cyl(0, 0, 0.1, 0.125, 0.155, 2.25, v, "m", 14).cyl(0, 0, 2.33, 0.21, 0.14, 0.16, v),
+    );
+    const t = a + Math.PI / 16;
+    b.at(Math.cos(t) * 4.0, Math.sin(t) * 4.0, 0.45, ((t - Math.PI / 2) * 2) / Math.PI, 1, () => {
+      const door = Math.abs(t - Math.PI / 2) < 0.3;
+      b.box(-0.5, -0.03, 0.12, 1, 0.08, 2.12, door ? "#7a4a2c" : "#e0d2ba", "m", 0.02);
+      if (m.lit || door) b.pane(-0.42, 0.06, 0.18, 0.84, 1.98);
+      else b.pane(-0.42, 0.06, 0.18, 0.84, 1.98, "gl", "#8fb8d4");
+      b.box(-0.02, 0.05, 0.18, 0.04, 0.05, 1.98, door ? "#7a4a2c" : "#e0d2ba", "m", 0).box(
+        -0.42,
+        0.05,
+        1.3,
+        0.84,
+        0.05,
+        0.04,
+        door ? "#7a4a2c" : "#e0d2ba",
+        "m",
+        0,
+      );
+      if (!door && i % 2 == 0) b.box(-0.22, 0.42, 0.95, 0.44, 0.03, 1.2, ["#ff7a29", "#c04dff", "#ffcc29", "#ff3ec9"][(i / 2) % 4], "pl", 0.01);
+      if (m.lit) b.pool(-1.2, 0.6, 0.0, 2.4, 3, "#a8622a");
+    });
+  }
+  b.cyl(0, 0, 2.98, 4.75, 4.65, 0.3, v, "m", 48)
+    .cyl(0, 0, 3.26, 4.55, 4.75, 0.12, m.snow ? "#ffffff" : "#e6dcc8", m.snow ? "sn" : "m", 48)
+    .cyl(0, 0, 3.36, 3.3, 3.4, 0.42, v, "pl", 48)
+    .cap(0, 0, 3.76, 3.2, glassOf(m), 0.5, 0, "dm");
+  for (let i = 0; i < 8; i++)
+    b.mat(
+      new T.Matrix4().compose(
+        new T.Vector3(0, 3.76, 0),
+        new T.Quaternion().setFromEuler(new T.Euler(0, (i * Math.PI) / 8, 0)),
+        new T.Vector3(1, 1, 1),
+      ),
+      () => b.tor(0, 0, 0, 3.22, 0.045, v, 0, "m", Math.PI),
+    );
+  b.tor(0, 0, 3.8, 3.24, 0.07, v)
+    .cyl(0, 0, 6.9, 0.42, 0.5, 0.35, v, "m", 16)
+    .cyl(0, 0, 7.22, 0, 0.46, 0.5, "#d9a93a", "me", 16)
+    .cyl(0, 0, 7.6, 0.02, 0.02, 0.9, "#d9a93a", "me", 6)
+    .poly(
+      [
+        [0, 0, 8.45],
+        [0.75, 0, 8.3],
+        [0, 0, 8.1],
+      ],
+      "#39ffb0",
+    );
+  if (m.lit) b.halo(0, 0, 4.8, 7, "#5a4a30").halo(0, 4.2, 1.5, 4, "#8a5420");
+  if (m.dec)
+    for (let i = 0; i < 72; i++) {
+      const a = (i / 72) * 6.283;
+      b.bulb(
+        Math.cos(a) * 4.8,
+        Math.sin(a) * 4.8,
+        2.92 - Math.abs(Math.sin(a * 8)) * 0.2,
+        i,
+        0.065,
+        m.dec == "hall" ? (i % 2 ? "#ff8a2a" : "#a85be0") : 0,
+      );
+    }
+  if (m.ny) {
+    b.sph(0, 0, 5.4, 0.75, "#aeb6cc", "me");
+    b.halo(0, 0, 5.4, 5, "#6a6aa8");
+  }
+}
+
+const soil = (b, x, y, c) => {
+  const g = base("sol", () => {
+    const p = new T.PlaneGeometry(264, 264, 88, 88);
+    p.rotateX(-Math.PI / 2);
+    const u = p.attributes.uv.array;
+    for (let i = 0; i < u.length; i++) u[i] *= 264;
+    return p;
+  });
+  b.geo(g, new T.Matrix4().makeTranslation(x, 0, y), c, "gr");
+};
+
+export const grounds = {};
+
+function groundOf(k) {
+  if (grounds[k]) return grounds[k];
+  const m = SEASONS[k],
+    b = new Batch();
+  world.seed = 11;
+  soil(b, 21, 21, m.g);
+  const far = Math.max(102, world.bounds.y1 + 60);
+  for (const a of [13, 27]) for (let q = -60; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
+  for (const a of world.roads) for (let q = -60; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
+  const near = (x, y, d) => world.lots.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
+  const pond = [
+    [-15, 39],
+    [-34, 40],
+  ].find(([x, y]) => !near(x, y, 8)) ?? [-40, 60];
+  const LT0 = (x, y) => {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) b.box(x + i * 3, y + j * 3, -0.1, 3, 3, 0.18, m.lot, "gr", 0);
+  };
+  world.lots.forEach(([x, y]) => LT0(x, y));
+  LT0(15, 15);
+  for (let i = 0; i < (coarse || world.width <= 640 ? 150 : 270); i++) {
+    const x = -34 + rand() * 110,
+      y = -34 + rand() * 110,
+      v = (x > -1 && x < 43 && y > -1 && y < 43) || near(x, y, 1.6),
+      ro = [13, 27].some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
+    // Nothing tall between the camera and the houses, nor on the pond.
+    if (v || ro || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
+    const s = 0.9 + rand() * 1.1;
+    if (m.snow || rand() < 0.45)
+      pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
+    else leafyTree(
+          b,
+          x,
+          y,
+          s * 1.05,
+          m.dec ? ["#e8863c", "#d25a3a", "#e8b23c"][i % 3] : ["#5fb757", "#7cc862", "#4fa65a"][i % 3],
+          m.dec ? 0 : i % 3 == 0 && ["#f0503c", "#ffb52e", "#ff8fb0"][((i % 9) / 3) | 0],
+        );
+  }
+  if (!m.snow && !m.dec)
+    for (let i = 0; i < 260; i++) {
+      const x = -4 + rand() * 50,
+        y = -4 + rand() * 50;
+      if (
+        ((x < 0 || x > 42) && y > 14 && y < 28) ||
+        [13, 27].some((a) => (x > a - 0.4 && x < a + 2.4) || (y > a - 0.4 && y < a + 2.4)) ||
+        (x > 1 && x < 41 && y > 1 && y < 41 && !(x > 15 && x < 27 && y > 15 && y < 27 && Math.hypot(x - 21, y - 21) > 5.3))
+      )
+        continue;
+      const c = ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0", "#ff9a4d"][i % 5];
+      b.cyl(x, y, 0, 0.02, 0.02, 0.22, "#4f9a4a", "m", 4);
+      for (let k = 0; k < 4; k++) b.sph(x + Math.cos(k * 1.57) * 0.07, y + Math.sin(k * 1.57) * 0.07, 0.24, 0.085, c, "m", 1, 1, 0.6, 5);
+      b.sph(x, y, 0.27, 0.05, "#ffc93c", "m", 1, 1, 1, 5);
+    }
+  for (const [x, y, q] of [
+    [-46, -30, 34],
+    [-20, -58, 38],
+    [30, -62, 42],
+    [-62, 16, 36],
+    [84, -30, 34],
+  ])
+    b.sph(x, y, -6, q, shade(m.g, 0.93), "m", 1, 1, 0.42, 20);
+  b.at(...pond, 0, 0, 1, () =>
+    b.cyl(0, 0, -0.1, 7.4, 7.6, 0.16, shade(m.g, 1.06), "m", 40).cyl(0, 0, -0.05, 6.6, 6.6, 0.13, m.snow ? "#b8dcf0" : "#4f9fc4", "gl", 40),
+  );
+  for (const [x, y] of [
+    [12.4, 7],
+    [15.6, 20],
+    [12.4, 34],
+    [26.4, 7],
+    [29.6, 21],
+    [26.4, 34],
+    [6, 12.4],
+    [20, 15.4],
+    [35, 12.4],
+    [6, 26.4],
+    [35, 26.4],
+    [7, 15.6],
+    [34, 29.6],
+    [48.4, 29.6],
+    [-7.6, 29.6],
+    [-1.6, 15.6],
+    [42.6, 12.4],
+  ])
+    if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
+  b.at(21, 21, 0.06, 0, 1, () => buildAgora(b, m));
+  if (m.dec == "noel") pine(b, 16.6, 25.6, 1.75, 1, 1);
+  else if (m.dec) for (let i = 0; i < 5; i++) pumpkin(b, 16.2 + (i % 3) * 0.7, 25.2 + (i > 1) * 0.7, 1 + (i % 2) * 0.5);
+  else leafyTree(b, 16.4, 25.6, 1.6, m.leaf);
+  b.at(25.7, 25.7, 0.07, 0, 1, () =>
+    b
+      .cyl(0, 0, 0, 0.95, 1, 0.32, "#d9d0c2", "st", 24)
+      .cyl(0, 0, 0.2, 0.82, 0.82, 0.13, m.snow ? "#cfe8f6" : "#5fb4d8", "gl", 24)
+      .cyl(0, 0, 0.2, 0.1, 0.16, 0.75, "#d9d0c2")
+      .cyl(0, 0, 0.9, 0.42, 0.12, 0.14, "#d9d0c2"),
+  );
+  const G = b.group();
+  G.traverse((o) => {
+    if (o.geometry) {
+      o.geometry.computeBoundingSphere();
+      o.geometry.computeBoundingBox();
+      for (const a of Object.values(o.geometry.attributes))
+        a.onUpload(function () {
+          this.array = null;
+        });
+    }
+  });
+  return (grounds[k] = G);
+}
+
+function plotModel(i, m) {
+  const h = world.homes[i],
+    [ox, oy] = world.lots[i],
+    b = new Batch(),
+    g = gate(i);
+  world.seed = i * 37 + 5;
+  const bl = takenOutside(h, g),
+    ok = (q) => (inPlot(q) && !bl.has(String(q))) || String(q) == String(g) || doorstep(h).some((f) => String(f) == String(q));
+  const f0 = doorstep(h)[0],
+    way = [f0, ...bfs(f0, g, ok)];
+  way.forEach(([x, y], n) => {
+    const q = h.yard.some((o) => GARDEN_PIECES[o.k].flat && yardCellsOf(o).some((c) => c[0] == x && c[1] == y));
+    if (!q) b.at(x + 0.5, y + 0.5, 0.05, n * 0.13, 1, () => b.box(-0.36, -0.34, 0, 0.72, 0.68, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05));
+  });
+  if (h.fence) {
+    const f = h.fence,
+      dr = (x, y, w, d) => {
+        if (f == 3) {
+          b.box(x, y, 0.05, Math.max(w, 0.4), Math.max(d, 0.4), 0.6, m.snow ? "#3d6b52" : "#4f8a4a", "sn", 0.1);
+          if (m.snow) b.box(x + 0.02, y + 0.02, 0.63, Math.max(w, 0.4) - 0.04, Math.max(d, 0.4) - 0.04, 0.08, "#ffffff", "sn");
+        } else {
+          const c = f == 1 ? "#fbf7ee" : "#2e2b2b",
+            n = Math.round(Math.max(w, d) * (f == 1 ? 3 : 2));
+          for (let q = 0; q <= n; q++)
+            b.box(
+              x + (w > d ? (w * q) / n : 0) - 0.03,
+              y + (d > w ? (d * q) / n : 0) - 0.03,
+              0.05,
+              w > d ? 0.09 : 0.06,
+              d > w ? 0.09 : 0.06,
+              f == 1 ? 0.5 : 0.62,
+              c,
+              "m",
+              0.015,
+            );
+          for (const z of f == 1 ? [0.18, 0.36] : [0.12, 0.28, 0.44, 0.58]) b.box(x, y, z, Math.max(w, 0.05), Math.max(d, 0.05), 0.06, c, "m", 0.01);
+        }
+      },
+      e = 0.12,
+      E = PLOT - (f == 3 ? 0.52 : 0.17);
+    const top = g[1] == 0;
+    dr(e, e, 0, PLOT - 0.3);
+    dr(E, e, 0, PLOT - 0.3);
+    for (const t of [0, 1]) {
+      const y = t ? E : e;
+      if (top == !t) {
+        dr(e, y, g[0] - e - 0.1, 0);
+        dr(g[0] + 2.1, y, E - g[0] - 2.1, 0);
+      } else dr(e, y, PLOT - 0.3, 0);
+    }
+  }
+  const mx = g[0] - 0.5,
+    my = g[1] + (g[1] ? 0.7 : 0.3);
+  b.cyl(mx, my, 0.05, 0.04, 0.05, 0.75, "#6d5a4a").box(mx - 0.2, my - 0.16, 0.78, 0.4, 0.32, 0.26, "#3f7fe0", "gl", 0.08);
+  const G = b.group();
+  G.position.set(ox, 0, oy);
+  G.userData.t = "mail:" + i;
+  return G;
+}
+
+export function villageScene() {
+  const m = SEASONS[world.season],
+    bl = new Set(),
+    G = [],
+    acts = [],
+    labs = [],
+    D = (g, t) => {
+      if (t) g.userData.t = t;
+      G.push(g);
+      return g;
+    };
+  D(groundOf(world.season));
+  const smoke = [];
+  const adB = (q, ox = 0, oy = 0) => q.forEach(([x, y]) => bl.add(x + ox + "," + (y + oy)));
+  world.homes.forEach((h, i) => {
+    const [ox, oy] = world.lots[i];
+    D(plotModel(i, m), "mail:" + i);
+    const g = D(houseModel(h, litH(h, m)), "house:" + i);
+    g.position.set(ox + h.hx, 0, oy + h.hy);
+    adB(houseCells(h), ox, oy);
+    h.yard.forEach((o, j) => {
+      const b = new Batch();
+      world.seed = j * 91 + i + 3;
+      buildGardenPiece(b, o, m, h);
+      const y = D(b.group(), isMine(i) && world.edit == "out" ? "yard:" + j : null);
+      y.position.set(ox + o.x, 0.08, oy + o.y);
+      if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy);
+    });
+    const f = doorstep(h),
+      [W, DD] = footprint(h);
+    acts.push({
+      x: ox + f[0][0],
+      y: oy + f[0][1],
+      t: "enter:" + i,
+      n: isMine(i) ? "Rentrer chez " + ours(h) : "Entrer chez " + together(h.names),
+    });
+    labs.push({
+      x: ox + h.hx + W / 2,
+      y: oy + h.hy + DD / 2,
+      z: 2 + (h.lv == 2 ? ST : 0) + (h.sh == 1 ? 0.5 : 1.5),
+      n: family(h) + (awake(h) ? "" : " 💤"),
+      t: "house:" + i,
+      c: isMine(i) ? "me" : "",
+    });
+    if (h.sh != 1 && m.lit && awake(h)) {
+      const q = rects(h.rooms)[0],
+        [w, d] = spanOf(h),
+        u = q.x * OUTSIDE + 0.68 - w / 2,
+        v = q.y * OUTSIDE + 0.58 - d / 2,
+        [a, c] = [
+          [u, v],
+          [-v, u],
+          [-u, -v],
+          [v, -u],
+        ][h.hr];
+      smoke.push([ox + h.hx + W / 2 + a, oy + h.hy + DD / 2 + c, 0.7 + ST * (h.lv == 2 ? 2 : 1) + Math.min(q.w, q.d) * OUTSIDE * 0.46 + 0.1]);
+    }
+  });
+  for (let x = 15; x < 27; x++)
+    for (let y = 15; y < 27; y++)
+      if ((Math.hypot(x - 20.5, y - 20.5) < 5 && !((x == 20 || x == 21) && y > 25)) || (x < 17 && y > 24) || (x > 24 && y > 24)) bl.add(x + "," + y);
+  const ag = new T.Mesh(new T.CylinderGeometry(4.8, 5.3, 6.5, 16), new T.MeshBasicMaterial({ visible: false }));
+  ag.position.set(21, 3.2, 21);
+  D(ag, "agora");
+  acts.push({ x: 20.5, y: 26, t: "go", n: "Entrer dans l'Agora", k: -0.5 });
+  labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big" });
+  return {
+    x0: world.bounds.x0,
+    w: world.bounds.x1,
+    h: world.bounds.y1,
+    G,
+    bl,
+    acts,
+    labs,
+    smoke,
+    name: "Le village",
+    ok: () => true,
+    pass: () => true,
+    snow: m.dec ? (m.dec == "hall" ? 2 : 1) : 0,
+  };
+}
+
+const litH = (h, m) => (awake(h) ? m : { ...m, lit: 0, off: 1 });
+
+export function bandScene() {
+  const m = SEASONS[world.season],
+    G = [],
+    labs = [],
+    smoke = [],
+    ph = world.width <= 640,
+    l0 = world.homes.map((h, i) => i).filter((i) => i != mine()),
+    l1 = l0.filter((i) => awake(world.homes[i])),
+    asleep = l0.filter((i) => !l1.includes(i)),
+    // On a phone: my house, and one more, somebody's who is here if possible; the same one until the page is left.
+    l = ph
+      ? [mine(), l0.includes(world.guest) ? world.guest : (world.guest = pick(l1.length ? l1 : l0))].filter((i) => i != null)
+      : [mine(), ...l1, ...asleep],
+    GA = ph ? 6.4 : 7.2,
+    acts = [],
+    Lf = l.filter((_, i) => i % 2 == 0),
+    Rt = l.filter((_, i) => i % 2),
+    w1 = (i) => spanOf(world.homes[i])[0] + 2.3,
+    left = Lf.reduce((s, i) => s + w1(i), 0) + GA,
+    right = Rt.reduce((s, i) => s + w1(i), 0) + GA,
+    cx = left;
+  world.band.cx = cx;
+  const w = Math.round(left + right),
+    b = new Batch();
+  world.seed = 31;
+  soil(b, cx, 6, m.g);
+  b.box(-90, 8.4, -0.2, w + 180, 3, 0.23, m.rd, "pv", 0.02);
+  b.at(cx, 2.6, 0, 0, 1, () => buildAgora(b, m));
+  for (let i = 0; i < (ph ? 70 : 150); i++) {
+    const x = -50 + rand() * (w + 100),
+      y = -4 - rand() * 24,
+      s = 1 + rand() * 0.9;
+    if (m.snow || rand() < 0.45)
+      pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
+    else leafyTree(b, x, y, s * 1.1, m.dec ? ["#d9762c", "#c2482e", "#d9a02c"][i % 3] : m.leaf);
+  }
+  for (const x of [-14, -9, -4, w + 3, w + 8, w + 13]) pine(b, x, 4 + rand() * 3, 1.2, m.snow, 0);
+  const at = (i, x) => {
+    const h = world.homes[i],
+      [W1, D] = spanOf(h),
+      g = new Batch(),
+      n = litH(h, m),
+      y = 7.2 - D;
+    g.at(0, 0, 0.03, 0, 1, () => buildHouse(g, h, n));
+    const o = g.group();
+    o.position.set(x, 0, y);
+    o.userData.t = "house:" + i;
+    G.push(o);
+    acts.push({
+      x: x + W1 / 2,
+      y: 9.5,
+      rd: W1 / 2 + 0.6,
+      t: "enter:" + i,
+      n: isMine(i) ? "Rentrer chez " + ours(h) : "Entrer chez " + together(h.names),
+    });
+    labs.push({
+      x: x + W1 / 2,
+      y: y + D / 2,
+      z: 2.3 + (h.lv == 2 ? ST : 0) + (h.sh == 1 ? 0.4 : 1.3),
+      n: ph && isMine(i) ? "Chez " + ours(h) : family(h) + (awake(h) ? "" : " 💤"),
+      c: "hs" + (isMine(i) ? " me" : ""),
+    });
+    if (n.lit && h.sh != 1) {
+      const q = rects(h.rooms)[0];
+      smoke.push([x + q.x * OUTSIDE + 0.68, y + q.y * OUTSIDE + 0.58, 0.7 + ST * (h.lv == 2 ? 2 : 1) + Math.min(q.w, q.d) * OUTSIDE * 0.46 + 0.1]);
+    }
+    pine(b, x + W1 + 1.1, 6.6, 0.8, m.snow, m.dec == "noel" && n.lit && h.lights);
+  };
+  let x = cx - GA;
+  for (const i of Lf) {
+    x -= w1(i);
+    at(i, x + 0.2);
+  }
+  x = cx + GA;
+  for (const i of Rt) {
+    at(i, x + 0.2);
+    x += w1(i);
+  }
+  for (let q = 3; q < w; q += 9) lampPost(b, q, 8.1, m.lit);
+  G.push(b.group());
+  labs.push({ x: cx, y: 2.6, z: 8.9, n: "L'Agora", c: "big" });
+  acts.push({ x: cx, y: 9.5, rd: 4, t: "go", n: "Entrer dans l'Agora" });
+  return {
+    w,
+    h: 14,
+    G,
+    bl: new Set(),
+    acts,
+    labs,
+    smoke,
+    name: "Le village",
+    ok: (x, y) => y > 8 && y < 11,
+    pass: () => true,
+    snow: m.dec ? (m.dec == "hall" ? 2 : 1) : 0,
+  };
+}
+
+/* ---- intérieurs ---- */
+const cand = (h) => {
+  const o = [];
+  for (let y = 0; y < 3; y++)
+    for (let x = 0; x < 5; x++)
+      if (!roomAt(h, x, y) && (roomAt(h, x - 1, y) || roomAt(h, x + 1, y) || roomAt(h, x, y - 1) || roomAt(h, x, y + 1))) o.push([x, y]);
+  return h.rooms.length < 10 ? o : [];
+};
+
+const surroundings = (b, m, w, h) => {
+  world.dim = m.ny || world.season == "hall" ? 0.3 : m.lit ? 0.42 : 0.86;
+  b.cyl(w / 2, h / 2, -0.9, 90, 90, 0.6, m.lit ? nightOf(m) : shade(m.g, world.dim), "m", 48);
+  world.seed = 23;
+  for (let i = 0; i < 60; i++) {
+    const s = rand(),
+      x = s < 0.5 ? -3 - rand() * 14 : -8 + rand() * (w + 16),
+      y = s < 0.5 ? -10 + rand() * (h + 8) : -3 - rand() * 13;
+    b.at(0, 0, -0.35, 0, 1, () =>
+      m.snow || rand() < 0.4 ? pine(b, x, y, 1.1 + rand() * 0.8, m.snow, 0) : leafyTree(b, x, y, 1.3 + rand() * 0.6, m.leaf),
+    );
+  }
+  world.dim = 1;
+};
+
+/** What one can do by a piece of furniture. */
+function useOf(o) {
+  if (o.k == "borne") return "Jouer à la borne d'arcade";
+  if (o.k == "recettes") return "Ouvrir le livre de recettes";
+  if (o.k == "ardoise") return "Lire l'ardoise des potlucks";
+  if (o.k == "biblio") return "Regarder la bibliothèque";
+  return o.w == world.me.id ? "Voir mes trophées" : "Voir les trophées " + deName(nameOf(o.w));
+}
+
+export function homeScene(i) {
+  const h = world.homes[i],
+    m = SEASONS[world.season],
+    b = new Batch(),
+    my = isMine(i),
+    mx = Math.min(...h.rooms.map((a) => a.x)),
+    mn = Math.min(...h.rooms.map((a) => a.y)),
+    G = [],
+    bl = new Set(),
+    acts = [],
+    labs = [],
+    LT = [];
+  const tall = new Set(
+    h.items
+      .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran/.test(o.k))
+      .flatMap((o) => cellsOf(o))
+      .map(String),
+  );
+  surroundings(b, m, ROOM * 5, ROOM);
+  const e = entryOf(h),
+    dr = doorRoom(h),
+    Hh = 2.9,
+    xm = m.dec == "noel" && h.lights;
+  h.rooms.forEach((a) => {
+    const X = a.x * ROOM,
+      V = a.y * ROOM,
+      c = INSIDE_COLORS[a.w % 10],
+      f = FLOOR_COLORS[a.f % 6],
+      bn = a.t == "bain";
+    b.box(X, V, -0.3, ROOM, ROOM, 0.3, f, bn ? "mb" : "pq", 0);
+    const N = roomAt(h, a.x, a.y - 1),
+      W = roomAt(h, a.x - 1, a.y);
+    if (!N) {
+      const z = a.y == mn ? Hh : 0.75;
+      b.box(X - 0.15, V - 0.15, -0.3, ROOM + 0.15, 0.15, z + 0.3, c, "pl", 0.01).box(X, V, 0, ROOM, 0.05, 0.16, "#fbf7ee", "m", 0.01);
+      if (z > 1) {
+        b.box(X - 0.15, V - 0.17, z, ROOM + 0.17, 0.2, 0.07, "#fbf7ee", "m", 0.01);
+        const k = [2, 3, 1, 4].find((x) => !tall.has(X + x + "," + V) && !tall.has(X + x + 1 + "," + V) && x < 5);
+        if (k != null)
+          b.at(X + k, V, 0, 0, 1, () => {
+            b.box(0.05, -0.02, 1, 1.9, 0.07, 1.4, "#fbf7ee", "m", 0.02)
+              .pane(0.15, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
+              .pane(1.03, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
+              .box(-0.12, 0.02, 0.92, 2.24, 0.16, 0.08, "#fbf7ee")
+              .box(-0.2, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
+              .box(1.88, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
+              .box(-0.3, 0.08, 2.55, 2.6, 0.05, 0.05, "#8a6a3a", "me");
+            if (!m.lit) b.pool(-0.4, 0.4, 0.02, 2.8, 3.4, "#b09a6a");
+          });
+      }
+    }
+    if (!W) {
+      const z = a.x == mx ? Hh : 0.75;
+      b.box(X - 0.15, V, -0.3, 0.15, ROOM, z + 0.3, shade(c, 0.94), "pl", 0.01).box(X, V, 0, 0.05, ROOM, 0.16, "#fbf7ee", "m", 0.01);
+      if (z > 1) {
+        b.box(X - 0.17, V - 0.02, z, 0.2, ROOM + 0.02, 0.07, "#fbf7ee", "m", 0.01);
+        const k = [2, 3, 1, 4, 0].find((y) => !tall.has(X + "," + (V + y)) && !tall.has(X + "," + (V + y + 1)) && y < 5);
+        if (k != null)
+          b.at(X, V + k + 2, 0, 3, 1, () =>
+            b
+              .box(0.05, -0.02, 1, 1.9, 0.07, 1.4, "#fbf7ee", "m", 0.02)
+              .pane(0.15, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
+              .pane(1.03, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
+              .box(-0.12, 0.02, 0.92, 2.24, 0.16, 0.08, "#fbf7ee"),
+          );
+      }
+    }
+    if (xm) {
+      if (!N && a.y == mn)
+        for (let j = 0; j < 15; j++) b.bulb(X + (j * ROOM) / 15, 0.12 + V, 2.72 - Math.sin((j / 15) * Math.PI * 3) ** 2 * 0.22, j, 0.06);
+      if (!W && a.x == mx)
+        for (let j = 0; j < 15; j++) b.bulb(X + 0.12, V + (j * ROOM) / 15, 2.72 - Math.sin((j / 15) * Math.PI * 3) ** 2 * 0.22, j, 0.06);
+    }
+    const Z = 0.95,
+      q = "#f4efe4";
+    const n1 = roomAt(h, a.x + 1, a.y),
+      n2 = roomAt(h, a.x, a.y + 1);
+    if (n1 && !flowsInto(a, n1))
+      for (const y of [0, 1, 4, 5]) if (!h.gaps?.includes(X + ROOM + "," + (V + y))) b.box(X + ROOM - 0.06, V + y, 0, 0.12, 1, Z, q, "pl", 0.01);
+    if (n2 && !flowsInto(a, n2)) for (const x of [0, 4]) b.box(X + x, V + ROOM - 0.06, 0, 2, 0.12, Z, q, "pl", 0.02);
+    if (!n2) {
+      const fc = FRAMES[h.fr];
+      if (h.win == 2) {
+        for (let j = 0; j < 3; j++) {
+          if (a == dr && j == 0) continue;
+          b.box(X + j * 2 + 0.02, V + ROOM - 0.04, 0, 1.96, 0.04, 2.3, "#cfe8f6", "gs", 0).box(
+            X + j * 2 + 1.97,
+            V + ROOM - 0.06,
+            0,
+            0.06,
+            0.07,
+            2.36,
+            fc,
+            "m",
+            0.01,
+          );
+        }
+        b.box(X, V + ROOM - 0.06, 2.32, ROOM, 0.07, 0.07, fc, "m", 0.01);
+      } else b.box(X + (a == dr ? 2 : 0), V + ROOM - 0.08, 0, ROOM - (a == dr ? 2 : 0), 0.08, 0.14, "#fbf7ee", "m", 0.01);
+    }
+    if (!n1) b.box(X + ROOM - 0.08, V, 0, 0.08, ROOM, 0.14, "#fbf7ee", "m", 0.01);
+  });
+  b.box(e[0] - 0.45, e[1] + 0.3, 0.01, 1.9, 0.62, 0.04, "#8a5a35", "pl", 0.01);
+  for (const c of h.walls ?? []) {
+    const [o, x, y] = c.split(",").map((v, n) => (n ? +v : v));
+    b.box(x - 0.05, y - 0.05, 0, o == "v" ? 0.1 : 1.1, o == "v" ? 1.1 : 0.1, 0.95, "#f4efe4", "pl", 0.01);
+  }
+  G.push(b.group());
+  h.items.forEach((o, j) => {
+    const g = pieceModel(o, h);
+    g.position.set(o.x, 0, o.y);
+    if (my || PIECES[o.k].use) g.userData.t = "it:" + j;
+    G.push(g);
+    if (!PIECES[o.k].flat) cellsOf(o).forEach((q) => bl.add(q + ""));
+    const f = PIECES[o.k],
+      [w, d] = sizeOf(o);
+    if (f.l) {
+      const u = f.l[0] - f.w / 2,
+        v = f.l[1] - f.d / 2,
+        [x, y] = [
+          [u, v],
+          [-v, u],
+          [-u, -v],
+          [v, -u],
+        ][o.r || 0];
+      LT.push([o.x + w / 2 + x, o.y + d / 2 + y, f.l[2], o.k == "chem" ? "#ff8a3a" : "#ffc27a"]);
+    }
+    if (f.use)
+      acts.push({
+        x: o.x + w / 2 - 0.5,
+        y: o.y + d / 2 - 0.5,
+        t: "it:" + j,
+        n: useOf(o),
+        rd: 1.7,
+      });
+  });
+  const lits = world.edit ? [] : h.items.filter((o) => o.k == "lit"),
+    lit = lits[0],
+    /* dans un lit : l'avatar, le matelas et la couette ; s, la taille du dormeur */
+    couche = (l, o, dx, s, tag, n) => {
+      const [w, d] = sizeOf(l),
+        bb = l.k == "berceau",
+        c = new T.Group(),
+        z = villager({ ...o, ex: 4, ht: 0, gl: 0, ac: 0, to: 0, mo: 1, ta: 1 }),
+        k = new Batch();
+      z.rotation.x = -1.12;
+      z.scale.setScalar(s);
+      z.position.set(dx, 0.5, bb ? 0.12 : 0.3 * s);
+      if (bb)
+        k.box(-0.9, -0.95, 0.36, 1.8, 0.5, 0.22, "#ffffff", "m", 0.1)
+          .box(-0.88, -0.2, 0.3, 1.76, 1.12, 0.6, pieceColor(l.c || 0), "m", 0.22)
+          .box(-0.89, -0.3, 0.36, 1.78, 0.3, 0.56, "#fffaf0", "m", 0.14);
+      else
+        k.box(-0.95, -1.4, 0.42, 1.9, 0.6, 0.3, "#ffffff", "m", 0.14)
+          .box(-0.99, -0.3, 0.36, 1.98, 1.74, 0.6, pieceColor(l.c || 0), "m", 0.24)
+          .box(-1, -0.42, 0.42, 2, 0.34, 0.58, "#fffaf0", "m", 0.15);
+      c.add(z, k.group());
+      if (bb) {
+        c.scale.setScalar(0.44);
+        c.position.set(l.x + w / 2, 0.22, l.y + d / 2);
+      } else c.position.set(l.x + w / 2, 0, l.y + d / 2);
+      c.rotation.y = (-(l.r || 0) * Math.PI) / 2;
+      c.userData.t = "dort:" + tag;
+      G.push(c);
+      labs.push({ x: l.x + w / 2 + dx, y: l.y + 0.7, z: bb ? 1.7 : 1.75, n: n + " dort", t: "dort:" + tag, c: "zz" });
+    };
+  h.who.forEach((n, j) => {
+    if (!online(n) && lit) couche(lit, personOf(n).o, h.who.length > 1 ? (j ? 0.5 : -0.5) : 0, 1, n, nameOf(n));
+  });
+  if (!world.edit) {
+    const ber = h.items.filter((o) => o.k == "berceau"),
+      nuit = !awake(h);
+    let nb = 0,
+      ng = 0;
+    (h.kids || []).forEach((k, j) => {
+      const l = k.baby ? ber[nb++] : nuit && lits[1 + ng++];
+      if (l) couche(l, k.o, 0, k.baby ? 0.9 : 0.78, "kid:" + j, k.n);
+    });
+  }
+  acts.push({ x: e[0], y: e[1], t: "ville", n: "Sortir au village", rd: 1.1 });
+  if (world.edit)
+    cand(h).forEach(([x, y]) => {
+      const b = new Batch();
+      b.box(x * ROOM + 0.2, y * ROOM + 0.2, -0.2, ROOM - 0.4, ROOM - 0.4, 0.08, "#1f6b4f", "m", 0.03);
+      const g = b.group();
+      g.userData.t = `room:${x}:${y}`;
+      G.push(g);
+      labs.push({ x: x * ROOM + 3, y: y * ROOM + 3, z: 0.1, n: "+", t: `room:${x}:${y}`, c: "plus", al: "Ajouter une pièce ici" });
+    });
+  return {
+    w: Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM,
+    h: Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM,
+    G,
+    bl,
+    acts,
+    labs,
+    LT,
+    name: "Chez " + (isMine(i) ? ours(h) : together(h.names)),
+    ok: (x, y) => !!roomAt(h, (x / ROOM) | 0, (y / ROOM) | 0),
+    pass: passage(h),
+    big: world.edit ? cand(h) : [],
+  };
+}
+
+/** The corners of the Agora: their name, colour and place. What they open is the page's business (ui/places.ts). */
+const CORNERS = {
+  fete: ["L'espace fête", "#39ffb0", 10, 8.5],
+  salon: ["Le salon", "#ffcc29", 3, 3],
+  media: ["La médiathèque", "#ff9a5a", 10, 2],
+  pret: ["La Prêtothèque", "#ff9a5a", 17, 2.4],
+  table: ["La table de jeux", "#ffcc29", 3, 13],
+  arene: ["L'arène", "#ffcc29", 17, 12.5],
+  affiche: ["Le panneau", "#d58bff", 0.8, 8.4],
+};
+
+export function agoraScene() {
+  const m = SEASONS[world.season],
+    w = 20,
+    h = 16,
+    hall = world.season == "hall",
+    b = new Batch(),
+    G = [],
+    bl = new Set(),
+    acts = [],
+    labs = [];
+  surroundings(b, m, w, h);
+  b.box(0, 0, -0.35, w, h, 0.35, "#efe6d6", "mb", 0);
+  const Hh = 4.6,
+    wc = "#fbeedb";
+  const rug = (x, y, a, d, c) =>
+    b.box(x, y, 0.0, a, d, 0.03, c, "pl", 0.01).box(x + 0.18, y + 0.18, 0.01, a - 0.36, d - 0.36, 0.03, shade(c, 1.18), "pl", 0);
+  rug(0.3, 0.3, 6, 5.2, "#7fa680");
+  rug(7.1, 0.3, 5.8, 3.7, "#c9774a");
+  rug(13.7, 0.3, 6, 5.4, "#8d97ae");
+  rug(0.3, 10.6, 5.8, 5.1, "#b79ad0");
+  rug(13.9, 9.7, 5.8, 6, "#7d2c3c");
+  b.box(-0.25, -0.25, -0.35, w + 0.25, 0.25, Hh + 0.35, wc, "pl", 0.01)
+    .box(-0.25, 0, -0.35, 0.25, h, Hh + 0.35, shade(wc, 0.95), "pl", 0.01)
+    .box(-0.3, -0.3, Hh, w + 0.35, 0.4, 0.16, "#fffaf0")
+    .box(-0.3, -0.3, Hh, 0.4, h + 0.35, 0.16, "#fffaf0")
+    .box(0, 0, 0, w, 0.07, 0.3, "#a8703f", "wv")
+    .box(0, 0, 0, 0.07, h, 0.3, "#a8703f", "wv");
+  const wn = (x, y, r) =>
+    b.at(x, y, 0, r, 1, () => {
+      b.box(-0.85, -0.02, 1.35, 1.7, 0.1, 2.5, "#fffaf0", "m", 0.03)
+        .pane(-0.72, 0.1, 1.48, 0.68, 2.24, "on", windowSky())
+        .pane(0.04, 0.1, 1.48, 0.68, 2.24, "on", windowSky())
+        .box(-1, 0.02, 1.25, 2, 0.2, 0.1, "#fffaf0");
+    });
+  for (const x of [5.6, 13.4, 16.6]) wn(x, 0, 0);
+  for (const y of [5.6, 11.2, 14.2]) wn(0, y, 3);
+  for (const x of [6.6, 13.3, 19.8]) b.cyl(x, 0.2, 0, 0.2, 0.24, Hh, "#fffaf0", "m", 16);
+  for (const y of [6.2, 10.4, 15.8]) b.cyl(0.2, y, 0, 0.2, 0.24, Hh, "#fffaf0", "m", 16);
+  const fc = hall ? "#4a2d6b" : m.ny ? "#23285f" : m.dec ? "#a52533" : "#2f8f78";
+  b.cyl(10, 8.7, 0, 3.5, 3.5, 0.05, "#ffcc4a", "me", 56)
+    .cyl(10, 8.7, 0.01, 3.35, 3.35, 0.05, fc, "pl", 56)
+    .cyl(10, 8.7, 0.02, 2.6, 2.6, 0.05, shade(fc, 1.25), "pl", 56)
+    .cyl(10, 8.7, 0.03, 2.45, 2.45, 0.05, fc, "pl", 56);
+  if (m.dec) {
+    const cs = hall ? ["#ff8a2a", "#a85be0"] : m.ny ? ["#ffe27a", "#ffffff"] : 0;
+    for (let i = 0; i < 54; i++) b.bulb((i * w) / 54, 0.2, 4.3 - Math.sin((i / 54) * Math.PI * 6) ** 2 * 0.35, i, 0.085, cs && cs[i % 2]);
+    for (let i = 1; i < 43; i++) b.bulb(0.2, (i * h) / 43, 4.3 - Math.sin((i / 43) * Math.PI * 5) ** 2 * 0.35, i, 0.085, cs && cs[i % 2]);
+    for (const [x, y] of [
+      [0, 0],
+      [w, 0],
+      [0, h],
+    ]) {
+      for (let i = 1; i < 26; i++) {
+        const t = i / 26;
+        b.bulb(x + (10 - x) * t, y + (8.7 - y) * t, 4.3 + t * 1.3 - Math.sin(t * Math.PI) * 1.1, i, 0.07, cs && cs[i % 2]);
+      }
+    }
+  }
+  if (m.ny) {
+    b.sph(12.7, 6.1, 4.1, 0.6, "#aeb6cc", "me", 1, 1, 1, 20);
+    for (let i = 0; i < 60; i++) {
+      const z = 1 - (2 * (i + 0.5)) / 60,
+        q = Math.sqrt(1 - z * z),
+        a = i * 2.4;
+      b.box(
+        12.7 + Math.cos(a) * q * 0.58 - 0.06,
+        6.1 + Math.sin(a) * q * 0.58 - 0.06,
+        4.1 + z * 0.58 - 0.06,
+        0.12,
+        0.12,
+        0.12,
+        ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"][i % 4],
+        i % 2 ? "tw" : "tw2",
+        0.02,
+      );
+    }
+    b.cyl(12.7, 6.1, 4.65, 0.015, 0.015, 3, "#c9ced8").halo(12.7, 6.1, 4.1, 5, "#6a5aa0");
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.7 + 0.4;
+      b.pool(10 + Math.cos(a) * 4.6 - 0.7, 8.7 + Math.sin(a) * 3.8 - 0.7, 0.07, 1.4, 1.4, ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"][i % 4]);
+    }
+  }
+  G.push(b.group());
+  const a = (k, x, y, z, c = 0, r = 0, g) => {
+    const o = { k, x, y, c, r, g },
+      q = pieceModel(o);
+    q.position.set(x, 0, y);
+    q.userData.t = k == "borne" ? "borne" : "z:" + z;
+    G.push(q);
+    cellsOf(o).forEach((v) => bl.add(v + ""));
+  };
+  a("chem", 1, 0, "salon");
+  a("canape", 1, 4, "salon", 1, 2);
+  a("fauteuil", 4, 2, "salon", 4, 1);
+  a("table", 2, 2, "salon");
+  a("plante", 0, 0, "salon");
+  a("chat", 4, 4, "salon");
+  a("biblio", 3, 0, "salon");
+  a("ecran", 8, 0, "media");
+  a("biblio", 7, 1, "media", 0, 3);
+  a("presentoir", 12, 1, "media");
+  a("presentoir", 12, 3, "media");
+  a("fauteuil", 9, 3, "media", 0, 2);
+  a("fauteuil", 10, 3, "media", 3, 2);
+  a("outils", 14, 0, "pret");
+  a("outils", 16, 0, "pret");
+  a("outils", 18, 0, "pret");
+  a("comptoir", 15, 3, "pret");
+  a("panneau", 0, 7, "affiche");
+  a("biblio", 0, 11, "table", 0, 3);
+  a("manger", 2, 13, "table");
+  a("pouf", 2, 12, "table", 1);
+  a("pouf", 3, 12, "table", 4);
+  a("pouf", 0, 14, "table", 2);
+  a("plante", 5, 11, "table");
+  a("duel", 16, 12, "arene");
+  a("gradin", 15, 9, "arene");
+  a("plante", 19, 15, "arene");
+  a("borne", 14, 10, "arene", 2, 3, "dindon");
+  a("borne", 14, 11, "arene", 3, 3, "pigeon");
+  if (hall) {
+    a("chaud", 10, 8, "fete");
+    for (const [x, y] of [
+      [8, 7],
+      [12, 10],
+      [8, 10],
+    ])
+      a("citr", x, y, "fete");
+    a("fant", 12, 7, "fete");
+  } else if (m.dec) {
+    a("grand", 9, 7, "fete");
+    a(m.ny ? "champ" : "bonh", 12, 8, "fete");
+    a(m.ny ? "champ" : "lutin", 7, 8, "fete");
+    if (m.ny) a("boule26", 11, 10, "fete");
+  } else {
+    a("plante", 10, 8, "fete");
+    a("plante", 9, 8, "fete");
+  }
+  for (const k in CORNERS) {
+    const z = CORNERS[k];
+    labs.push({
+      x: z[2],
+      y: z[3],
+      z: k == "fete" ? (m.dec == "noel" ? 5 : 2.4) : k == "affiche" ? 2.6 : 2.9,
+      n: z[0],
+      t: "z:" + k,
+      c: "zn",
+      col: z[1],
+    });
+    acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, t: "z:" + k, n: z[0] + " : regarder", rd: k == "affiche" ? 2 : 3 });
+  }
+  acts.push(
+    { x: 10, y: 15, t: "ville", n: "Sortir au village", rd: 1.6 },
+    { x: 14, y: 10.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
+  );
+  return {
+    w,
+    h,
+    G,
+    bl,
+    acts,
+    labs,
+    LT: [
+      [2, 1.2, 0.8, "#ff8a3a"],
+      [10, 8.7, 3.2, hall ? "#9aff6a" : "#ffd08a"],
+      [17, 3, 3, "#ffd9a8"],
+      [16, 12, 3, "#ffb0a0"],
+    ],
+    name: "L'Agora",
+    ok: () => true,
+    pass: () => true,
+  };
+}
+
+export const coarse = matchMedia("(pointer:coarse)").matches;

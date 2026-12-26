@@ -64,7 +64,7 @@ async function hasValidUnlockCookie(): Promise<boolean> {
   return Number.isFinite(expiresAt) && Date.now() < expiresAt;
 }
 
-async function isViewingAsMember(): Promise<boolean> {
+export async function isViewingAsMember(): Promise<boolean> {
   const cookieStore = await cookies();
   return cookieStore.get(VIEW_COOKIE)?.value === "1";
 }

@@ -1,0 +1,71 @@
+"use client";
+
+import { useEffect, useEffectEvent, useRef } from "react";
+import type { Listeners } from "../engine/village";
+import type { Scene, VillageWorld } from "../types";
+import { loadEngine } from "./store";
+import "./village.css";
+
+type Engine = Awaited<ReturnType<typeof loadEngine>>;
+
+interface Props extends Listeners {
+  world: VillageWorld | null;
+  scene: Scene;
+  homeId?: string | null;
+  /** Starts with the houses coming out of the ground. */
+  reveal?: boolean;
+  /** The first picture is there. */
+  onShown?: (engine: Engine) => void;
+  /** No 3D on this device, or the engine couldn't be fetched. */
+  onFail?: () => void;
+  className?: string;
+}
+
+/** Where the engine draws. The scene and the reveal are those of the start: afterwards one asks the engine. */
+export function VillageStage({ world, scene, homeId = null, reveal, className = "", onShown, onFail, onNear, onOpen, onScene, onEnter }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const running = useRef<Engine | null>(null);
+  const ready = !!world;
+
+  // The engine keeps one set of listeners for the whole visit: they read the latest ones here.
+  const heard = useRef<Listeners>({});
+  useEffect(() => {
+    heard.current = { onNear, onOpen, onScene, onEnter };
+  });
+  const begin = useEffectEvent((engine: Engine, element: HTMLElement) => {
+    engine.update(world!);
+    engine.mount(element, scene, homeId, { onNear: (l) => heard.current.onNear?.(l), onOpen: (w) => heard.current.onOpen?.(w), onScene: (s) => heard.current.onScene?.(s), onEnter: (h) => heard.current.onEnter?.(h) }, reveal);
+    engine.onceShown(() => onShown?.(engine));
+    running.current = engine;
+  });
+  const fail = useEffectEvent(() => onFail?.());
+
+  useEffect(() => {
+    const element = box.current;
+    if (!ready || !element) return;
+    let gone = false;
+    loadEngine()
+      .then((engine) => {
+        if (!gone) begin(engine, element);
+      })
+      .catch((e: unknown) => {
+        console.error("village:", e);
+        if (!gone) fail();
+      });
+    // Out of sight, nothing is drawn.
+    const eye = new IntersectionObserver(([e]) => running.current?.pause(!e!.isIntersecting));
+    eye.observe(element);
+    return () => {
+      gone = true;
+      eye.disconnect();
+      running.current?.unmount(element);
+      running.current = null;
+    };
+  }, [ready]);
+
+  useEffect(() => {
+    if (world) running.current?.update(world);
+  }, [world]);
+
+  return <div ref={box} className={`vg-stage ${className}`} />;
+}

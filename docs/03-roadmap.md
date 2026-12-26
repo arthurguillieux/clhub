@@ -245,6 +245,15 @@ effectuée pour de vrai au moins une fois.
       base (`letter_image`), servies seulement derrière le lien. Verrou `FOR UPDATE` sur le
       cadeau contre deux réservations simultanées. À cette occasion, le garde SSRF
       (`core/net/urlSafety.ts`) vérifie aussi les adresses résolues et chaque redirection
+- [x] **Le village, passe A** (`/village` et bande en haut de l'accueil, 26/12/2026) — le club en 3D
+      (`three` épinglé en 0.128 : le rendu validé sur la maquette) : une maison par foyer ou par
+      membre, l'Agora au centre, qui est là se promène, les autres dorment. Bouton « Nouveauté »,
+      révélation une fois par membre, puis bande animée. Moteur en JavaScript dans
+      `modules/village/engine`, chargé seulement quand on en a besoin ; règles pures dans `domain`.
+      Interrupteur dans Admin › Le village (entre admins au départ). Qualité réglée selon l'appareil,
+      liste en toutes lettres sans 3D.
+- [ ] Le village, suite : décorer sa maison et son jardin (B), trophées au choix, boîte aux lettres
+      et coffre de saison (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console
       (ASCII), bannière du 4 mai, et deux écussons secrets liés au lanceur de dés (20 et 1

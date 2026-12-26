@@ -46,6 +46,7 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/celebrer/nouvel-an", { label: "au nouvel an", emoji: "🥂", href: "/celebrer/nouvel-an" }],
   ["/se-retrouver", { label: "dans Se retrouver", emoji: "📅", href: "/se-retrouver" }],
   ["/celebrer", { label: "dans Célébrer", emoji: "🎁", href: "/celebrer" }],
+  ["/village", { label: "au village", emoji: "🏡", href: "/village" }],
   ["/membres", { label: "chez les membres", emoji: "👋", href: "/membres" }],
   ["/wrapped", { label: "dans le Wrapped", emoji: "🎉", href: "/wrapped" }],
 ];

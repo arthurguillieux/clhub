@@ -1,0 +1,415 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { householdLabel } from "../domain/homes";
+import { Button, LinkButton } from "@/core/ui/components/Button";
+import { toast } from "@/core/ui/components/Toaster";
+import { chooseHouseAction, discoverVillageAction } from "../actions";
+import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
+import { LookEditor } from "./LookEditor";
+import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
+import { VillageStage } from "./Stage";
+import { loadEngine, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
+import { Titles } from "./Titles";
+
+type Engine = Awaited<ReturnType<typeof loadEngine>>;
+type Portraits = typeof import("../engine/portraits");
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | null;
+
+/** The village, full screen. `start`: straight into a home, or to the avatar. */
+export function VillageApp({ start, discovered }: { start: { home: string | null; look: boolean }; discovered: boolean }) {
+  const world = useVillageWorld();
+  const data = useVillageData();
+  const failed = useVillageFailed();
+  const engine = useRef<Engine | null>(null);
+  const [flat, setFlat] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [near, setNear] = useState<string | null>(null);
+  const [scene, setScene] = useState<{ t: Scene; home: string | null }>({ t: "village", home: null });
+  const [panel, setPanel] = useState<Panel>(null);
+  const [revealing, setRevealing] = useState(!discovered);
+  const [portraits, setPortraits] = useState<Portraits | null>(null);
+  const side = useRef<HTMLElement>(null);
+  const close = useCallback(() => setPanel(null), []);
+
+  const openLook = (child: string | null) => {
+    setPanel({ kind: "look", child });
+    if (!portraits) import("../engine/portraits").then(setPortraits, () => toast("L'atelier d'avatars n'a pas pu s'ouvrir. Réessaie."));
+  };
+  // The second, tiny renderer goes with the page.
+  useEffect(() => () => portraits?.closeStudio(), [portraits]);
+
+  // The panel pushes the picture aside instead of hiding what it is about.
+  useEffect(() => {
+    const el = side.current;
+    const wide = matchMedia("(min-width: 768px)").matches;
+    engine.current?.setInset(el && wide ? el.offsetWidth : 0, el && !wide ? el.offsetHeight : 0);
+  }, [panel, portraits]);
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [panel, close]);
+
+  const go = (t: Scene, home: string | null = null) => {
+    setPanel(null);
+    engine.current?.goTo(t, home);
+  };
+  const mine = data?.homes.find((h) => h.members.includes(data.me)) ?? null;
+  const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
+  const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
+  const title = scene.t === "agora" ? "L'Agora" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const lost = flat || (failed && !data);
+
+  return (
+    <main className={`vg-page fixed inset-0 z-50 overflow-hidden bg-ground text-ink ${revealing ? "vg-revealing" : ""}`}>
+      <h1 className="sr-only">Le village du CLHUB</h1>
+      {!lost && (
+        <VillageStage
+          world={world}
+          scene={start.home ? "home" : "village"}
+          homeId={start.home}
+          reveal={revealing}
+          className="absolute! inset-0"
+          onShown={(e) => {
+            engine.current = e;
+            setShown(true);
+            if (!discovered) discoverVillageAction().catch(() => {});
+            else if (start.look) openLook(null);
+          }}
+          onFail={() => {
+            setFlat(true);
+            setRevealing(false);
+          }}
+          onNear={setNear}
+          onScene={(s) => {
+            setScene(s);
+            setPanel(null);
+          }}
+          onOpen={setPanel}
+        />
+      )}
+      {!shown && !lost && <p className="absolute inset-0 grid place-items-center bg-[#232a63] font-display text-lg font-extrabold text-white">Le village arrive…</p>}
+      {revealing && shown && <Titles onDone={() => setRevealing(false)} />}
+
+      {(!revealing || lost) && (
+        <>
+          <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+            <Link href="/" className={PILL}>
+              ‹ Accueil
+            </Link>
+            {!lost && <p className={`${PILL} hover:bg-[#0c0c14]/80`}>{title}</p>}
+          </header>
+
+          {lost && data && <FlatVillage data={data} />}
+          {lost && !data && (
+            <div className="absolute inset-0 grid place-content-center gap-3 p-6 text-center">
+              <p>Le village n&apos;a pas pu se charger.</p>
+              <Button onClick={() => void reloadVillage()}>Réessayer</Button>
+            </div>
+          )}
+
+          {!lost && shown && (
+            <>
+              <div className="absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex">
+                {!panel && (
+                  <>
+                    <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
+                    <Round label="S'éloigner" onClick={() => engine.current?.zoom(1.25)}>−</Round>
+                    <Round label="Tourner" onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
+                  </>
+                )}
+              </div>
+              {!panel && (
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                  {near && (
+                    <Button className="pointer-events-auto min-h-12 px-6 text-base shadow-xl" onClick={() => engine.current?.act()}>
+                      {near}
+                    </Button>
+                  )}
+                  <nav aria-label="Se déplacer" className="pointer-events-auto flex max-w-full gap-1 overflow-x-auto max-[400px]:gap-0 rounded-full bg-[#0c0c14]/85 p-1 text-white shadow-xl">
+                    <Tab on={scene.t === "village"} onClick={() => go("village")}>Village</Tab>
+                    <Tab on={!!here && here === mine} onClick={() => go("home", mine?.id ?? null)}>Chez moi</Tab>
+                    <Tab on={scene.t === "agora"} onClick={() => go("agora")}>L&apos;Agora</Tab>
+                    <Tab on={false} onClick={() => openLook(null)}>Avatar</Tab>
+                    <Tab on={false} onClick={() => setPanel({ kind: "homes" })}>Maisons</Tab>
+                  </nav>
+                </div>
+              )}
+            </>
+          )}
+
+          {panel && data && world && (
+            <aside
+              ref={side}
+              aria-label="Panneau du village"
+              className={`absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:h-auto" : "max-h-[62dvh] md:max-h-none"}`}
+            >
+              <button type="button" onClick={close} aria-label="Fermer le panneau" className="absolute top-2 right-2 z-10 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink">
+                ✕
+              </button>
+              <PanelBody
+                panel={panel}
+                data={data}
+                world={world}
+                portraits={portraits}
+                onEnter={(id) => go("home", id)}
+                onLook={openLook}
+                onHome={(id) => setPanel({ kind: "home", home: id })}
+                onReplay={() => {
+                  setPanel(null);
+                  setRevealing(true);
+                  engine.current?.setInset(0, 0);
+                  engine.current?.reveal();
+                }}
+                onClose={close}
+              />
+            </aside>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
+
+function Round({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid h-11 w-11 place-items-center rounded-full bg-[#0c0c14]/80 text-xl font-bold text-white hover:bg-[#0c0c14]">
+      {children}
+    </button>
+  );
+}
+function Tab({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-current={on ? "true" : undefined} onClick={onClick} className={`min-h-11 shrink-0 rounded-full px-2.5 text-[13px] max-[400px]:px-2 font-semibold sm:px-4 sm:text-sm ${on ? "bg-white/20" : "hover:bg-white/10"}`}>
+      {children}
+    </button>
+  );
+}
+
+interface BodyProps {
+  panel: NonNullable<Panel>;
+  data: VillageData;
+  world: VillageWorld;
+  portraits: Portraits | null;
+  onEnter: (home: string) => void;
+  onLook: (child: string | null) => void;
+  onHome: (home: string) => void;
+  onReplay: () => void;
+  onClose: () => void;
+}
+
+function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onReplay, onClose }: BodyProps) {
+  const person = (id: string) => world.people.find((p) => p.id === id);
+  const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
+
+  if (panel.kind === "look") {
+    const kid = panel.child ? data.homes.flatMap((h) => h.kids).find((k) => k.id === panel.child) : null;
+    const me = data.people.find((p) => p.id === data.me)!;
+    const who = kid ? { id: kid.id, name: kid.name, look: kid.look, child: true } : { id: me.id, name: me.name, look: me.look, child: false };
+    return (
+      <>
+        <Head>{kid ? `L'avatar : ${kid.name}` : "Ton avatar"}</Head>
+        {portraits ? <LookEditor key={who.id} portraits={portraits} who={who} onDone={onClose} /> : <p className="px-5 text-sm text-muted">L&apos;atelier s&apos;ouvre…</p>}
+      </>
+    );
+  }
+  if (panel.kind === "corner") {
+    const c = CORNERS[panel.corner];
+    return c ? <CornerBody corner={c} /> : null;
+  }
+  if (panel.kind === "piece" && panel.piece !== "tableau") {
+    const c = FURNITURE_PLACES[panel.piece];
+    return c ? <CornerBody corner={c} /> : null;
+  }
+  if (panel.kind === "piece") {
+    const list = data.trophies[panel.who ?? ""] ?? [];
+    const mine = panel.who === data.me;
+    return (
+      <>
+        <Head>{mine ? "Tes trophées" : `Les trophées : ${person(panel.who ?? "")?.name ?? "un membre"}`}</Head>
+        <div className="overflow-y-auto px-5 pb-6">
+          {list.length === 0 && <p className="text-sm text-muted">Rien encore. Les podiums de la borne et les écussons s&apos;accrocheront ici.</p>}
+          <ul className="divide-y divide-line-soft">
+            {list.map((t) => (
+              <li key={t.label} className="flex min-h-12 items-center gap-3 text-sm">
+                <span aria-hidden="true" className="text-2xl">
+                  {t.icon}
+                </span>
+                {t.label}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <LinkButton href="/jeux/arcade">Aller à la borne</LinkButton>
+            {panel.who && (
+              <LinkButton href={mine ? "/membres/moi" : `/membres/${panel.who}`} variant="ghost">
+                {mine ? "Mon profil" : "Voir son profil"}
+              </LinkButton>
+            )}
+          </div>
+        </div>
+      </>
+    );
+  }
+  if (panel.kind === "asleep") {
+    const home = data.homes.find((h) => h.id === panel.home);
+    const kid = home?.kids.find((k) => k.id === panel.kid);
+    const name = kid?.name ?? person(panel.who ?? "")?.name ?? "Quelqu'un";
+    return (
+      <>
+        <Head>Chut… {name} dort</Head>
+        <div className="px-5 pb-6">
+          <p className="text-sm text-muted">{kid ? "Au village, les enfants suivent le rythme de la maison." : "Au village, on dort quand on n'est pas sur le CLHUB."}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {panel.who && <LinkButton href={`/membres/${panel.who}`}>Voir son profil</LinkButton>}
+            {kid?.mine && <Button onClick={() => onLook(kid.id)}>Changer son avatar</Button>}
+          </div>
+        </div>
+      </>
+    );
+  }
+  if (panel.kind === "homes")
+    return (
+      <>
+        <Head>Les maisons</Head>
+        <div className="overflow-y-auto px-5 pb-6">
+          <ul className="divide-y divide-line-soft">
+            {data.homes.map((h) => (
+              <li key={h.id}>
+                <button type="button" onClick={() => onHome(h.id)} className="flex min-h-13 w-full items-center gap-3 text-left text-sm hover:underline">
+                  <span className="min-w-0 flex-1 truncate font-semibold">{title(h)}</span>
+                  {h.members.some((m) => m !== data.me && person(m)?.online) && <Here />}
+                  <span aria-hidden="true" className="text-muted">
+                    ›
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Button variant="ghost" className="mt-4" onClick={onReplay}>
+            Revoir la découverte
+          </Button>
+        </div>
+      </>
+    );
+
+  const home = data.homes.find((h) => h.id === panel.home);
+  if (!home) return null;
+  const mine = home.members.includes(data.me);
+  return (
+    <>
+      <Head>{title(home)}</Head>
+      <div className="overflow-y-auto px-5 pb-6">
+        <ul className="divide-y divide-line-soft">
+          {home.members.map((id) => {
+            const p = person(id);
+            return (
+              <li key={id} className="flex min-h-13 items-center gap-3 text-sm">
+                <Link href={id === data.me ? "/membres/moi" : `/membres/${id}`} className="min-w-0 flex-1 hover:underline">
+                  <b className="block truncate">{p?.name}</b>
+                  <span className="block text-xs text-muted">{id === data.me ? "Toi" : p?.online ? p.doing : "Pas là en ce moment"}</span>
+                </Link>
+                {id !== data.me && p?.online && <Here />}
+              </li>
+            );
+          })}
+          {home.kids.map((k) => (
+            <li key={k.id} className="flex min-h-13 items-center gap-3 text-sm">
+              <b className="min-w-0 flex-1 truncate">{k.name}</b>
+              {k.mine && !k.baby && (
+                <Button variant="ghost" onClick={() => onLook(k.id)}>
+                  Changer son avatar
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>
+          {mine && (
+            <Button variant="ghost" onClick={() => onLook(null)}>
+              Changer mon avatar
+            </Button>
+          )}
+        </div>
+        {mine && data.household.length > 0 && <Roof data={data} onMoved={onClose} />}
+      </div>
+    </>
+  );
+}
+
+const Head = ({ children }: { children: React.ReactNode }) => <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{children}</h2>;
+const Here = () => <span title="En ligne" aria-label="En ligne" role="img" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2fd27a]" />;
+
+function CornerBody({ corner }: { corner: Corner }) {
+  return (
+    <>
+      <Head>{corner.name}</Head>
+      <div className="px-5 pb-6">
+        <p className="text-sm text-muted">{corner.text}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {corner.links.map((l, i) => (
+            <LinkButton key={l.href} href={l.href} variant={i ? "ghost" : "primary"}>
+              {l.label}
+            </LinkButton>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** One house for the household, or one each: everyone decides for themselves. */
+function Roof({ data, onMoved }: { data: VillageData; onMoved: () => void }) {
+  const [pending, start] = useTransition();
+  const others = householdLabel(data.household);
+  const choose = () =>
+    start(async () => {
+      try {
+        await chooseHouseAction(!data.ownHouse);
+        await reloadVillage();
+        onMoved(); // the open card may now be someone else's
+        toast(data.ownHouse ? "Vous voilà sous le même toit" : "Ta maison est construite");
+      } catch {
+        toast("Ça n'a pas marché. Réessaie.");
+      }
+    });
+  return (
+    <div className="mt-5 border-t border-line-soft pt-4">
+      <p className="text-sm text-muted">{data.ownHouse ? `Tu as ta maison à toi. ${others} : même foyer, autre toit.` : `Tu partages cette maison avec ${others}.`}</p>
+      <Button variant="ghost" className="mt-2" disabled={pending} onClick={choose}>
+        {data.ownHouse ? "Revenir dans la maison du foyer" : "Avoir une maison à moi"}
+      </Button>
+    </div>
+  );
+}
+
+/** Where there is no 3D: who lives where, in words. */
+function FlatVillage({ data }: { data: VillageData }) {
+  const name = (id: string) => data.people.find((p) => p.id === id)?.name ?? "un membre";
+  return (
+    <div className="absolute inset-0 overflow-y-auto px-5 pt-20 pb-10">
+      <div className="mx-auto max-w-md">
+        <h2 className="font-display text-2xl font-extrabold">Le village</h2>
+        <p className="mt-1 text-sm text-muted">Cet appareil n&apos;affiche pas la 3D : voici les maisons, en toutes lettres.</p>
+        <ul className="mt-4 divide-y divide-line-soft">
+          {data.homes.map((h) => (
+            <li key={h.id} className="flex min-h-13 flex-wrap items-center gap-x-3 py-2 text-sm">
+              {h.members.map((id) => (
+                <Link key={id} href={`/membres/${id}`} className="font-semibold hover:underline">
+                  {name(id)}
+                </Link>
+              ))}
+              {h.kids.length > 0 && <span className="text-muted">{h.kids.map((k) => k.name).join(", ")}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}

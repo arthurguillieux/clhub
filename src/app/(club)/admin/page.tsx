@@ -33,6 +33,12 @@ const ICONS = {
       <path d="M12 9v4M12 17h.01" />
     </>
   ),
+  maison: (
+    <>
+      <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+      <path d="M9 21v-7h6v7" />
+    </>
+  ),
   courbe: (
     <>
       <path d="M3 3v18h18" />
@@ -111,6 +117,7 @@ export default async function AdminPage() {
           { href: "/admin/membres", title: "Membres", hint: "Inviter, changer un rôle, supprimer un compte", icon: "membres" },
           { href: "/admin/objets", title: "Objets", hint: "Les objets du club, les catégories des dons, l'export de la bibliothèque", icon: "boite" },
           { href: "/admin/decor", title: "Décor du club", hint: "Noël, Halloween… ou suivre le calendrier", icon: "etoile" },
+          { href: "/admin/village", title: "Le village", hint: "L'essayer entre admins, puis l'ouvrir à tout le monde", icon: "maison" },
         ]} />
         <Group title="Communiquer" rows={[
           { href: "/admin/annonce", title: "Envoyer une annonce", hint: "Un mail, avec un essai pour toi d'abord", icon: "mail" },

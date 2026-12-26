@@ -1,0 +1,52 @@
+import { eq } from "drizzle-orm";
+import { isViewingAsMember } from "@/core/auth/admin";
+import { db } from "@/core/db/client";
+import { today } from "@/core/date";
+import { changelogEntry, clubSetting, villageMember, type Member } from "@/core/db/schema";
+import type { VillageMode } from "../types";
+
+const KEY = "village";
+const FRESH_MS = 60_000;
+// The home page asks each time: kept in memory a minute, replaced at once when an admin changes it (as the décor is).
+const holder = globalThis as typeof globalThis & { __clhubVillage?: { mode: VillageMode; at: number } };
+
+export const parseVillageMode = (v: unknown): VillageMode => (v === "open" || v === "closed" ? v : "admins");
+
+export async function villageMode(): Promise<VillageMode> {
+  const kept = holder.__clhubVillage;
+  if (kept && Date.now() - kept.at < FRESH_MS) return kept.mode;
+  try {
+    const [row] = await db.select().from(clubSetting).where(eq(clubSetting.key, KEY));
+    const mode = parseVillageMode(row?.value);
+    holder.__clhubVillage = { mode, at: Date.now() };
+    return mode;
+  } catch {
+    return kept?.mode ?? "closed"; // the village must never keep the home page from showing
+  }
+}
+
+export async function saveVillageMode(mode: VillageMode): Promise<void> {
+  await db.insert(clubSetting).values({ key: KEY, value: mode }).onConflictDoUpdate({ target: clubSetting.key, set: { value: mode, updatedAt: new Date() } });
+  holder.__clhubVillage = { mode, at: Date.now() };
+}
+
+const OPENING =
+  "Le village du CLHUB est ouvert ! Chacun y a sa maison, l'Agora est au milieu, et on voit qui est là. Le bouton « Nouveauté » t'attend sur l'accueil ; ensuite, tu peux y créer ton avatar.";
+
+/** The line in the Nouveautés, written the day the village opens to everyone rather than by a migration: until then it's a surprise. Once only. */
+export async function announceOpening(): Promise<void> {
+  const [there] = await db.select({ id: changelogEntry.id }).from(changelogEntry).where(eq(changelogEntry.summary, OPENING));
+  if (!there) await db.insert(changelogEntry).values({ entryDate: String(today()), summary: OPENING });
+}
+
+export async function mayVisit(member: Pick<Member, "role">): Promise<boolean> {
+  const mode = await villageMode();
+  return mode === "open" || (mode === "admins" && member.role === "admin" && !(await isViewingAsMember()));
+}
+
+/** What the home page shows a member: nothing, « Nouveauté », or the band. */
+export async function villageOnHome(member: Pick<Member, "id" | "role">): Promise<"none" | "new" | "band"> {
+  if (!(await mayVisit(member))) return "none";
+  const [row] = await db.select({ at: villageMember.discoveredAt }).from(villageMember).where(eq(villageMember.memberId, member.id));
+  return row?.at ? "band" : "new";
+}

@@ -1,0 +1,44 @@
+/* On the village's page, the toast goes above the bar. */
+:root:has(.vg-page) { --toast-bottom: 9.5rem; }
+
+/* What the village's engine puts over its picture (engine/village.js), and the reveal. */
+.vg-stage { position: relative; overflow: hidden; background: linear-gradient(#4a5cc0, #ffc3c4); }
+.vg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; animation: vg-in 0.5s ease-out both; user-select: none; -webkit-user-select: none; }
+.vg-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.vg-lb { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 16px/1.2 var(--font-display); color: #fff; text-shadow: 0 0 3px #14141d, 0 1px 2px #14141d, 0 2px 9px rgb(10 10 25 / 0.85); will-change: transform; }
+.vg-lb[hidden], .vg-lb.vg-nm:empty { display: none; }
+button.vg-lb { pointer-events: auto; cursor: pointer; padding: 8px 11px; border-radius: 99px; }
+button.vg-lb:hover { background: rgb(20 20 29 / 0.7); }
+button.vg-lb:focus-visible { outline: 3px solid #39ffb0; outline-offset: 2px; }
+.vg-lb.vg-big { font-size: 24px; color: #8ff5da; }
+.vg-lb.vg-me { color: #8ff5da; }
+.vg-lb.vg-nm { background: #fffaea; color: #5f4632; text-shadow: none; border-radius: 99px; padding: 2px 10px; font-size: 13px; box-shadow: 0 2px 6px rgb(20 15 40 / 0.3); transition: opacity 0.2s; }
+.vg-lb.vg-nm.vg-me { background: #39ffb0; color: #06291c; }
+.vg-lb.vg-nm i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #2fd27a; }
+.vg-lb.vg-bub { background: #fffaea; color: #5f4632; text-shadow: none; border-radius: 99px; padding: 6px 13px; font: 700 14px/1.3 var(--font-sans); box-shadow: 0 3px 14px rgb(0 0 0 / 0.35); }
+.vg-lb.vg-zz { background: rgb(35 40 90 / 0.82); border-radius: 99px; font-size: 13px; text-shadow: none; padding: 6px 11px; }
+.vg-lb.vg-zz::before { content: "💤 "; }
+
+/* The band, small and quiet: only names. */
+.vg-band .vg-lb.vg-big { font-size: 18px; }
+.vg-band .vg-lb.vg-hs { font-size: 12px; opacity: 0.94; }
+.vg-band .vg-lb.vg-nm { background: rgb(12 12 20 / 0.78); color: #fff; font: 600 12px/1.2 var(--font-sans); padding: 3px 9px 3px 7px; }
+.vg-band .vg-lb.vg-nm.vg-me { color: #8ff5da; }
+.vg-band .vg-canvas { cursor: pointer; }
+@media (max-width: 640px) {
+  .vg-band .vg-lb.vg-big { display: none; }
+  .vg-band .vg-lb.vg-nm { font-size: 11px; }
+}
+
+/* The reveal: « LE CLHUB présente », then the name. */
+.vg-titles { position: absolute; inset: 0; display: grid; place-content: center; padding-bottom: 12vh; text-align: center; pointer-events: none; color: #fff; font-family: var(--font-display); }
+.vg-titles p { font-weight: 800; font-size: clamp(22px, 4.4vw, 58px); letter-spacing: -0.01em; text-shadow: 0 2px 5px rgb(8 8 13 / 0.75), 0 4px 30px #08080d; animation: vg-rise 0.7s ease-out both; }
+.vg-titles p b { color: #5fe3a1; text-shadow: 0 0 3px rgb(8 8 13 / 0.9), 0 2px 7px rgb(8 8 13 / 0.85), 0 0 0.5em rgb(95 227 161 / 0.6); }
+.vg-titles h2 { font-weight: 800; font-size: clamp(60px, 13vw, 168px); line-height: 1; text-shadow: 0 3px 0 rgb(8 8 13 / 0.35), 0 6px 40px rgb(8 8 13 / 0.8); animation: vg-name 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) 0.45s both; }
+.vg-revealing .vg-labels { visibility: hidden; }
+@keyframes vg-in { from { opacity: 0; } }
+@keyframes vg-rise { from { opacity: 0; transform: translateY(0.5em); } }
+@keyframes vg-name { from { opacity: 0; transform: scale(0.2) rotate(-6deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .vg-canvas, .vg-titles p, .vg-titles h2 { animation: none; }
+}

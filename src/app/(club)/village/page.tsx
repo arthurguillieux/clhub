@@ -1,0 +1,19 @@
+import { eq } from "drizzle-orm";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSession } from "@/core/auth/session";
+import { db } from "@/core/db/client";
+import { villageMember } from "@/core/db/schema";
+import { mayVisit } from "@/modules/village/data/access";
+import { VillageApp } from "@/modules/village/ui/VillageApp";
+
+export const metadata: Metadata = { title: "Le village" };
+
+export default async function VillagePage({ searchParams }: { searchParams: Promise<{ chez?: string; avatar?: string }> }) {
+  const session = await getSession();
+  if (!session) return null; // guarded by (club)/layout.tsx
+  if (!(await mayVisit(session.member))) redirect("/");
+  const { chez, avatar } = await searchParams;
+  const [row] = await db.select({ at: villageMember.discoveredAt }).from(villageMember).where(eq(villageMember.memberId, session.member.id));
+  return <VillageApp start={{ home: chez ?? null, look: avatar === "1" }} discovered={!!row?.at} />;
+}

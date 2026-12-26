@@ -20,6 +20,8 @@ import { listForMember as birthdaysFor } from "@/modules/anniversaire/data";
 import { listForMember as newYearsFor } from "@/modules/nouvel-an/data";
 import { unseenNews } from "@/modules/changelog/data/entries";
 import { RelativeTime } from "@/core/ui/components/RelativeTime";
+import { villageOnHome } from "@/modules/village/data/access";
+import { HomeVillage } from "@/modules/village/ui/HomeVillage";
 import { ForYouList } from "./ForYouList";
 import { PresenceFaces } from "@/core/presence/Presence";
 import type { Metadata } from "next";
@@ -187,7 +189,7 @@ export default async function HomePage() {
   const me = session.member.id;
 
   const now = todayDate();
-  const [activityEntries, notifications, news, borrowings, requests, meals, clubEvents, birthdays, newYears] = await Promise.all([
+  const [activityEntries, notifications, news, borrowings, requests, meals, clubEvents, birthdays, newYears, village] = await Promise.all([
     listFeed(20),
     listNotifications(me, 20),
     unseenNews(session.member.newsSeenAt),
@@ -197,6 +199,7 @@ export default async function HomePage() {
     listClubEventsInRange(now, addDays(now, SOON_DAYS)),
     birthdaysFor(me),
     newYearsFor(me),
+    villageOnHome(session.member),
   ]);
   const horizon = addDays(now, SOON_DAYS);
   // What's coming for the club and for you, in date order.
@@ -247,6 +250,8 @@ export default async function HomePage() {
   const [moreDates, moreActivity] = [dates.slice(SHOWN), activityEntries.slice(SHOWN)];
 
   return (
+    <>
+    {village !== "none" && <HomeVillage state={village} />}
     <Container>
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">
@@ -284,6 +289,7 @@ export default async function HomePage() {
         </div>
       )}
     </Container>
+    </>
   );
 }
 

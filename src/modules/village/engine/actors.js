@@ -1,0 +1,419 @@
+import * as T from "three";
+import { cellsOf } from "../domain/house";
+import { clamp, now, pick, radial, still, tex } from "./bricks";
+import { dogModel, villager } from "./people";
+import { bfs } from "./scenes";
+import { space, target, wholeDistance } from "./space";
+import { world } from "./state";
+
+/** Those on stage: members, children, dogs. How they stand, walk, bump into things and talk. */
+
+const shadow = new T.Mesh(
+  new T.CircleGeometry(0.52, 24),
+  new T.MeshBasicMaterial({ map: tex(radial, 1, 128), color: "#17142c", transparent: true, opacity: 0.62, depthWrite: false }),
+);
+shadow.rotation.x = -Math.PI / 2;
+shadow.position.y = 0.03;
+
+/** The layer of the page that holds the names and the bubbles; village.js sets it. */
+export const layer = { el: null };
+const tag = (cls) => {
+  const e = document.createElement("span");
+  e.className = "vg-lb " + cls;
+  layer.el.append(e);
+  return e;
+};
+
+const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.74 : q.dog ? 0.7 : 1);
+/** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
+export function dress(q) {
+  const look = JSON.stringify(q.o);
+  if (!q.g || q.worn != look) {
+    if (q.g) undress(q);
+    q.g = q.dog ? dogModel(q.o.coat) : villager(q.o);
+    q.g.traverse((m) => (m.castShadow = false));
+    q.g.add(shadow.clone());
+    q.worn = look;
+  }
+  space.add(q.g);
+  q.g.scale.setScalar(sizeOnStage(q));
+  if (!q.e?.isConnected) {
+    q.e = tag("vg-nm" + (q == world.me ? " vg-me" : ""));
+    q.b = tag("vg-bub");
+    q.b.hidden = true;
+  }
+  label(q);
+  stand(q);
+}
+/** Under someone: their name; in the band, a green dot and where they are too. */
+export function label(q) {
+  if (!q.e) return;
+  const band = world.scene.t == "band";
+  q.e.textContent = q.dog && band ? "" : band && q != world.me && q.doing && world.width > 640 ? `${q.n}, ${q.doing}` : q.n;
+  if (band && !q.dog) q.e.prepend(document.createElement("i"));
+}
+function undress(q) {
+  space.remove(q.g);
+  q.g.traverse((m) => m.geometry && m.geometry != shadow.geometry && m.geometry.dispose());
+  q.g = null;
+}
+/** Off the stage; `forGood` when they won't be back. */
+export function leaveStage(q, forGood) {
+  q.path = null;
+  q.sayT = 0;
+  q.dance = 0;
+  if (q.g) space.remove(q.g);
+  if (forGood && q.g) undress(q);
+  q.e?.remove();
+  q.b?.remove();
+  q.e = q.b = null;
+}
+
+export const stand = (q) => {
+  q.g.position.set(q.x + 0.5, world.scene.t == "village" ? 0.09 : 0.02, q.y + 0.5);
+  q.g.rotation.y = q.a;
+};
+export const turnTo = (q, a, dt) => {
+  let d = (a - q.a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  q.a += d * Math.min(1, dt * 0.013);
+};
+
+// ───────── Where one can be ─────────
+
+export const free = (x, y) => {
+  const s = world.stage;
+  return x >= (s.x0 || 0) && y >= 0 && x < s.w && y < s.h && s.ok(x, y) && !s.bl.has(x + "," + y);
+};
+const cellUnder = (q) => [Math.floor(q.x + 0.5), Math.floor(q.y + 0.5)];
+
+const flood = (c) => {
+  const s = new Set();
+  if (!free(...c)) return s;
+  const l = [c];
+  s.add(c + "");
+  for (const a of l)
+    for (const [i, j] of [
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+      [0, -1],
+    ]) {
+      const n = [a[0] + i, a[1] + j];
+      if (!s.has(n + "") && free(...n) && world.stage.pass(a, n)) {
+        s.add(n + "");
+        l.push(n);
+      }
+    }
+  return s;
+};
+
+/** The cells that can really be reached on foot from the way in. */
+export function openWays(from) {
+  world.stage.reach = from ? flood(from) : null;
+}
+const nearest = (x, y) => {
+  let best = null,
+    least = 1e9;
+  for (const k of world.stage.reach) {
+    const [a, c] = k.split(",").map(Number),
+      e = Math.hypot(a - x, c - y);
+    if (e < least) {
+      least = e;
+      best = [a, c];
+    }
+  }
+  return best;
+};
+/** Someone left where one can't be (a piece moved, a room taken away) comes back to the nearest place. */
+export const bringBack = (q) => {
+  const { reach } = world.stage;
+  if (!reach?.size || q.mode == "dodo" || reach.has(cellUnder(q) + "")) return;
+  [q.x, q.y] = nearest(q.x, q.y);
+  q.path = null;
+  if (q.g) stand(q);
+};
+const inTheMiddle = ([x, y]) => x > 1 && x < 42 && y > 1 && y < 42;
+/** A free cell at random. */
+export const somewhere = () => {
+  const { reach } = world.stage;
+  const alone = (c) => !world.cast.some((q) => Math.round(q.x) == c[0] && Math.round(q.y) == c[1]);
+  if (reach?.size) {
+    const all = [...reach];
+    for (let i = 0; i < 60; i++) {
+      const c = pick(all).split(",").map(Number);
+      if ((world.scene.t != "village" || inTheMiddle(c)) && alone(c)) return c;
+    }
+  }
+  return [Math.round(world.me.x), Math.round(world.me.y)];
+};
+
+export const enter = (q, x, y) => {
+  const { reach } = world.stage;
+  if (!free(x, y) || (reach?.size && !reach.has(x + "," + y))) [x, y] = somewhere();
+  Object.assign(q, { x, y, a: 0.6, path: null });
+  if (!world.cast.includes(q)) world.cast.push(q);
+  dress(q);
+};
+
+// ───────── What one does ─────────
+
+/** Walks there, or as near as can be. */
+export function walk(q, tx, ty) {
+  const p = bfs([Math.round(q.x), Math.round(q.y)], [tx, ty], (n, a) => free(...n) && world.stage.pass(a, n), 1);
+  if (still && p.length) {
+    [q.x, q.y] = p[p.length - 1];
+    stand(q);
+  } else q.path = p.length ? p : null;
+  if (q == world.me && world.scene.t != "band" && target.d < wholeDistance() * 0.8) target.follow = true;
+}
+export const say = (q, text, ms = 2300) => {
+  if (!world.cast.includes(q) || !q.b) return;
+  q.b.textContent = text;
+  q.b.hidden = false;
+  q.sayT = now() + ms;
+};
+export const dance = (q, ms) => {
+  if (world.cast.includes(q)) q.dance = now() + ms;
+};
+
+/** How wide one is, and how one slides along what one bumps into. */
+const RC0 = 0.27;
+const squeeze = (cx, cy) => {
+  for (let n = 0; n < 3; n++) {
+    const i0 = Math.floor(cx),
+      j0 = Math.floor(cy);
+    let mv = 0;
+    const pousse = (x0, y0, x1, y1) => {
+      const px = clamp(cx, x0, x1),
+        py = clamp(cy, y0, y1),
+        dx = cx - px,
+        dy = cy - py,
+        d = Math.hypot(dx, dy);
+      if (d < RC0 && d > 1e-6) {
+        cx += (dx / d) * (RC0 - d);
+        cy += (dy / d) * (RC0 - d);
+        mv = 1;
+      }
+    };
+    for (let i = i0 - 1; i <= i0 + 1; i++)
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        const f = free(i, j);
+        if (!f) {
+          if (i != i0 || j != j0) pousse(i, j, i + 1, j + 1);
+          continue;
+        }
+        if (i <= i0 && free(i + 1, j) && !world.stage.pass([i, j], [i + 1, j])) pousse(i + 1, j, i + 1, j + 1);
+        if (j <= j0 && free(i, j + 1) && !world.stage.pass([i, j], [i, j + 1])) pousse(i, j + 1, i + 1, j + 1);
+      }
+    if (!mv) break;
+  }
+  return [cx, cy];
+};
+/** One step by hand, sliding along the walls; false when stuck. */
+export function push(q, dx, dy) {
+  bringBack(q);
+  const l = Math.hypot(dx, dy),
+    n = Math.max(1, Math.ceil(l / 0.09)),
+    x0 = q.x,
+    y0 = q.y;
+  for (let s = 0; s < n; s++) {
+    const a = [Math.floor(q.x + 0.5), Math.floor(q.y + 0.5)];
+    for (const [u, v] of [
+      [dx, dy],
+      [dx, 0],
+      [0, dy],
+    ]) {
+      const [cx, cy] = squeeze(q.x + 0.5 + u / n, q.y + 0.5 + v / n),
+        b = [Math.floor(cx), Math.floor(cy)];
+      if (
+        !free(...b) ||
+        (a + "" != b + "" &&
+          (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) == 1
+            ? !world.stage.pass(a, b)
+            : !(
+                (free(b[0], a[1]) && world.stage.pass(a, [b[0], a[1]]) && world.stage.pass([b[0], a[1]], b)) ||
+                (free(a[0], b[1]) && world.stage.pass(a, [a[0], b[1]]) && world.stage.pass([a[0], b[1]], b))
+              )))
+      )
+        continue;
+      q.x = cx - 0.5;
+      q.y = cy - 0.5;
+      break;
+    }
+  }
+  return Math.hypot(q.x - x0, q.y - y0) > l * 0.08;
+}
+
+/** Along their path; true when still walking. */
+export function follow(q, dt) {
+  if (!q.path) return false;
+  let d = dt * (world.scene.t == "village" ? 0.0056 : 0.0036) * (q.dog ? q.vif || 1.15 : 1);
+  while (d > 0 && q.path.length) {
+    const [a, b] = q.path[0],
+      dx = a - q.x,
+      dy = b - q.y,
+      l = Math.hypot(dx, dy);
+    if (l > 0.01) turnTo(q, Math.atan2(dx, dy), dt);
+    if (l <= d) {
+      q.x = a;
+      q.y = b;
+      q.path.shift();
+      d -= l;
+    } else {
+      q.x += (dx / l) * d;
+      q.y += (dy / l) * d;
+      d = 0;
+    }
+  }
+  if (!q.path.length) q.path = null;
+  return true;
+}
+/** Legs, arms and breath. */
+export function animate(q, walking, t, k) {
+  const { I, L, A } = q.g.userData;
+  if (walking) {
+    const s = Math.sin(t * 0.012) * k;
+    L[0].rotation.x = s * 0.75;
+    L[1].rotation.x = -s * 0.75;
+    A[0].rotation.x = -s * 0.7;
+    A[1].rotation.x = s * 0.7;
+    I.position.y = Math.abs(s) * 0.09;
+    I.rotation.set(0, 0, 0);
+  } else if (q.dance > t) {
+    const s = Math.sin(t * 0.011) * k;
+    L[0].rotation.x = s * 0.35;
+    L[1].rotation.x = -s * 0.35;
+    A[0].rotation.x = -2.5 + s * 0.5;
+    A[1].rotation.x = -2.5 - s * 0.5;
+    I.position.y = Math.abs(s) * 0.16;
+    I.rotation.set(0, s * 0.5, s * 0.1);
+  } else {
+    for (const o of [...L, ...A]) o.rotation.x *= 0.8;
+    I.position.y = Math.sin(t * 0.002 + q.n.length) * 0.008 * k;
+    I.rotation.set(0, 0, 0);
+  }
+}
+
+// ───────── The dog ─────────
+
+const basketOf = (h) => {
+  const o = h.items.find((i) => i.k == "panier");
+  if (!o) return null;
+  const c = cellsOf(o),
+    n = c.length;
+  return { x: c.reduce((s, q) => s + q[0], 0) / n, y: c.reduce((s, q) => s + q[1], 0) / n, r: o.r || 0 };
+};
+/** A dog comes on stage; asleep in its basket at home, when it has one. Coming near offers to stroke it. */
+export function callDog(q, x, y) {
+  Object.assign(q, { but: null, mode: "", till: now() + 900, seg: 5 });
+  enter(q, x, y);
+  const bed = world.scene.t == "home" && basketOf(world.homes[world.scene.i]);
+  if (bed) {
+    Object.assign(q, { x: bed.x, y: bed.y, lit: bed, mode: "dodo", till: now() + 5000, a: Math.PI / 2 });
+    stand(q);
+  }
+  q.hx = q.x;
+  q.act = { x: q.x, y: q.y, t: "dog:" + q.id, n: "Caresser " + q.n, rd: 1.5 };
+  world.stage.acts.push(q.act);
+}
+/** The dog's round: its basket, its bowls, a room or two, someone to greet, and again. */
+export function dogLife(q, w, t, k, dt) {
+  const { I, L, C, Q } = q.g.userData,
+    z = q.mode == "dodo" && !w,
+    s = Math.sin(t * (q.vif > 1.5 ? 0.024 : 0.017)) * k,
+    e = Math.min(1, dt * 0.01),
+    to = (o, p, v) => {
+      o[p] += (v - o[p]) * e;
+    };
+  if (w) {
+    for (const [i, v] of [
+      [0, s],
+      [3, s],
+      [1, -s],
+      [2, -s],
+    ])
+      L[i].rotation.x = v * 0.62;
+    to(I.position, "y", Math.abs(s) * 0.05);
+    to(C.rotation, "x", 0.05);
+    to(C.position, "y", 1.1);
+    to(Q.rotation, "x", 0.35);
+    Q.rotation.z = Math.sin(t * 0.011) * 0.25 * k;
+  } else if (z) {
+    L.forEach((l, i) => to(l.rotation, "x", i < 2 ? -1.45 : -1.25));
+    to(I.position, "y", -0.02);
+    to(C.rotation, "x", 0.42);
+    to(C.position, "y", 0.93);
+    to(Q.rotation, "x", -0.2);
+    to(Q.rotation, "z", 0.5);
+    I.scale.y = 0.95 + Math.sin(t * 0.0022) * 0.012 * k;
+  } else {
+    const f = q.mode == "flaire";
+    L.forEach((l) => to(l.rotation, "x", 0));
+    to(I.position, "y", 0);
+    to(C.rotation, "x", f ? 0.95 + Math.sin(t * 0.009) * 0.08 * k : -0.12);
+    to(C.position, "y", f ? 0.72 : 1.1);
+    to(Q.rotation, "x", 0.25);
+    Q.rotation.z = Math.sin(t * (f ? 0.012 : 0.021)) * (f ? 0.25 : 0.55) * k;
+  }
+  if (q.act) {
+    q.act.x = q.x;
+    q.act.y = q.y;
+  }
+  if (z && world.scene.t == "home" && q.lit) turnTo(q, Math.PI / 2 - (q.lit.r * Math.PI) / 2, dt * 0.6);
+  if (w) return;
+  if (q.but) {
+    const b = q.but;
+    q.but = null;
+    if (b == "lit" && q.lit && Math.hypot(q.x - q.lit.x, q.y - q.lit.y) < 2.3) {
+      q.path = [[q.lit.x, q.lit.y]];
+      q.mode = "dodo";
+      q.till = t + 8000;
+      return;
+    }
+    q.mode = b == "lit" ? "" : b;
+    q.till = t + (b == "flaire" ? 2300 : 1700);
+    if (b == "salut") say(q, "❤️", 1700);
+    return;
+  }
+  if (t < (q.till || 0) || still || world.edit) return;
+  const n = (q.seg = (q.seg + 1) % 6),
+    r = () => Math.random();
+  q.mode = "";
+  q.vif = 1.15;
+  if (world.scene.t == "band") {
+    q.but = n % 3 ? "flaire" : "salut";
+    q.vif = n % 2 ? 2 : 1.15;
+    return walk(q, clamp(Math.round(q.hx + r() * 9 - 4.5), 1, world.stage.w - 2), r() < 0.5 ? 9 : 10);
+  }
+  if (world.scene.t == "village") {
+    const [a, b] = world.lots[q.home];
+    q.vif = n % 2 ? 2 : 1.2;
+    q.but = n % 3 ? "flaire" : "";
+    for (let i = 0; i < 20; i++) {
+      const x = a + 1 + ((r() * 10) | 0),
+        y = b + 1 + ((r() * 10) | 0);
+      if (free(x, y) && Math.hypot(x - q.x, y - q.y) > 3) return walk(q, x, y);
+    }
+    return;
+  }
+  const h = world.homes[world.scene.i],
+    g = h.items.find((o) => o.k == "gamelle"),
+    hum = pick(world.cast.filter((a) => !a.dog));
+  if (n == 0 && (q.lit = basketOf(h))) {
+    q.but = "lit";
+    return walk(q, Math.round(q.lit.x), Math.round(q.lit.y + 1));
+  }
+  if (n == 1 && g) {
+    q.but = "flaire";
+    return walk(q, g.x, g.y + 1);
+  }
+  if (n == 3 && hum) {
+    q.but = "salut";
+    q.vif = 1.8;
+    return walk(q, Math.round(hum.x), Math.round(hum.y));
+  }
+  q.but = "flaire";
+  walk(q, ...somewhere());
+}
