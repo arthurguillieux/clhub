@@ -9,7 +9,7 @@ import { listForMember as birthdays } from "@/modules/anniversaire/data";
 import { CHRISTMAS, GameRows, RunningList, type Game, type Running } from "../jeux/games";
 
 const tint = { color: poleById("celebrer").color, ink: poleById("celebrer").ink };
-const BIRTHDAY: Game = { href: "/celebrer/anniversaires", icon: "anniversaire", name: "Un anniversaire", line: "Le cadeau d'un ami, préparé à plusieurs dans son dos : idées, pouces, prix partagé.", ...tint };
+const BIRTHDAY: Game = { href: "/celebrer/anniversaires", icon: "anniversaire", name: "Un anniversaire", line: "Un cadeau préparé en secret", ...tint };
 
 export const metadata: Metadata = { title: "Célébrer" };
 

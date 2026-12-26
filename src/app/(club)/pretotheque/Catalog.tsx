@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { categoryLabel, itemStatusLabel } from "@/core/ui/categories";
 import { matchesQuery } from "@/modules/recos/domain/shelves";
+import { ShelfChips } from "@/core/ui/components/ShelfChips";
 import { PretoShelfIcon } from "./PretoShelfIcon";
 
 export interface CatalogItem {
@@ -58,29 +59,7 @@ export function Catalog({ items, categories, initial }: { items: CatalogItem[]; 
 
   return (
     <div className="mt-5">
-      <div role="group" aria-label="Les rayons" className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-        {[null, ...shelves].map((c) => {
-          const active = category === c;
-          return (
-            <button
-              key={c ?? "tout"}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setCategory(c)}
-              className={`flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-center transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                active ? "border-cat-bricolage bg-cat-bricolage/15 text-ink" : "border-line bg-surface text-muted hover:border-cat-bricolage/60 hover:text-ink"
-              }`}
-            >
-              <PretoShelfIcon category={c ?? "tout"} size={24} className={active ? "text-cat-bricolage" : ""} />
-              <span className="text-xs leading-tight font-semibold">{c ? categoryLabel(c) : "Tout"}</span>
-              <span className="text-[11px] leading-none tabular-nums opacity-70">{count(c)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <label className="relative block">
           <span className="sr-only">{category ? `Chercher dans ${categoryLabel(category)}` : "Chercher dans la Prêtothèque"}</span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
             <circle cx="11" cy="11" r="7" />
@@ -94,9 +73,30 @@ export function Catalog({ items, categories, initial }: { items: CatalogItem[]; 
             className="min-h-11 w-full rounded-full border border-line bg-surface-raised py-2 pr-4 pl-10 text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-primary focus:outline-none"
           />
         </label>
-        <label className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm text-muted sm:flex-none sm:basis-auto">
-          <span className="shrink-0">Chez</span>
-          <select value={owner ?? ""} onChange={(e) => setOwner(e.target.value || null)} className="min-h-9 min-w-0 flex-1 bg-transparent font-semibold text-ink focus:outline-none">
+      <ShelfChips
+        label="Les rayons"
+        chips={[null, ...shelves].map((c) => ({
+          key: c ?? "tout",
+          label: c ? categoryLabel(c) : "Tout",
+          icon: c && <PretoShelfIcon category={c} size={17} />,
+          count: c ? count(c) : undefined,
+          on: category === c,
+          toggle: () => setCategory(c),
+        }))}
+      />
+
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-3 text-sm text-muted">
+      <p aria-live="polite">
+        {shown.length === 0
+          ? items.length === 0
+            ? "Rien dans la Prêtothèque pour l'instant : à toi le premier objet !"
+            : `Rien ${category ? `en ${categoryLabel(category)}` : "ici"}${q.trim() ? ` pour « ${q.trim()} »` : ""}.`
+          : `${shown.length} objet${shown.length > 1 ? "s" : ""}${category ? ` en ${categoryLabel(category)}` : ""}`}
+      </p>
+      {owners.length > 1 && (
+        <label className="flex min-w-0 shrink-0 items-center gap-1">
+          chez
+          <select value={owner ?? ""} onChange={(e) => setOwner(e.target.value || null)} className="min-h-11 max-w-44 min-w-0 bg-transparent font-semibold text-ink focus:outline-none">
             <option value="">tout le monde</option>
             {owners.map((o) => (
               <option key={o.id} value={o.id}>
@@ -105,28 +105,21 @@ export function Catalog({ items, categories, initial }: { items: CatalogItem[]; 
             ))}
           </select>
         </label>
+      )}
       </div>
 
-      <p className="mt-4 text-sm text-muted" aria-live="polite">
-        {shown.length === 0
-          ? items.length === 0
-            ? "Rien dans la Prêtothèque pour l'instant : à toi le premier objet !"
-            : `Rien ${category ? `en ${categoryLabel(category)}` : "ici"}${q.trim() ? ` pour « ${q.trim()} »` : ""}.`
-          : `${shown.length} objet${shown.length > 1 ? "s" : ""}${category ? ` en ${categoryLabel(category)}` : ""}`}
-      </p>
-
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4">
+      <ul className="mt-1 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4">
         {shown.map((it) => (
           <li key={it.slug}>
             <Link href={`/pretotheque/${it.slug}`} className="group block rounded-lg focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none">
-              <div className="relative aspect-square overflow-hidden rounded-lg bg-surface-raised ring-1 ring-line transition-transform group-hover:-translate-y-0.5">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-surface-raised ring-1 ring-line transition-transform group-hover:-translate-y-0.5">
                 {it.photoPath ? (
                   // eslint-disable-next-line @next/next/no-img-element -- an item's photo, stored under /uploads
                   <img src={it.photoPath} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full flex-col justify-between bg-gradient-to-br from-surface-raised to-surface p-3">
-                    <PretoShelfIcon category={it.category} size={26} className="text-cat-bricolage" />
-                    <p className="line-clamp-4 font-display text-sm leading-tight font-extrabold text-ink [text-wrap:balance]">{it.name}</p>
+                  // No photo: its shelf's icon; the name is just below.
+                  <div className="grid h-full place-items-center bg-gradient-to-br from-surface-raised to-surface">
+                    <PretoShelfIcon category={it.category} size={34} className="text-cat-bricolage" />
                   </div>
                 )}
                 {!category && it.photoPath && (

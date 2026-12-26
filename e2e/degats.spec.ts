@@ -5,9 +5,9 @@ test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
 /** The damage counter: one in the middle, a second one turned upside down for the other player, tens up to 990. */
 test("degats: one counter, then two facing each other, in tens from 0 to 990", async ({ page }) => {
   await page.goto("/jouer");
-  // Third tool of « Pour une soirée », on the same line as the points and the dice.
+  // Under « Pour une soirée »: organising it, then the three tools on one line.
   const tiles = page.getByRole("region", { name: "Pour une soirée" }).getByRole("link");
-  await expect(tiles).toHaveCount(3);
+  await expect(tiles).toHaveCount(4);
   await tiles.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: "test-results/degats-jouer.png", fullPage: true });
   await tiles.filter({ hasText: "Combat" }).click();

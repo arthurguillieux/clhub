@@ -79,7 +79,7 @@ test("anniversaire: ideas, thumbs, decide, buy, equal split — and the honoree 
   await expect(morgane.locator("body")).not.toContainText("Anniversaire de Morgane");
   await expect(morgane.locator("body")).not.toContainText("Coffret");
   await morgane.goto("/celebrer");
-  await expect(morgane.getByText("Les cadeaux : les anniversaires")).toBeVisible();
+  await expect(morgane.getByRole("heading", { name: "Célébrer" })).toBeVisible();
   await expect(morgane.locator("body")).not.toContainText("Anniversaire de Morgane");
   await morgane.goto("/celebrer/anniversaires");
   await expect(morgane.getByText("Aucun anniversaire en préparation avec toi")).toBeVisible();

@@ -27,22 +27,12 @@ export default async function PretothequePage({ searchParams }: { searchParams: 
 
   return (
     <Container size="lg">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <PageTitle section="pretotheque">Prêtothèque</PageTitle>
-          <p className="mt-1 text-sm text-muted">Le matériel, les livres, les films et les jeux que les copains se prêtent.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <LinkButton href="/pretotheque/new" variant="accent">
-            + Ajouter un objet
-          </LinkButton>
-          <LinkButton href="/pretotheque/coup-de-main" variant="ghost">
-            Besoin d&apos;un coup de main ?
-          </LinkButton>
-          <LinkButton href="/pretotheque/tour-du-garage" variant="ghost">
-            Le tour du garage
-          </LinkButton>
-        </div>
+      {/* « Coup de main » has its tab just above; the « tour du garage » is offered on the page that adds an item. */}
+      <div className="flex items-center justify-between gap-3">
+        <PageTitle section="pretotheque">Prêtothèque</PageTitle>
+        <LinkButton href="/pretotheque/new" variant="accent" aria-label="Ajouter un objet">
+          + Ajouter
+        </LinkButton>
       </div>
       <Catalog
         items={items.map((it) => {

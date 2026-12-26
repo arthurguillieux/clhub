@@ -28,7 +28,8 @@ export interface ClubSection {
   name: string;
   /** In tight spots and in the feed. */
   short: string;
-  description: string;
+  /** What it is for, in a few words, on its pole's page. */
+  line: string;
   href: string | null;
   live: boolean;
   color: string;
@@ -60,19 +61,19 @@ export const poleById = (id: PoleId) => POLES.find((p) => p.id === id)!;
 const tint = (pole: PoleId) => ({ color: poleById(pole).color, ink: poleById(pole).ink });
 
 export const CLUB_SECTIONS: ClubSection[] = [
-  { id: "pretotheque", pole: "partager", name: "Prêtothèque", short: "Prêts", description: "Le matériel du club, réservable en deux clics.", href: "/pretotheque", live: true, ...tint("partager"), action: { label: "Ajouter un objet", href: "/pretotheque/new" }, activity: ["pretotheque"] },
-  { id: "dons", pole: "partager", name: "Cabanes à dons", short: "Dons", description: "Dons, troc et petites ventes entre membres.", href: "/dons", live: true, ...tint("partager"), action: { label: "Proposer un objet", href: "/dons/new" }, activity: ["dons"] },
-  { id: "bibliotheque", pole: "partager", name: "La bibliothèque", short: "Biblio", description: "Ce que chacun lit, regarde, écoute et joue : en cours, à lire, fini, et ce qu'on peut lui emprunter. Le code-barres se scanne.", href: "/bibliotheque", live: true, ...tint("partager"), action: { label: "Ajouter à ma bibliothèque", href: "/bibliotheque/ajouter" }, activity: ["bibliotheque"] },
-  { id: "recos", pole: "partager", name: "Les recos", short: "Recos", description: "Films, séries, BD, romans, musique, podcasts, jeux : ce que les copains recommandent, rangé par rayon.", href: "/recos", live: true, ...tint("partager"), action: { label: "Recommander quelque chose", href: "/recos/nouvelle" }, activity: ["recos"] },
-  { id: "recettes", pole: "partager", name: "Nos recettes", short: "Recettes", description: "Le livre de recettes du club, à plusieurs mains.", href: "/recettes", live: true, ...tint("partager"), action: { label: "Proposer une recette", href: "/recettes/new" }, activity: ["recettes"] },
-  { id: "repas", pole: "retrouver", name: "Les potlucks du CLHUB", short: "Potlucks", description: "Une raclette, un barbecue : qui vient, qui ramène quoi, et la liste de courses.", href: "/repas", live: true, ...tint("retrouver"), action: { label: "Organiser un potluck", href: "/repas/nouveau" }, activity: ["menus", "repas"] },
-  { id: "nouvelan", pole: "retrouver", name: "Nouvel an", short: "Nouvel an", description: "Le réveillon à plusieurs : les invités, qui fait quoi, les listes qui se calculent selon le nombre, le budget et qui a payé.", href: "/celebrer/nouvel-an", live: true, ...tint("retrouver"), action: { label: "Préparer un nouvel an", href: "/celebrer/nouvel-an" }, activity: [] },
-  { id: "agenda", pole: "retrouver", name: "L'agenda en commun", short: "Agenda", description: "Les jours et week-ends où tout le monde est libre, en un coup d'œil.", href: "/agenda", live: true, ...tint("retrouver"), action: { label: "Ajouter un évènement", href: "/agenda/new" }, activity: ["agenda"] },
-  { id: "caisse", pole: "retrouver", name: "Caisse commune", short: "Caisse", description: "Les dépenses partagées d'un week-end ou d'une sortie : qui doit quoi à qui.", href: "/caisse", live: true, ...tint("retrouver"), action: { label: "Nouvel évènement", href: "/caisse/new" }, activity: ["caisse"] },
-  { id: "jeux", pole: "jouer", name: "Jeux", short: "Jeux", description: "Loups-garous, Killer, dés, compteur de points, buzzer.", href: "/jouer", live: true, ...tint("jouer"), activity: ["jeux", "loups", "killer"] },
-  { id: "santa", pole: "celebrer", name: "Secret Santa", short: "Secret Santa", description: "Le tirage au sort des cadeaux, un lien perso pour chacun.", href: "/jeux/santa", live: true, ...tint("celebrer"), activity: ["santa"] },
-  { id: "anniversaire", pole: "celebrer", name: "Un anniversaire", short: "Anniversaires", description: "Le cadeau d'un ami, préparé à plusieurs dans son dos : idées, pouces, et le prix partagé.", href: "/celebrer/anniversaires", live: true, ...tint("celebrer"), action: { label: "Préparer un anniversaire", href: "/celebrer/anniversaires/nouveau" }, activity: [] },
-  { id: "lettre", pole: "celebrer", name: "Ma lettre au Père Noël", short: "Lettre", description: "La liste d'un enfant pour toute la famille, et une cagnotte.", href: "/jeux/lettre", live: true, ...tint("celebrer"), activity: ["lettre"] },
+  { id: "pretotheque", pole: "partager", name: "Prêtothèque", short: "Prêts", line: "Emprunter et prêter du matériel", href: "/pretotheque", live: true, ...tint("partager"), action: { label: "Ajouter un objet", href: "/pretotheque/new" }, activity: ["pretotheque"] },
+  { id: "dons", pole: "partager", name: "Cabanes à dons", short: "Dons", line: "Donner, troquer, vendre", href: "/dons", live: true, ...tint("partager"), action: { label: "Proposer un objet", href: "/dons/new" }, activity: ["dons"] },
+  { id: "bibliotheque", pole: "partager", name: "La bibliothèque", short: "Biblio", line: "Ce que chacun lit, regarde et joue", href: "/bibliotheque", live: true, ...tint("partager"), action: { label: "Ajouter à ma bibliothèque", href: "/bibliotheque/ajouter" }, activity: ["bibliotheque"] },
+  { id: "recos", pole: "partager", name: "Les recos", short: "Recos", line: "Ce que les copains conseillent", href: "/recos", live: true, ...tint("partager"), action: { label: "Recommander quelque chose", href: "/recos/nouvelle" }, activity: ["recos"] },
+  { id: "recettes", pole: "partager", name: "Nos recettes", short: "Recettes", line: "Le livre de cuisine du club", href: "/recettes", live: true, ...tint("partager"), action: { label: "Proposer une recette", href: "/recettes/new" }, activity: ["recettes"] },
+  { id: "repas", pole: "retrouver", name: "Les potlucks du CLHUB", short: "Potlucks", line: "Qui vient, qui ramène quoi", href: "/repas", live: true, ...tint("retrouver"), action: { label: "Organiser un potluck", href: "/repas/nouveau" }, activity: ["menus", "repas"] },
+  { id: "nouvelan", pole: "retrouver", name: "Nouvel an", short: "Nouvel an", line: "Préparer le réveillon à plusieurs", href: "/celebrer/nouvel-an", live: true, ...tint("retrouver"), action: { label: "Préparer un nouvel an", href: "/celebrer/nouvel-an" }, activity: [] },
+  { id: "agenda", pole: "retrouver", name: "L'agenda en commun", short: "Agenda", line: "Trouver la date qui va à tous", href: "/agenda", live: true, ...tint("retrouver"), action: { label: "Ajouter un évènement", href: "/agenda/new" }, activity: ["agenda"] },
+  { id: "caisse", pole: "retrouver", name: "Caisse commune", short: "Caisse", line: "Qui doit quoi à qui", href: "/caisse", live: true, ...tint("retrouver"), action: { label: "Nouvel évènement", href: "/caisse/new" }, activity: ["caisse"] },
+  { id: "jeux", pole: "jouer", name: "Jeux", short: "Jeux", line: "Tous les jeux du club", href: "/jouer", live: true, ...tint("jouer"), activity: ["jeux", "loups", "killer"] },
+  { id: "santa", pole: "celebrer", name: "Secret Santa", short: "Secret Santa", line: "Le tirage au sort des cadeaux", href: "/jeux/santa", live: true, ...tint("celebrer"), activity: ["santa"] },
+  { id: "anniversaire", pole: "celebrer", name: "Un anniversaire", short: "Anniversaires", line: "Un cadeau préparé en secret", href: "/celebrer/anniversaires", live: true, ...tint("celebrer"), action: { label: "Préparer un anniversaire", href: "/celebrer/anniversaires/nouveau" }, activity: [] },
+  { id: "lettre", pole: "celebrer", name: "Ma lettre au Père Noël", short: "Lettre", line: "La liste d'un enfant, pour sa famille", href: "/jeux/lettre", live: true, ...tint("celebrer"), activity: ["lettre"] },
 ];
 
 export const sectionById = (id: SectionId) => CLUB_SECTIONS.find((s) => s.id === id)!;

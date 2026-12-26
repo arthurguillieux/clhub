@@ -20,7 +20,8 @@ test("the garage tour, the express fiche and « J'ai le même »", async ({ page
 
   // The garage tour: three ticks, one button.
   await page.goto("/pretotheque");
-  await page.getByRole("link", { name: "Le tour du garage" }).click();
+  await page.getByRole("link", { name: "Ajouter un objet" }).click();
+  await page.getByRole("link", { name: "Fais le tour du garage" }).click();
   for (const thing of ["Perceuse-visseuse", "Tondeuse", "Appareil à raclette"]) await page.getByText(thing, { exact: true }).click();
   await page.getByRole("button", { name: "Mettre ces 3 objets dans la Prêtothèque" }).click();
   await expect(page).toHaveURL(/\/pretotheque\/mine/);

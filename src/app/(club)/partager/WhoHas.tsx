@@ -50,10 +50,10 @@ export function WhoHas({ color }: { color: string }) {
 
   return (
     <section aria-label="Que cherches-tu ?" className="mt-6">
-      <label htmlFor="qui-l-a" className="font-display text-lg font-extrabold text-ink">
+      <label htmlFor="qui-l-a" className="sr-only">
         Que cherches-tu ?
       </label>
-      <div className="relative mt-2">
+      <div className="relative">
         <span aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted">
           🔎
         </span>
@@ -62,17 +62,16 @@ export function WhoHas({ color }: { color: string }) {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Un livre, une perceuse, un pull, un gratin dauphinois…"
+          placeholder="Un livre, une perceuse, un gratin…"
           autoComplete="off"
           className="min-h-12 w-full rounded-full border bg-surface pr-4 pl-11 text-base text-ink placeholder:text-muted focus:ring-2 focus:outline-none"
           style={{ borderColor: `color-mix(in srgb, ${color} 40%, var(--line))`, ["--tw-ring-color" as string]: color }}
         />
       </div>
-      <p className="mt-1.5 text-xs text-muted">Dans la Prêtothèque, les Cabanes à dons, les bibliothèques, les recos et les recettes de tout le club.</p>
 
       {failed && query.length >= 2 && <p className="mt-3 text-sm text-red-600 dark:text-red-400">La recherche n&apos;a pas répondu : réessaie dans un instant.</p>}
       {shown && !waiting && shown.things.length === 0 && (
-        <p className="mt-3 text-sm text-muted">Rien au club pour « {query} » pour l&apos;instant. Tu peux le demander au club avec « Besoin d&apos;un coup de main ? » dans la Prêtothèque.</p>
+        <p className="mt-3 text-sm text-muted">Rien au club pour « {query} » pour l&apos;instant. Tu peux le demander au club avec l&apos;onglet « Coup de main » de la Prêtothèque.</p>
       )}
       {shown && shown.things.length > 0 && (
         <ul aria-busy={waiting} className={`mt-3 flex flex-col gap-2 transition-opacity ${waiting ? "opacity-60" : ""}`}>

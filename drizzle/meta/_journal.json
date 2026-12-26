@@ -1534,6 +1534,13 @@
       "when": 1798245084370,
       "tag": "0218_notification_cascade",
       "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1798272550623,
+      "tag": "0219_lighter_pages_news",
+      "breakpoints": true
     }
   ]
 }

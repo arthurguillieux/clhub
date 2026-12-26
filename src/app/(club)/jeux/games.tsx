@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GroupLabel } from "@/core/ui/components/Heading";
+import { GroupLabel, SectionTitle } from "@/core/ui/components/Heading";
 import { Glyph, type GlyphName } from "@/core/ui/components/SectionIcon";
 import { poleById } from "@/core/ui/sections";
 
@@ -30,8 +30,8 @@ export const ARENA: Game[] = [
 ];
 
 export const CHRISTMAS: Game[] = [
-  { href: "/jeux/santa", icon: "santa", name: "Secret Santa", line: "Le tirage au sort des cadeaux, un lien perso pour chacun.", ...CELEBRER },
-  { href: "/jeux/lettre", icon: "lettre", name: "Lettre au Père Noël", line: "La liste d'un enfant pour toute la famille, et une cagnotte.", ...CELEBRER },
+  { href: "/jeux/santa", icon: "santa", name: "Secret Santa", line: "Le tirage au sort des cadeaux", ...CELEBRER },
+  { href: "/jeux/lettre", icon: "lettre", name: "Lettre au Père Noël", line: "La liste d'un enfant, pour sa famille", ...CELEBRER },
 ];
 
 /** A game's tile: the same as a module's (SectionTile) — its pole's colour, its icon. */
@@ -82,18 +82,18 @@ export function RunningList({ running }: { running: Running[] }) {
   );
 }
 
-/** A group of games as big rows (the big games, Christmas). */
+/** A group of games in plain lines (Christmas, birthdays), like the modules on their pole's page. */
 export function GameRows({ label, games }: { label: string; games: Game[] }) {
   return (
-    <section aria-label={label} className="mt-8 flex flex-col gap-2">
-      <GroupLabel>{label}</GroupLabel>
-      <ul className="flex flex-col gap-2">
+    <section aria-label={label} className="mt-7">
+      <SectionTitle>{label}</SectionTitle>
+      <ul className="divide-y divide-line-soft">
         {games.map((g) => (
           <li key={g.href}>
-            <Link href={g.href} className="flex items-center gap-3.5 rounded-card border bg-surface p-4 hover:brightness-110" style={{ borderColor: `color-mix(in srgb, ${g.color} 30%, var(--line))` }}>
-              <Tile game={g} size={52} />
+            <Link href={g.href} className="group flex items-center gap-3.5 py-3.5">
+              <Tile game={g} size={44} />
               <span className="min-w-0 flex-1">
-                <b className="block font-display text-lg font-extrabold text-ink">{g.name}</b>
+                <b className="block font-display text-lg leading-tight font-extrabold text-ink group-hover:underline">{g.name}</b>
                 <span className="block text-sm text-muted">{g.line}</span>
               </span>
               <span className="text-muted" aria-hidden="true">
@@ -107,19 +107,17 @@ export function GameRows({ label, games }: { label: string; games: Game[] }) {
   );
 }
 
-/** The game night's tools as three small tiles. */
-export function EveningTiles() {
+/** The game night: what's given (organising it), then its tools as three small tiles. */
+export function EveningTiles({ children }: { children?: React.ReactNode }) {
   return (
-    <section aria-label="Pour une soirée" className="mt-8 flex flex-col gap-2">
-      <GroupLabel>Pour une soirée</GroupLabel>
-      <div className="grid grid-cols-3 gap-2">
+    <section aria-label="Pour une soirée" className="mt-8">
+      <SectionTitle>Pour une soirée</SectionTitle>
+      {children}
+      <div className="mt-4 grid grid-cols-3 gap-2">
         {EVENING.map((g) => (
-          <Link key={g.href} href={g.href} className="flex flex-col items-center gap-2 rounded-card border bg-surface p-3 text-center hover:brightness-110" style={{ borderColor: `color-mix(in srgb, ${g.color} 30%, var(--line))` }}>
+          <Link key={g.href} href={g.href} title={g.line} className="group flex flex-col items-center gap-2 py-1">
             <Tile game={g} size={48} />
-            <span className="flex flex-col">
-              <b className="font-display text-sm text-ink">{g.name}</b>
-              <span className="text-xs text-muted">{g.line}</span>
-            </span>
+            <b className="font-display text-sm text-ink group-hover:underline">{g.name}</b>
           </Link>
         ))}
       </div>

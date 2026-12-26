@@ -26,14 +26,17 @@ export function LinkButton({
   className = "",
   href,
   children,
+  "aria-label": label,
 }: {
   variant?: ButtonVariant;
   className?: string;
   href: string;
   children: React.ReactNode;
+  /** The full name, when what's written is shorter. */
+  "aria-label"?: string;
 }) {
   return (
-    <Link href={href} className={`${base} ${buttonVariants[variant]} ${className}`}>
+    <Link href={href} aria-label={label} className={`${base} ${buttonVariants[variant]} ${className}`}>
       {children}
     </Link>
   );

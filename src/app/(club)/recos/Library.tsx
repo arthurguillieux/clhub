@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SHELVES, matchesQuery, scopeLabel, shelfOf, voicesLine, type ShelfId } from "@/modules/recos/domain/shelves";
 import type { LibraryEntry } from "@/modules/recos/data/recos";
 import { Cover } from "./Cover";
+import { ShelfChips } from "@/core/ui/components/ShelfChips";
 import { ShelfIcon } from "./ShelfIcon";
 
 /**
@@ -70,30 +71,7 @@ export function Library({
 
   return (
     <div className="mt-5">
-      <div role="group" aria-label="Les rayons" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-9">
-        {[null, ...SHELVES.map((s) => s.id)].map((id) => {
-          const active = shelf === id;
-          const name = id ? shelfOf(id).name : "Tout";
-          return (
-            <button
-              key={id ?? "tout"}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setShelf(id)}
-              className={`flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2.5 text-center transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none ${
-                active ? "border-cat-bricolage bg-cat-bricolage/15 text-ink" : "border-line bg-surface text-muted hover:border-cat-bricolage/60 hover:text-ink"
-              }`}
-            >
-              <ShelfIcon shelf={id ?? "tout"} size={24} className={active ? "text-cat-bricolage" : ""} />
-              <span className="text-xs leading-tight font-semibold">{name}</span>
-              <span className="text-[11px] leading-none tabular-nums opacity-70">{count(id)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2">
-        <label className="relative min-w-0 flex-1 basis-full sm:basis-64">
+        <label className="relative block">
           <span className="sr-only">{shelf ? `Chercher dans ${shelfOf(shelf).name}` : "Chercher dans toutes les recos"}</span>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
             <circle cx="11" cy="11" r="7" />
@@ -107,46 +85,30 @@ export function Library({
             className="min-h-11 w-full rounded-full border border-line bg-surface-raised py-2 pr-4 pl-10 text-sm text-ink placeholder:text-muted focus:ring-2 focus:ring-primary focus:outline-none"
           />
         </label>
-        <label className="flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm text-muted sm:flex-none sm:basis-auto">
-          <span className="shrink-0">
-            <span className="sm:hidden">Par</span>
-            <span className="hidden sm:inline">Recommandé par</span>
-          </span>
-          <select value={by ?? ""} onChange={(e) => setBy(e.target.value || null)} className="min-h-9 min-w-0 flex-1 bg-transparent font-semibold text-ink focus:outline-none">
-            <option value="">tout le monde</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.id === me ? `${p.name} (moi)` : p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          aria-pressed={mine}
-          onClick={() => setMine(!mine)}
-          className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${mine ? "bg-ink text-ground" : "border border-line text-muted hover:text-ink"}`}
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill={mine ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden="true">
-            <path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
-          Ma liste <span className="tabular-nums opacity-70">{myList}</span>
-        </button>
-        <button
-          type="button"
-          aria-pressed={tops}
-          onClick={() => setTops(!tops)}
-          className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-semibold ${tops ? "bg-cat-bricolage text-black" : "border border-line text-muted hover:text-ink"}`}
-        >
-          <span aria-hidden="true">★</span> Les tops
-        </button>
-      </div>
+      {/* The shelves in use only: an empty one shows up with its first reco. */}
+      <ShelfChips
+        label="Les rayons"
+        chips={[
+          { key: "tout", label: "Tout", on: !shelf && !mine && !tops, toggle: () => (setShelf(null), setMine(false), setTops(false)) },
+          { key: "liste", label: "Ma liste", count: myList || undefined, on: mine, toggle: () => setMine(!mine) },
+          { key: "tops", label: "★ Les tops", on: tops, toggle: () => setTops(!tops) },
+          ...SHELVES.filter((s) => s.id === shelf || entries.some((e) => e.shelf === s.id)).map((s) => ({
+            key: s.id,
+            label: s.name,
+            icon: <ShelfIcon shelf={s.id} size={17} />,
+            count: count(s.id),
+            on: shelf === s.id,
+            toggle: () => setShelf(shelf === s.id ? null : s.id),
+          })),
+        ]}
+      />
 
       {tops ? (
         <TopsView entries={entries} me={me} shelf={shelf} by={by} />
       ) : (
         <>
-      <p className="mt-4 text-sm text-muted" aria-live="polite">
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-3 text-sm text-muted">
+      <p aria-live="polite">
         {shown.length === 0
           ? entries.length === 0
             ? "Aucune reco pour l’instant : à toi la première !"
@@ -155,8 +117,22 @@ export function Library({
               : `Rien dans ${where}${q.trim() ? ` pour « ${q.trim()} »` : ""}${by ? ` recommandé par ${people.find((p) => p.id === by)?.name ?? "?"}` : ""}.`
           : `${shown.length} reco${shown.length > 1 ? "s" : ""}${shelf ? ` en ${shelfOf(shelf).name}` : ""}`}
       </p>
+      {people.length > 1 && (
+        <label className="flex min-w-0 shrink-0 items-center gap-1">
+          par
+          <select value={by ?? ""} onChange={(e) => setBy(e.target.value || null)} aria-label="Recommandé par" className="min-h-11 max-w-44 min-w-0 bg-transparent font-semibold text-ink focus:outline-none">
+            <option value="">tout le monde</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.id === me ? `${p.name} (moi)` : p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      </div>
 
-      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+      <ul className="mt-1 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
         {shown.map((e) => {
           const wished = e.wishedBy.includes(me);
           return (
