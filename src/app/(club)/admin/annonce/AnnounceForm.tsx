@@ -89,7 +89,7 @@ const VILLAGE: typeof BIBLIOTHEQUE = {
   body:
     "Roulement de tambour… 🥁\n\n" +
     "Il se tramait quelque chose derrière le CLHUB. Des rues, des lampadaires, des toits, un par un. Aujourd'hui, on enlève la bâche : le CLHUB a son village, et chacun de vous y a sa maison.\n\n" +
-    "🎬 D'abord, la surprise. Sur l'accueil, un bouton « Nouveauté : Le village du CLHUB » vous attend. Montez le son dans votre tête, touchez-le, et regardez.\n\n" +
+    "🎬 D'abord, la surprise. Touchez « Découvrir le village », juste en dessous, montez le son dans votre tête, et regardez. (Le même bouton vous attend aussi sur l'accueil, au cas où.)\n\n" +
     "🧰 Puis, un coffre. Il est posé devant votre porte. Dedans : de quoi meubler la maison, planter le jardin, et des objets rien que pour vous. Installez tout vous-même, ou laissez faire d'un seul geste. Et gardez un œil dessus : d'autres coffres arriveront au fil de l'année.\n\n" +
     "🎨 Votre maison, vraiment à vous. Façade, toit, clôture, pièces, meubles, couleurs, bois : tout se choisit, se déplace, se tourne et se repeint. Et si vous partagez votre foyer, vous la décorez ensemble.\n\n" +
     "🐻 Votre personnage. Humain, ours, renard, grenouille… Habillez-le, coiffez-le, et faites-en votre photo de profil si le cœur vous en dit.\n\n" +
@@ -97,7 +97,7 @@ const VILLAGE: typeof BIBLIOTHEQUE = {
     "📌 Et passez les uns chez les autres. Dans chaque maison, un panneau de liège attend vos petits mots.\n\n" +
     "Les lumières sont allumées. Il ne manque que vous.\n\n" +
     "Arthur",
-  path: "/",
+  path: "/?village=1",
   cta: "Découvrir le village",
 };
 

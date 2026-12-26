@@ -1,6 +1,7 @@
 import { shelfOf, type ShelfId } from "@/modules/recos/domain/shelves";
 import { verbsOf } from "@/modules/recos/domain/library";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getSession } from "@/core/auth/session";
 import { listFeed, type FeedEntry } from "@/core/activity";
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
@@ -183,7 +184,7 @@ interface ForYou {
  * Home, kept light (26/12/2026): what needs you, the only part in frames and colours; then the club, dates
  * and news, in plain lines. Each subject once. Notifications live under the bell, the sections in the menu.
  */
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ village?: string }> }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
   const me = session.member.id;
@@ -201,6 +202,9 @@ export default async function HomePage() {
     newYearsFor(me),
     villageOnHome(session.member),
   ]);
+  // From the button of the opening mail: the surprise, or the village itself for who has seen it.
+  const fromMail = !!(await searchParams).village;
+  if (fromMail && village === "band") redirect("/village");
   const horizon = addDays(now, SOON_DAYS);
   // What's coming for the club and for you, in date order.
   const soon: Soon[] = [
@@ -251,7 +255,7 @@ export default async function HomePage() {
 
   return (
     <>
-    {village !== "none" && <HomeVillage state={village} />}
+    {village !== "none" && <HomeVillage state={village} now={fromMail} />}
     <Container>
       <header className="flex items-end justify-between gap-3">
         <div className="min-w-0">

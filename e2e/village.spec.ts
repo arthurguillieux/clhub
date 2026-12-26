@@ -125,7 +125,9 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     expect(await sql("select 1 from changelog_entry where summary like 'Le village du CLHUB est ouvert%'")).toHaveLength(1);
     await setRole("member");
     await page.goto("/");
-    await news(page).click();
+    await expect(news(page)).toBeVisible();
+    // The button of the opening mail: straight to the surprise.
+    await page.goto("/?village=1");
     await expect(page.getByText("Bienvenue au village")).toBeVisible({ timeout: 90_000 });
     await page.screenshot({ path: "test-results/village-reveal.png" });
     await page.getByRole("button", { name: "Plus tard" }).click();
