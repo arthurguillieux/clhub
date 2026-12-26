@@ -133,8 +133,15 @@ test("bibliothèque: import a Babelio export", async ({ page }) => {
     `"";"Le roman e2e ${stamp}";"Essai Dominique";"Gallimard";"2020-01-01";"2026-11-21 12:01:10";"A lire";""`,
   ].join("\r\n");
 
+  // Chosen again until the page answers: a file given before it is ready goes unnoticed.
+  const choose = () =>
+    expect(async () => {
+      await page.locator('input[type="file"]').setInputFiles({ name: "babelio.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+      await expect(page.getByRole("button", { name: "Importer les 2 livres" })).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 20_000 });
+
   await page.goto("/bibliotheque/importer");
-  await page.locator('input[type="file"]').setInputFiles({ name: "babelio.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await choose();
   await expect(page.getByText("2 livres", { exact: true })).toBeVisible();
   await expect(page.getByText("1 lu, 1 à lire")).toBeVisible();
   await page.getByRole("button", { name: "Importer les 2 livres" }).click();
@@ -147,7 +154,7 @@ test("bibliothèque: import a Babelio export", async ({ page }) => {
 
   // Imported again: no twin.
   await page.goto("/bibliotheque/importer");
-  await page.locator('input[type="file"]').setInputFiles({ name: "babelio.csv", mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
+  await choose();
   await page.getByRole("button", { name: "Importer les 2 livres" }).click();
   await expect(page.getByText(/2 livres étaient déjà dans le club/)).toBeVisible();
 

@@ -5,7 +5,7 @@ export const notification = pgTable("notification", {
   id: uuid("id").primaryKey().defaultRandom(),
   memberId: uuid("member_id")
     .notNull()
-    .references(() => member.id),
+    .references(() => member.id, { onDelete: "cascade" }),
   kind: text("kind").notNull(), // e.g. 'invitation.accepted', 'booking.requested'
   entityRef: text("entity_ref"), // free-form pointer, e.g. "member:<uuid>"
   payload: jsonb("payload").notNull().default({}),
