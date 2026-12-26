@@ -3,7 +3,7 @@
  * A home keeps its plot whoever comes and goes, and its house is only changed by those who live there.
  */
 import { randomUUID } from "node:crypto";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
 import { arcadeScore, household, householdMember, member, notification, user, villageChest, villageHome } from "@/core/db/schema";
@@ -13,6 +13,9 @@ import { gateOf, lots, PLOT } from "../domain/lots";
 import { WELCOME } from "../domain/chests";
 import { sendChest, withdrawChest } from "./chests";
 import { addNote, editNote, notesOf, removeNote } from "./notes";
+import { beat, leave } from "@/core/presence/registry";
+import { takeWaves } from "@/core/presence/waves";
+import { waveTo } from "./waves";
 import { loadPlan, loadVillage, openChest, saveHouse, saveOwnHouse } from "./village";
 
 describe("the plots", () => {
@@ -191,6 +194,29 @@ describe("a house of the village", () => {
     expect(await notesOf(homeId, noe)).toHaveLength(2);
     await removeNote(note!.id, sam);
     expect((await notesOf(homeId, lea)).map((n) => n.text)).toEqual(["Bienvenue"]);
+  });
+
+  it("says hello to who is there, and leaves a word in the bell of who isn't", async () => {
+    const as = (id: string, name: string) => ({ id, name, image: null });
+    const bell = (id: string) => db.select().from(notification).where(and(eq(notification.memberId, id), eq(notification.kind, "village.wave")));
+    // Not open to members yet: it would give the village away.
+    expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("no");
+    await db.update(member).set({ role: "admin" }).where(inArray(member.id, [lea, noe]));
+    beat(as(noe, "Noé"), "/jeux/salon/solitaire");
+    try {
+      expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("now");
+      expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("again");
+      expect(takeWaves(noe)).toMatchObject([{ from: lea, name: "Léa", reply: false }]);
+      expect(await bell(noe)).toHaveLength(0);
+      // Léa has gone in the meantime.
+      expect(await waveTo(as(noe, "Noé"), lea, true)).toBe("later");
+      expect(await waveTo(as(noe, "Noé"), lea, true)).toBe("again");
+      expect(await bell(lea)).toMatchObject([{ payload: { byName: "Noé", byId: noe } }]);
+      expect(await waveTo(as(lea, "Léa"), lea, false)).toBe("no");
+    } finally {
+      leave(noe);
+      await db.update(member).set({ role: "member" }).where(inArray(member.id, [lea, noe]));
+    }
   });
 
   it("goes with its household, and the plot can be taken again", async () => {

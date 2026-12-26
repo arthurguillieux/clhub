@@ -44,9 +44,14 @@ export async function announceOpening(): Promise<void> {
   await db.update(villageMember).set({ discoveredAt: null });
 }
 
-export async function mayVisit(member: Pick<Member, "role">): Promise<boolean> {
+/** Is it open to this member, whoever they are? */
+export async function openTo(member: Pick<Member, "role">): Promise<boolean> {
   const mode = await villageMode();
-  return mode === "open" || (mode === "admins" && member.role === "admin" && !(await isViewingAsMember()));
+  return mode === "open" || (mode === "admins" && member.role === "admin");
+}
+/** May the one who asks go in? An admin seeing the club as a member may not, before it opens. */
+export async function mayVisit(member: Pick<Member, "role">): Promise<boolean> {
+  return (await openTo(member)) && ((await villageMode()) === "open" || !(await isViewingAsMember()));
 }
 
 /** What the home page shows a member: nothing, « Nouveauté », or the band. While it's being tried, nothing for anyone: the admins go in from Admin › Le village. */

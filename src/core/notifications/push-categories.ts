@@ -25,6 +25,7 @@ export function pushCategoryOf(kind: string): string | null {
   if (kind.startsWith("booking.") || kind.startsWith("help.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";
   if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.") || kind === "jeux.bring") return "evenements";
+  if (kind === "village.wave") return null; // a wave never rings the phone
   if (kind.startsWith("village.")) return "village";
   if (kind === "arcade.dethroned") return "jeux";
   return null;

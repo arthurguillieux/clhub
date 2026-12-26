@@ -7,6 +7,7 @@ import { MayThe4thBanner } from "@/core/ui/components/MayThe4thBanner";
 import { AdminModeBanner } from "@/core/ui/components/AdminModeBanner";
 import { Toaster } from "@/core/ui/components/Toaster";
 import { PresenceWindow } from "@/core/presence/Presence";
+import { WaveBubble } from "@/modules/village/ui/WaveBubble";
 import { DecorProvider } from "@/core/decor/DecorProvider";
 import { ClubOrnaments } from "@/core/decor/Ornaments";
 import { decorNow } from "@/core/decor/server";
@@ -38,6 +39,7 @@ export default async function ClubLayout({ children }: { children: React.ReactNo
       <BackToTop />
       <BottomNav />
       <PresenceWindow />
+      <WaveBubble />
       <Suspense>
         <Toaster />
       </Suspense>

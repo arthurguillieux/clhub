@@ -36,6 +36,8 @@ export function notificationHref(n: Notification): string | null {
   const homeId = (n.payload as { homeId?: unknown }).homeId;
   if (n.kind === "village.note" && typeof homeId === "string" && /^[0-9a-f-]{36}$/i.test(homeId)) return `/village?chez=${homeId}&mot=1`;
   if (n.kind === "village.chest") return "/village?coffre=1";
+  const byId = (n.payload as { byId?: unknown }).byId;
+  if (n.kind === "village.wave") return typeof byId === "string" && /^[0-9a-f-]{36}$/i.test(byId) ? `/membres/${byId}` : null;
   const announcementPath = (n.payload as { path?: unknown }).path;
   if (n.kind === "club.announcement") return typeof announcementPath === "string" && /^\/[^\s]{0,199}$/.test(announcementPath) ? announcementPath : null;
   const birthdayId = (n.payload as { birthdayId?: unknown }).birthdayId;
@@ -55,6 +57,8 @@ export function describeNotification(n: Notification): string {
       return `📣 ${String((n.payload as { text?: unknown }).text ?? "Un mot des admins.")}`;
     case "village.chest":
       return `🧰 Un coffre t'attend devant chez toi, au village : « ${String((n.payload as { title?: unknown }).title ?? "Surprise")} ».`;
+    case "village.wave":
+      return `👋 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a fait coucou.`;
     case "village.note":
       return `📌 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} a laissé un mot sur ton panneau de liège, au village.`;
     case "don.broadcast": {

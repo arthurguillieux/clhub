@@ -18,6 +18,8 @@ describe("phone notifications", () => {
     expect(pushCategoryOf("perudo.turn")).toBe("duels");
     expect(pushCategoryOf("achievement.unlocked")).toBeNull();
     expect(pushCategoryOf("bug.report")).toBeNull();
+    expect(pushCategoryOf("village.note")).toBe("village");
+    expect(pushCategoryOf("village.wave")).toBeNull();
     for (const kind of ["meal.invited", "booking.approved", "reco.voice", "nye.reminder"]) {
       expect(PUSH_CATEGORIES.map((c) => c.key)).toContain(pushCategoryOf(kind));
     }

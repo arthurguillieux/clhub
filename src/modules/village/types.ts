@@ -84,4 +84,6 @@ export type Opened =
   | { kind: "piece"; piece: string; who: string | null; home: string }
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
   | { kind: "corner"; corner: string }
-  | { kind: "chest" };
+  | { kind: "chest" }
+  /** Another villager; `wave`: say hello at once. */
+  | { kind: "person"; who: string; wave?: boolean };

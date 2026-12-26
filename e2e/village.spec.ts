@@ -202,6 +202,24 @@ test("the village: my chest and the cork board", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+/** Someone waves while I play: a bubble at the top, the game goes on, and it goes away. */
+test("the village: a wave received during a game", async ({ page }) => {
+  let waves: unknown[] = [];
+  await page.route("**/api/presence", async (route) => {
+    const response = await route.fetch();
+    const hears = route.request().postDataJSON()?.hears;
+    await route.fulfill({ response, json: { ...(await response.json()), waves: hears ? waves : [] } });
+    if (hears) waves = [];
+  });
+  await page.goto("/jeux/salon/sudoku");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  waves = [{ id: "w1", from: "00000000-0000-4000-8000-000000000000", name: "Léa", image: null, reply: false }];
+  await expect(page.getByText("Léa te fait coucou")).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByRole("button", { name: "Répondre coucou" })).toBeVisible();
+  await expect(page).toHaveURL(/sudoku/);
+  await expect(page.getByText("Léa te fait coucou")).toHaveCount(0, { timeout: 15_000 });
+});
+
 /** No 3D here: said plainly, and the houses in plain words. */
 test("the village: on a device without 3D", async ({ page }) => {
   test.setTimeout(150_000);

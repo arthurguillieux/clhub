@@ -4,7 +4,7 @@ import { member, user, villageHome, villageNote } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
 import { NOTE_COLORS } from "../domain/catalog";
 import type { Note } from "../types";
-import { mayVisit } from "./access";
+import { openTo } from "./access";
 import { homeOf, membersOf } from "./prizes";
 
 const MAX = 240;
@@ -49,7 +49,7 @@ export async function addNote(homeId: string, by: { id: string; name: string }, 
   const there = (await membersOf(homeId)).filter((id) => id !== by.id);
   const people = there.length ? await db.select({ id: member.id, role: member.role }).from(member).where(inArray(member.id, there)) : [];
   for (const p of people)
-    if (await mayVisit(p)) await createNotification({ memberId: p.id, kind: "village.note", payload: { byName: by.name, homeId } }).catch((e: unknown) => console.error("village.note:", e)); // the word is pinned all the same
+    if (await openTo(p)) await createNotification({ memberId: p.id, kind: "village.note", payload: { byName: by.name, homeId } }).catch((e: unknown) => console.error("village.note:", e)); // the word is pinned all the same
   return true;
 }
 export async function editNote(id: string, me: string, text: string, color: number): Promise<boolean> {

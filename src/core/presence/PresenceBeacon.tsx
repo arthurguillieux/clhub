@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { beatNow } from "./store";
 
-const EVERY_MS = 40_000; // BEAT_MS, kept here so that the server's registry stays out of the page
+const EVERY_MS = 15_000; // BEAT_MS, kept here so that the server's registry stays out of the page
 
 /** Tells the club we're here, while the page is in front of us: on arrival, at each change of page, then now and then. */
 export function PresenceBeacon() {

@@ -15,6 +15,7 @@ import {
   leaveStage,
   openWays,
   push,
+  reached,
   say,
   somewhere,
   stand,
@@ -537,6 +538,7 @@ function touch(t) {
   if (k == "z") return on.onOpen?.({ kind: "corner", corner: a });
   if (k == "borne") return on.onOpen?.({ kind: "corner", corner: "borne" });
   if (k == "chest") return on.onOpen?.({ kind: "chest" });
+  if (k == "wave" || k == "who") return on.onOpen?.({ kind: "person", who: a, wave: k == "wave" });
   if (k == "dog") {
     const dog = world.cast.find((q) => q.dog && q.id == a);
     if (dog) say(dog, "Ouaf !");
@@ -779,6 +781,58 @@ function pinAll() {
   });
 }
 
+/** Another member on stage, not mine, not a child nor a dog. */
+const isOther = (q) => q != world.me && !q.dog && !q.kid && !q.off;
+/** The villager under the finger, name included: they are small, so a little beside will do. */
+function personAt(X, Y) {
+  const r = canvas.getBoundingClientRect(),
+    at = (q, z) => {
+      project(v3.set(q.x + 0.5, z, q.y + 0.5));
+      return [((v3.x + 1) * r.width) / 2 + r.left, ((1 - v3.y) * r.height) / 2 + r.top];
+    };
+  let best = null,
+    least = 1e9;
+  for (const q of world.cast) {
+    if (!isOther(q)) continue;
+    const [x, feet] = at(q, 0),
+      [, head] = at(q, world.scene.t == "village" ? 1.4 : 1.7),
+      off = Math.abs(X - x);
+    if (off > Math.max(20, (feet - head) * 0.35) || Y < head - 4 || Y > feet + 22 || off >= least) continue;
+    best = q;
+    least = off;
+  }
+  return best;
+}
+/** An arm up, waving. */
+function hail(q, text = "Coucou !") {
+  q.hail = now() + 2600;
+  say(q, text, 2600);
+}
+const wag = (q, t) => {
+  const { A } = q.g.userData;
+  A[1].rotation.x = -2.75 + Math.sin(t * 0.014) * 0.35 * (still ? 0 : 1);
+};
+/** I say hello: beside them if they are here, from where I stand otherwise. */
+export function waveAt(id) {
+  const { me } = world,
+    q = world.cast.find((z) => z.id == id);
+  obey();
+  getUp(me);
+  me.greets = q ?? me;
+  if (!q || Math.hypot(q.x - me.x, q.y - me.y) < 1.9) return;
+  const [x, y] = [Math.round(q.x), Math.round(q.y)];
+  const by = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([i, j]) => [x + i, y + j]).filter(reached);
+  const far = (c) => Math.hypot(c[0] - me.x, c[1] - me.y);
+  if (by.length) walk(me, ...by.sort((a, b) => far(a) - far(b))[0]);
+}
+/** Someone says hello to me: their villager waves, if it is on stage. */
+export function wavedBy(id) {
+  const q = world.cast.find((z) => z.id == id);
+  if (!q) return;
+  if (!q.job?.on && !q.path) q.a = Math.atan2(world.me.x - q.x, world.me.y - q.y);
+  hail(q);
+}
+
 /** What there is to do where I stand. */
 function lookAround() {
   let best = null,
@@ -791,6 +845,16 @@ function lookAround() {
         best = a;
         least = d;
       }
+    }
+  // Beside someone, one says hello.
+  if (!world.edit && !popping && scene.t != "band")
+    for (const q of world.cast) {
+      if (!isOther(q)) continue;
+      const d = Math.hypot(q.x - me.x, q.y - me.y);
+      if (d >= 1.7 || d - 1 >= least) continue;
+      least = d - 1;
+      best = q.meet ??= { t: "wave:" + q.id, n: "" };
+      best.n = `Faire coucou à ${q.n}`;
     }
   if (best == near) return;
   near = best;
@@ -820,6 +884,12 @@ function frame() {
       if (lives) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
       if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
+      if (q.greets && !walking) {
+        if (q.greets != q) q.a = Math.atan2(q.greets.x - q.x, q.greets.y - q.y);
+        q.greets = null;
+        hail(q);
+      }
+      if (q.hail > t) wag(q, t);
       if (scene == "band" && !walking) turnTo(q, 0, dt * 0.5);
       // Through the door, and gone.
       if (q.off && !walking) {
@@ -907,9 +977,11 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 let pointed = null;
 let looked = 0;
 canvas.addEventListener("pointermove", (e) => {
-  if (e.pointerType != "mouse" || pointers.size || !["home", "agora"].includes(world.scene.t) || world.edit || now() - looked < 90) return;
+  if (e.pointerType != "mouse" || pointers.size || world.scene.t == "band" || world.edit || now() - looked < 90) return;
   looked = now();
-  const t = hit(e.clientX, e.clientY)?.userData.t ?? null;
+  const who = personAt(e.clientX, e.clientY);
+  // In the village, the houses are many and speak for themselves: only the people.
+  const t = who ? "who:" + who.id : world.scene.t == "village" ? null : (hit(e.clientX, e.clientY)?.userData.t ?? null);
   const good = t && (!t.startsWith("it:") || PIECES[world.homes[world.scene.i].items[+t.slice(3)]?.k]?.use) ? t : null;
   if (good == pointed) return;
   pointed = good;
@@ -995,6 +1067,8 @@ function release(e) {
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping) return;
   if (world.scene.t == "band") return on.onEnter?.(null);
+  const who = personAt(e.clientX, e.clientY);
+  if (who) return touch("who:" + who.id);
   const g = hit(e.clientX, e.clientY);
   if (g && touch(g.userData.t) !== false) return;
   const q = groundAt(e.clientX, e.clientY);

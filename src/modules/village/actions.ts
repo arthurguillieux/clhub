@@ -9,6 +9,7 @@ import { isParent } from "@/modules/children/data";
 import { mayVisit, villageMode } from "./data/access";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
+import { waveTo, type Waved } from "./data/waves";
 import { markDiscovered, openChest, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
 import type { House } from "./domain/house";
 import { readLook, type Look } from "./domain/look";
@@ -26,6 +27,12 @@ export async function discoverVillageAction(): Promise<void> {
   const { member } = await villager();
   // An admin trying it before the others will discover it again with them.
   if ((await villageMode()) === "open") await markDiscovered(member.id);
+}
+
+/** « Coucou ! » to someone, wherever they are in the club. */
+export async function waveAction(to: string, reply = false): Promise<Waved> {
+  const { member, user } = await villager();
+  return waveTo({ id: member.id, name: user.name, image: user.image ?? null }, String(to), reply === true);
 }
 
 export async function saveLookAction(look: Look): Promise<void> {

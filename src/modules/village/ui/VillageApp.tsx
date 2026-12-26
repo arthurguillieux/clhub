@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { householdLabel } from "../domain/homes";
 import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
-import { chooseHouseAction, discoverVillageAction } from "../actions";
+import { awaitAnswer, usePresence } from "@/core/presence/store";
+import { chooseHouseAction, discoverVillageAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
 import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
@@ -74,6 +75,28 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
     return () => removeEventListener("keydown", onKey);
   }, [panel, close]);
 
+  // Someone says hello while I'm here: their villager does too.
+  const [hello] = usePresence().waves;
+  const helloFrom = hello?.from;
+  const helloId = hello?.id;
+  useEffect(() => {
+    if (helloFrom && helloId && shown) engine.current?.wavedBy(helloFrom);
+  }, [helloFrom, helloId, shown]);
+  const wave = (who: string) => {
+    setPanel(null);
+    const name = nameOf(who);
+    engine.current?.waveAt(who);
+    waveAction(who).then(
+      (r) => {
+        if (r === "now") awaitAnswer();
+        toast(
+          r === "now" ? `Coucou envoyé à ${name}` : r === "later" ? `${name} trouvera ton coucou dans sa cloche` : r === "again" ? `Tu viens de faire coucou à ${name}. Laisse passer quelques minutes.` : `${name} ne peut pas encore recevoir de coucou.`,
+        );
+      },
+      () => toast("Le coucou n'est pas parti. Réessaie."),
+    );
+  };
+
   const go = (t: Scene, home: string | null = null) => {
     setPanel(null);
     engine.current?.goTo(t, home);
@@ -110,7 +133,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             setScene(s);
             setPanel(null);
           }}
-          onOpen={(what) => (what.kind === "chest" ? openChest() : setPanel(what))}
+          onOpen={(what) => (what.kind === "chest" ? openChest() : what.kind === "person" && what.wave ? wave(what.who) : setPanel(what))}
           {...decor.listeners}
         />
       )}
@@ -206,6 +229,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                 portraits={portraits}
                 onEnter={(id) => go("home", id)}
                 onLook={openLook}
+                onWave={wave}
                 onDecorate={decorate}
                 onHome={(id) => setPanel({ kind: "home", home: id })}
                 onReplay={() => {
@@ -249,13 +273,14 @@ interface BodyProps {
   portraits: Portraits | null;
   onEnter: (home: string) => void;
   onLook: (child: string | null) => void;
+  onWave: (who: string) => void;
   onHome: (home: string) => void;
   onDecorate: (where: "in" | "out") => void;
   onReplay: () => void;
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onDecorate, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onHome, onDecorate, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -267,6 +292,33 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onD
       <>
         <Head>{kid ? `L'avatar : ${kid.name}` : "Ton avatar"}</Head>
         {portraits ? <LookEditor key={who.id} portraits={portraits} who={who} onDone={onClose} /> : <p className="px-5 text-sm text-muted">L&apos;atelier s&apos;ouvre…</p>}
+      </>
+    );
+  }
+  if (panel.kind === "person") {
+    const p = person(panel.who);
+    const home = data.homes.find((h) => h.members.includes(panel.who));
+    if (!p) return null;
+    return (
+      <>
+        <Head>{p.name}</Head>
+        <div className="flex flex-col items-start gap-3 overflow-y-auto px-5 pb-6">
+          <p className="text-sm text-muted">{p.online ? `En ce moment ${p.doing ?? "dans le CLHUB"}.` : "Pas là en ce moment."}</p>
+          <Button onClick={() => onWave(p.id)}>
+            <span aria-hidden="true">👋</span> Faire coucou
+          </Button>
+          <p className="text-xs text-muted">Une petite bulle s&apos;affiche en haut de son écran, sans interrompre ce qui s&apos;y passe.</p>
+          <div className="flex flex-wrap gap-2">
+            {home && !home.members.includes(data.me) && (
+              <Button variant="ghost" onClick={() => onEnter(home.id)}>
+                Entrer {title(home).replace(/^C/, "c")}
+              </Button>
+            )}
+            <LinkButton variant="ghost" href={`/membres/${p.id}`}>
+              Voir sa fiche
+            </LinkButton>
+          </div>
+        </div>
       </>
     );
   }

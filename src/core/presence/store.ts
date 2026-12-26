@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { Here } from "./registry";
+import type { Wave } from "./waves";
 
 /** What this page knows of who is here, shared by the header, the home page and the window. */
 export interface PresenceState {
@@ -11,9 +12,11 @@ export interface PresenceState {
   /** Notifications not read yet, for the bell; null until the first answer. */
   unread: number | null;
   open: boolean;
+  /** Those who waved at me, the first one being shown (modules/village/ui/WaveBubble.tsx). */
+  waves: Wave[];
 }
 
-const EMPTY: PresenceState = { others: null, shown: true, unread: null, open: false };
+const EMPTY: PresenceState = { others: null, shown: true, unread: null, open: false, waves: [] };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 
@@ -22,12 +25,38 @@ export function setPresence(next: Partial<PresenceState>) {
   listeners.forEach((l) => l());
 }
 
+/** Is there something on this page to show a wave? Otherwise it stays on the server, then goes to the bell. */
+let hearing = 0;
+export function hearWaves() {
+  hearing++;
+  return () => {
+    hearing--;
+  };
+}
+export const waveSeen = (id: string) => setPresence({ waves: state.waves.filter((w) => w.id !== id) });
+/** Just after waving: asks a little more often for a minute, for the answer not to be long in coming. */
+let hurry: ReturnType<typeof setInterval> | undefined;
+export function awaitAnswer() {
+  clearInterval(hurry);
+  let left = 12;
+  hurry = setInterval(() => {
+    if (document.visibilityState === "visible") void beatNow();
+    if (--left <= 0) clearInterval(hurry);
+  }, 5000);
+}
+
+type Answer = Pick<PresenceState, "others" | "shown" | "unread" | "waves">;
 /** Says where we are, and learns who else is here. False when there is no account behind this page: no use asking again. */
 export async function beatNow(): Promise<boolean> {
   try {
-    const res = await fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: window.location.pathname }), cache: "no-store" });
+    const res = await fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: window.location.pathname, hears: hearing > 0 }), cache: "no-store" });
     if (res.status === 204) return false;
-    if (res.ok) setPresence((await res.json()) as Pick<PresenceState, "others" | "shown" | "unread">);
+    if (res.ok) {
+      const { waves, ...now } = (await res.json()) as Answer;
+      // Nothing new: nothing is drawn again, whatever is being played.
+      const { others, shown, unread } = state;
+      if (waves.length || JSON.stringify(now) !== JSON.stringify({ others, shown, unread })) setPresence({ ...now, ...(waves.length ? { waves: [...state.waves, ...waves] } : {}) });
+    }
   } catch {
     // offline or restarting: the next beat will tell
   }

@@ -4,8 +4,8 @@ import { placeOf, type Place } from "./places";
  * Who is here right now, in the server's memory only: nothing is written down, no history is kept, and a restart
  * simply starts from an empty club that fills again within a minute. Only the place is kept, never the page's address.
  */
-export const BEAT_MS = 40_000;
-/** Two missed beats and a member is gone (a closed tab, a phone back in a pocket). */
+export const BEAT_MS = 15_000;
+/** A few missed beats and a member is gone (a closed tab, a phone back in a pocket). */
 export const GONE_MS = 100_000;
 
 export interface Here {
@@ -30,6 +30,8 @@ export function beat(member: { id: string; name: string; image: string | null },
 export function leave(memberId: string): void {
   here().delete(memberId);
 }
+
+export const isHere = (memberId: string, now = Date.now()): boolean => now - (here().get(memberId)?.seen ?? -Infinity) <= GONE_MS;
 
 /** The others, by name. */
 export function othersThan(memberId: string, now = Date.now()): Here[] {
