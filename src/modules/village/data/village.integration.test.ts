@@ -9,7 +9,7 @@ import { db } from "@/core/db/client";
 import { arcadeScore, household, householdMember, member, user, villageHome } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
-import { gateOf, lots } from "../domain/lots";
+import { gateOf, lots, PLOT } from "../domain/lots";
 import { loadPlan, loadVillage, saveHouse, saveOwnHouse } from "./village";
 
 describe("the plots", () => {
@@ -72,7 +72,7 @@ describe("a house of the village", () => {
     expect(before).toMatchObject({ id: homeId, members: [lea, sam], rev: 0 });
     const turned = turnHouse(before.house, gate(before.plot))!.house;
     expect(await saveHouse(noe, homeId, turned, 0)).toBe("refused");
-    expect(await saveHouse(lea, homeId, { ...turned, hx: 11 }, 0)).toBe("refused");
+    expect(await saveHouse(lea, homeId, { ...turned, hx: PLOT - 1 }, 0)).toBe("refused");
     expect(await saveHouse(lea, homeId, turned, 0)).toBe(1);
     // Sam had it open too: told, rather than undoing what Léa did.
     expect(await saveHouse(sam, homeId, before.house, 0)).toBe("stale");
