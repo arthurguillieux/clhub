@@ -9,6 +9,7 @@ import { sizeOf } from "../domain/house";
 import { Batch, lightness, shade } from "./bricks";
 import { gift, pine, pumpkin, snowman } from "./nature";
 import { buildVillager } from "./people";
+import { drawStyled, ownColor } from "./styles";
 import { EXAMPLE, PLACES, standAt, trophiesMesh } from "./trophies";
 
 export const WD = "#a8703f";
@@ -331,6 +332,11 @@ piano:{b:()=>[[0,.05,0,2,.45,1.3,'#26242b'],[0,.5,.7,2,.35,.1,'#26242b'],[.08,.5
 baignoire:{b:()=>[[0,.05,0,2,.9,.65,'#ffffff'],[.12,.17,.62,1.76,.66,.05,'#9fdcf0'],[1.8,.4,.65,.08,.15,.35,'#c9ced8']]},
 lavabo:{b:()=>[[.15,.05,0,.7,.55,.75,'#d9b48a'],[.08,.02,.75,.84,.65,.14,'#ffffff'],[.45,.1,.89,.1,.1,.22,'#c9ced8'],[.15,0,1.2,.7,.04,.8,'#bfe3f0']]},
 commode:{b:()=>[[.12,.08,0,.76,.6,.6,WD],[.18,.68,.08,.64,.03,.2,'#c98f5a'],[.18,.68,.34,.64,.03,.2,'#c98f5a']],x3:b=>b.cyl(.5,.38,.6,.04,.1,.25,'#f1ece0').cyl(.5,.38,.85,.12,.2,.24,'#ffe3a0','on').halo(.5,.38,.95,1.6,'#a8702a'),},
+cadres:{b:()=>[[.12,0,1.3,.84,.05,.84,WD],[.2,.05,1.38,.68,.01,.68,'#cfe8f6'],[.2,.06,1.38,.68,.005,.24,'#7fae4a'],[.42,.065,1.5,.24,.005,.3,'#e8404d'],[1.08,0,1.62,.74,.05,.52,WD],[1.15,.05,1.69,.6,.01,.38,'#ffd9a8'],[1.35,.06,1.69,.2,.005,.24,'#8f57c9'],[1.2,0,1.24,.48,.05,.32,WD],[1.26,.05,1.3,.36,.01,.2,'#fff4d9']]},
+etagere:{b:()=>[[.05,0,1.7,1.9,.3,.07,'#d09a63'],[.3,0,1.45,.07,.24,.25,WD],[1.63,0,1.45,.07,.24,.25,WD],...[0,1,2,3,4].map(i=>[.16+i*.12,.06,1.77,.1,.2,.26+(i%3)*.05,BK[i]]),[1.35,.07,1.77,.18,.18,.16,'#e08a5a']],x3:b=>b.sph(1.44,.16,2.03,.13,'#56a86c','m',1,1,1,8).sph(1.05,.16,1.85,.09,'#ffcc33')},
+miroir:{b:()=>[[.12,0,1.2,.76,.06,1.05,WD],[.2,.06,1.28,.6,.01,.89,'#bfe3f0']]},
+rideaux:{b:()=>[[0,.09,2.27,2,.06,.06,WD],...[.06,1.48].flatMap(x=>[0,1,2].map(i=>[x+i*.155,.07+(i%2)*.03,.1,.15,.1,2.18,i%2?shade('#d9774e',1.14):'#d9774e'])),]},
+horloge:{b:()=>[[.16,0,1.52,.68,.08,.68,WD],[.23,.08,1.59,.54,.01,.54,'#fffaf0'],[.48,.09,1.86,.04,.01,.2,'#2b2b3a'],[.5,.09,1.84,.14,.01,.04,'#2b2b3a']]},
 pouf:{b:()=>[],x3:(b,i)=>b.sph(.5,.5,.25,.42,pieceColor(i.c),'m',1,1,.65,18)},
 photo:{b:()=>[],x3:b=>{for(const a of[.5,2.6,4.7])b.mat(new T.Matrix4().compose(new T.Vector3(.5+Math.cos(a)*.16,.55,.5+Math.sin(a)*.16),new T.Quaternion().setFromEuler(new T.Euler(Math.sin(a)*-.28,0,Math.cos(a)*.28)),new T.Vector3(1,1,1)),()=>b.cyl(0,0,-.58,.02,.025,1.16,'#33334a','me',6));b.box(.28,.38,1.12,.44,.24,.3,'#22222e','gl').cyl(.5,.5,1.4,.06,.06,.06,'#22222e').box(.4,.6,1.18,.2,.2,.18,'#33334a','gl',.08).sph(.5,.8,1.27,.07,'#5fb0ff','gl')}},
 };
@@ -340,7 +346,8 @@ export const pieceColor = (i) => (i % PIECE_COLORS.length == 9 ? "#8a5a36" : PIE
 
 /** Another colour, another wood than those of the drawing, its lights and darks kept. Null when it stays as drawn. */
 export function dyeOf(piece, i) {
-  const tint = i.t == null ? null : piece.tint,
+  // In another style, the colour is a matter for its drawing.
+  const tint = i.t == null || i.s ? null : piece.tint,
     wood = i.b != null && piece.wood;
   if (!tint && !wood) return null;
   const like = (to, c, ref) => shade(to, Math.max(0.72, Math.min(1.3, lightness(c) / lightness(ref))));
@@ -460,10 +467,13 @@ for (const k in MORE) PIECES[k] = { b: () => [], x3: MORE[k] };
 // Sizes, names and lights are the catalogue's: one truth for the rules and the drawing.
 for (const k in PIECES) Object.assign(PIECES[k], FURNITURE[k], DETAILS[k] && { x3: DETAILS[k] });
 
+/** The colour of a piece: the one chosen, or its style's own. */
+export const colorOf = (i) => (!i.s ? pieceColor(i.c || 0) : i.t == null ? ownColor(i.k, i.s) : pieceColor(i.t));
+
 const buildPiece = (b, i) => {
   const f = PIECES[i.k],
     [w, d] = sizeOf(i),
-    q = pieceColor(i.c || 0);
+    q = colorOf(i);
   b.dye = dyeOf(f, i);
   b.at(w / 2, d / 2, 0, i.r || 0, 1, () =>
     b.at(-f.w / 2, -f.d / 2, 0, 0, 1, () => {
@@ -471,6 +481,11 @@ const buildPiece = (b, i) => {
         b.box(0.05, 0.05, 0.01, f.w - 0.1, f.d - 0.1, 0.04, q, "pl", 0.01)
           .box(0.25, 0.25, 0.02, f.w - 0.5, f.d - 0.5, 0.045, shade(q, 1.35), "pl", 0)
           .box(0.42, 0.42, 0.02, f.w - 0.84, f.d - 0.84, 0.05, q, "pl", 0);
+        return;
+      }
+      if (i.s && f.sty) {
+        drawStyled(b, i.k, i.s, q);
+        if (f.l) b.halo(...f.l, i.k == "lampe" ? 3 : 1.6, "#b8782c");
         return;
       }
       for (const [x, y, z, a, c, h, k] of f.b(q)) b.box(x, y, z, a, c, h, k, "m", 0.05);

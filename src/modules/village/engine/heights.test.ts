@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import * as T from "three";
-import { FURNITURE, GARDEN, furniture, garden, type Piece } from "../domain/catalog";
+import { choicesOf, FURNITURE, GARDEN, furniture, garden, STYLE_NAMES, type Piece } from "../domain/catalog";
 import { heightOf } from "../domain/heights";
 import { partsOf, shapeOf, yardFits, type House } from "../domain/house";
 import { PLOT } from "../domain/lots";
@@ -41,6 +41,19 @@ const NEAR = [-2, -1, 0, 1, 2].flatMap((x) => [-2, -1, 0, 1, 2].flatMap((y) => [
 /** No two of them are alike. */
 const GROWN = ["sapin", "arbre", "buisson"];
 const named = Object.keys(FURNITURE).filter((k) => furniture(k)?.n);
+const styled = named.filter((k) => furniture(k)?.sty);
+const STYLES = STYLE_NAMES.map((_, s) => s).slice(1);
+/** « canape/2 »: that piece in that style. */
+const styles = new Map<string, { dots: Dot[]; plain: string; painted: string; wooden: string }>();
+/** The colours of a drawing. */
+const coloursOf = (g: T.Object3D) => {
+  const out: string[] = [];
+  g.traverse((o) => {
+    const c = (o as T.Mesh).geometry?.attributes?.color as T.BufferAttribute | undefined;
+    if ((o as T.Mesh).isMesh && c) out.push(Array.from(c.array).join());
+  });
+  return out.join("|");
+};
 
 beforeAll(async () => {
   const { pieceModel } = await import("./furniture");
@@ -48,6 +61,11 @@ beforeAll(async () => {
   const { airOf } = await import("./sun");
   const o = { x: 0, y: 0, c: 0, r: 0 };
   for (const k of named) drawn.in.set(k, dotsOf(pieceModel({ k, ...o })));
+  for (const k of styled)
+    for (const s of STYLES) {
+      const g = pieceModel({ k, ...o, s });
+      styles.set(`${k}/${s}`, { dots: dotsOf(g), plain: coloursOf(g), painted: coloursOf(pieceModel({ k, ...o, s, t: 1 })), wooden: coloursOf(pieceModel({ k, ...o, s, b: 3 })) });
+    }
   for (const k of Object.keys(GARDEN)) drawn.out.set(k, dotsOf(gardenModel({ k, ...o }, airOf("noel", 20))));
 }, 60_000);
 
@@ -55,6 +73,22 @@ describe("what the rules know of the drawings", () => {
   it("each piece is as high as it is said to be", () => {
     for (const where of ["in", "out"] as const)
       for (const [k, dots] of drawn[where]) expect(Math.abs(Math.max(...dots.map((d) => d[2])) - heightOf(where, k)), `${where} ${k}`).toBeLessThan(GROWN.includes(k) ? 0.5 : 0.06);
+    for (const [at, { dots }] of styles) {
+      const [k, s] = at.split("/") as [string, string];
+      expect(Math.abs(Math.max(...dots.map((d) => d[2])) - heightOf("in", k, Number(s))), at).toBeLessThan(0.06);
+    }
+  });
+  it("each style paints what it says it does", () => {
+    for (const [at, { plain, painted, wooden }] of styles) {
+      const [k, s] = at.split("/") as [string, string];
+      expect({ at, ...choicesOf("in", { k, s: Number(s) }) }).toEqual({ at, c: false, t: painted !== plain, b: wooden !== plain });
+    }
+  });
+  it("a piece keeps to its cells, whatever its style", () => {
+    for (const [at, { dots }] of styles) {
+      const p = furniture(at.split("/")[0]!)!;
+      expect(dots.filter(([x, y]) => x < -0.13 || y < -0.13 || x > p.w + 0.13 || y > p.d + 0.13), at).toEqual([]);
+    }
   });
   it("nothing hangs lower than said between the feet", () => {
     const check = (k: string, p: Piece | undefined, dots: Dot[]) => {
@@ -63,6 +97,7 @@ describe("what the rules know of the drawings", () => {
       expect(low, k).toEqual([]);
     };
     for (const [k, dots] of drawn.in) check(k, furniture(k), dots);
+    for (const [at, { dots }] of styles) check(at, furniture(at.split("/")[0]!), dots);
     for (const [k, dots] of drawn.out) check(k, garden(k), dots);
   });
 

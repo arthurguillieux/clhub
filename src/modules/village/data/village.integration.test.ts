@@ -258,12 +258,12 @@ describe("a house of the village", () => {
     }
   });
 
-  it("goes with its household, and the plot can be taken again", async () => {
-    const { plot } = await home(lea);
+  it("goes with its household, and leaves its plot", async () => {
     await db.delete(household).where(eq(household.id, homeId));
     expect(await db.select().from(villageHome).where(eq(villageHome.id, homeId))).toHaveLength(0);
     const all = (await loadVillage(lea)).homes;
-    expect(all.some((h) => h.plot === plot)).toBe(true);
+    // Which plot they get depends on who else has just left: domain/homes.test.ts.
+    expect(all.filter((h) => h.members.includes(lea) || h.members.includes(noe)).map((h) => h.members.length)).toEqual([1, 1]);
     expect(new Set(all.map((h) => h.plot)).size).toBe(all.length);
   });
 });

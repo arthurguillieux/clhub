@@ -1,5 +1,7 @@
 import * as T from "three";
-import { DG, MAT } from "./bricks";
+import { FURNITURE } from "../domain/catalog";
+import { FLOOR_COLORS, INSIDE_COLORS, ROOM } from "../domain/house";
+import { Batch, DG, MAT, shade } from "./bricks";
 import { pieceModel } from "./furniture";
 import { houseModel } from "./houses";
 import { villager } from "./people";
@@ -61,10 +63,32 @@ export const portrait = (look, options = {}) =>
   );
 
 /** A piece of furniture (« in ») or of a garden (« out »). */
-export const pieceThumb = (where, k, c = 0, t, b) =>
-  picture(`${where}|${k}|${c}|${t}|${b}|${world.season}`, () => (where == "in" ? pieceModel({ k, x: 0, y: 0, c, r: 0, t, b }) : gardenModel({ k, c, r: 0, t, b }, SEASONS[world.season])), { size: 120 });
+export const pieceThumb = (where, k, c = 0, t, b, s) =>
+  picture(`${where}|${k}|${c}|${t}|${b}|${s}|${world.season}`, () => (where == "in" ? pieceModel({ k, x: 0, y: 0, c, r: 0, t, b, s }) : gardenModel({ k, c, r: 0, t, b }, SEASONS[world.season])), { size: 120, ...(where == "in" && FURNITURE[k]?.wall && { a: 0.28, p: 0.08 }) });
 /** A whole house, from its front. */
-export const houseThumb = (house) => picture("h" + JSON.stringify(house) + world.season, () => houseModel(house, { ...SEASONS[world.season], lit: 0, off: 1 }), { size: 140, a: 0.45, p: 0.42 });
+export const houseThumb = (house, size = 140) => picture("h" + JSON.stringify(house) + world.season, () => houseModel(house, { ...SEASONS[world.season], lit: 0, off: 1 }), { size, a: 0.45, p: 0.42 });
+/** The living room, as it is furnished. */
+export const insideThumb = (house) => {
+  const a = house.rooms.find((r) => r.t == "salon") ?? house.rooms[0],
+    here = house.items.filter((o) => Math.floor(o.x / ROOM) == a.x && Math.floor(o.y / ROOM) == a.y);
+  return picture(
+    "i" + JSON.stringify([a, here]),
+    () => {
+      const G = new T.Group(),
+        b = new Batch(),
+        c = INSIDE_COLORS[a.w];
+      b.box(0, 0, -0.1, ROOM, ROOM, 0.1, FLOOR_COLORS[a.f], "pl", 0).box(-0.12, -0.12, -0.1, ROOM + 0.12, 0.12, 2.6, c, "pl", 0).box(-0.12, 0, -0.1, 0.12, ROOM, 2.6, shade(c, 0.9), "pl", 0);
+      G.add(b.group());
+      for (const o of here) {
+        const g = pieceModel(o);
+        g.position.set(o.x - a.x * ROOM, 0, o.y - a.y * ROOM);
+        G.add(g);
+      }
+      return G;
+    },
+    { size: 300, a: 0.72, p: 0.5, zoom: 0.86 },
+  );
+};
 
 export function closeStudio() {
   studio?.renderer.dispose();

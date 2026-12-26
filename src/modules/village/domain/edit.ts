@@ -1,6 +1,6 @@
-import { furniture, garden, PIECE_COLORS } from "./catalog";
+import { choicesOf, furniture, garden, PIECE_COLORS } from "./catalog";
 import {
-  cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, INSIDE_COLORS, MAX_ROOMS, nearestItem, nearestYard, openRooms, ROOM, roomAt, settle, shapeOf, sizeOf, spanOf, yardSizeOf,
+  cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, INSIDE_COLORS, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, ROOM, roomAt, settle, shapeOf, sizeOf, spanOf, yardSizeOf,
   type Dog, type House, type Placed, type Room,
 } from "./house";
 import { PLOT } from "./lots";
@@ -46,6 +46,11 @@ export function movePiece(h: House, where: Where, j: number, to: Cell, gate: Cel
 export function turnPiece(h: House, where: Where, j: number, gate: Cell, way: 1 | -1 = 1, step = FINE): Change | null {
   const o = h[listOf(where)][j];
   if (!o) return null;
+  // On a wall, a turn is the other wall.
+  if (where === "in" && furniture(o.k)?.wall) {
+    const q = nearestItem({ ...o, r: 3 - o.r }, { ...h, items: h.items.filter((p) => p !== o) }, [o.x, o.y], true);
+    return q && swap(h, where, j, q);
+  }
   const by = where === "in" || step === 1 ? 1 : 0.5;
   // Back on the grid, something askew first straightens up.
   const r = (((o.r % by ? (way > 0 ? Math.ceil(o.r) : Math.floor(o.r)) : o.r + way * by) % 4) + 4) % 4;
@@ -65,22 +70,43 @@ export function turnPiece(h: House, where: Where, j: number, gate: Cell, way: 1 
 
 export function paintPiece(h: House, where: Where, j: number, c: number): Change | null {
   const o = h[listOf(where)][j];
-  return o && pieceOf(where, o.k)?.col ? swap(h, where, j, { ...o, c }) : null;
+  return o && choicesOf(where, o).c ? swap(h, where, j, { ...o, c }) : null;
 }
 /** Another colour (`t`) or wood (`b`) than its own; null: its own again. */
 export function tintPiece(h: House, where: Where, j: number, what: "t" | "b", value: number | null): Change | null {
   const o = h[listOf(where)][j];
-  if (!o || !(what === "t" ? pieceOf(where, o.k)?.tint : pieceOf(where, o.k)?.wood)) return null;
+  if (!o || !choicesOf(where, o)[what]) return null;
   const plain = { ...o };
   delete plain[what];
   return swap(h, where, j, value === null ? plain : { ...plain, [what]: value });
+}
+
+/** The same piece in another style (0: « Classique »), as near as can be: some are taller. */
+export function restyle(h: House, j: number, s: number): Change | null {
+  const o = h.items[j];
+  if (!o || !furniture(o.k)?.sty) return null;
+  const other = { ...o, s };
+  if (!s) delete (other as Placed).s;
+  const q = nearestItem(other, { ...h, items: h.items.filter((p) => p !== o) });
+  return q && swap(h, "in", j, q);
+}
+
+/** All the furniture of a room in the same style; what wouldn't fit any more stays as it is. */
+export function restyleRoom(h: House, n: number, s: number): Change | null {
+  const a = h.rooms[n];
+  if (!a) return null;
+  let house = h;
+  h.items.forEach((o, j) => {
+    if (Math.floor(o.x / ROOM) === a.x && Math.floor(o.y / ROOM) === a.y && (o.s ?? 0) !== s) house = restyle(house, j, s)?.house ?? house;
+  });
+  return house === h ? null : { house };
 }
 
 /** One more piece, as near as can be to `near` (its middle). `stored`: one that had been put away. */
 export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Cell, stored?: number, step = FINE, like: Partial<Placed> = {}): Change | null {
   const list = listOf(where);
   if (h[list].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) return null;
-  const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k) : stored;
+  const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k && (o.s ?? 0) === (like.s ?? 0)) : stored;
   const kept = h[storeOf(where)][from];
   if (!kept && (!pieceOf(where, k)?.n || k === "tableau")) return null;
   const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0, ...like };
@@ -221,7 +247,7 @@ function reseat(h: House): number {
   const open = h.rooms.length;
   const back = new Map<Placed, Placed>();
   for (const o of [...still, ...all.filter((p) => !still.includes(p))]) {
-    const here = fits(o, h) && (furniture(o.k)?.flat || openRooms(h, o) >= Math.min(open, openRooms(h)));
+    const here = fits(o, h) && (!onFloor(o.k) || openRooms(h, o) >= Math.min(open, openRooms(h)));
     const q = here ? o : nearestItem(o, h);
     if (q && Math.hypot(q.x - o.x, q.y - o.y) <= ROOM) {
       back.set(o, q);

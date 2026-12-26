@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import { toast } from "@/core/ui/components/Toaster";
 import { addRoom, copyPiece, moveHouse, movePiece, nameOfPiece, removePiece, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
+import { choicesOf, furniture } from "../domain/catalog";
 import { FINE, type House } from "../domain/house";
 import { gateOf, lots } from "../domain/lots";
 import type { VillageHome } from "../types";
@@ -16,9 +17,14 @@ const NO_ROOM = "Pas la place ici.";
 export const numberOf = (tag: string | null) => Number(tag?.split(":")[1] ?? -1);
 const isPiece = (tag: string | null): tag is string => !!tag && /^(yard|it):/.test(tag);
 
+/** What the tray shows of the chosen piece: its styles, its colours. */
+export type Tool = "style" | "color" | null;
+
 export interface Decorating {
   where: Where | null;
   sel: string | null;
+  tool: Tool;
+  setTool: (tool: Tool) => void;
   /** One is choosing where to add a room. */
   growing: boolean;
   grow: (yes: boolean) => void;
@@ -49,6 +55,7 @@ export interface Decorating {
 export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHome | null): Decorating {
   const [where, setWhere] = useState<Where | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>(null);
   const [growing, setGrowing] = useState(false);
   const [grid, setGrid] = useState(true);
   const step = grid ? 1 : FINE;
@@ -66,6 +73,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   };
   const select = (tag: string | null) => {
     setSel(tag);
+    setTool(null);
     engine.current?.select(tag);
   };
   const apply: Decorating["apply"] = (make, why = NO_ROOM) => {
@@ -110,6 +118,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     engine.current?.setEdit(w);
     setWhere(w);
     setSel(null);
+    setTool(null);
     setGrowing(false);
   };
   const stop = () => {
@@ -124,7 +133,13 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   const move = (tag: string, to: Cell) => apply((h) => (tag === "house" ? moveHouse(h, to, gate) : movePiece(h, where!, numberOf(tag), to, gate, step)));
   const listeners: Decorating["listeners"] = {
     onLift: (tag) => start(tag.startsWith("it:") ? "in" : "out"),
-    onSelect: setSel,
+    // Touched on the picture: what can be chosen for it comes up at once.
+    onSelect: (tag) => {
+      setSel(tag);
+      const o = where && isPiece(tag) ? house()?.[where === "in" ? "items" : "yard"][numberOf(tag)] : undefined;
+      const can = o && choicesOf(where!, o);
+      setTool(!o ? null : where === "in" && furniture(o.k)?.sty ? "style" : can!.c || can!.t || can!.b ? "color" : null);
+    },
     onDrop: (tag, x, y) => move(tag, [x, y]),
     onNudge: (dx, dy) => {
       const h = house();
@@ -172,5 +187,5 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   };
   const nudge: Decorating["nudge"] = (way) => engine.current?.nudge(way);
 
-  return { where, sel, growing, grow, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
+  return { where, sel, tool, setTool, growing, grow, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
 }

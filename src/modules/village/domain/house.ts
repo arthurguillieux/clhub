@@ -38,6 +38,8 @@ export interface Placed {
   /** Painted (PIECE_COLORS) and its wood (WOODS); none: as it comes. */
   t?: number;
   b?: number;
+  /** Its style (STYLE_NAMES); none: « Classique ». */
+  s?: number;
 }
 
 export interface Dog {
@@ -169,18 +171,28 @@ export function entryOf(h: Pick<House, "rooms">): Cell {
   return [a.x * ROOM + 1, a.y * ROOM + 5];
 }
 
+/** It takes the floor from those who walk. */
+export const onFloor = (k: string) => !furniture(k)?.flat && !furniture(k)?.wall;
+/** Its back against one of the walls that stand to the ceiling: the northernmost ones, and the westernmost ones, turned that way. The others are cut low, to see inside. */
+const hung = (i: Placed, h: Pick<House, "rooms">, cells: Cell[]) => {
+  const [west, north] = [Math.min(...h.rooms.map((a) => a.x)) * ROOM, Math.min(...h.rooms.map((a) => a.y)) * ROOM];
+  return cells.every(([x, y]) => (i.r === 0 ? y === north : i.r === 3 && x === west));
+};
+
 /** Can this piece stand here: inside one room (or rooms that run into one another), on nothing else, off the doormat. */
 export function fits(i: Placed, h: House): boolean {
   const cells = cellsOf(i);
   const first = roomOf(h, cells[0]!);
   if (!first || cells.some((c) => !roomOf(h, c) || !flowsInto(roomOf(h, c), first))) return false;
   if (furniture(i.k)?.flat) return true;
+  const wall = !!furniture(i.k)?.wall;
+  if (wall && !hung(i, h, cells)) return false;
   const entry = key(entryOf(h));
   // Something low slips under what hangs on a wall.
-  const [low, high] = [furniture(i.k)?.over ?? 0, heightOf("in", i.k)];
-  const inTheWay = (o: Placed) => !furniture(o.k)?.flat && low < heightOf("in", o.k) && (furniture(o.k)?.over ?? 0) < high;
+  const [low, high] = [furniture(i.k)?.over ?? 0, heightOf("in", i.k, i.s)];
+  const inTheWay = (o: Placed) => !furniture(o.k)?.flat && low < heightOf("in", o.k, o.s) && (furniture(o.k)?.over ?? 0) < high;
   const taken = new Set(h.items.filter((o) => o !== i && inTheWay(o)).flatMap((o) => cellsOf(o).map(key)));
-  return cells.every((c) => key(c) !== entry && !taken.has(key(c)));
+  return cells.every((c) => (wall || key(c) !== entry) && !taken.has(key(c)));
 }
 
 /** From a cell to its neighbour: through no wall, or by a door. */
@@ -200,7 +212,7 @@ export function passage(h: House): (a: Cell, b: Cell) => boolean {
   };
 }
 
-const takenInside = (h: House, more?: Placed) => new Set([...h.items, ...(more ? [more] : [])].filter((o) => !furniture(o.k)?.flat).flatMap((o) => cellsOf(o).map(key)));
+const takenInside = (h: House, more?: Placed) => new Set([...h.items, ...(more ? [more] : [])].filter((o) => onFloor(o.k)).flatMap((o) => cellsOf(o).map(key)));
 /** The cells one can walk to from the front door, with one more piece or not. */
 function reached(h: House, taken: Set<string>): Set<string> {
   const pass = passage(h);
@@ -230,7 +242,7 @@ export function openRooms(h: House, more?: Placed): number {
   return h.rooms.filter((a) => roomCells(a).some((c) => seen.has(key(c)))).length;
 }
 /** Would this piece close a way? Nothing is ever added by itself where it would. */
-export const blocks = (i: Placed, h: House) => !furniture(i.k)?.flat && shutCells(h, i) > shutCells(h);
+export const blocks = (i: Placed, h: House) => onFloor(i.k) && shutCells(h, i) > shutCells(h);
 
 const put = (k: string, x: number, y: number, c = 0, r = 0, more: Partial<Placed> = {}): Placed => ({ k, x, y, c: c % PIECE_COLORS.length, r, ...more });
 
@@ -375,14 +387,16 @@ export function nearestYard(o: Placed, h: House, gate: Cell, at: Cell = [o.x, o.
   }
   return null;
 }
-/** The same inside: whole cells, closing no room. */
-export function nearestItem(o: Placed, h: House, at: Cell = [o.x, o.y]): Placed | null {
+/** The same inside: whole cells, closing no room. What hangs on a wall turns to the one it is brought to, unless `asIs`. */
+export function nearestItem(o: Placed, h: House, at: Cell = [o.x, o.y], asIs = false): Placed | null {
   whole ??= around(5 * ROOM, 1);
   const rest = { ...h, items: h.items.filter((p) => p !== o) };
   const open = openRooms(rest);
   for (const [dx, dy] of whole) {
-    const q = { ...o, x: Math.round(at[0]) + dx, y: Math.round(at[1]) + dy };
-    if (fits(q, rest) && (furniture(o.k)?.flat || openRooms(rest, q) >= open)) return q;
+    for (const r of furniture(o.k)?.wall && !asIs ? [o.r, 3 - o.r] : [o.r]) {
+      const q = { ...o, r, x: Math.round(at[0]) + dx, y: Math.round(at[1]) + dy };
+      if (fits(q, rest) && (!onFloor(o.k) || openRooms(rest, q) >= open)) return q;
+    }
   }
   return null;
 }

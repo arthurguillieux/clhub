@@ -38,6 +38,8 @@ export function setGrid(yes: boolean): void;
 export function nudge(way: "r" | "l" | "u" | "d"): void;
 export function select(tag: string | null): void;
 export function putBack(): void;
+/** This element follows what is chosen, over it; null: no more. */
+export function hang(element: HTMLElement | null): void;
 export function spot(): [number, number];
 export function speak(text: string): void;
 export function danceNow(everyone?: boolean): void;

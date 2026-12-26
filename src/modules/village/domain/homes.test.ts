@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { householdLabel, podium, roofOfChild, roofs } from "./homes";
+import { householdLabel, plots, podium, roofOfChild, roofs } from "./homes";
 
 const m = (id: string, householdId: string | null = null, ownHouse = false) => ({ id, householdId, ownHouse });
 
@@ -20,6 +20,16 @@ describe("roofs", () => {
     const before = roofs([m("a"), m("b", "h")]);
     expect(roofs([m("a"), m("b", "h"), m("c")]).slice(0, 2)).toEqual(before);
   });
+});
+
+describe("plots", () => {
+  const known = new Map([["a", 0], ["gone", 1], ["c", 2]]);
+  it("keeps each home where it is, and gives a new one the first plot nobody lives on", () => {
+    const { at, changed } = plots(["a", "c", "new", "newer"], known);
+    expect(at).toEqual(new Map([["a", 0], ["c", 2], ["new", 1], ["newer", 3]]));
+    expect([...changed.keys()]).toEqual(["new", "newer"]);
+  });
+  it("changes nothing when everyone has one", () => expect(plots(["a", "c"], known).changed.size).toBe(0));
 });
 
 describe("roofOfChild", () => {

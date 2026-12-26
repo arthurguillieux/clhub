@@ -1,257 +1,424 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { Button } from "@/core/ui/components/Button";
-import { prizesAction } from "../actions";
-import { COAT_NAMES, COATS, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
-import { pieceKey } from "../domain/chests";
 import { toast } from "@/core/ui/components/Toaster";
-import { addPiece, dress, emptyStore, furnishRoom, installStore, MAX_DOGS, nameOfPiece, paintPiece, removeRoom, setDogs, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
+import { prizesAction } from "../actions";
+import { choicesOf, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, STYLE_NAMES, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
+import { pieceKey } from "../domain/chests";
+import { addPiece, dress, emptyStore, furnishRoom, installStore, nameOfPiece, paintPiece, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
 import {
-  CLADDINGS, FENCES, FLOOR_COLORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type RoomKind,
+  CLADDINGS, FENCES, FLOOR_COLORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
 } from "../domain/house";
 import { isWon, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 import { asleep } from "../domain/seasonal";
-import { useDrawn } from "./useDrawn";
 import type { VillageHome } from "../types";
-import { useSaveTrouble } from "./store";
+import { useSaveTrouble, type loadEngine } from "./store";
+import { useDrawn } from "./useDrawn";
 import { numberOf, type Decorating } from "./useDecorating";
 
+type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
 
+const pieceOf = (where: Where, k: string) => (where === "in" ? furniture(k) : garden(k));
+const catalogOf = (where: Where) => (where === "in" ? FURNITURE : GARDEN) as Record<string, Piece>;
 const SHELVES: [name: string, kinds: string][] = [
   ["Salon", "canape fauteuil pouf table manger tapis chem lampe tv piano biblio aqua plante liege"],
-  ["Chambre et bureau", "lit berceau armoire commode bureau"],
+  ["Chambre", "lit berceau armoire commode bureau"],
+  ["Murs", "cadres etagere miroir rideaux horloge liege"],
   ["Cuisine", "fourneau frigo ilot ardoise recettes"],
   ["Salle de bain", "baignoire douche lavabo wc machine"],
   ["Loisirs", "borne photo"],
   ["Animaux", "panier gamelle chat"],
 ];
 const shelved = new Set(SHELVES.flatMap(([, k]) => k.split(" ")));
-const named = (all: Record<string, Piece>) => Object.keys(all).filter((k) => all[k]!.n && !all[k]!.dec && !all[k]!.prize && !all[k]!.gift && k !== "tableau");
+const named = (where: Where) => Object.entries(catalogOf(where)).flatMap(([k, p]) => (p.n && !p.dec && !p.prize && !p.gift && k !== "tableau" ? [k] : []));
 /** What the catalogue shows all year, inside or in the garden: whatever isn't on a shelf goes to the last one. */
 const CATALOGUE: Record<Where, [string, string[]][]> = {
-  in: [...SHELVES.map(([n, k]): [string, string[]] => [n, k.split(" ")]), ["Et aussi", named(FURNITURE).filter((k) => !shelved.has(k))]].filter(([, k]) => k!.length) as [string, string[]][],
-  out: [["Jardin", named(GARDEN)]],
+  in: [...SHELVES.map(([n, k]): [string, string[]] => [n, k.split(" ")]), ["Et aussi", named("in").filter((k) => !shelved.has(k))] as [string, string[]]].filter(([, k]) => k.length),
+  out: [["Jardin", named("out")]],
 };
-const ofFeast = (where: Where, feast: Festivity) => Object.entries((where === "in" ? FURNITURE : GARDEN) as Record<string, Piece>).filter(([, p]) => p.dec === feast).map(([k]) => k);
-const FEASTS: Record<Festivity, { name: string; back: string }> = { noel: { name: "Noël", back: "le 1er décembre" }, hall: { name: "Halloween", back: "le 1er octobre" } };
+const FEASTS: Record<Festivity, { name: string; of: string; back: string }> = { noel: { name: "Noël", of: "de Noël", back: "le 1er décembre" }, hall: { name: "Halloween", of: "d'Halloween", back: "le 1er octobre" } };
+const TO_PLACE = "À placer";
+const TO_WIN = "À gagner";
+const HOUSE = "La maison";
+const FACADE = "Façade";
+const ROOF = "Toit";
 const INSIDE_NAMES = ["Pêche", "Vert d'eau", "Lilas", "Rose", "Bleu", "Jaune", "Blanc", "Bleu gris", "Ardoise", "Terracotta"];
 const FLOOR_NAMES = ["Chêne", "Noyer", "Sable", "Gris bleu", "Bois sombre", "Vert gris"];
-const TABS = ["Jardin", "Maison", "Murs", "Toit", "Chiens"] as const;
-type Tab = (typeof TABS)[number];
 
 interface Props {
   decor: Decorating;
+  engine: RefObject<Engine | null>;
   mine: VillageHome;
   portraits: Portraits | null;
   festivity: Festivity | null;
   /** What the chests have brought (« in:cage »). */
   granted: string[];
-  /** Where the eye is, in cells: a new piece goes there. */
-  spot: () => [number, number];
+  /** What covers the bottom of the picture. */
+  tray: Ref<HTMLElement>;
 }
 
-/** The panel of who decorates their home. What is moved is moved on the picture itself. */
-export function Decorate({ decor, mine, portraits, festivity, granted, spot }: Props) {
-  const { where, sel } = decor;
+/** Decorating my home: a bar at the top, a tray of objects at the bottom, and a bubble beside what is touched. What is moved is moved on the picture itself. */
+export function Decorate({ decor, engine, mine, portraits, festivity, granted, tray }: Props) {
+  const { where, sel, tool } = decor;
   const trouble = useSaveTrouble();
-  const [tab, setTab] = useState<Tab>("Jardin");
-  const [prizes, setPrizes] = useState(false);
-  const progress = useProgress(!!where);
+  const progress = useProgress();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [style, setStyle] = useState(0);
+  /** Nothing has been touched yet: how to is said once. */
+  const [fresh, setFresh] = useState(true);
+  if (sel && fresh) setFresh(false);
   if (!where) return null;
   const { house } = mine;
-  // The house was touched on the picture: its tab.
-  const shown = sel === "house" && (tab === "Jardin" || tab === "Chiens") ? "Maison" : tab;
   const piece = sel && /^(yard|it):/.test(sel) ? house[where === "in" ? "items" : "yard"][numberOf(sel)] : undefined;
-  const kind = piece && (where === "in" ? furniture(piece.k) : garden(piece.k));
   const room = sel?.startsWith("room:") ? house.rooms[numberOf(sel)] : undefined;
-  const open = (t: Tab) => {
-    setTab(t);
-    decor.select(t === "Jardin" || t === "Chiens" ? null : "house");
-  };
 
   return (
     <>
-      <div className="flex shrink-0 items-center gap-1.5 border-b border-line-soft p-2">
-        <div role="group" aria-label="Où" className="flex rounded-full bg-surface-raised p-0.5">
-          {(["out", "in"] as const).map((w) => (
-            <button key={w} type="button" aria-pressed={where === w} onClick={() => where !== w && decor.start(w)} className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${where === w ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
-              {w === "out" ? "Dehors" : "Dedans"}
-            </button>
-          ))}
-        </div>
-        <Button variant="ghost" className="ml-auto px-3" disabled={!decor.undoable} onClick={decor.undo}>
-          Annuler
-        </Button>
-        <Button className="px-4" onClick={decor.stop}>
-          Terminer
-        </Button>
-      </div>
+      <TopBar decor={decor} house={house} where={where} festivity={festivity} engine={engine} />
       {trouble && (
-        <p role="status" className="shrink-0 px-4 pt-2 text-xs text-muted">
+        <p role="status" className="absolute inset-x-0 top-17 mx-auto w-fit max-w-[92%] rounded-full bg-[#0c0c14]/85 px-4 py-2 text-xs text-white">
           Pas encore enregistré : le CLHUB ne répond pas. Nouvel essai dans un instant.
         </p>
       )}
-      {!piece && !room && !prizes && where === "out" && (
-        <div role="tablist" aria-label="Ton terrain" className="flex shrink-0 overflow-x-auto border-b border-line-soft px-2">
-          {TABS.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={shown === t} onClick={() => open(t)} className={`min-h-11 flex-1 border-b-2 px-2 text-sm font-semibold ${shown === t ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}>
-              {t}
-            </button>
-          ))}
-        </div>
+      {fresh && !decor.growing && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-[calc(15rem+0.75rem)] mx-auto w-fit max-w-[92%] rounded-2xl bg-white px-4 py-2 text-center text-sm font-semibold text-[#0c0c14] shadow-xl">Touche un objet pour le changer, garde le doigt dessus pour le déplacer.</p>
       )}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-6">
-        {piece ? (
-          <section aria-label={nameOfPiece(where, piece.k)}>
-            <Top title={nameOfPiece(where, piece.k)} onClose={() => decor.select(null)} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" aria-label="Tourner vers la gauche" onClick={() => decor.turn(-1)}>
-                ↺
-              </Button>
-              <Button variant="ghost" onClick={() => decor.turn(1)}>
-                Tourner ↻
-              </Button>
-              {piece.k !== "tableau" && !(where === "in" && furniture(piece.k)?.one) && (
-                <Button variant="ghost" onClick={decor.copy}>
-                  Le même en plus
-                </Button>
-              )}
-              <Button variant="ghost" onClick={decor.remove}>
-                Retirer
-              </Button>
-            </div>
-            <Pad decor={decor} />
-            {where === "out" && (
-              <div className="mt-3">
-                <GridChoice decor={decor} />
-              </div>
-            )}
-            {kind?.col && (
-              <Dots title="Couleur" names={PIECE_COLOR_NAMES} colors={PIECE_COLORS} value={piece.c} onPick={(c) => decor.apply((h) => paintPiece(h, where, numberOf(sel), c))} />
-            )}
-            {kind?.tint && <Tones title="Couleur" plain="Couleur d'origine" names={PIECE_COLOR_NAMES} colors={PIECE_COLORS} value={piece.t} onPick={(t) => decor.apply((h) => tintPiece(h, where, numberOf(sel), "t", t))} />}
-            {kind?.wood && <Tones title="Bois" plain="Bois d'origine" names={WOOD_NAMES} colors={WOODS} value={piece.b} onPick={(b) => decor.apply((h) => tintPiece(h, where, numberOf(sel), "b", b))} />}
-            <Hint />
-          </section>
+      {(piece || room || sel === "house") && <Bubble key={sel} decor={decor} engine={engine} where={where} piece={piece} house={house} />}
+      <aside ref={tray} aria-label="Décorer" className="vg-tray absolute inset-x-0 bottom-0 mx-auto flex h-60 max-w-5xl flex-col rounded-t-3xl border border-b-0 border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-2xl">
+        {decor.growing ? (
+          <div className="grid flex-1 place-content-center justify-items-center gap-3 px-6 text-center text-sm">
+            <p>Touche un « + » : la nouvelle pièce s&apos;y construit, et la maison grandit aussi dehors.</p>
+            <Button variant="ghost" className="min-h-11" onClick={() => decor.grow(false)}>
+              Ne rien ajouter
+            </Button>
+          </div>
+        ) : piece && tool ? (
+          <PieceTray key={sel! + tool} decor={decor} where={where} piece={piece} portraits={portraits} />
         ) : room ? (
-          <RoomPanel key={sel} decor={decor} house={house} n={numberOf(sel)} />
-        ) : prizes ? (
-          <Prizes decor={decor} where={where} portraits={portraits} progress={progress} spot={spot} onClose={() => setPrizes(false)} />
-        ) : where === "in" || shown === "Jardin" ? (
-          <Catalogue decor={decor} house={house} where={where} portraits={portraits} festivity={festivity} granted={granted} progress={progress} spot={spot} onPrizes={() => setPrizes(true)} />
-        ) : shown === "Chiens" ? (
-          <Dogs decor={decor} house={house} />
+          <RoomTray key={sel} decor={decor} house={house} n={numberOf(sel)} />
         ) : (
-          <Outside decor={decor} house={house} tab={shown} portraits={portraits} festivity={festivity} />
+          <Catalogue decor={decor} engine={engine} house={house} where={where} portraits={portraits} festivity={festivity} granted={granted} progress={progress} chosen={sel === "house" && ![HOUSE, FACADE, ROOF].includes(chosen ?? "") ? HOUSE : chosen} choose={setChosen} style={style} setStyle={setStyle} />
         )}
-      </div>
+      </aside>
     </>
   );
 }
 
-const Top = ({ title, onClose }: { title: string; onClose: () => void }) => (
-  <div className="mb-2 flex items-center justify-between gap-2">
-    <h2 className="font-display text-lg font-extrabold">{title}</h2>
-    <Button variant="ghost" onClick={onClose}>
-      ‹ Retour
-    </Button>
-  </div>
+const DARK = "bg-[#0c0c14]/85 text-white shadow-xl";
+
+const MenuRow = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <button type="button" onClick={onClick} className="min-h-11 rounded-xl px-3 text-left font-semibold hover:bg-white/15">
+    {children}
+  </button>
 );
+
+function TopBar({ decor, house, where, festivity, engine }: { decor: Decorating; house: House; where: Where; festivity: Festivity | null; engine: RefObject<Engine | null> }) {
+  const [more, setMore] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!more) return;
+    const away = (e: PointerEvent) => menu.current?.contains(e.target as Node) || setMore(false);
+    // Escape closes the menu, and only that.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      setMore(false);
+    };
+    addEventListener("pointerdown", away);
+    addEventListener("keydown", key, true);
+    return () => {
+      removeEventListener("pointerdown", away);
+      removeEventListener("keydown", key, true);
+    };
+  }, [more]);
+  const resting = (Object.keys(FEASTS) as Festivity[]).map((f) => ({ f, n: house[where === "in" ? "store" : "ystore"].filter((o) => pieceOf(where, o.k)?.dec === f && asleep(f, festivity)).length })).filter((r) => r.n);
+  /** Does it, and closes the menu. */
+  const then = (f: () => void) => () => {
+    setMore(false);
+    f();
+  };
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 p-2 text-sm md:p-3">
+      <div role="group" aria-label="Où" className={`pointer-events-auto flex rounded-full p-0.5 ${DARK}`}>
+        {(["in", "out"] as const).map((w) => (
+          <button key={w} type="button" aria-pressed={where === w} onClick={() => where !== w && decor.start(w)} className={`min-h-10 rounded-full px-3 font-semibold ${where === w ? "bg-white text-[#0c0c14]" : "hover:bg-white/15"}`}>
+            {w === "out" ? "Dehors" : "Dedans"}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-1">
+        <button type="button" aria-label="Annuler" title="Annuler" disabled={!decor.undoable} onClick={decor.undo} className={`pointer-events-auto grid h-11 w-11 place-items-center rounded-full text-xl disabled:text-white/40 ${DARK}`}>
+          ↶
+        </button>
+        <div ref={menu} className="pointer-events-auto relative">
+          <button type="button" aria-label="Autres réglages" title="Autres réglages" aria-expanded={more} onClick={() => setMore(!more)} className={`grid h-11 w-11 place-items-center rounded-full text-xl font-bold ${DARK}`}>
+            …
+          </button>
+          {more && (
+            <div className={`absolute top-13 right-0 z-10 flex w-64 flex-col rounded-2xl bg-[#0c0c14] p-1.5 text-white shadow-xl`}>
+              {where === "in" && house.rooms.length < MAX_ROOMS && <MenuRow onClick={then(() => decor.grow(true))}>Agrandir la maison</MenuRow>}
+              {house[where === "in" ? "items" : "yard"].length > 0 && <MenuRow onClick={then(() => decor.apply((h) => tidy(h, where)))}>{where === "in" ? "Tout ranger dedans" : "Tout ranger dehors"}</MenuRow>}
+              <MenuRow onClick={then(() => engine.current?.turnView(Math.PI / 4))}>Tourner la vue</MenuRow>
+              {where === "out" && (
+                <div role="group" aria-label="Placement" className="m-1.5 flex rounded-full bg-white/10 p-0.5">
+                  {([true, false] as const).map((yes) => (
+                    <button key={String(yes)} type="button" aria-pressed={decor.grid === yes} onClick={() => decor.setGrid(yes)} className={`min-h-10 flex-1 rounded-full font-semibold ${decor.grid === yes ? "bg-white text-[#0c0c14]" : "hover:bg-white/15"}`}>
+                      {yes ? "Sur la grille" : "Libre"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {resting.map(({ f, n }) => (
+                <p key={f} className="px-3 py-2 text-xs text-white/75">
+                  {n === 1 ? `Ta déco ${FEASTS[f].of} est rangée : elle revient à sa place` : `Tes ${n} décos ${FEASTS[f].of} sont rangées : elles reviennent à leur place`} {FEASTS[f].back}.
+                </p>
+              ))}
+              {/* On a computer only: a phone has no keyboard. */}
+              <p className="hidden px-3 py-2 text-xs text-white/75 md:block">Au clavier : les flèches déplacent, R tourne, Suppr retire, Ctrl + Z annule.</p>
+            </div>
+          )}
+        </div>
+        <Button className="pointer-events-auto min-h-11 px-3.5 shadow-xl" onClick={decor.stop}>
+          Terminer
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 const ARROWS = [
   ["l", "Vers la gauche", "←"],
   ["u", "Vers le haut", "↑"],
   ["d", "Vers le bas", "↓"],
   ["r", "Vers la droite", "→"],
 ] as const;
-/** To put something right where one wants, a step at a time. */
-const Pad = ({ decor, children }: { decor: Decorating; children?: ReactNode }) => (
-  <div role="group" aria-label="Déplacer" className="mt-3 flex flex-wrap items-center gap-2">
-    {ARROWS.map(([way, name, sign]) => (
-      <Button key={way} variant="ghost" aria-label={name} className="min-w-12 px-0 text-lg" onClick={() => decor.nudge(way)}>
-        {sign}
-      </Button>
-    ))}
+
+const BubbleButton = ({ sign, on, label, onClick, children }: { sign: string; on?: boolean; label?: string; onClick: () => void; children: string }) => (
+  <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} className={`min-h-13 min-w-14 rounded-xl px-1.5 text-[11px] font-semibold ${on ? "bg-white/25" : "hover:bg-white/15"}`}>
+    <span aria-hidden="true" className="block text-lg leading-6">
+      {sign}
+    </span>
+    {children}
+  </button>
+);
+
+/** Beside what is chosen, wherever it is on the picture: engine/village.js carries it along. */
+function Bubble({ decor, engine, where, piece, house }: { decor: Decorating; engine: RefObject<Engine | null>; where: Where; piece: Placed | undefined; house: House }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const running = engine.current;
+    running?.hang(box.current);
+    return () => running?.hang(null);
+  }, [engine]);
+  const n = numberOf(decor.sel);
+  const can = piece && choicesOf(where, piece);
+  const kind = piece && pieceOf(where, piece.k);
+  return (
+    <div ref={box} role="group" aria-label={piece ? nameOfPiece(where, piece.k) : decor.sel === "house" ? HOUSE : "La pièce"} className={`absolute top-0 left-0 z-[1] rounded-2xl p-1 ${DARK}`} style={{ visibility: "hidden" }}>
+      <div className="flex justify-center">
+        {piece ? (
+          <>
+            <BubbleButton sign="↻" onClick={() => decor.turn(1)}>
+              Tourner
+            </BubbleButton>
+            {(can!.c || can!.t || can!.b) && (
+              <BubbleButton sign="🎨" on={decor.tool === "color"} onClick={() => decor.setTool(decor.tool === "color" ? null : "color")}>
+                Couleur
+              </BubbleButton>
+            )}
+            {kind?.sty && (
+              <BubbleButton sign="🛋️" on={decor.tool === "style"} onClick={() => decor.setTool(decor.tool === "style" ? null : "style")}>
+                Style
+              </BubbleButton>
+            )}
+            <BubbleButton sign="✕" onClick={decor.remove}>
+              Retirer
+            </BubbleButton>
+          </>
+        ) : decor.sel === "house" ? (
+          <BubbleButton sign="↻" label="Tourner la maison" onClick={() => decor.turn()}>
+            Tourner
+          </BubbleButton>
+        ) : (
+          <>
+            <BubbleButton sign="🛋️" label="La meubler d'un coup" onClick={() => decor.apply((h) => furnishRoom(h, n), "Rien de plus ne tient dans cette pièce.")}>
+              Meubler
+            </BubbleButton>
+            <BubbleButton sign="📦" label="Tout ranger dans la pièce" onClick={() => decor.apply((h) => tidy(h, "in", n), "Cette pièce est déjà vide.")}>
+              Tout ranger
+            </BubbleButton>
+            {house.rooms.length > 1 && (
+              <BubbleButton
+                sign="✕"
+                label="Retirer la pièce"
+                onClick={() => {
+                  if (decor.apply((h) => removeRoom(h, n, decor.gate), "Cette pièce relie les autres : retire d'abord celles du bout.")) decor.select(null);
+                }}
+              >
+                Retirer
+              </BubbleButton>
+            )}
+          </>
+        )}
+        {(piece || decor.sel === "house") && (
+          <button type="button" aria-label="Plus de gestes" title="Plus de gestes" aria-expanded={more} onClick={() => setMore(!more)} className="min-h-13 w-9 rounded-xl text-xl font-bold hover:bg-white/15">
+            …
+          </button>
+        )}
+      </div>
+      {more && (
+        <div role="group" aria-label="Déplacer" className="mt-1 flex flex-wrap justify-center gap-0.5 border-t border-white/20 pt-1">
+          {ARROWS.map(([way, name, sign]) => (
+            <button key={way} type="button" aria-label={name} onClick={() => decor.nudge(way)} className="grid h-11 w-11 place-items-center rounded-xl text-lg hover:bg-white/15">
+              {sign}
+            </button>
+          ))}
+          {piece && where === "out" && !decor.grid && (
+            <button type="button" aria-label="Tourner vers la gauche" onClick={() => decor.turn(-1)} className="grid h-11 w-11 place-items-center rounded-xl text-lg hover:bg-white/15">
+              ↺
+            </button>
+          )}
+          {piece && piece.k !== "tableau" && !kind?.one && (
+            <button type="button" onClick={decor.copy} className="min-h-11 w-full rounded-xl px-3 text-sm font-semibold hover:bg-white/15">
+              Le même en plus
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ───────── The tray ─────────
+
+/** Slides under the thumb; with a mouse, its wheel does it. */
+const Strip = ({ children, label }: { children: ReactNode; label: string }) => (
+  <div role="group" aria-label={label} onWheel={(e) => !e.deltaX && (e.currentTarget.scrollLeft += e.deltaY)} className="vg-strip flex min-h-0 flex-1 items-start gap-2 overflow-x-auto px-3 pt-1 pb-3">
     {children}
   </div>
 );
-const GridChoice = ({ decor }: { decor: Decorating }) => (
-  <div role="group" aria-label="Placement" className="flex w-fit rounded-full bg-surface-raised p-0.5">
-    {([true, false] as const).map((yes) => (
-      <button key={String(yes)} type="button" aria-pressed={decor.grid === yes} onClick={() => decor.setGrid(yes)} className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${decor.grid === yes ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
-        {yes ? "Sur la grille" : "Libre"}
-      </button>
-    ))}
+const Back = ({ title, onClose }: { title: string; onClose: () => void }) => (
+  <div className="flex shrink-0 items-center gap-1 px-2 pt-2 pb-1">
+    <button type="button" aria-label="Revenir aux objets" title="Revenir aux objets" onClick={onClose} className="grid h-11 w-11 place-items-center rounded-full text-xl hover:bg-surface-raised">
+      ‹
+    </button>
+    <h2 className="font-display text-base font-extrabold">{title}</h2>
   </div>
 );
-/** On a computer only: a phone has no keyboard. */
-const Hint = () => (
-  <p className="mt-4 hidden text-xs text-muted md:block">
-    Au clavier : les flèches déplacent, R tourne, Suppr retire, Ctrl + Z annule.
-  </p>
+const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+  <fieldset className="shrink-0 pr-4">
+    <legend className="mb-2 text-sm font-semibold text-muted">{title}</legend>
+    <div className="flex gap-2">{children}</div>
+  </fieldset>
+);
+const Word = ({ on, label, onClick, children }: { on?: boolean; label?: string; onClick: () => void; children: ReactNode }) => (
+  <button type="button" aria-pressed={on} aria-label={label} onClick={onClick} className={`min-h-11 shrink-0 rounded-full border px-4 text-sm font-semibold ${on ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50"}`}>
+    {children}
+  </button>
+);
+const Words = ({ title, names, value, onPick }: { title: string; names: readonly string[]; value: number; onPick: (v: number) => void }) => (
+  <Group title={title}>
+    {names.map((name, v) => (
+      <Word key={name} on={value === v} onClick={() => onPick(v)}>
+        {name}
+      </Word>
+    ))}
+  </Group>
+);
+const Dots = ({ title, names, colors, value, onPick, children }: { title: string; names: readonly string[]; colors: readonly string[]; value: number | undefined; onPick: (v: number) => void; children?: ReactNode }) => (
+  <Group title={title}>
+    {children}
+    {colors.map((c, v) => (
+      <button key={c} type="button" aria-pressed={value === v} aria-label={names[v]} title={names[v]} onClick={() => onPick(v)} className={`h-11 w-11 shrink-0 rounded-full border-2 ${value === v ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: c }} />
+    ))}
+  </Group>
 );
 
-function Dots({ title, names, colors, value, onPick }: { title: string; names: readonly string[]; colors: readonly string[]; value: number; onPick: (v: number) => void }) {
+function Card({ name, src, on, count, label, note, faded, onClick }: { name: string; src: string | null; on?: boolean; count?: number; label?: string; note?: string; faded?: boolean; onClick: () => void }) {
   return (
-    <fieldset className="mt-4">
-      <legend className="mb-2 text-sm font-semibold">{title}</legend>
-      <div className="flex flex-wrap gap-2">
-        {colors.map((c, v) => (
-          <button key={c} type="button" aria-pressed={value === v} aria-label={names[v]} title={names[v]} onClick={() => onPick(v)} className={`h-10 w-10 rounded-full border-2 ${value === v ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: c }} />
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-/** As it comes, or another colour. */
-function Tones({ title, plain, names, colors, value, onPick }: { title: string; plain: string; names: readonly string[]; colors: readonly string[]; value: number | undefined; onPick: (v: number | null) => void }) {
-  return (
-    <fieldset className="mt-4">
-      <legend className="mb-2 text-sm font-semibold">{title}</legend>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" aria-pressed={value === undefined} aria-label={plain} onClick={() => onPick(null)} className={`min-h-10 rounded-full border px-3.5 text-sm ${value === undefined ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50"}`}>
-          D&apos;origine
-        </button>
-        {colors.map((c, v) => (
-          <button key={c} type="button" aria-pressed={value === v} aria-label={names[v]} title={names[v]} onClick={() => onPick(v)} className={`h-10 w-10 rounded-full border-2 ${value === v ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: c }} />
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-function Words({ title, names, value, onPick }: { title: string; names: readonly string[]; value: number; onPick: (v: number) => void }) {
-  return (
-    <fieldset className="mt-4">
-      <legend className="mb-2 text-sm font-semibold">{title}</legend>
-      <div className="flex flex-wrap gap-2">
-        {names.map((name, v) => (
-          <button key={name} type="button" aria-pressed={value === v} onClick={() => onPick(v)} className={`min-h-10 rounded-full border px-3.5 text-sm ${value === v ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50"}`}>
-            {name}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function Card({ name, src, on, count, label, onClick }: { name: string; src: string | null; on?: boolean; count?: number; label?: string; onClick: () => void }) {
-  return (
-    <button type="button" aria-pressed={on} aria-label={label} onClick={onClick} className={`relative flex flex-col items-center rounded-xl border bg-surface-raised p-1.5 ${on ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50"}`}>
+    <button type="button" aria-pressed={on} aria-label={label} onClick={onClick} className={`relative flex shrink-0 flex-col items-center rounded-xl border bg-surface-raised p-1 ${note ? "w-34" : "w-23"} ${on ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- drawn here */}
-      {src ? <img src={src} alt="" className="aspect-square w-full" /> : <span className="aspect-square w-full" />}
+      {src ? <img src={src} alt="" draggable={false} className={`h-19 w-19 ${faded ? "opacity-60" : ""}`} /> : <span className="h-19 w-19" />}
       <span className="text-center text-xs leading-tight">{name}</span>
-      {!!count && count > 1 && <span aria-hidden="true" className="absolute top-1 right-1 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">{count}</span>}
+      {note && <span className="mt-0.5 text-center text-[11px] leading-tight text-muted">{note}</span>}
+      {!!count && count > 1 && (
+        <span aria-hidden="true" className="absolute top-1 right-1 rounded-full bg-primary px-1.5 text-xs font-bold text-primary-ink">
+          {count}
+        </span>
+      )}
     </button>
   );
 }
 
+/** The styles, or the colours, of the chosen piece. */
+function PieceTray({ decor, where, piece, portraits }: { decor: Decorating; where: Where; piece: Placed; portraits: Portraits | null }) {
+  const n = numberOf(decor.sel);
+  const name = nameOfPiece(where, piece.k);
+  const drawn = useDrawn(STYLE_NAMES.length, !!portraits && decor.tool === "style");
+  const can = choicesOf(where, piece);
+  const back = () => decor.setTool(null);
+  if (decor.tool === "style")
+    return (
+      <>
+        <Back title={`${name} : style`} onClose={back} />
+        <Strip label="Style">
+          {STYLE_NAMES.map((s, v) => (
+            <Card key={s} name={s} on={(piece.s ?? 0) === v} src={portraits && v < drawn ? portraits.pieceThumb(where, piece.k, piece.c, piece.t, piece.b, v || undefined) : null} onClick={() => decor.apply((h) => restyle(h, n, v), "Il est trop haut pour cet endroit.")} />
+          ))}
+        </Strip>
+      </>
+    );
+  const plain = (what: "t" | "b", label: string) => (
+    <Word on={piece[what] === undefined} label={label} onClick={() => decor.apply((h) => tintPiece(h, where, n, what, null))}>
+      D&apos;origine
+    </Word>
+  );
+  return (
+    <>
+      <Back title={`${name} : couleur`} onClose={back} />
+      <Strip label="Couleur">
+        {can.c && <Dots title="Couleur" names={PIECE_COLOR_NAMES} colors={PIECE_COLORS} value={piece.c} onPick={(c) => decor.apply((h) => paintPiece(h, where, n, c))} />}
+        {can.t && (
+          <Dots title="Couleur" names={PIECE_COLOR_NAMES} colors={PIECE_COLORS} value={piece.t} onPick={(t) => decor.apply((h) => tintPiece(h, where, n, "t", t))}>
+            {plain("t", "Couleur d'origine")}
+          </Dots>
+        )}
+        {can.b && (
+          <Dots title="Bois" names={WOOD_NAMES} colors={WOODS} value={piece.b} onPick={(b) => decor.apply((h) => tintPiece(h, where, n, "b", b))}>
+            {plain("b", "Bois d'origine")}
+          </Dots>
+        )}
+        {!can.c && !can.t && !can.b && <p className="text-sm text-muted">Dans ce style, sa couleur ne change pas.</p>}
+      </Strip>
+    </>
+  );
+}
+
+function RoomTray({ decor, house, n }: { decor: Decorating; house: House; n: number }) {
+  const room = house.rooms[n]!;
+  const set = (s: Parameters<typeof setRoom>[2]) => decor.apply((h) => setRoom(h, n, s, decor.gate));
+  const kinds = Object.keys(ROOM_KINDS) as RoomKind[];
+  return (
+    <>
+      <Back title={ROOM_KINDS[room.t]} onClose={() => decor.select(null)} />
+      <Strip label="La pièce">
+        <Dots title="Murs" names={INSIDE_NAMES} colors={INSIDE_COLORS} value={room.w} onPick={(w) => set({ w })} />
+        <Dots title="Sol" names={FLOOR_NAMES} colors={FLOOR_COLORS} value={room.f} onPick={(f) => set({ f })} />
+        <Words title="Tous ses meubles en" names={STYLE_NAMES} value={-1} onPick={(s) => decor.apply((h) => restyleRoom(h, n, s), "Rien à changer dans cette pièce.")} />
+        <Words title="C'est" names={kinds.map((k) => ROOM_KINDS[k])} value={kinds.indexOf(room.t)} onPick={(v) => set({ t: kinds[v]! })} />
+      </Strip>
+    </>
+  );
+}
+
 /** What this home has won so far, asked for when one starts decorating. */
-function useProgress(wanted: boolean): Progress | null {
+function useProgress(): Progress | null {
   const [progress, setProgress] = useState<Progress | null>(null);
   useEffect(() => {
-    if (!wanted) return;
     let here = true;
     prizesAction().then(
       (p) => here && setProgress(p),
@@ -260,286 +427,179 @@ function useProgress(wanted: boolean): Progress | null {
     return () => {
       here = false;
     };
-  }, [wanted]);
+  }, []);
   return progress;
 }
 
-function Prizes({ decor, where, portraits, progress, spot, onClose }: { decor: Decorating; where: Where; portraits: Portraits | null; progress: Progress | null; spot: Props["spot"]; onClose: () => void }) {
-  const drawn = useDrawn(PRIZES.length, !!portraits);
-  return (
-    <section aria-label="Objets à gagner">
-      <Top title="Objets à gagner" onClose={onClose} />
-      <p className="text-sm text-muted">
-        Joue à la{" "}
-        <Link href="/jeux/arcade" className="underline">
-          borne d&apos;arcade
-        </Link>{" "}
-        et gagne des badges. Un objet gagné l&apos;est pour toujours, et pour toute la maison.
-      </p>
-      {(["in", "out"] as const).map((w) => (
-        <div key={w}>
-          <h3 className="mt-4 mb-2 text-sm font-semibold">{w === "in" ? "Dedans" : "Dehors"}</h3>
-          <ul className="space-y-2">
-            {PRIZES.map((p, i) => {
-              if (p.where !== w) return null;
-              const won = isWon(p, progress);
-              const done = progress?.[prizeKey(p.where, p.k)] ?? 0;
-              return (
-                <li key={p.k} className={`flex items-center gap-3 rounded-xl border p-2 ${won ? "border-primary/60" : "border-line"}`}>
-                  {portraits && i < drawn ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- drawn here
-                    <img src={portraits.pieceThumb(w, p.k)} alt="" className={`h-16 w-16 shrink-0 ${won ? "" : "opacity-60"}`} />
-                  ) : (
-                    <span className="h-16 w-16 shrink-0" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">
-                      {!won && <span aria-hidden>🔒 </span>}
-                      {nameOfPiece(w, p.k)}
-                    </p>
-                    <p className="text-sm text-muted">
-                      {won ? "Gagné" : p.how}
-                      {!won && p.of > 1 && progress && ` (${done}\u00a0sur\u00a0${p.of})`}
-                    </p>
-                  </div>
-                  {won && (
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        onClose();
-                        // On the other side of the walls: there first, where it waits on its shelf.
-                        if (w !== where) return decor.start(w);
-                        const placed = decor.apply((h) => addPiece(h, w, p.k, spot(), decor.gate, undefined, decor.step));
-                        if (placed) decor.select(`${w === "in" ? "it" : "yard"}:${placed.at}`);
-                      }}
-                    >
-                      {w === where ? "Poser" : w === "in" ? "Aller dedans" : "Aller dehors"}
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </section>
-  );
-}
-
-interface CatalogueProps extends Pick<Props, "decor" | "portraits" | "festivity" | "granted" | "spot"> {
+interface CatalogueProps extends Pick<Props, "decor" | "engine" | "portraits" | "festivity" | "granted"> {
   house: House;
   where: Where;
   progress: Progress | null;
-  onPrizes: () => void;
+  chosen: string | null;
+  choose: (shelf: string) => void;
+  style: number;
+  setStyle: (s: number) => void;
 }
-function Catalogue({ decor, house, where, portraits, festivity, granted, progress, spot, onPrizes }: CatalogueProps) {
-  const won = PRIZES.filter((p) => isWon(p, progress));
-  const here = won.filter((p) => p.where === where).map((p) => p.k);
+function Catalogue({ decor, engine, house, where, portraits, festivity, granted, progress, chosen, choose, style, setStyle }: CatalogueProps) {
   const got = (k: string) => granted.includes(pieceKey(where, k));
-  const feast = festivity ? ofFeast(where, festivity).filter(got) : [];
-  const gifts = Object.keys(where === "in" ? FURNITURE : GARDEN).filter((k) => (where === "in" ? furniture(k) : garden(k))?.gift && got(k));
-  const shelves: [string, string[]][] = [...(gifts.length ? [["Reçus dans les coffres", gifts] as [string, string[]]] : []), ...(festivity && feast.length ? [[FEASTS[festivity].name, feast] as [string, string[]]] : []), ...(here.length ? [["Gagnés", here] as [string, string[]]] : []), ...CATALOGUE[where]];
-  const drawn = useDrawn(shelves.reduce((n, [, k]) => n + k.length, 0), !!portraits);
-  const all = house[where === "in" ? "store" : "ystore"].map((o, i) => ({ ...o, i, dec: (where === "in" ? furniture(o.k) : garden(o.k))?.dec }));
-  const store = all.filter((o) => !asleep(o.dec, festivity));
-  const drowsy = (k: string) => asleep((where === "in" ? furniture(k) : garden(k))?.dec, festivity);
-  // The same ones together, whatever the colour they were painted.
-  const heaps = [...new Set(store.map((o) => o.k))].map((k) => store.filter((o) => o.k === k));
-  const resting = (Object.keys(FEASTS) as Festivity[]).map((f) => ({ f, n: all.filter((o) => o.dec === f && asleep(f, festivity)).length })).filter((r) => r.n);
+  const drowsy = (k: string) => asleep(pieceOf(where, k)?.dec, festivity);
+  const all = Object.entries(catalogOf(where));
+  const feast = festivity ? all.flatMap(([k, p]) => (p.dec === festivity && got(k) ? [k] : [])) : [];
+  const gifts = all.flatMap(([k, p]) => (p.gift && got(k) ? [k] : []));
+  const store = house[where === "in" ? "store" : "ystore"].map((o, i) => ({ ...o, i })).filter((o) => !drowsy(o.k));
+  const shelves: [name: string, kinds: string[]][] = [
+    ...(store.length ? [[TO_PLACE, []] as [string, string[]]] : []),
+    ...(gifts.length ? [["Reçus", gifts] as [string, string[]]] : []),
+    ...(festivity && feast.length ? [[FEASTS[festivity].name, feast] as [string, string[]]] : []),
+    ...CATALOGUE[where],
+    ...(where === "out" ? [HOUSE, FACADE, ROOF].map((n): [string, string[]] => [n, []]) : []),
+    [TO_WIN, []],
+  ];
+  const [name, kinds] = shelves.find(([n]) => n === chosen) ?? shelves[0]!;
+  const styled = kinds.some((k) => pieceOf(where, k)?.sty);
   const add = (k: string, stored?: number) => {
     if (where === "in" && furniture(k)?.one && house.items.some((o) => o.k === k)) return toast(`${furniture(k)?.n} : une seule par maison.`);
-    const done = decor.apply((h) => addPiece(h, where, k, spot(), decor.gate, stored, decor.step), where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.");
+    const why = pieceOf(where, k)?.wall && where === "in" ? "Il n'y a plus de place sur les murs du fond." : where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.";
+    const like = style && pieceOf(where, k)?.sty ? { s: style } : {};
+    const done = decor.apply((h) => addPiece(h, where, k, engine.current?.spot() ?? [6, 6], decor.gate, stored, decor.step, like), why);
     if (done) decor.select(`${where === "in" ? "it" : "yard"}:${done.at}`);
   };
-  if (decor.growing)
-    return (
-      <>
-        <p className="text-sm">Touche un « + » : la nouvelle pièce s&apos;y construit, et la maison grandit aussi dehors.</p>
-        <Button variant="ghost" className="mt-3" onClick={() => decor.grow(false)}>
-          Ne rien ajouter
-        </Button>
-      </>
-    );
+  const props = { decor, house, where, portraits };
   return (
     <>
-      <p className="text-sm text-muted">
-        Appuie longtemps sur un objet pour le soulever, puis fais-le glisser. Touche-le pour le tourner{where === "in" ? ", ou touche le sol d'une pièce pour la changer." : " ou le retirer."}
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {where === "in" && house.rooms.length < MAX_ROOMS && (
-          <Button variant="ghost" onClick={() => decor.grow(true)}>
-            Agrandir la maison
-          </Button>
-        )}
-        {house[where === "in" ? "items" : "yard"].length > 0 && (
-          <Button variant="ghost" aria-label={where === "in" ? "Tout ranger dedans" : "Tout ranger dehors"} onClick={() => decor.apply((h) => tidy(h, where))}>
-            Tout ranger
-          </Button>
-        )}
-        <Button variant="ghost" onClick={onPrizes}>
-          Objets à gagner{progress ? ` : ${won.length} sur ${PRIZES.length}` : ""}
-        </Button>
-        {where === "out" && <GridChoice decor={decor} />}
+      <div role="tablist" aria-label="Objets" className="vg-strip flex shrink-0 gap-1 overflow-x-auto px-2 pt-2">
+        {shelves.map(([n]) => (
+          <button key={n} type="button" role="tab" aria-selected={n === name} onClick={() => choose(n)} className={`min-h-11 shrink-0 rounded-full px-3.5 text-sm font-semibold ${n === name ? "bg-surface-raised text-ink ring-1 ring-line" : "text-muted hover:text-ink"}`}>
+            {n}
+            {n === TO_WIN && <span aria-hidden="true"> 🔒</span>}
+            {n === TO_PLACE && <span className="ml-1.5 rounded-full bg-primary px-1.5 text-xs text-primary-ink">{store.length}</span>}
+          </button>
+        ))}
       </div>
-      {resting.map(({ f, n }) => (
-        <p key={f} className="mt-3 text-sm text-muted">
-          {n === 1 ? `Ta déco ${f === "noel" ? "de Noël" : "d'Halloween"} est rangée : elle revient à sa place` : `Tes ${n} décos ${f === "noel" ? "de Noël" : "d'Halloween"} sont rangées : elles reviennent à leur place`} {FEASTS[f].back}.
-        </p>
-      ))}
-      {store.length > 0 && (
-        <section aria-label="Rangés" className="mt-3">
-          <h3 className="mb-2 text-sm font-semibold">À placer</h3>
-          <div className="grid grid-cols-4 gap-2 md:grid-cols-3">
-            {heaps.map(([o, ...more]) => (
-              <Card key={o!.k} name={nameOfPiece(where, o!.k)} label={`Placer : ${nameOfPiece(where, o!.k)}${more.length ? ` (${more.length + 1} rangés)` : ""}`} count={more.length + 1} src={portraits?.pieceThumb(where, o!.k, o!.c, o!.t, o!.b) ?? null} onClick={() => add(o!.k, o!.i)} />
-            ))}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="ghost" onClick={() => decor.apply((h) => installStore(h, where, decor.gate, drowsy), "Il n'y a plus de place pour le reste.")}>
-              Tout remettre en place
-            </Button>
-            <Button variant="ghost" onClick={() => decor.apply((h) => emptyStore(h, where, drowsy), "Ce qui reste ici est toujours gardé.")}>
-              Vider la réserve
-            </Button>
-          </div>
-        </section>
+      {styled && (
+        <div role="group" aria-label="Style des meubles" className="vg-strip flex shrink-0 gap-1 overflow-x-auto px-3 text-sm">
+          {STYLE_NAMES.map((s, v) => (
+            <button key={s} type="button" aria-pressed={style === v} onClick={() => setStyle(v)} className={`min-h-11 shrink-0 border-b-2 px-2 ${style === v ? "border-primary font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+              {s}
+            </button>
+          ))}
+        </div>
       )}
-      {shelves.map(([name, kinds], s) => {
-        const first = shelves.slice(0, s).reduce((n, [, k]) => n + k.length, 0);
-        return (
-          <section key={name} aria-label={name || "Ajouter"} className="mt-3">
-            {name && <h3 className="mb-2 text-sm font-semibold">{name}</h3>}
-            <div className="grid grid-cols-4 gap-2 md:grid-cols-3">
-              {kinds.map((k, i) => (
-                <Card key={k} name={nameOfPiece(where, k)} src={portraits && first + i < drawn ? portraits.pieceThumb(where, k) : null} onClick={() => add(k)} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      {name === TO_PLACE ? (
+        <Store key={where} {...props} store={store} drowsy={drowsy} onAdd={add} />
+      ) : name === TO_WIN ? (
+        <Prizes key={where} {...props} progress={progress} onAdd={add} />
+      ) : kinds.length ? (
+        <Objects key={name + (styled ? style : "")} {...props} name={name} kinds={kinds} style={style} onAdd={add} />
+      ) : (
+        <Outside key={name} {...props} tab={name} festivity={festivity} />
+      )}
     </>
   );
 }
 
-function RoomPanel({ decor, house, n }: { decor: Decorating; house: House; n: number }) {
-  const room = house.rooms[n]!;
-  const set = (s: Parameters<typeof setRoom>[2]) => decor.apply((h) => setRoom(h, n, s, decor.gate));
-  const kinds = Object.keys(ROOM_KINDS) as RoomKind[];
+interface ShelfProps {
+  decor: Decorating;
+  house: House;
+  where: Where;
+  portraits: Portraits | null;
+}
+function Objects({ where, portraits, name, kinds, style, onAdd }: ShelfProps & { name: string; kinds: string[]; style: number; onAdd: (k: string) => void }) {
+  const drawn = useDrawn(kinds.length, !!portraits);
   return (
-    <section aria-label="La pièce">
-      <Top title={ROOM_KINDS[room.t]} onClose={() => decor.select(null)} />
-      <div className="flex flex-wrap gap-2">
-        <Button variant="ghost" onClick={() => decor.apply((h) => furnishRoom(h, n), "Rien de plus ne tient dans cette pièce.")}>
-          La meubler d&apos;un coup
-        </Button>
-        <Button variant="ghost" onClick={() => decor.apply((h) => tidy(h, "in", n), "Cette pièce est déjà vide.")}>
-          Tout ranger
-        </Button>
-        {house.rooms.length > 1 && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              if (decor.apply((h) => removeRoom(h, n, decor.gate), "Cette pièce relie les autres : retire d'abord celles du bout.")) decor.select(null);
-            }}
-          >
-            Retirer la pièce
-          </Button>
-        )}
+    <Strip label={name}>
+      {kinds.map((k, i) => (
+        <Card key={k} name={nameOfPiece(where, k)} src={portraits && i < drawn ? portraits.pieceThumb(where, k, 0, undefined, undefined, (pieceOf(where, k)?.sty && style) || undefined) : null} onClick={() => onAdd(k)} />
+      ))}
+    </Strip>
+  );
+}
+
+/** What was put away: the same ones together, whatever the colour they were painted. */
+function Store({ decor, where, portraits, store, drowsy, onAdd }: ShelfProps & { store: (Placed & { i: number })[]; drowsy: (k: string) => boolean; onAdd: (k: string, stored: number) => void }) {
+  const kindOf = (o: Placed) => `${o.k}/${o.s ?? 0}`;
+  const heaps = [...new Set(store.map(kindOf))].map((k) => store.filter((o) => kindOf(o) === k));
+  return (
+    <Strip label={TO_PLACE}>
+      <div className="flex shrink-0 flex-col gap-1.5">
+        <Word onClick={() => decor.apply((h) => installStore(h, where, decor.gate, drowsy), "Il n'y a plus de place pour le reste.")}>Tout remettre en place</Word>
+        <Word onClick={() => decor.apply((h) => emptyStore(h, where, drowsy), "Ce qui reste ici est toujours gardé.")}>Vider la réserve</Word>
       </div>
-      <Words title="C'est" names={kinds.map((k) => ROOM_KINDS[k])} value={kinds.indexOf(room.t)} onPick={(v) => set({ t: kinds[v]! })} />
-      <Dots title="Murs" names={INSIDE_NAMES} colors={INSIDE_COLORS} value={room.w} onPick={(w) => set({ w })} />
-      <Dots title="Sol" names={FLOOR_NAMES} colors={FLOOR_COLORS} value={room.f} onPick={(f) => set({ f })} />
-    </section>
+      {heaps.map(([o, ...more]) => (
+        <Card key={kindOf(o!)} name={nameOfPiece(where, o!.k)} label={`Placer : ${nameOfPiece(where, o!.k)}${more.length ? ` (${more.length + 1} rangés)` : ""}`} count={more.length + 1} src={portraits?.pieceThumb(where, o!.k, o!.c, o!.t, o!.b, o!.s) ?? null} onClick={() => onAdd(o!.k, o!.i)} />
+      ))}
+    </Strip>
+  );
+}
+
+function Prizes({ where, portraits, progress, onAdd }: ShelfProps & { progress: Progress | null; onAdd: (k: string) => void }) {
+  const drawn = useDrawn(PRIZES.length, !!portraits);
+  return (
+    <Strip label="Objets à gagner">
+      {PRIZES.map((p, i) => {
+        if (p.where !== where) return null;
+        const won = isWon(p, progress);
+        const done = progress?.[prizeKey(p.where, p.k)] ?? 0;
+        const name = nameOfPiece(where, p.k);
+        return (
+          <Card
+            key={p.k}
+            name={won ? name : `🔒 ${name}`}
+            label={won ? `${name} (gagné)` : `${name}, à gagner : ${p.how}`}
+            note={won ? "Gagné" : `${p.how}${p.of > 1 && progress ? ` (${done}\u00a0sur\u00a0${p.of})` : ""}`}
+            faded={!won}
+            src={portraits && i < drawn ? portraits.pieceThumb(where, p.k) : null}
+            onClick={() => (won ? onAdd(p.k) : toast(`${name} : ${p.how.toLowerCase()}.`))}
+          />
+        );
+      })}
+      <p className="w-48 shrink-0 text-sm text-muted">
+        Un objet gagné l&apos;est pour toujours, et pour toute la maison.{" "}
+        <Link href="/jeux/arcade" className="font-semibold text-ink underline">
+          Aller à la borne
+        </Link>
+      </p>
+    </Strip>
   );
 }
 
 const sameRooms = (h: House, cells: [number, number][]) => cells.length === h.rooms.length && cells.every(([x, y]) => h.rooms.some((a) => a.x === x && a.y === y));
 
-function Outside({ decor, house, tab, portraits, festivity }: { decor: Decorating; house: House; tab: Tab; portraits: Portraits | null; festivity: Festivity | null }) {
-  const drawn = useDrawn(PLANS.length, !!portraits && tab === "Maison");
+function Outside({ decor, house, tab, portraits, festivity }: ShelfProps & { tab: string; festivity: Festivity | null }) {
+  const drawn = useDrawn(PLANS.length, !!portraits && tab === HOUSE);
   const set = (s: Parameters<typeof dress>[1]) => decor.apply((h) => dress(h, s));
-  if (tab === "Murs")
+  if (tab === FACADE)
     return (
-      <>
-        <Words title="Façade" names={CLADDINGS} value={house.clad} onPick={(clad) => set({ clad })} />
+      <Strip label={tab}>
         <Dots title="Couleur" names={WALL_COLOR_NAMES} colors={WALL_COLORS} value={house.wall} onPick={(wall) => set({ wall })} />
+        <Words title="Façade" names={CLADDINGS} value={house.clad} onPick={(clad) => set({ clad })} />
         <Words title="Ouvertures" names={OPENINGS} value={house.win} onPick={(win) => set({ win })} />
         <Dots title="Cadres" names={FRAME_NAMES} colors={FRAMES} value={house.fr} onPick={(fr) => set({ fr })} />
-      </>
+      </Strip>
     );
-  if (tab === "Toit")
+  if (tab === ROOF)
     return (
-      <>
-        <Words title="Forme" names={ROOF_SHAPES} value={house.sh} onPick={(sh) => set({ sh })} />
+      <Strip label={tab}>
         <Dots title="Couleur" names={ROOF_COLOR_NAMES} colors={ROOF_COLORS} value={house.roof} onPick={(roof) => set({ roof })} />
-      </>
+        <Words title="Forme" names={ROOF_SHAPES} value={house.sh} onPick={(sh) => set({ sh })} />
+      </Strip>
     );
   return (
-    <>
-      <p className="text-sm text-muted">Attrape la maison et pose-la où tu veux sur la grille. Les flèches la déplacent d&apos;une case, et le jardin lui fait de la place.</p>
-      <Pad decor={decor}>
-        <Button onClick={() => decor.turn()}>Tourner la maison</Button>
-      </Pad>
-      <Words title="Niveaux" names={["Plain-pied", "Avec un étage"]} value={house.lv - 1} onPick={(v) => set({ lv: v + 1 })} />
-      {festivity === "noel" && <Words title="Guirlandes de Noël" names={["Sans", "Avec"]} value={house.lights === false ? 0 : 1} onPick={(v) => set({ lights: v === 1 })} />}
-      <Words title="Clôture" names={FENCES} value={house.fence} onPick={(fence) => set({ fence })} />
-      <fieldset className="mt-4">
-        <legend className="mb-2 text-sm font-semibold">Forme</legend>
-        <p className="mb-2 text-sm text-muted">Le plan change aussi dedans.</p>
-        <div className="grid grid-cols-3 gap-2">
-          {PLANS.map(([name, cells], i) => (
-            <Card
-              key={name}
-              name={name}
-              on={sameRooms(house, cells)}
-              src={portraits && i < drawn ? portraits.houseThumb({ ...house, rooms: cells.map(([x, y]) => ({ x, y, t: x || y ? "chambre" : "salon", w: 0, f: 0 })), items: [], yard: [], store: [], ystore: [], dogs: [], hr: 0 }) : null}
-              onClick={() => decor.apply((h) => setRooms(h, cells, decor.gate), "Cette forme ne tient pas sur le terrain.")}
-            />
-          ))}
-        </div>
-      </fieldset>
-    </>
-  );
-}
-
-function Dogs({ decor, house }: { decor: Decorating; house: House }) {
-  const { dogs } = house;
-  const save = (list: House["dogs"]) => decor.apply((h) => setDogs(h, list));
-  return (
-    <>
-      <p className="text-sm text-muted">Il se promène au village et chez toi. Son panier est dedans.</p>
-      <ul className="mt-3 space-y-4">
-        {dogs.map((d, i) => (
-          <li key={i} className="rounded-xl border border-line p-3">
-            <div className="flex items-end gap-2">
-              <label className="min-w-0 flex-1 text-sm font-semibold">
-                Son nom
-                <input
-                  defaultValue={d.n}
-                  key={d.n}
-                  maxLength={20}
-                  autoComplete="off"
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                  onBlur={(e) => {
-                    const n = e.target.value.trim();
-                    if (n !== d.n) save(dogs.map((o, j) => (j === i ? { ...o, n } : o)));
-                  }}
-                  className="mt-1 block min-h-11 w-full rounded-lg border border-line bg-ground px-3 text-base font-normal"
-                />
-              </label>
-              <Button variant="ghost" onClick={() => save(dogs.filter((_, j) => j !== i))}>
-                Retirer
-              </Button>
-            </div>
-            <Dots title="Pelage" names={COAT_NAMES} colors={COATS.map((c) => c[0]!)} value={d.c} onPick={(c) => save(dogs.map((o, j) => (j === i ? { ...o, c } : o)))} />
-          </li>
+    <Strip label={tab}>
+      <Group title="Forme (le plan change aussi dedans)">
+        {PLANS.map(([name, cells], i) => (
+          <Card
+            key={name}
+            name={name}
+            on={sameRooms(house, cells)}
+            src={portraits && i < drawn ? portraits.houseThumb({ ...house, rooms: cells.map(([x, y]) => ({ x, y, t: x || y ? "chambre" : "salon", w: 0, f: 0 })), items: [], yard: [], store: [], ystore: [], dogs: [], hr: 0 }) : null}
+            onClick={() => decor.apply((h) => setRooms(h, cells, decor.gate), "Cette forme ne tient pas sur le terrain.")}
+          />
         ))}
-      </ul>
-      {dogs.length < MAX_DOGS && (
-        <Button variant="ghost" className="mt-3" onClick={() => save([...dogs, { n: "", c: dogs.length }])}>
-          Ajouter un chien
-        </Button>
-      )}
-    </>
+      </Group>
+      <Words title="Niveaux" names={["Plain-pied", "Avec un étage"]} value={house.lv - 1} onPick={(v) => set({ lv: v + 1 })} />
+      <Words title="Clôture" names={FENCES} value={house.fence} onPick={(fence) => set({ fence })} />
+      {festivity === "noel" && <Words title="Guirlandes de Noël" names={["Sans", "Avec"]} value={house.lights === false ? 0 : 1} onPick={(v) => set({ lights: v === 1 })} />}
+    </Strip>
   );
 }

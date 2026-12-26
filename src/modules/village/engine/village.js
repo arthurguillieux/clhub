@@ -21,7 +21,7 @@ import {
   turnTo,
   walk,
 } from "./actors";
-import { drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
+import { crown, drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, hello, meet, stroke, tagAlong, treat, wait, waveTo } from "./friends";
@@ -492,6 +492,8 @@ export function setGrid(yes) {
   mark();
 }
 function choose(tag) {
+  // The floor beside a piece lets go of it; touched again, it is the room that is chosen.
+  if (tag?.startsWith("room:") && /^it:/.test(world.sel)) tag = null;
   if (tag == world.sel) return;
   select(tag);
   on.onSelect?.(tag);
@@ -788,7 +790,28 @@ function pin(el, x, y, z, more = "") {
   el.style.visibility = off ? "hidden" : "";
   if (!off) el.style.transform = `translate(-50%,-50%) translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)${more}`;
 }
+/** The page's own bubble, beside what is chosen while decorating. */
+let bubble = null;
+export const hang = (el) => (bubble = el);
+/** Under the bar at the top of the page. */
+const TOP = 62;
+function pinBubble() {
+  if (!bubble) return;
+  const at = loose ? null : crown();
+  bubble.style.visibility = at ? "" : "hidden";
+  if (!at) return;
+  const down = (z) => ((1 - project(v3.set(at[0], z, at[1])).y) * world.height) / 2,
+    low = down(0),
+    high = down(at[2]),
+    x = ((v3.x + 1) * world.width) / 2,
+    [w, h] = [bubble.offsetWidth, bubble.offsetHeight],
+    floor = world.height - 2 * world.inset[1] - 8,
+    // Above it; no room there: below.
+    y = high - 12 - h >= TOP ? high - 12 : low + 26 + h;
+  bubble.style.transform = `translate(${clamp(x - w / 2, 8, Math.max(8, world.width - w - 8)).toFixed(1)}px,${(clamp(y, TOP + h, Math.max(TOP + h, floor)) - h).toFixed(1)}px)`;
+}
 function pinAll() {
+  pinBubble();
   signs.forEach((l) => pin(l.e, l.x, l.y, l.z));
   const { t } = world.scene,
     f = t == "village" ? 0.84 : 1,

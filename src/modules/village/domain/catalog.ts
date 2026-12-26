@@ -12,6 +12,10 @@ export interface Piece {
   tint?: string[];
   /** Part of it is wood, whose shade can be chosen: `b`, one of WOODS. */
   wood?: true;
+  /** It comes in several styles: `s`, one of STYLE_NAMES. */
+  sty?: true;
+  /** It hangs on a wall, and leaves the floor free. */
+  wall?: true;
   /** One walks over it (a rug, a terrace). */
   flat?: boolean;
   /** Where it touches the ground, when one walks beneath the rest: x, y, width, depth. */
@@ -38,19 +42,19 @@ export interface Piece {
 const FEET: [number, number, number, number][] = [[0, 0.25, 0.35, 0.5], [2.65, 0.25, 0.35, 0.5]];
 
 export const FURNITURE = {
-  canape: { n: "Canapé", w: 2, d: 1, col: true },
-  fauteuil: { n: "Fauteuil", w: 1, d: 1, col: true },
-  table: { n: "Table basse", w: 1, d: 1, wood: true },
-  manger: { n: "Grande table", w: 3, d: 1, wood: true },
-  biblio: { n: "Bibliothèque", w: 2, d: 1, use: true, wood: true },
+  canape: { n: "Canapé", w: 2, d: 1, col: true, sty: true },
+  fauteuil: { n: "Fauteuil", w: 1, d: 1, col: true, sty: true },
+  table: { n: "Table basse", w: 1, d: 1, wood: true, sty: true },
+  manger: { n: "Grande table", w: 3, d: 1, wood: true, sty: true },
+  biblio: { n: "Bibliothèque", w: 2, d: 1, use: true, wood: true, sty: true },
   borne: { n: "Borne d'arcade", w: 1, d: 1, col: true, use: true, one: true },
   tableau: { n: "Étagère à trophées", w: 3, d: 1, use: true, over: 0.55, wood: true },
   liege: { n: "Panneau de liège", w: 2, d: 1, use: true, wood: true },
-  lit: { n: "Lit", w: 2, d: 3, col: true, wood: true },
+  lit: { n: "Lit", w: 2, d: 3, col: true, wood: true, sty: true },
   berceau: { n: "Berceau", w: 1, d: 1, col: true, wood: true },
-  bureau: { n: "Bureau", w: 2, d: 1, tint: ["#2b2b3a"], wood: true },
+  bureau: { n: "Bureau", w: 2, d: 1, tint: ["#2b2b3a"], wood: true, sty: true },
   chem: { n: "Cheminée", w: 2, d: 1, l: [1, 1, 0.7], tint: ["#d9c9b5", "#c9b8a4"], wood: true },
-  lampe: { n: "Lampe", w: 1, d: 1, l: [0.5, 0.5, 1.7], tint: ["#ffe3a0", "#ffe08a"] },
+  lampe: { n: "Lampe", w: 1, d: 1, l: [0.5, 0.5, 1.7], tint: ["#ffe3a0", "#ffe08a"], sty: true },
   plante: { n: "Plante", w: 1, d: 1, tint: ["#e08a5a"] },
   tapis: { n: "Tapis", w: 3, d: 3, col: true, flat: true },
   pouf: { n: "Pouf", w: 1, d: 1, col: true },
@@ -63,8 +67,8 @@ export const FURNITURE = {
   ilot: { n: "Îlot de cuisine", w: 2, d: 1, col: true, wood: true },
   recettes: { n: "Livre de recettes", w: 1, d: 1, use: true, tint: ["#e8404d"], wood: true },
   ardoise: { n: "Ardoise des potlucks", w: 1, d: 1, use: true, tint: ["#2f4a44"], wood: true },
-  armoire: { n: "Armoire", w: 2, d: 1, col: true },
-  commode: { n: "Table de chevet", w: 1, d: 1, l: [0.5, 0.38, 1.2], tint: ["#ffe3a0"], wood: true },
+  armoire: { n: "Armoire", w: 2, d: 1, col: true, sty: true },
+  commode: { n: "Table de chevet", w: 1, d: 1, l: [0.5, 0.38, 1.2], tint: ["#ffe3a0"], wood: true, sty: true },
   baignoire: { n: "Baignoire", w: 2, d: 1, tint: ["#ffffff"] },
   douche: { n: "Douche", w: 2, d: 1, tint: ["#ffffff"] },
   lavabo: { n: "Lavabo", w: 1, d: 1, tint: ["#ffffff"], wood: true },
@@ -94,6 +98,11 @@ export const FURNITURE = {
   telescope: { n: "Télescope", w: 1, d: 1, prize: true },
   maquette: { n: "Maquette du village", w: 2, d: 1, gift: true, wood: true },
   cage: { n: "Cage aux oiseaux", w: 1, d: 1, gift: true, tint: ["#e2b04a"] },
+  cadres: { n: "Cadres", w: 2, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
+  etagere: { n: "Étagère murale", w: 2, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
+  miroir: { n: "Miroir", w: 1, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
+  rideaux: { n: "Rideaux", w: 2, d: 1, tint: ["#d9774e"], wood: true, sty: true, wall: true, over: 1.2, feet: [[0, 0, 2, 0.3]] },
+  horloge: { n: "Horloge", w: 1, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
   // The Agora's own
   comptoir: { w: 3, d: 1 },
   outils: { w: 2, d: 1 },
@@ -149,6 +158,30 @@ export const garden = (key: string): Piece | undefined => (Object.hasOwn(GARDEN,
 export const PIECE_COLORS = ["#e8404d", "#2f9e6b", "#3f7fe0", "#8f57c9", "#f0a93a", "#2b2b3a", "#f1ece0", "#e79ab0", "#6fb7b2", "#8a5a35"];
 export const PIECE_COLOR_NAMES = ["Rouge", "Vert", "Bleu", "Violet", "Ocre", "Noir", "Blanc", "Rose", "Turquoise", "Bois"];
 
+/** The styles of furniture; the first one is the village's own, and goes without saying. */
+export const STYLE_NAMES = ["Classique", "Moderne", "Rétro", "Campagne", "Enfant"];
+/** What can be painted in each style, and what has wood (engine/styles.js; engine/styles.test.ts checks the drawings). */
+const PAINTED = [
+  "",
+  "canape fauteuil lit armoire rideaux",
+  "canape fauteuil biblio lit bureau armoire commode rideaux",
+  "canape fauteuil manger biblio lit bureau armoire commode cadres etagere miroir rideaux horloge",
+  "canape fauteuil lit armoire rideaux",
+];
+const WOODEN = [
+  "",
+  "table manger biblio lit bureau commode etagere",
+  "table biblio lit bureau commode cadres etagere rideaux horloge",
+  "table manger biblio lit bureau commode cadres etagere miroir rideaux horloge",
+  "",
+];
+/** What can be chosen for this piece as it stands: one of PIECE_COLORS (`c`), another colour than its own (`t`), its wood (`b`). */
+export function choicesOf(where: "in" | "out", o: { k: string; s?: number }): { c: boolean; t: boolean; b: boolean } {
+  const p = where === "in" ? furniture(o.k) : garden(o.k);
+  if (o.s && p?.sty) return { c: false, t: PAINTED[o.s]!.split(" ").includes(o.k), b: WOODEN[o.s]!.split(" ").includes(o.k) };
+  return { c: !!p?.col, t: !!p?.tint, b: !!p?.wood };
+}
+
 /** The papers of the cork board. */
 export const NOTE_COLORS = ["#fff3a8", "#ffd0dc", "#cdeeff", "#d3f5cf", "#fffaf0"];
 export const NOTE_COLOR_NAMES = ["Jaune", "Rose", "Bleu", "Vert", "Blanc"];
@@ -157,7 +190,7 @@ export const NOTE_COLOR_NAMES = ["Jaune", "Rose", "Bleu", "Vert", "Blanc"];
 export const WOODS = ["#d8b283", "#6b4429", "#f1ece0", "#33302f"];
 export const WOOD_NAMES = ["Clair", "Foncé", "Blanc", "Noir"];
 /** The colours that stand for wood in the drawings. */
-export const WOOD_TONES = ["#a8703f", "#d09a63", "#8a5a35", "#c98f5a", "#d9b48a", "#b98a55", "#c79a64", "#a97b48", "#d9a86c", "#c08a4e", "#6b4226", "#9a6a42", "#7a5230"];
+export const WOOD_TONES = ["#a8703f", "#d09a63", "#8a5a35", "#c98f5a", "#d9b48a", "#b98a55", "#c79a64", "#a97b48", "#d9a86c", "#c08a4e", "#6b4226", "#9a6a42", "#7a5230", "#b57a48", "#c2864f"];
 
 /** The dogs' coats: main colour, highlights, dark parts. */
 export const COATS = [

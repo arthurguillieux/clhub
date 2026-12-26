@@ -1,17 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { householdLabel } from "../domain/homes";
 import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Near } from "../engine/village";
 import { awaitAnswer, usePresence } from "@/core/presence/store";
-import { chooseHouseAction, discoverVillageAction, waveAction } from "../actions";
+import { discoverVillageAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
 import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
 import { Decorate } from "./Decorate";
+import { HouseholdBody } from "./Household";
 import { LookEditor } from "./LookEditor";
 import { PreviewBody } from "./Preview";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
@@ -23,7 +24,7 @@ import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "custom" } | { kind: "household" } | null;
 
 /** The village, full screen. `start`: straight into a home, to its cork board, to the avatar or to my chest. */
 export function VillageApp({ start, discovered }: { start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean }) {
@@ -57,6 +58,10 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
     setPanel({ kind: "look", child });
     openWorkshop();
   };
+  const openCustom = () => {
+    setPanel({ kind: "custom" });
+    openWorkshop();
+  };
   const openChest = (e = engine.current) => {
     e?.showChest(); // changing place closes what was open: the panel comes after
     setPanel({ kind: "chest" });
@@ -73,7 +78,8 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
   // The panel pushes the picture aside instead of hiding what it is about.
   useEffect(() => {
     const el = side.current;
-    const wide = matchMedia("(min-width: 768px)").matches;
+    // What decorates is at the bottom on any screen.
+    const wide = !editing && matchMedia("(min-width: 768px)").matches;
     engine.current?.setInset(el && wide ? el.offsetWidth : 0, el && !wide ? el.offsetHeight : 0);
   }, [panel, portraits, editing]);
   useEffect(() => {
@@ -159,9 +165,11 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
       {(!revealing || lost) && (
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-            <Link href="/" className={PILL}>
-              ‹ Quitter le village
-            </Link>
+            {!editing && (
+              <Link href="/" className={PILL}>
+                ‹ Quitter le village
+              </Link>
+            )}
             {!lost && (
               <div className="flex flex-col items-end gap-2">
                 {shown && mine && !editing && !panel && !!data?.chests.length && (
@@ -170,7 +178,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                   </button>
                 )}
                 {shown && mine && !editing && !panel && (
-                  <button type="button" onClick={() => setPanel({ kind: "home", home: mine.id })} className={PILL}>
+                  <button type="button" onClick={openCustom} className={PILL}>
                     Personnaliser
                   </button>
                 )}
@@ -192,17 +200,13 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
 
           {!lost && shown && (
             <>
-              <div className={editing ? "absolute bottom-[calc(44dvh+0.5rem)] left-3 flex gap-2 md:top-18 md:bottom-auto md:flex-col" : "absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex"}>
-                {!panel && (
-                  <>
-                    <span className="flex gap-0.5 rounded-full bg-[#0c0c14]/70 p-0.5 text-white md:flex-col">
-                    <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
-                    <Round label="S'éloigner" onClick={() => engine.current?.zoom(1.25)}>−</Round>
-                    <Round label={editing ? "Tourner la vue" : "Tourner"} onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
-                    </span>
-                  </>
-                )}
-              </div>
+              {!panel && (
+                <div className={`absolute hidden -translate-y-1/2 flex-col gap-0.5 rounded-full bg-[#0c0c14]/70 p-0.5 text-white md:flex ${editing ? "top-1/3 left-3" : "top-1/2 right-3"}`}>
+                  <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
+                  <Round label="S'éloigner" onClick={() => engine.current?.zoom(1.25)}>−</Round>
+                  <Round label={editing ? "Tourner la vue" : "Tourner"} onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
+                </div>
+              )}
               {!panel && !editing && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   {near && (
@@ -225,15 +229,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             </>
           )}
 
-          {editing && mine && !lost && (
-            <aside
-              ref={side}
-              aria-label="Décorer"
-              className="absolute inset-x-0 bottom-0 flex h-[44dvh] flex-col rounded-t-3xl border border-line bg-surface shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:h-auto md:w-[25rem] md:rounded-card"
-            >
-              <Decorate festivity={data?.festivity ?? null} granted={data?.granted ?? []} decor={decor} mine={mine} portraits={portraits} spot={() => engine.current?.spot() ?? [6, 6]} />
-            </aside>
-          )}
+          {editing && mine && !lost && <Decorate festivity={data?.festivity ?? null} granted={data?.granted ?? []} decor={decor} engine={engine} mine={mine} portraits={portraits} tray={side} />}
           {panel && !editing && data && world && (
             <aside
               ref={side}
@@ -257,6 +253,8 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                 onLook={openLook}
                 onWave={wave}
                 onDecorate={decorate}
+                onCustom={openCustom}
+                onHousehold={() => setPanel({ kind: "household" })}
                 onHome={(id) => setPanel({ kind: "home", home: id })}
                 onReplay={() => {
                   setPanel(null);
@@ -308,11 +306,13 @@ interface BodyProps {
   onWave: (who: string) => void;
   onHome: (home: string) => void;
   onDecorate: (where: "in" | "out") => void;
+  onCustom: () => void;
+  onHousehold: () => void;
   onReplay: () => void;
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onWave, onHome, onDecorate, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onWave, onHome, onDecorate, onCustom, onHousehold, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -448,6 +448,42 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onW
       </>
     );
 
+  if (panel.kind === "custom" || panel.kind === "household") {
+    const mine = data.homes.find((h) => h.members.includes(data.me));
+    if (!mine) return null;
+    if (panel.kind === "household")
+      return (
+        <>
+          <Head>Le foyer</Head>
+          <HouseholdBody data={data} mine={mine} onLook={onLook} onMoved={onClose} />
+        </>
+      );
+    const doors = [
+      { where: "in", name: "La maison", src: portraits?.insideThumb(mine.house) },
+      { where: "out", name: "Le jardin", src: portraits?.houseThumb(mine.house, 300) },
+    ] as const;
+    return (
+      <>
+        <Head>Personnaliser</Head>
+        <div className="overflow-y-auto px-5 pb-6">
+          <div className="grid grid-cols-2 gap-3">
+            {doors.map((d) => (
+              <button key={d.where} type="button" onClick={() => onDecorate(d.where)} className="overflow-hidden rounded-2xl border border-line bg-surface-raised pb-3 font-bold hover:border-primary/60">
+                {/* eslint-disable-next-line @next/next/no-img-element -- drawn here */}
+                {d.src ? <img src={d.src} alt="" className="mb-2 h-32 w-full bg-[#b9cfe6] object-cover" /> : <span className="mb-2 block h-32 w-full bg-[#b9cfe6]" />}
+                {d.name}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 grid gap-2">
+            <RowButton label="Mon avatar" onClick={() => onLook(null)} />
+            <RowButton label="Le foyer" note={data.household.length ? "enfants, chiens, toit" : "enfants, chiens"} onClick={onHousehold} />
+          </div>
+        </div>
+      </>
+    );
+  }
+
   if (panel.kind !== "home") return null;
   const home = data.homes.find((h) => h.id === panel.home);
   if (!home) return null;
@@ -483,26 +519,25 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onW
         <div className="mt-4 flex flex-wrap gap-2">
           {inside !== home.id && <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>}
           {mine && (
-            <>
-              <Button variant="ghost" onClick={() => onDecorate("in")}>
-                Décorer la maison
-              </Button>
-              <Button variant="ghost" onClick={() => onDecorate("out")}>
-                Décorer le terrain
-              </Button>
-              <Button variant="ghost" onClick={() => onLook(null)}>
-                Changer mon avatar
-              </Button>
-            </>
+            <Button variant="ghost" onClick={onCustom}>
+              Personnaliser
+            </Button>
           )}
         </div>
-        {mine && data.household.length > 0 && <Roof data={data} onMoved={onClose} />}
       </div>
     </>
   );
 }
 
 const Head = ({ children }: { children: React.ReactNode }) => <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{children}</h2>;
+const RowButton = ({ label, note, onClick }: { label: string; note?: string; onClick: () => void }) => (
+  <button type="button" onClick={onClick} className="flex min-h-12 items-center justify-between rounded-2xl border border-line px-4 text-left font-semibold hover:border-primary/60">
+    {label}
+    <span className="text-sm font-normal text-muted">
+      {note} <span aria-hidden="true">›</span>
+    </span>
+  </button>
+);
 const Here = () => <span title="En ligne" aria-label="En ligne" role="img" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2fd27a]" />;
 
 function CornerBody({ corner, ...at }: { corner: Corner; me: string; home?: string; people?: { id: string; name: string }[] }) {
@@ -538,31 +573,6 @@ function CornerBody({ corner, ...at }: { corner: Corner; me: string; home?: stri
         ))}
       </div>
     </>
-  );
-}
-
-/** One house for the household, or one each: everyone decides for themselves. */
-function Roof({ data, onMoved }: { data: VillageData; onMoved: () => void }) {
-  const [pending, start] = useTransition();
-  const others = householdLabel(data.household);
-  const choose = () =>
-    start(async () => {
-      try {
-        await chooseHouseAction(!data.ownHouse);
-        await reloadVillage();
-        onMoved(); // the open card may now be someone else's
-        toast(data.ownHouse ? "Vous voilà sous le même toit" : "Ta maison est construite");
-      } catch {
-        toast("Ça n'a pas marché. Réessaie.");
-      }
-    });
-  return (
-    <div className="mt-5 border-t border-line-soft pt-4">
-      <p className="text-sm text-muted">{data.ownHouse ? `Tu as ta maison à toi. ${others} : même foyer, autre toit.` : `Tu partages cette maison avec ${others}.`}</p>
-      <Button variant="ghost" className="mt-2" disabled={pending} onClick={choose}>
-        {data.ownHouse ? "Revenir dans la maison du foyer" : "Avoir une maison à moi"}
-      </Button>
-    </div>
   );
 }
 

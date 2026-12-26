@@ -12,6 +12,7 @@ import {
   entryOf,
   flowsInto,
   houseCells,
+  onFloor,
   passage,
   risen,
   roomAt,
@@ -25,7 +26,7 @@ import { chestSpot } from "../domain/chests";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
 import { Batch, base, pick, rand, shade } from "./bricks";
-import { PIECES, pieceColor, pieceModel } from "./furniture";
+import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
 import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
@@ -654,10 +655,15 @@ export function homeScene(i) {
     LT = [];
   const tall = new Set(
     h.items
-      .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran/.test(o.k))
+      .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran|cadres|etagere|miroir|horloge/.test(o.k))
       .flatMap((o) => cellsOf(o))
       .map(String),
   );
+  /** Curtains hang at a window: how far along this wall of the room, null without any. */
+  const curtained = (X, V, r) => {
+    const o = h.items.find((c) => c.k == "rideaux" && c.r == r && Math.floor(c.x / ROOM) * ROOM == X && Math.floor(c.y / ROOM) * ROOM == V);
+    return o ? (r ? o.y - V : o.x - X) : null;
+  };
   G.push(
     keep(() => {
       const q = new Batch();
@@ -683,14 +689,16 @@ export function homeScene(i) {
       b.box(X - 0.15, V - 0.15, -0.3, ROOM + 0.15, 0.15, z + 0.3, c, "pl", 0.01).box(X, V, 0, ROOM, 0.05, 0.16, "#fbf7ee", "m", 0.01);
       if (z > 1) {
         b.box(X - 0.15, V - 0.17, z, ROOM + 0.17, 0.2, 0.07, "#fbf7ee", "m", 0.01);
-        const k = [2, 3, 1, 4].find((x) => !tall.has(X + x + "," + V) && !tall.has(X + x + 1 + "," + V) && x < 5);
+        const drawn = curtained(X, V, 0),
+          k = drawn ?? [2, 3, 1, 4].find((x) => !tall.has(X + x + "," + V) && !tall.has(X + x + 1 + "," + V) && x < 5);
         if (k != null)
           b.at(X + k, V, 0, 0, 1, () => {
             b.box(0.05, -0.02, 1, 1.9, 0.07, 1.4, "#fbf7ee", "m", 0.02)
               .pane(0.15, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
               .pane(1.03, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
-              .box(-0.12, 0.02, 0.92, 2.24, 0.16, 0.08, "#fbf7ee")
-              .box(-0.2, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
+              .box(-0.12, 0.02, 0.92, 2.24, 0.16, 0.08, "#fbf7ee");
+            if (drawn == null)
+              b.box(-0.2, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
               .box(1.88, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
               .box(-0.3, 0.08, 2.55, 2.6, 0.05, 0.05, "#8a6a3a", "me");
             if (!m.lit) b.pool(-0.4, 0.4, 0.02, 2.8, 3.4, "#b09a6a");
@@ -702,7 +710,7 @@ export function homeScene(i) {
       b.box(X - 0.15, V, -0.3, 0.15, ROOM, z + 0.3, shade(c, 0.94), "pl", 0.01).box(X, V, 0, 0.05, ROOM, 0.16, "#fbf7ee", "m", 0.01);
       if (z > 1) {
         b.box(X - 0.17, V - 0.02, z, 0.2, ROOM + 0.02, 0.07, "#fbf7ee", "m", 0.01);
-        const k = [2, 3, 1, 4, 0].find((y) => !tall.has(X + "," + (V + y)) && !tall.has(X + "," + (V + y + 1)) && y < 5);
+        const k = curtained(X, V, 3) ?? [2, 3, 1, 4, 0].find((y) => !tall.has(X + "," + (V + y)) && !tall.has(X + "," + (V + y + 1)) && y < 5);
         if (k != null)
           b.at(X, V + k + 2, 0, 3, 1, () =>
             b
@@ -755,11 +763,11 @@ export function homeScene(i) {
   }
   G.push(b.group());
   h.items.forEach((o, j) => {
-    const g = keep(() => pieceModel(o, h), "it", j, o.k, o.c, o.r, o.t, o.b, o.w, o.g, o.k == "liege" ? h.notes : 0, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
+    const g = keep(() => pieceModel(o, h), "it", j, o.k, o.c, o.r, o.t, o.b, o.s, o.w, o.g, o.k == "liege" ? h.notes : 0, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
     g.position.set(o.x, PIECES[o.k].flat ? j * 0.0006 : 0, o.y);
     g.userData.t = "it:" + j;
     G.push(g);
-    if (!PIECES[o.k].flat) cellsOf(o).forEach((q) => bl.add(q + ""));
+    if (onFloor(o.k)) cellsOf(o).forEach((q) => bl.add(q + ""));
     const f = PIECES[o.k],
       [w, d] = sizeOf(o);
     if (f.l) {
@@ -803,11 +811,11 @@ export function homeScene(i) {
       z.position.set(dx, 0.5, bb ? 0.12 : 0.3 * s);
       if (bb)
         k.box(-0.9, -0.95, 0.36, 1.8, 0.5, 0.22, "#ffffff", "m", 0.1)
-          .box(-0.88, -0.2, 0.3, 1.76, 1.12, 0.6, pieceColor(l.c || 0), "m", 0.22)
+          .box(-0.88, -0.2, 0.3, 1.76, 1.12, 0.6, colorOf(l), "m", 0.22)
           .box(-0.89, -0.3, 0.36, 1.78, 0.3, 0.56, "#fffaf0", "m", 0.14);
       else
         k.box(-0.95, -1.4, 0.42, 1.9, 0.6, 0.3, "#ffffff", "m", 0.14)
-          .box(-0.99, -0.3, 0.36, 1.98, 1.74, 0.6, pieceColor(l.c || 0), "m", 0.24)
+          .box(-0.99, -0.3, 0.36, 1.98, 1.74, 0.6, colorOf(l), "m", 0.24)
           .box(-1, -0.42, 0.42, 2, 0.34, 0.58, "#fffaf0", "m", 0.15);
       c.add(z, k.group());
       if (bb) {

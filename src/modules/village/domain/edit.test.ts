@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { installAll } from "./chests";
-import { addPiece, addRoom, copyPiece, installStore, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
+import { addPiece, addRoom, copyPiece, installStore, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, restyle, restyleRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
 import { defaultHouse, doorstep, fits, houseShapes, kitOf, openRooms, PLANS, risen, settle, soundHouse, wayIn, welcome, yardCellsOf, yardFits, type House } from "./house";
 import { PLOT } from "./lots";
+import { furniture, STYLE_NAMES } from "./catalog";
 import { readHouse, readSoundHouse } from "./read";
 import { overlaps, within } from "./shape";
 
@@ -224,6 +225,46 @@ describe("the rooms", () => {
     const done = ok(setRoom(h, 1, { t: "bureau", w: 3 }, SOUTH), SOUTH).house;
     expect(done.rooms[1]).toMatchObject({ t: "bureau", w: 3 });
     expect(openRooms(done)).toBe(3);
+  });
+});
+
+describe("the styles, and what hangs on the walls", () => {
+  const bare = { ...made("a", SOUTH, 8), items: [], store: [] };
+  const middle: Cell = [3, 3];
+  it("a piece comes in the style asked for, changes it, and goes back to the village's own", () => {
+    const added = ok(addPiece(bare, "in", "canape", middle, SOUTH, undefined, 1, { s: 2 }), SOUTH);
+    expect(added.house.items[added.at!]).toMatchObject({ k: "canape", s: 2 });
+    const other = ok(restyle(added.house, added.at!, 4), SOUTH);
+    expect(other.house.items[added.at!]).toMatchObject({ s: 4, x: added.house.items[added.at!]!.x });
+    expect(ok(restyle(other.house, added.at!, 0), SOUTH).house.items[added.at!]).not.toHaveProperty("s");
+    const piano = ok(addPiece(bare, "in", "piano", middle, SOUTH), SOUTH);
+    expect(restyle(piano.house, piano.at!, 1)).toBeNull();
+  });
+  it("a whole room changes style at once, what has none stays", () => {
+    const h = made("a", SOUTH, 8);
+    const n = h.rooms.findIndex((a) => h.items.some((o) => furniture(o.k)?.sty && Math.floor(o.x / 6) === a.x && Math.floor(o.y / 6) === a.y));
+    const after = ok(restyleRoom(h, n, 3), SOUTH).house;
+    expect(after.items.some((o) => o.s === 3)).toBe(true);
+    expect(after.items.every((o) => !o.s || furniture(o.k)?.sty)).toBe(true);
+    expect(after.items.map((o) => o.k)).toEqual(h.items.map((o) => o.k));
+  });
+  it("frames hang on the walls that stand, over a sofa, and leave the floor to walk", () => {
+    const { house, at } = ok(addPiece(bare, "in", "cadres", middle, SOUTH), SOUTH);
+    const o = house.items[at!]!;
+    expect([0, 3]).toContain(o.r);
+    expect(o.r === 0 ? o.y : o.x).toBe(0);
+    expect(openRooms(house)).toBe(openRooms(bare));
+    const under = { k: "canape", x: o.x, y: o.y, c: 0, r: o.r };
+    expect(fits(under, house)).toBe(true);
+    expect(fits({ ...o, x: 2, y: 2 }, bare)).toBe(false);
+    // The other wall, by turning it.
+    const turned = ok(turnPiece(house, "in", at!, SOUTH), SOUTH).house.items[at!]!;
+    expect(turned.r).toBe(3 - o.r);
+  });
+  it("every style can be read back, no other", () => {
+    const one = (s: number) => ({ ...bare, items: [{ k: "canape", x: 2, y: 3, c: 0, r: 0, s }] });
+    expect(readHouse(one(STYLE_NAMES.length - 1))).not.toBeNull();
+    expect(readHouse(one(STYLE_NAMES.length))).toBeNull();
   });
 });
 

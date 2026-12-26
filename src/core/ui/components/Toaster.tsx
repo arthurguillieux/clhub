@@ -50,7 +50,7 @@ export function Toaster() {
   }, [show]);
 
   return (
-    <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-28 z-50 flex justify-center px-4 md:bottom-[var(--toast-bottom,2rem)] print:hidden">
+    <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-[var(--toast-bottom-phone,7rem)] z-50 flex justify-center px-4 md:bottom-[var(--toast-bottom,2rem)] print:hidden">
       {message && (
         <p className="pointer-events-auto flex max-w-sm items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-ground shadow-lg motion-safe:animate-[toast-in_180ms_ease-out]">
           <span aria-hidden="true">✓</span>

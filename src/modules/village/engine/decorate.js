@@ -1,6 +1,8 @@
 import * as T from "three";
+import { furniture } from "../domain/catalog";
 import { withHouse, yardAt } from "../domain/edit";
 import { PLOT } from "../domain/lots";
+import { heightOf } from "../domain/heights";
 import { FINE, ROOM, fits, houseFits, houseShapes, partsOf, risen, roomAt, sizeOf, yardFits } from "../domain/house";
 import { bas } from "./bricks";
 import { mine } from "./scenes";
@@ -63,24 +65,24 @@ export function thing(tag) {
   const n = Number(tag.split(":")[1]);
   if (tag == "house") {
     const at = (x, y) => ({ ...h, hx: x, hy: y });
-    return { x: h.hx, y: h.hy, step: 1, group: "house:" + mine(), shapes: (x, y) => houseShapes(at(x, y)), ok: (x, y) => houseFits(at(x, y), world.gates[mine()]) };
+    return { x: h.hx, y: h.hy, step: 1, group: "house:" + mine(), top: 2.3 + 1.5 * h.lv, shapes: (x, y) => houseShapes(at(x, y)), ok: (x, y) => houseFits(at(x, y), world.gates[mine()]) };
   }
   if (tag.startsWith("yard:")) {
     const o = h.yard[n];
     if (!o) return null;
     const rest = { ...h, yard: without(h.yard, n) };
     const at = (x, y) => ({ ...o, x, y });
-    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, up: (x, y) => risen(rest, at(x, y)), shapes: (x, y) => partsOf(at(x, y)).filter((p, _, all) => !p.from || all.length == 1), ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
+    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, top: heightOf("out", o.k) + risen(rest, o), up: (x, y) => risen(rest, at(x, y)), shapes: (x, y) => partsOf(at(x, y)).filter((p, _, all) => !p.from || all.length == 1), ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
   }
   if (tag.startsWith("it:")) {
     const o = h.items[n];
     if (!o) return null;
     const rest = { ...h, items: without(h.items, n) };
     const [w, d] = sizeOf(o);
-    return { x: o.x, y: o.y, step: 1, group: tag, shapes: (x, y) => [{ x: x + w / 2, y: y + d / 2, w, d, r: 0 }], ok: (x, y) => fits({ ...o, x, y }, rest) };
+    return { x: o.x, y: o.y, step: 1, group: tag, top: heightOf("in", o.k, o.s), shapes: (x, y) => [{ x: x + w / 2, y: y + d / 2, w, d, r: 0 }], ok: (x, y) => fits({ ...o, x, y }, rest) || (!!furniture(o.k)?.wall && fits({ ...o, x, y, r: 3 - o.r }, rest)) };
   }
   const a = h.rooms[n];
-  return a ? { x: 0, y: 0, step: 0, group: null, shapes: () => [{ x: (a.x + 0.5) * ROOM, y: (a.y + 0.5) * ROOM, w: ROOM - 0.3, d: ROOM - 0.3, r: 0 }], ok: () => true } : null;
+  return a ? { x: 0, y: 0, step: 0, group: null, top: 2.7, shapes: () => [{ x: (a.x + 0.5) * ROOM, y: (a.y + 0.5) * ROOM, w: ROOM - 0.3, d: ROOM - 0.3, r: 0 }], ok: () => true } : null;
 }
 
 /** Shows on the ground what the chosen piece covers, here or where it is being taken. */
@@ -101,6 +103,16 @@ export function mark(x, y) {
     marks.add(m);
   }
   space.add(marks);
+}
+
+/** Where the page's bubble goes: over the middle of what is chosen, at its top. Null while it is being moved. */
+export function crown() {
+  const o = world.edit && !held && thing(world.sel);
+  if (!o) return null;
+  const [ox, oy] = origin();
+  const all = o.shapes(o.x, o.y);
+  const mid = (k) => (Math.min(...all.map((s) => s[k])) + Math.max(...all.map((s) => s[k]))) / 2;
+  return [ox + mid("x"), oy + mid("y"), o.top];
 }
 
 const groupOf = (tag) => world.stage.G.find((g) => g.userData.t == tag);
