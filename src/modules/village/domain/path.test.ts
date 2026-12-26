@@ -34,7 +34,8 @@ describe("the slabs to the door", () => {
             most = Math.max(most, slabs.length);
           }
       expect(most).toBeGreaterThan(5);
-    });
+      // Every place there is: seconds of it, on a busy machine.
+    }, 30_000);
 
   it("the letterbox stands out of the garden", () => {
     for (const g of [gate, [PLOT / 2, 0] as [number, number]]) {

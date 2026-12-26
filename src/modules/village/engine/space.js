@@ -7,8 +7,9 @@ import { world } from "./state";
 /** The 3D space and the eye that looks at it. `target` is where the camera is asked to be, `view` where it is: it glides from one to the other. */
 export const space = new T.Scene();
 export const lens = new T.PerspectiveCamera(28, 1, 0.5, 400);
-export const view = { x: 21, y: 21, d: 80, a: 0.78, p: 0.66, ox: 0, oy: 0 };
-export const target = { x: 21, y: 21, d: 80, a: 0.78, p: 0.66, follow: false };
+/** `u`: how much higher than usual one looks. */
+export const view = { x: 21, y: 21, d: 80, a: 0.78, p: 0.66, u: 0, ox: 0, oy: 0 };
+export const target = { x: 21, y: 21, d: 80, a: 0.78, p: 0.66, u: 0, follow: false };
 
 const isBand = () => world.scene.t == "band";
 export const isPhone = () => world.width <= 640;
@@ -100,7 +101,7 @@ export const isFit = () => isBand() || (!target.follow && target.d >= wholeDista
 export const lookAt = (x, y, d) => Object.assign(target, { x, y, d, follow: false });
 /** There at once, without gliding. */
 export const snap = () => {
-  for (const k of ["x", "y", "d", "a", "p"]) view[k] = target[k];
+  for (const k of ["x", "y", "d", "a", "p", "u"]) view[k] = target[k];
   [view.ox, view.oy] = shift();
 };
 

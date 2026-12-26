@@ -126,6 +126,7 @@ export const FURNITURE = {
   panneau: { w: 1, d: 3 },
   champ: { w: 1, d: 1 },
   grand: { w: 2, d: 2 },
+  boule26: { w: 1, d: 1 },
 } satisfies Record<string, Piece>;
 
 export const GARDEN = {

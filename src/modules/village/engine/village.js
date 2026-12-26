@@ -50,6 +50,7 @@ import {
   view,
   wholeDistance,
 } from "./space";
+import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
 import { online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { plantsOf } from "../domain/plants";
@@ -291,6 +292,7 @@ function build() {
   world.cast.forEach(dress);
   callWild();
   callWonders();
+  dressParty();
   lightUp();
   mark();
   shadowsDue = true;
@@ -298,12 +300,15 @@ function build() {
 
 // ───────── Going somewhere ─────────
 
-const others = () => world.people.filter((q) => q != world.me && q.on);
+/** New Year's Eve: nobody is missing, asleep or not. Those who are really there first. */
+const others = () =>
+  partying() ? world.people.filter((q) => q != world.me).sort((a, b) => Number(!!b.on) - Number(!!a.on)) : world.people.filter((q) => q != world.me && q.on);
 /** Whoever is busy somewhere in the club is in the matching corner of the Agora, and so neither in the streets nor at home. */
 const inside = (q) => q != world.me && q.on && !!q.corner;
 const belongs = (q) => {
   const { t, i } = world.scene;
   if (q == world.me || q.kid || q.dog || shaking()) return true;
+  if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
   return t == "band" || (t == "agora" ? inside(q) : !inside(q) && (t != "home" || world.homes[i].who.includes(q.id)));
 };
@@ -312,6 +317,20 @@ const cornerAt = (q) => {
   const [, , x, y] = CORNERS[q.corner] ?? CORNERS.arene;
   return [Math.floor(x), Math.floor(y)];
 };
+/** That night they are a little everywhere. */
+const anyCorner = (n) => Object.keys(CORNERS)[(n * 3 + 1) % 7];
+/** The children and the dogs come too, as long as this device can draw them. */
+function callFamilies() {
+  const room = guestsMost() - world.cast.length;
+  world.homes
+    .flatMap((h) => [...kidsOut(h), ...h.dogs.slice(0, 1)])
+    .slice(0, Math.max(0, room))
+    .forEach((q, n) => {
+      if (q.dog) return callDog(q, ...somewhere());
+      q.corner = anyCorner(n + 2);
+      enter(q, ...somewhere());
+    });
+}
 /** The sign of the Agora says who is in there. */
 function nameAgora() {
   const names = others().filter(inside).map((q) => q.n);
@@ -339,6 +358,9 @@ const GREETINGS = ["Bienvenue !", "Entre donc !", "Un thé ?"];
 function go(scene, at, evening = false) {
   obey();
   endShake(true);
+  leaveParty();
+  before = null;
+  sky.material.color.setScalar(1);
   sweepDust();
   if (world.scene.t != scene.t) settleSnowman();
   world.evening = evening;
@@ -353,6 +375,7 @@ function go(scene, at, evening = false) {
   build();
   target.a = 0.78;
   target.p = scene.t == "village" ? 0.52 : 0.66;
+  target.u = 0;
   const { me, stage, homes } = world;
   if (scene.t == "band") {
     // Those of my house and of the one beside it first: on a phone there is room for three.
@@ -408,8 +431,12 @@ function go(scene, at, evening = false) {
     enter(me, ...(at ?? AGORA_ENTRY));
     others()
       .filter(belongs)
-      .slice(0, 12)
-      .forEach((q) => settleIn(q, cornerAt(q)));
+      .slice(0, partying() ? guestsMost() : 12)
+      .forEach((q, n) => {
+        if (partying()) q.corner = anyCorner(n);
+        settleIn(q, cornerAt(q));
+      });
+    if (partying()) callFamilies();
   } else {
     const h = homes[scene.i];
     enter(me, ...(at ?? entryOf(h)));
@@ -511,6 +538,7 @@ function outOrIn() {
     out = scene.t == "village" && !edit && me.y < (away ? WILD.y1 - 2 : WILD.y1 - 4);
   if (out == away) return;
   away = out;
+  before = null;
   if (scene.t != "village") return;
   target.p = out ? 0.88 : 0.52;
   target.d = out ? Math.min(target.d, 27) : Math.max(target.d, 34);
@@ -520,14 +548,31 @@ function outOrIn() {
 }
 /** From the top of the hill, the whole village at one's feet. */
 function admire() {
+  remember("Redescendre");
   target.follow = false;
   Object.assign(target, { x: 21, y: 16, d: isPhone() ? 105 : 84, a: Math.PI - 0.55, p: 0.5 });
 }
 
+/** Where one was looking from, before the sky or the view: a button brings it back, as long as nobody has turned the view by hand. */
+let before = null;
+const remember = (n) => (before = { n, p: null, was: before?.was ?? { x: target.x, y: target.y, d: target.d, a: target.a, p: target.p, follow: target.follow } });
+function lookBack() {
+  if (!before) return null;
+  before.p ??= target.p;
+  if (Math.abs(target.p - before.p) < 0.12) return { t: "back", n: before.n };
+  before = null;
+  return null;
+}
+function comeBack() {
+  const { was } = before ?? {};
+  before = null;
+  if (was) Object.assign(target, was);
+}
 /** The eye goes up: a wish for the star, a while for the rest. */
 function lookUp(k) {
   if (k == "voeu") say(world.me, "✨ …", 3000);
   else {
+    remember("Baisser les yeux");
     target.follow = true;
     Object.assign(target, { d: 26, p: 0.16 });
   }
@@ -545,6 +590,7 @@ function touch(t) {
   if (k == "walk") return walk(world.me, ...a.split(",").map(Number), true);
   if (k == "view") return admire(), found("panorama");
   if (k == "sky") return lookUp(a);
+  if (k == "back") return comeBack();
   if (meetWonder(k, a)) return;
   if (k == "soft") {
     world.soft = true;
@@ -796,12 +842,12 @@ function aim(t, dt) {
   }
   const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : 0.0065)),
     [ox, oy] = shift();
-  for (const k of ["x", "y", "d", "a", "p"]) view[k] += (target[k] - view[k]) * e;
+  for (const k of ["x", "y", "d", "a", "p", "u"]) view[k] += (target[k] - view[k]) * e;
   view.ox += (ox - view.ox) * e;
   view.oy += (oy - view.oy) * e;
   const scene = world.scene.t,
     cp = Math.cos(view.p),
-    up = lookHeight() + (scene == "village" ? rise(view.x, view.y) : 0);
+    up = lookHeight() + view.u + (scene == "village" ? rise(view.x, view.y) : 0);
   lens.position.set(view.x + Math.sin(view.a) * cp * view.d, up + Math.sin(view.p) * view.d, view.y + Math.cos(view.a) * cp * view.d);
   lens.lookAt(view.x, up, view.y);
   lens.setViewOffset(world.width, world.height, view.ox, view.oy, world.width, world.height);
@@ -943,7 +989,7 @@ function lookAround() {
   if (!world.edit && !popping) best = wonderNear() ?? best;
   if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
   // The sky is for wherever one stands: beside the rest, never instead of it.
-  const up = popping ? null : skyNear();
+  const up = popping ? null : (lookBack() ?? skyNear());
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
@@ -966,10 +1012,11 @@ function frame() {
   const dancing = shakeLife(t, { sun, daylight });
   if (wasDancing && !dancing) light();
   wasDancing = dancing;
-  const byHand = !dancing && steer(dt);
+  const fete = partyLife(t, dt, { sun, daylight, light, sky: sky.material.color });
+  const byHand = !dancing && !fete && steer(dt);
   for (const q of [...world.cast]) {
     // The dancer first, then all of them: they only listen to the music.
-    if (dancing && (q == world.me || dancing == 2 || !q.g?.visible)) continue;
+    if (fete || (dancing && (q == world.me || dancing == 2 || !q.g?.visible))) continue;
     const walking = follow(q, dt) || (q == world.me && byHand);
     const led = q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
@@ -1019,12 +1066,16 @@ function frame() {
     whenShown = null;
     f();
   }
-  if (frames % 6 == 0 && !dancing) {
+  if (fete && near) {
+    near = null;
+    on.onNear?.(null);
+  }
+  if (frames % 6 == 0 && !dancing && !fete) {
     outOrIn();
     lookAround();
     doorway();
   }
-  if (!dancing) stroll(t);
+  if (!dancing && !partying()) stroll(t);
 }
 
 // ───────── Mouse, fingers, keyboard ─────────
@@ -1326,6 +1377,7 @@ export function mount(element, scene, homeId, listeners, asReveal) {
 export function unmount(element) {
   if (host != element) return;
   endShake(true);
+  endParty();
   sweepDust();
   stopped = true;
   watcher.disconnect();
@@ -1369,7 +1421,7 @@ let knownPlaces = "";
 export function update(data) {
   const before = new Map(world.people.map((p) => [p.id, p]));
   world.people = data.people.map((p) =>
-    Object.assign(before.get(p.id) ?? { id: p.id, x: 0, y: 0, a: 0 }, { n: p.name, o: p.look, on: p.online, doing: p.doing, corner: p.corner }),
+    Object.assign(before.get(p.id) ?? { id: p.id, x: 0, y: 0, a: 0 }, { n: p.name, o: p.look, on: p.online, doing: p.doing, corner: p.corner ?? (partying() ? before.get(p.id)?.corner : null) }),
   );
   for (const [id, q] of before) if (!data.people.some((p) => p.id == id)) leaveStage(q, true);
   world.me = world.people.find((p) => p.id == data.me);
@@ -1443,6 +1495,8 @@ export function update(data) {
   loose = false;
   known = now_;
   if (stopped || !world.me) return;
+  // Midnight doesn't wait: nothing in the Agora comes from the houses, so it isn't built again for them.
+  if (busyParty()) return world.cast.forEach((q) => (q.dog ? null : dress(q)));
   if (!changed) {
     world.cast.forEach((q) => (q.dog ? null : dress(q)));
     if (!moved) return;
@@ -1526,6 +1580,22 @@ const SURPRISES = {
   danse: everyoneDances,
 };
 export const surprise = (name) => SURPRISES[name]?.();
+
+/** New Year's Eve (engine/party.js): goes to the Agora, where the whole club is; null: it's over. */
+export function party(night) {
+  if (!night) {
+    const was = partying();
+    endParty();
+    if (was && !stopped && world.scene.t == "agora") go({ t: "agora" });
+    return;
+  }
+  startParty(night, { most: coarse || level > 1 ? 20 : 40, rich: level < 2 && !coarse });
+  go({ t: "agora" });
+  on.onScene?.({ t: "agora", home: null });
+}
+export { partySound } from "./party";
+/** Someone threw confetti from their own phone. */
+export const confetti = (id) => partyThrow(world.people.find((p) => p.id == id));
 
 /** The village comes out of the ground under a camera that swoops down on it. For the first time one sees it. */
 export function reveal() {

@@ -280,6 +280,10 @@ effectuée pour de vrai au moins une fois.
 - [x] **Le village : plantes et compatibilité** (26/12/2026) — 14 plantes d'intérieur à arroser sans pression
       (`domain/plants.ts`, `village_watering`, migration 0227) ; l'allée contourne ce qui est posé
       (`domain/path.ts`), clôture et boîte aux lettres hors du terrain, chaque dessin tient dans ses cases
+- [x] **Minuit dans l'Agora** (26/12/2026) — le 31 à 23 h 30 : notification à tous (minuterie du serveur,
+      `data/midnight.ts`, pas la tâche DSM), bouton sur l'accueil, compte à rebours à l'heure du serveur (`/api/heure`),
+      foule, feux d'artifice et musique (`engine/party.js`) ; écran de la télé `/village?tele=1` ; confettis des
+      téléphones (`/api/village/fete`). Essais dans Admin › Le village. Aussi : « Qui est là ? » au village.
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

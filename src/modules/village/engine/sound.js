@@ -131,3 +131,96 @@ export function pour(last) {
   }
   for (const [i, f] of [523, 659, 784].entries()) note(out, { f, at: t + last - 0.55 + i * 0.16, last: 1.3, gain: 0.05, attack: 0.03 });
 }
+
+/** The beat of the New Year. */
+export const PARTY_BEAT = 60 / 124;
+let fete = null;
+const feteBus = () => {
+  if (!fete) {
+    fete = audio.createGain();
+    fete.gain.value = 0.8;
+    fete.connect(out);
+    fete.timers = [];
+  }
+  return fete;
+};
+/** The last seconds: a drum for each, the clock's tick, and what rises under them. */
+export function playCount(left) {
+  if (!open()) return;
+  const bus = feteBus(),
+    zero = audio.currentTime + left;
+  for (let s = Math.floor(left); s >= 1; s--) {
+    const at = zero - s;
+    note(bus, { f: 150, f2: 45, at, last: 0.28, gain: 0.5 });
+    note(bus, { type: "triangle", f: s > 3 ? 880 : 1175, at, last: 0.12, gain: 0.12 });
+    noise(bus, { at: at + 0.5, last: 0.04, gain: 0.06, f: 7000 });
+  }
+  const up = Math.min(6, left - 0.1);
+  noise(bus, { at: zero - up, last: up, gain: 0.11, f: 400, f2: 7500, q: 0.8, attack: up * 0.9 });
+  note(bus, { type: "sawtooth", f: 110, f2: 880, at: zero - up, last: up, gain: 0.05, attack: up * 0.9 });
+}
+/** The old song one sings at midnight (a Scottish tune of the 18th century), with drums under it. Each: semitones above C, beats. */
+const AULD = [
+  [5, 1.5], [5, 0.5], [5, 1], [9, 1], [7, 1.5], [5, 0.5], [7, 1], [9, 1], [5, 1.5], [5, 0.5], [9, 1], [12, 1], [14, 3], [14, 1],
+  [12, 1.5], [9, 0.5], [9, 1], [5, 1], [7, 1.5], [5, 0.5], [7, 1], [9, 1], [5, 1.5], [2, 0.5], [2, 1], [0, 1], [5, 3], [14, 1],
+  [12, 1.5], [9, 0.5], [9, 1], [5, 1], [7, 1.5], [5, 0.5], [7, 1], [14, 1], [12, 1.5], [9, 0.5], [9, 1], [12, 1], [14, 3], [14, 1],
+  [12, 1.5], [9, 0.5], [9, 1], [5, 1], [7, 1.5], [5, 0.5], [7, 1], [9, 1], [5, 1.5], [2, 0.5], [2, 1], [0, 1], [5, 3], [0, 1],
+];
+const CHORDS = [[5, 9, 12], [0, 4, 10], [5, 9, 12], [10, 14, 17], [5, 9, 12], [0, 4, 10], [10, 14, 17], [5, 9, 12]];
+/** `since`: seconds since midnight, for whoever turns the sound on late. */
+export function playNewYear(since = 0) {
+  if (!open()) return;
+  const bus = feteBus(),
+    zero = audio.currentTime + 0.05 - since,
+    hz = (n) => 261.63 * 2 ** (n / 12),
+    at = (b) => zero + b * PARTY_BEAT;
+  const play = (b, f) => at(b) >= audio.currentTime && f(at(b));
+  // Midnight strikes.
+  if (since < 1) {
+    note(bus, { f: 130, f2: 28, at: audio.currentTime + 0.03, last: 1.8, gain: 0.7 });
+    noise(bus, { at: audio.currentTime + 0.03, last: 2.2, gain: 0.2, f: 8000, f2: 600, q: 0.4 });
+    for (const [k, gain] of [[1, 0.16], [2.01, 0.09], [2.76, 0.06]]) note(bus, { f: 523 * k, at: audio.currentTime + 0.03, last: 3, gain });
+  }
+  // Four bars at a time, a little ahead: a device has better to do than to hold the whole song at once.
+  const bars = (from) => {
+    let b = 0;
+    for (const twice of [0, 1])
+      for (const [n, l] of AULD) {
+        const start = b;
+        b += l;
+        if (start < from * 4 || start >= from * 4 + 16) continue;
+        play(start, (when) => {
+          for (const d of [-6, 6]) note(bus, { type: "square", f: hz(n + 12), at: when, last: l * PARTY_BEAT * 1.05, gain: 0.045, detune: d, attack: 0.01 });
+          note(bus, { type: "triangle", f: hz(n + (twice ? 24 : 12)), at: when, last: l * PARTY_BEAT * 1.3, gain: 0.08 });
+        });
+      }
+    for (let bar = from; bar < from + 4; bar++) {
+      const chord = CHORDS[bar % 8];
+      for (let i = 0; i < 4; i++) {
+        const q = bar * 4 + i;
+        play(q, (w) => note(bus, { f: 130, f2: 46, at: w, last: 0.2, gain: 0.45 }));
+        if (i % 2) play(q, (w) => noise(bus, { at: w, last: 0.15, gain: 0.17, f: 1700, q: 0.7 }));
+        play(q + 0.5, (w) => {
+          noise(bus, { at: w, last: 0.05, gain: 0.07, f: 9000, type: "highpass" });
+          for (const c of chord) note(bus, { type: "sawtooth", f: hz(c), at: w, last: 0.18, gain: 0.022 });
+        });
+        for (const h of [0, 0.5]) play(q + h, (w) => note(bus, { type: "triangle", f: hz(chord[0] - (h ? 12 : 24)), at: w, last: 0.2, gain: 0.2 }));
+      }
+    }
+  };
+  for (let from = 0; from < 32; from += 4) {
+    const wait = (at(from * 4) - audio.currentTime - 1) * 1000;
+    if (wait > -9000) bus.timers.push(setTimeout(() => fete == bus && bars(from), Math.max(0, wait)));
+  }
+  play(128, (w) => {
+    for (const c of [5, 9, 12, 17]) note(bus, { type: "triangle", f: hz(c), at: w, last: 3, gain: 0.09 });
+  });
+}
+export function hushParty() {
+  if (!fete) return;
+  const p = fete;
+  fete = null;
+  p.timers.forEach(clearTimeout);
+  p.gain.setTargetAtTime(0, audio.currentTime, 0.05);
+  setTimeout(() => p.disconnect(), 400);
+}

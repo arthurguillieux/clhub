@@ -52,6 +52,10 @@ export function danceNow(everyone?: boolean): void;
 /** One of the rare surprises, at once: dindon, minuit, avril, etoile, arc, aurore, danse. */
 export function surprise(name: string): void;
 export function reveal(): void;
+/** New Year's Eve in the Agora. `left`: ms before midnight; `tv`: a whole room is watching. Null: it's over. */
+export function party(night: { left: number; year: number; tv?: boolean; sound?: boolean } | null): void;
+export function partySound(yes: boolean): void;
+export function confetti(member: string): void;
 /** « Coucou ! »: mine goes and waves at them; theirs waves at me. */
 export function waveAt(member: string): void;
 export function wavedBy(member: string): void;

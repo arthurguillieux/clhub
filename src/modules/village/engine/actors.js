@@ -488,6 +488,11 @@ export function dogLife(q, w, t, k, dt) {
     }
     return;
   }
+  // In the Agora, for New Year's Eve: from one to the next.
+  if (world.scene.t == "agora") {
+    q.but = n % 3 ? "flaire" : "salut";
+    return walk(q, ...somewhere());
+  }
   const h = world.homes[world.scene.i],
     g = h.items.find((o) => o.k == "gamelle"),
     hum = pick(world.cast.filter((a) => !a.dog));

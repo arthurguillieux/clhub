@@ -17,7 +17,7 @@ export const shaking = () => !!show;
 
 const S = BEAT * 1000;
 /** Arms (left, right), legs and body for each way of dancing; `b`: beats since it began, `n`: whose it is. */
-const DANCES = [
+export const DANCES = [
   // The arms of a windmill.
   ({ I, L, A }, b) => {
     A[0].rotation.x = b * 6.28;
@@ -124,7 +124,7 @@ const DANCES = [
 ];
 const ALONE = 9;
 /** The dogs: on two legs, or after their tail. */
-function dogDance({ I, L, C, Q }, b, n) {
+export function dogDance({ I, L, C, Q }, b, n) {
   if (n % 2) {
     I.rotation.x = -1.15;
     I.position.y = 0.35 + Math.abs(Math.sin(b * 3.14)) * 0.2;
@@ -137,7 +137,7 @@ function dogDance({ I, L, C, Q }, b, n) {
   C.rotation.z = Math.sin(b * 6.28) * 0.5;
   Q.rotation.z = Math.sin(b * 25) * 1;
 }
-const upright = (q) => {
+export const upright = (q) => {
   const { I, L, A, head, C, Q } = q.g.userData;
   I.rotation.set(0, 0, 0, "XYZ");
   I.position.set(0, 0, 0);

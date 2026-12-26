@@ -16,6 +16,10 @@ import { Decorate } from "./Decorate";
 import { HouseholdBody } from "./Household";
 import { LookEditor } from "./LookEditor";
 import { PreviewBody } from "./Preview";
+import { clubNow, setClock } from "./clock";
+import { Night } from "./Night";
+import { throwMine, useAwake, useConfetti, useTonight } from "./useNight";
+import { newYearNear } from "../domain/midnight";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
 import { VillageStage } from "./Stage";
 import { loadEngine, patchVillage, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
@@ -25,10 +29,13 @@ import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "online" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
 
-/** The village, full screen. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
-export function VillageApp({ start, discovered, trying = null }: { start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean; trying?: string | null }) {
+/** An admin tries it: so long before midnight, in ms. */
+const TRIAL_MS = 40_000;
+
+/** The village, full screen. `night`: come for New Year's Eve; `tv`: on the living room's television, `qr` being the way in for the phones. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
+export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
@@ -38,7 +45,7 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
   const [near, setNear] = useState<Near>(null);
   const [scene, setScene] = useState<{ t: Scene; home: string | null }>({ t: "village", home: null });
   const [panel, setPanel] = useState<Panel>(null);
-  const [revealing, setRevealing] = useState(!discovered);
+  const [revealing, setRevealing] = useState(!discovered && !night);
   const [portraits, setPortraits] = useState<Portraits | null>(null);
   const side = useRef<HTMLElement>(null);
   const close = useCallback(() => setPanel(null), []);
@@ -59,6 +66,12 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
     setPanel({ kind: "look", child });
     openWorkshop();
   };
+  const openOnline = () => {
+    setPanel({ kind: "online" });
+    openWorkshop();
+  };
+  /** With me. */
+  const online = 1 + (world?.people.filter((p) => p.online && p.id !== world.me).length ?? 0);
   const openCustom = () => {
     setPanel({ kind: "custom" });
     openWorkshop();
@@ -106,6 +119,29 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
   };
   // The second, tiny renderer goes with the page.
   useEffect(() => () => portraits?.closeStudio(), [portraits]);
+
+  // New Year's Eve. Who comes for it is there at once; who was already in the village is invited.
+  const tonight = useTonight();
+  const tv = !!night?.tv;
+  const [party, setParty] = useState<{ zero: number; year: number } | null>(null);
+  const [sound, setSound] = useState(tv);
+  const join = async (e = engine.current) => {
+    const now = clubNow();
+    const { at, year } = newYearNear(now);
+    const p = { zero: trying === "reveillon" ? now + TRIAL_MS : at, year };
+    if (!trying) await setClock(3);
+    e?.party({ left: p.zero - clubNow(), year, tv, sound: tv || sound });
+    setPanel(null);
+    setParty(p);
+  };
+  // It's over: the Agora is itself again. A television left on keeps dancing.
+  const over = !!party && !trying && !tv && !tonight;
+  const partying = party && !over ? party : null;
+  useEffect(() => {
+    if (over) engine.current?.party(null);
+  }, [over]);
+  useAwake(!!partying);
+  useConfetti(!!partying && !trying, tv ? 1200 : 4000, (by) => by !== data?.me && engine.current?.confetti(by));
 
   // The panel pushes the picture aside instead of hiding what it is about.
   useEffect(() => {
@@ -156,18 +192,23 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
   const lost = flat || (failed && !data);
 
   return (
-    <main className={`vg-page fixed inset-0 z-50 overflow-hidden bg-ground text-ink ${revealing ? "vg-revealing" : ""}`}>
+    <main className={`vg-page fixed inset-0 z-50 overflow-hidden bg-ground text-ink ${revealing ? "vg-revealing" : ""} ${tv ? "vg-tv" : ""}`}>
       <h1 className="sr-only">Le village du CLHUB</h1>
       {!lost && (
         <VillageStage
           world={world}
-          scene={start.home ? "home" : "village"}
+          scene={start.home ? "home" : night ? "agora" : "village"}
           homeId={start.home}
           reveal={revealing}
           className="absolute! inset-0"
           onShown={(e) => {
             engine.current = e;
             setShown(true);
+            // The television waits for a click: without one, a browser keeps silent.
+            if (night) {
+              if (!tv && (tonight || trying)) void join(e);
+              return;
+            }
             if (trying) {
               if (trying === "danse") e.goTo("agora");
               setTimeout(() => e.surprise(trying), 1500);
@@ -210,7 +251,13 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
               </Link>
             )}
             {!lost && (
-              <div className="flex flex-col items-end gap-2">
+              <div className="vg-hud flex flex-col items-end gap-2">
+                {shown && world && !editing && !panel && (
+                  <button type="button" onClick={openOnline} aria-label={`${online} en ligne : voir qui est où`} className={`${PILL} gap-2`}>
+                    <Here />
+                    <span aria-hidden="true">{online} en ligne</span>
+                  </button>
+                )}
                 {shown && mine && !editing && !panel && !!data?.chests.length && (
                   <button type="button" onClick={() => openChest()} className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl">
                     <span aria-hidden="true">🧰</span> Un coffre t&apos;attend
@@ -235,6 +282,26 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
             <p className="pointer-events-none absolute left-0 top-17 max-w-[62%] px-5 font-display text-xl font-extrabold text-white [text-shadow:0_1px_3px_#14141d,0_2px_12px_rgb(10_10_25/0.9)] md:inset-x-0 md:top-4 md:max-w-none md:text-center">{title}</p>
           )}
 
+          {shown && !lost && !editing && (
+            <Night
+              party={partying}
+              tonight={tonight}
+              tv={tv}
+              qr={night?.qr}
+              here={world?.people.filter((p) => p.online && p.id !== world.me).map((p) => p.name) ?? []}
+              inAgora={scene.t === "agora"}
+              sound={sound}
+              onJoin={() => (partying ? go("agora") : void join())}
+              onSound={(yes) => {
+                setSound(yes);
+                engine.current?.partySound(yes);
+              }}
+              onThrow={() => {
+                if (data) engine.current?.confetti(data.me);
+                if (!trying) throwMine();
+              }}
+            />
+          )}
           {lost && data && <FlatVillage data={data} />}
           {lost && !data && (
             <div className="absolute inset-0 grid place-content-center gap-3 p-6 text-center">
@@ -246,14 +313,14 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
           {!lost && shown && (
             <>
               {!panel && (
-                <div className={`absolute hidden -translate-y-1/2 flex-col gap-0.5 rounded-full bg-[#0c0c14]/70 p-0.5 text-white md:flex ${editing ? "top-1/3 left-3" : "top-1/2 right-3"}`}>
+                <div className={`vg-hud absolute hidden -translate-y-1/2 flex-col gap-0.5 rounded-full bg-[#0c0c14]/70 p-0.5 text-white md:flex ${editing ? "top-1/3 left-3" : "top-1/2 right-3"}`}>
                   <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
                   <Round label="S'éloigner" onClick={() => engine.current?.zoom(1.25)}>−</Round>
                   <Round label={editing ? "Tourner la vue" : "Tourner"} onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
                 </div>
               )}
               {!panel && !editing && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <div className="vg-hud pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   {near && (
                     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
                       {near.map((c) => (
@@ -295,6 +362,7 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
                 inside={scene.home}
                 portraits={portraits}
                 onEnter={(id) => go("home", id)}
+                onSee={(corner) => go(corner ? "agora" : "village")}
                 onLook={openLook}
                 onWave={wave}
                 onDecorate={decorate}
@@ -347,6 +415,8 @@ interface BodyProps {
   inside: string | null;
   portraits: Portraits | null;
   onEnter: (home: string) => void;
+  /** Go where their villager is: their corner of the Agora, or the streets. */
+  onSee: (corner: string | null) => void;
   onLook: (child: string | null) => void;
   onWave: (who: string) => void;
   onHome: (home: string) => void;
@@ -357,7 +427,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onWave, onHome, onDecorate, onCustom, onHousehold, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLook, onWave, onHome, onDecorate, onCustom, onHousehold, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -471,6 +541,48 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onW
             {panel.who && <LinkButton href={`/membres/${panel.who}`}>Voir son profil</LinkButton>}
             {kid?.mine && <Button onClick={() => onLook(kid.id)}>Changer son avatar</Button>}
           </div>
+        </div>
+      </>
+    );
+  }
+  if (panel.kind === "online") {
+    const here = world.people.filter((p) => p.online && p.id !== data.me);
+    const face = (p: { look: VillageWorld["people"][number]["look"] }) => {
+      const src = portraits?.portrait(p.look, { head: true, size: 96 });
+      // eslint-disable-next-line @next/next/no-img-element -- drawn here
+      return src ? <img src={src} alt="" className="h-12 w-12 shrink-0 rounded-full bg-[#b9cfe6] object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-full bg-[#b9cfe6]" />;
+    };
+    return (
+      <>
+        <Head>Qui est là ?</Head>
+        <div className="overflow-y-auto px-5 pb-6">
+          <ul className="divide-y divide-line-soft">
+            {here.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm">
+                {face(p)}
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate">{p.name}</b>
+                  <span className="block text-xs text-muted first-letter:uppercase">{p.doing ?? "dans le CLHUB"}</span>
+                </span>
+                <span className="flex gap-2">
+                  <Button variant="ghost" onClick={() => onSee(p.corner)}>
+                    Aller voir
+                  </Button>
+                  <Button variant="ghost" onClick={() => onWave(p.id)} aria-label={`Faire coucou à ${p.name}`}>
+                    👋
+                  </Button>
+                </span>
+              </li>
+            ))}
+            <li className="flex items-center gap-3 py-3 text-sm">
+              {face(person(data.me)!)}
+              <span>
+                <b className="block">Toi</b>
+                <span className="block text-xs text-muted">Au village</span>
+              </span>
+            </li>
+          </ul>
+          {!here.length && <p className="text-sm text-muted">Personne d&apos;autre pour l&apos;instant. Les autres dorment chez eux : va leur laisser un petit mot.</p>}
         </div>
       </>
     );

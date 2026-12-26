@@ -200,3 +200,49 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
   .vg-star { opacity: 0.9; animation: none; rotate: 24deg; }
   .vg-found { animation: none; }
 }
+
+/* New Year's Eve in the Agora (ui/Countdown.tsx): over the picture, never in its way. */
+.vg-fete .vg-zn, .vg-fete .vg-nm:not(.vg-me) { display: none; }
+.vg-ny { position: absolute; inset: 0; pointer-events: none; overflow: hidden; color: #fff; font-family: var(--font-display); font-weight: 800; text-align: center; container-type: size; }
+.vg-ny p { margin: 0; }
+.vg-ny-clock { position: absolute; top: 4.4rem; left: 50%; translate: -50% 0; display: grid; justify-items: center; padding: 0.55rem 1.4rem 0.6rem; border-radius: 1.4rem; background: rgb(10 12 40 / 0.72); white-space: nowrap; }
+.vg-ny-clock span { font-size: 0.95rem; color: #ffe27a; }
+.vg-ny-clock b { font-size: 2.5rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.vg-ny-minute .vg-ny-clock b { font-size: 4.2rem; }
+.vg-ny-figure { position: absolute; inset: 0; display: grid; place-items: center; padding-bottom: 12cqh; font-size: min(62cqh, 74cqw); line-height: 1; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 0.05em #0a0c28, 0 0.02em 0 #ffb82e, 0 0 0.32em rgb(255 190 60 / 0.85); animation: vg-ny-beat 1s ease-out both; }
+@keyframes vg-ny-beat { 0% { transform: scale(1.7); opacity: 0; } 14% { transform: scale(1); opacity: 1; } 70% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
+.vg-ny-shout { position: absolute; inset: 0; display: grid; align-content: start; justify-items: center; padding-top: max(3cqh, 4.4rem); line-height: 0.95; text-shadow: 0 0 0.06em #0a0c28, 0 0.03em 0 rgb(10 12 40 / 0.6), 0 0 0.4em rgb(255 90 190 / 0.8); animation: vg-ny-in 0.8s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
+.vg-ny-shout { font-size: min(14.5cqw, 14cqh); }
+@keyframes vg-ny-in { from { transform: scale(0.3); opacity: 0; } }
+.vg-page .vg-ny-minute:not(.vg-ny-tv) .vg-ny-clock b { font-size: 3.4rem; }
+@media (min-width: 641px) { .vg-page .vg-ny:not(.vg-ny-tv) .vg-ny-clock { left: 1rem; translate: 0 0; } }
+/* On the television, read from the other end of the living room. */
+.vg-ny-tv .vg-ny-shout { padding-top: 3cqh; }
+.vg-ny-tv .vg-ny-clock { top: 3cqh; padding: 1.2cqh 3cqw 1.4cqh; border-radius: 3cqh; }
+.vg-ny-tv .vg-ny-clock span { font-size: 3.4cqh; }
+.vg-ny-tv .vg-ny-clock b { font-size: 11cqh; }
+.vg-ny-tv.vg-ny-minute .vg-ny-clock { left: 2.2cqw; translate: 0 0; }
+.vg-ny-tv.vg-ny-minute .vg-ny-clock b { font-size: 21cqh; }
+.vg-ny-tv .vg-ny-after b { font-size: 7cqh; }
+.vg-ny-join { position: absolute; left: 2.2cqw; bottom: 3.5cqh; max-width: 62cqw; display: flex; align-items: center; gap: 1.6cqw; padding: 1.6cqh 2cqw 1.6cqh 1.6cqh; border-radius: 3cqh; background: rgb(10 12 40 / 0.78); text-align: left; }
+.vg-ny-join p > * { display: block; }
+.vg-ny-join b { font-size: 3.8cqh; line-height: 1.15; }
+.vg-ny-join p span { margin-top: 0.8cqh; font: 600 2.7cqh/1.3 var(--font-sans); color: #cfd8ff; }
+.vg-ny-qr { flex: none; width: 17cqh; height: 17cqh; border-radius: 1.4cqh; overflow: hidden; background: #fff; }
+.vg-ny-qr svg { display: block; width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .vg-ny-figure, .vg-ny-shout { animation: none; } }
+.vg-invite { display: grid; justify-items: center; gap: 0.15rem; padding: 1.1rem 1rem 1.25rem; border-radius: 1.6rem; color: #fff; text-align: center; font-family: var(--font-display); font-weight: 800; background: radial-gradient(circle at 16% 24%, #ff5fbd 0 3px, transparent 4px), radial-gradient(circle at 82% 20%, #39ffb0 0 3px, transparent 4px), radial-gradient(circle at 90% 68%, #ffe27a 0 4px, transparent 5px), radial-gradient(circle at 9% 74%, #8ec5ff 0 4px, transparent 5px), radial-gradient(120% 90% at 50% 110%, #6a3fb8, #1a1f4d 62%); box-shadow: 0 0 34px rgb(255 226 122 / 0.35); }
+.vg-invite b { font-size: 3.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.vg-invite-go { margin-top: 0.6rem; min-height: 44px; display: grid; place-items: center; padding: 0 1.5rem; border-radius: 99px; background: #ffe27a; color: #1a1f4d; font-size: 1.05rem; }
+.vg-invite:hover .vg-invite-go { background: #fff0b0; }
+.vg-invite:focus-visible { outline: 3px solid #ffe27a; outline-offset: 3px; }
+/* The way out of the television's screen: there for who looks for it with the mouse. */
+.vg-tv-out { opacity: 0; transition: opacity 0.2s; }
+.vg-tv-out:hover, .vg-tv-out:focus-visible { opacity: 1; }
+.vg-tv :is(header, .vg-hud) { display: none; }
+/* The last minute belongs to midnight: only the way out stays. */
+.vg-page:has(.vg-ny-minute, .vg-ny-ten, .vg-ny-new) .vg-hud { display: none; }
+.vg-ny-do { position: absolute; left: 0; right: 0; bottom: calc(5rem + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 0 0.75rem; pointer-events: none; }
+.vg-ny-do > * { pointer-events: auto; }
+.vg-page:has(.vg-panel) .vg-ny-do { display: none; }
+.vg-page:has(.vg-panel, .vg-tray) .vg-ny { display: none; }

@@ -139,6 +139,14 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await expect(page.getByRole("button", { name: "Entrer au village" }).or(page.getByRole("link", { name: "Le village ›" }))).toBeVisible({ timeout: 60_000 });
     await expect(news(page)).toHaveCount(0);
 
+    // On 31 December, from 23:30: straight to the Agora. The server's own clock is out of reach, so that this page's is believed.
+    const late = await page.context().newPage();
+    await late.route("**/api/heure", (r) => r.abort());
+    await late.clock.install({ time: new Date("2026-12-31T23:40:00+01:00") });
+    await late.goto("/");
+    await expect(late.getByRole("link", { name: /Minuit dans.*Rejoindre l'Agora/ })).toHaveAttribute("href", "/village?minuit=1");
+    await late.close();
+
     // A bear, kept.
     await page.goto("/village?avatar=1");
     await page.getByRole("button", { name: "Ours" }).click({ timeout: 90_000 });
@@ -151,6 +159,24 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await setRole("admin");
     await choose(/Entre admins/);
   }
+});
+
+/** New Year's Eve as an admin tries it: the last minute, midnight, confetti; and who is here. */
+test("the village: midnight in the Agora", async ({ page }) => {
+  test.setTimeout(180_000);
+  await setRole("admin");
+  await page.goto("/village?essai=reveillon");
+  await expect(page.getByText("Tout le monde devant le sapin !")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("button", { name: "Personnaliser" })).toBeHidden();
+  await page.getByRole("button", { name: "Lancer des confettis" }).click();
+  await expect(page.locator(".vg-ny-figure")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".vg-ny-shout")).toContainText("Bonne année", { timeout: 30_000 });
+  await page.screenshot({ path: "test-results/village-midnight.png" });
+  await page.getByRole("button", { name: /en ligne : voir qui est où/ }).click({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Qui est là ?" })).toBeVisible();
+
+  await page.goto("/village?tele=1");
+  await expect(page.getByRole("button", { name: "Lancer en plein écran" })).toBeVisible({ timeout: 90_000 });
 });
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */

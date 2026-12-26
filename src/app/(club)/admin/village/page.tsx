@@ -66,6 +66,17 @@ export default async function VillageAdminPage() {
               </LinkButton>
             ))}
           </div>
+          <h2 className="mt-8 font-display text-lg font-extrabold">Minuit dans l&apos;Agora</h2>
+          <p className="mt-1 text-sm text-muted">Le 31 décembre à 23 h 30, tout le club reçoit une notification et un grand bouton apparaît sur l&apos;accueil. L&apos;écran de la télé s&apos;ouvre dans le navigateur d&apos;un ordinateur branché dessus, dès le début de la soirée si tu veux.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <LinkButton href="/village?tele=1">Ouvrir l&apos;écran de la télé</LinkButton>
+            <LinkButton href="/village?tele=1&essai=reveillon" variant="ghost">
+              Essayer sur la télé
+            </LinkButton>
+            <LinkButton href="/village?essai=reveillon" variant="ghost">
+              Essayer sur ce téléphone
+            </LinkButton>
+          </div>
           <h2 className="mt-8 font-display text-lg font-extrabold">Charger un plan</h2>
           <p className="mt-1 text-sm text-muted">Une maison préparée dans un fichier prend la place d&apos;une autre, jardin et meubles compris. Ses habitants la décorent ensuite comme d&apos;habitude.</p>
           <PlanPicker

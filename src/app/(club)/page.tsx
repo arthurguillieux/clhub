@@ -22,6 +22,7 @@ import { listForMember as newYearsFor } from "@/modules/nouvel-an/data";
 import { unseenNews } from "@/modules/changelog/data/entries";
 import { RelativeTime } from "@/core/ui/components/RelativeTime";
 import { villageOnHome } from "@/modules/village/data/access";
+import { HomeMidnight } from "@/modules/village/ui/HomeMidnight";
 import { HomeVillage } from "@/modules/village/ui/HomeVillage";
 import { ForYouList } from "./ForYouList";
 import { PresenceFaces } from "@/core/presence/Presence";
@@ -255,6 +256,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   return (
     <>
+    {village !== "none" && <HomeMidnight />}
     {village !== "none" && <HomeVillage state={village} now={fromMail} />}
     <Container>
       <header className="flex items-end justify-between gap-3">
