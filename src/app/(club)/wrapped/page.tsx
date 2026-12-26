@@ -31,6 +31,7 @@ export default async function WrappedPage({ searchParams }: { searchParams: Prom
       loans.author ? `L'auteur du club : ${loans.author.name}, lu par ${loans.author.members} membres.` : null,
       loans.sharedRead ? `Dans les bibliothèques, « ${loans.sharedRead.title} » a été ${loans.sharedRead.doneBy} par ${loans.sharedRead.members} membres.` : null,
       loans.help ? `${loans.help.calls} demande${loans.help.calls > 1 ? "s" : ""} de coup de main, et ${loans.help.answers} réponse${loans.help.answers > 1 ? "s" : ""} : du matériel prêté, des bras venus aider.` : null,
+      loans.museum ? `${loans.museum.hung} souvenir${loans.museum.hung > 1 ? "s" : ""} accroché${loans.museum.hung > 1 ? "s" : ""} au musée du village${loans.museum.words ? `, et ${loans.museum.words} mot${loans.museum.words > 1 ? "s" : ""} laissé${loans.museum.words > 1 ? "s" : ""} dessous` : ""}.` : null,
       loans.topDuo ? `Le duo de l'année : ${loans.topDuo.ownerName} prête, ${loans.topDuo.borrowerName} emprunte (${loans.topDuo.count} fois).` : null,
     ].filter((x): x is string => !!x),
     jouer: [

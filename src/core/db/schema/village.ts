@@ -1,7 +1,11 @@
-import { boolean, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { child } from "./child";
 import { household } from "./household";
 import { member } from "./member";
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
 
 /**
  * What a member chose in « Le village » (src/modules/village). No row until they do something there:
@@ -127,4 +131,44 @@ export const villageNote = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("village_note_home_idx").on(t.homeId, t.createdAt)],
+);
+
+/**
+ * The museum of the club: a drawing or a photograph in its frame (modules/village/domain/museum.ts). The pictures are kept in
+ * the database rather than under /uploads, which anyone with the address can read: there are children on them.
+ */
+export const museumWork = pgTable(
+  "museum_work",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** Null once that member has left the club: what they hung stays. */
+    hungBy: uuid("hung_by").references(() => member.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    madeBy: text("made_by"),
+    day: date("day", { mode: "string" }).notNull(),
+    /** A year, or the id of an exhibition. */
+    place: text("place").notNull(),
+    ratio: real("ratio").notNull(),
+    picture: bytea("picture").notNull(),
+    thumb: bytea("thumb").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("museum_work_day_idx").on(t.day)],
+);
+
+/** A word left under a frame. */
+export const museumWord = pgTable(
+  "museum_word",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workId: uuid("work_id")
+      .notNull()
+      .references(() => museumWork.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("museum_word_work_idx").on(t.workId, t.createdAt)],
 );

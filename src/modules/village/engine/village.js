@@ -3,6 +3,7 @@ import { chestSpot } from "../domain/chests";
 import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf } from "../domain/house";
 import { gateOf, lots, PLOT, roads } from "../domain/lots";
+import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import {
   animate,
@@ -27,7 +28,7 @@ import {
 import { crown, drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
-import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
+import { CORNERS, MUSEUM_DOOR, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
@@ -54,6 +55,7 @@ import {
 } from "./space";
 import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
+import { MUSEUM_ENTRY, museumScene } from "./museum";
 import { online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { plantsOf } from "../domain/plants";
@@ -244,11 +246,11 @@ function build() {
       delete grounds[k];
     }
   const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : homeScene(i));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumScene(i) : homeScene(i));
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : AGORA_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? MUSEUM_ENTRY : AGORA_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
@@ -311,6 +313,7 @@ const inside = (q) => q != world.me && q.on && !!q.corner;
 const belongs = (q) => {
   const { t, i } = world.scene;
   if (q == world.me || q.kid || q.dog || shaking()) return true;
+  if (t == "musee") return false;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
   return t == "band" || (t == "agora" ? inside(q) : !inside(q) && (t != "home" || world.homes[i].who.includes(q.id)));
@@ -431,6 +434,8 @@ function go(scene, at, evening = false) {
         .slice(0, 3)
         .forEach((k, j) => enter(k, x + 2 + j, y));
     });
+  } else if (scene.t == "musee") {
+    enter(me, ...(at ?? MUSEUM_ENTRY));
   } else if (scene.t == "agora") {
     enter(me, ...(at ?? AGORA_ENTRY));
     others()
@@ -611,6 +616,17 @@ function touch(t) {
     return say(world.me, "🤫 Chut…");
   }
   if (k == "beast") return meetBeast(a, found);
+  // From room to room, through the doors.
+  if (k == "musee") return walkThrough("vernissage");
+  if (k == "salle") return walkThrough("vers:" + a);
+  if (k == "vernissage") return go({ t: "musee", i: world.entrance });
+  if (k == "vers") {
+    const from = world.scene.i;
+    return go({ t: "musee", i: +a }, +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
+  }
+  if (k == "work") return on.onOpen?.({ kind: "work", work: a });
+  if (k == "hang") return on.onOpen?.({ kind: "hang" });
+  if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
@@ -772,7 +788,7 @@ function pop(t) {
 
 /** Every so often, one of the others goes for a stroll. */
 function stroll(t) {
-  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora") return;
+  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee") return;
   nextLife = t + 2600;
   const those = world.cast.filter((q) => q != world.me && !q.dog && !q.off && !(q.tag > t));
   const q = those[turn++ % those.length];
@@ -1682,6 +1698,10 @@ export function walkTo(scene, homeId, enters = true) {
   if (aloft()) descend();
   bound = null;
   if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
+  if (world.scene.t == "musee") {
+    touch("ville");
+    if (scene == "agora") return;
+  }
   if (world.scene.t != "village") touch("ville");
   if (scene == "village") return;
   const door = world.stage.acts.find((a) => a.t == (scene == "agora" ? "go" : "enter:" + i));
@@ -1694,12 +1714,35 @@ export function walkTo(scene, homeId, enters = true) {
   target.follow = true;
   if (enters) bound = door;
 }
+/** Up to a door of the room I am in, and through it. */
+function walkThrough(t) {
+  const door = world.stage.acts.find((a) => a.t == t);
+  if (!door) return;
+  obey();
+  walk(world.me, Math.round(door.x), Math.max(0, Math.round(door.y)), true);
+  if (!world.me.path && !atDoor(door)) return touch(t);
+  bound = door;
+}
+/** What hangs in the museum: its rooms, and the one its door opens on. */
+export function exhibit(rooms, entrance) {
+  const same = JSON.stringify(rooms) == JSON.stringify(world.rooms);
+  Object.assign(world, { rooms, entrance });
+  if (same || stopped || world.scene.t != "musee") return;
+  if (world.scene.i >= rooms.length) return go({ t: "musee", i: rooms.length - 1 });
+  build();
+}
+/** In front of that frame, wherever it hangs. */
+export function showWork(id) {
+  const i = world.rooms.findIndex((r) => r.works.some((w) => w.id == id));
+  if (i >= 0 && (world.scene.t != "musee" || world.scene.i != i)) go({ t: "musee", i });
+  return i >= 0;
+}
 /** There at last, or gone elsewhere meanwhile. */
 function throughDoor() {
   if (!bound || world.me.path) return;
   const door = bound;
   bound = null;
-  if (world.scene.t == "village" && atDoor(door)) touch(door.t);
+  if (world.stage.acts.includes(door) && atDoor(door)) touch(door.t);
 }
 
 export function goTo(scene, homeId) {

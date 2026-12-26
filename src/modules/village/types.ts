@@ -131,7 +131,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home";
+export type Scene = "band" | "village" | "agora" | "home" | "musee";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =
@@ -140,5 +140,8 @@ export type Opened =
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
   | { kind: "corner"; corner: string }
   | { kind: "chest" }
+  /** A frame of the museum; or an empty one, for something more. */
+  | { kind: "work"; work: string }
+  | { kind: "hang" }
   /** Another villager; `wave`: say hello at once. */
   | { kind: "person"; who: string; wave?: boolean };

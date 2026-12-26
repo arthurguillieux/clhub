@@ -35,6 +35,7 @@ import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
 import { lampPost, leafyTree, pine, pumpkin } from "./nature";
 import { villager } from "./people";
+import { archway } from "./museum";
 import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
 import { wildGround } from "./wild";
 import { catIsOut } from "./wonders";
@@ -906,6 +907,8 @@ export const CORNERS = {
   affiche: ["Le panneau", "#d58bff", 0.8, 8.4],
 };
 
+/** The door of the museum, in the back wall of the Agora. */
+export const MUSEUM_DOOR = [5.6, 0];
 export function agoraScene() {
   const m = air(),
     w = 20,
@@ -941,7 +944,14 @@ export function agoraScene() {
         .pane(0.04, 0.1, 1.48, 0.68, 2.24, "on", windowSky())
         .box(-1, 0.02, 1.25, 2, 0.2, 0.1, "#fffaf0");
     });
-  for (const x of [5.6, 13.4, 16.6]) wn(x, 0, 0);
+  for (const x of [13.4, 16.6]) wn(x, 0, 0);
+  // Where there was a window: the way into the museum.
+  const way = new Batch();
+  archway(way, 1.4);
+  const museum = way.group();
+  museum.position.set(MUSEUM_DOOR[0], 0, 0);
+  museum.userData.t = "musee";
+  G.push(museum);
   for (const y of [5.6, 11.2, 14.2]) wn(0, y, 3);
   for (const x of [6.6, 13.3, 19.8]) b.cyl(x, 0.2, 0, 0.2, 0.24, Hh, "#fffaf0", "m", 16);
   for (const y of [6.2, 10.4, 15.8]) b.cyl(0.2, y, 0, 0.2, 0.24, Hh, "#fffaf0", "m", 16);
@@ -1068,7 +1078,9 @@ export function agoraScene() {
   // The last word for everyone, readable from afar.
   const { word } = world.board;
   if (word) labs.push({ x: CORNERS.affiche[2], y: CORNERS.affiche[3], z: 3.5, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
+  labs.push({ x: MUSEUM_DOOR[0], y: 0.1, z: 3.5, n: "Le musée", t: "musee", c: "zn", col: "#ffe2a0" });
   acts.push(
+    { x: MUSEUM_DOOR[0] - 0.5, y: 0.4, t: "vernissage", n: "Entrer au musée", rd: 1.2, k: -0.6 },
     { x: 14, y: 10.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
   );
   return {

@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { isViewingAsMember } from "@/core/auth/admin";
+import { getSession } from "@/core/auth/session";
 import { db } from "@/core/db/client";
 import { today } from "@/core/date";
 import { changelogEntry, clubSetting, villageMember, type Member } from "@/core/db/schema";
@@ -69,4 +70,11 @@ export async function villageOnHome(member: Pick<Member, "id">): Promise<"none" 
   if ((await villageMode()) !== "open") return "none";
   const [row] = await db.select({ at: villageMember.discoveredAt }).from(villageMember).where(eq(villageMember.memberId, member.id));
   return row?.at ? "band" : "new";
+}
+
+/** Who stands in the museum; null: they may not go in. An admin seeing the club as a member is one. */
+export async function museumVisitor(): Promise<{ id: string; name: string; admin: boolean } | null> {
+  const session = await getSession();
+  if (!session || !(await mayVisit(session.member))) return null;
+  return { id: session.member.id, name: session.user.name, admin: session.member.role === "admin" && !(await isViewingAsMember()) };
 }

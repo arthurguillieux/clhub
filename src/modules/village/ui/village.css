@@ -254,3 +254,18 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
 .vg-ny-do > * { pointer-events: auto; }
 .vg-page:has(.vg-panel) .vg-ny-do { display: none; }
 .vg-page:has(.vg-panel, .vg-tray) .vg-ny { display: none; }
+
+/* The museum: a dark wall, the picture in its gilt frame, a brass plate under it. */
+.vg-panel[data-look="museum"] { --surface: #2b2436; --surface-raised: #3a3148; --ink: #fbf4e6; --muted: #d3c6dc; --line: #e2c068; --line-soft: rgb(226 192 104 / 0.24); --primary: #f0cd78; --primary-ink: #2b1c08; border-width: 3px; background-image: radial-gradient(90% 45% at 50% 12%, rgb(255 224 160 / 0.2), transparent); }
+@media (min-width: 768px) { .vg-panel[data-look="museum"] { width: min(40rem, 56vw); } }
+@media (max-width: 767px) { .vg-panel[data-look="museum"] { max-height: 84dvh; } }
+.vg-work { padding: 12px; background: linear-gradient(135deg, #f6dc98, #b98431 35%, #f3d58b 60%, #9c6b22); border-radius: 3px; box-shadow: 0 14px 30px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(90 55 10 / 0.5); }
+.vg-work img { background: #f6f0e4; box-shadow: 0 0 0 2px rgb(60 35 8 / 0.55); }
+.vg-work:focus-visible { outline: 3px solid #39ffb0; outline-offset: 3px; }
+.vg-cartel { width: fit-content; max-width: 100%; padding: 12px 22px; text-align: center; font-size: 0.88rem; line-height: 1.45; color: #35240c; background: linear-gradient(170deg, #f7e3ac, #d9b25a); border-radius: 4px; box-shadow: 0 4px 12px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(90 55 10 / 0.4); }
+.vg-big-work { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: rgb(8 6 14 / 0.96); cursor: zoom-out; }
+.vg-big-work img { width: 100%; height: 100%; object-fit: contain; }
+/* The plate under each frame, on the wall. */
+button.vg-lb.vg-plate { max-width: 132px; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; border-radius: 3px; background: #e9cc82; color: #35240c; font-size: 12px; }
+button.vg-lb.vg-plate:hover { background: #f7e3ac; }
+button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35240c; }

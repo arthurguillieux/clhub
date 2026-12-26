@@ -1625,6 +1625,20 @@
       "when": 1798318326300,
       "tag": "0231_nouveautes_planete",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1798320756627,
+      "tag": "0232_musee",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1798321153198,
+      "tag": "0233_nouveautes_musee",
+      "breakpoints": true
     }
   ]
 }

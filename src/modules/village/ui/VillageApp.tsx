@@ -25,8 +25,10 @@ import { VillageStage } from "./Stage";
 import { loadEngine, patchVillage, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
+import { HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices } from "./Say";
 import { AGORA_BOARD } from "../domain/catalog";
+import { entrance, roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
@@ -37,7 +39,7 @@ type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" 
 const TRIAL_MS = 40_000;
 
 /** The village, full screen. `night`: come for New Year's Eve; `tv`: on the living room's television, `qr` being the way in for the phones. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
-export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean; trying?: string | null }) {
+export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; work?: string | null }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
@@ -61,6 +63,22 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const decor = useDecorating(engine, mine);
   const editing = !!decor.where;
 
+  // The museum: its pictures come when one is in the Agora, or straight in front of one of them.
+  const { works, reload: reloadMuseum } = useMuseum(scene.t === "agora" || scene.t === "musee" || !!start.work);
+  /** The frame to stand in front of as soon as it hangs there. */
+  const wanted = useRef(start.work ?? null);
+  useEffect(() => {
+    const e = engine.current;
+    if (!shown || !works || !e) return;
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    const rooms = roomsOf(works, today);
+    e.exhibit(rooms, entrance(rooms, today));
+    const work = wanted.current;
+    if (!work) return;
+    wanted.current = null;
+    if (e.showWork(work)) setPanel({ kind: "work", work }); // changing place closes what was open: the panel comes after
+    else toast("Ce cadre n'est plus accroché.");
+  }, [works, shown]);
   // Said once, until it is done.
   const [untold, setUntold] = useState(false);
   const openWorkshop = () => {
@@ -201,7 +219,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   };
   const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -359,7 +377,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                   <nav aria-label="Se déplacer" className="pointer-events-auto flex max-w-full gap-1 overflow-x-auto max-[400px]:gap-0 rounded-full bg-[#0c0c14]/85 p-1 text-white shadow-xl">
                     <Tab on={scene.t === "village"} onClick={() => go("village")}>Village</Tab>
                     <Tab on={!!here && here === mine} onClick={() => go("home", mine?.id ?? null)}>Chez moi</Tab>
-                    <Tab on={scene.t === "agora"} onClick={() => go("agora")}>L&apos;Agora</Tab>
+                    <Tab on={scene.t === "agora" || scene.t === "musee"} onClick={() => go("agora")}>L&apos;Agora</Tab>
                   </nav>
                 </div>
               )}
@@ -385,6 +403,12 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 data={data}
                 world={world}
                 inside={scene.home}
+                works={works}
+                onMuseum={reloadMuseum}
+                onHung={(work) => {
+                  wanted.current = work;
+                  return reloadMuseum();
+                }}
                 portraits={portraits}
                 onEnter={(id) => go("home", id, id === mine?.id)}
                 onSee={(corner) => go(corner ? "agora" : "village")}
@@ -420,7 +444,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" ? "album" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" ? "album" : p.kind === "work" || p.kind === "hang" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 
@@ -446,6 +470,10 @@ interface BodyProps {
   /** The home I am in. */
   inside: string | null;
   portraits: Portraits | null;
+  /** The museum: what hangs there, to ask again after a change, to stand in front of what was just hung. */
+  works: Work[] | null;
+  onMuseum: () => Promise<void>;
+  onHung: (work: string) => Promise<void>;
   onEnter: (home: string) => void;
   /** Go where their villager is: their corner of the Agora, or the streets. */
   onSee: (corner: string | null) => void;
@@ -464,7 +492,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, onMuseum, onHung, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -588,6 +616,23 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
           </div>
         </div>
       </>
+    );
+  }
+  if (panel.kind === "hang")
+    return <HangBody onHung={onHung} />;
+  if (panel.kind === "work") {
+    const work = works?.find((w) => w.id === panel.work);
+    if (!work) return <Head>Ce cadre n&apos;est plus accroché</Head>;
+    return (
+      <WorkBody
+        key={work.id}
+        work={work}
+        onChanged={onMuseum}
+        onGone={async () => {
+          onClose();
+          await onMuseum();
+        }}
+      />
     );
   }
   if (panel.kind === "say")

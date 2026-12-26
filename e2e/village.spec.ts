@@ -228,6 +228,41 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
   await expect(word).toHaveCount(0);
 });
 
+/** In the museum: something hung on the wall, looked at, talked about, taken down. */
+test("the village: the museum", async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await page.setViewportSize({ width: 375, height: 740 });
+  const title = `Le dessin ${Date.now() % 10_000}`;
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
+  });
+  await page.goto("/village");
+  await page.getByRole("button", { name: "Personnaliser" }).waitFor({ timeout: 120_000 });
+  await page.getByLabel("Se déplacer").getByRole("button", { name: "L'Agora" }).click();
+  await page.locator(".vg-lb", { hasText: "Le musée" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.locator(".vg-lb", { hasText: "Accrocher un souvenir" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.locator('input[type="file"]').first().setInputFiles("public/icons/icon-192.png");
+  await page.getByLabel("Titre").fill(title);
+  await page.getByRole("button", { name: "Accrocher au mur" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".vg-lb", { hasText: title })).toHaveCount(1);
+  await page.getByLabel("Laisser un mot").fill("Bravo !");
+  await page.getByRole("button", { name: "Laisser le mot" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Bravo !" })).toBeVisible();
+
+  // Its own address leads straight in front of it.
+  const id = (await (await page.request.get("/api/village/musee")).json()).find((w: { title: string }) => w.title === title).id;
+  await page.goto(`/village?cadre=${id}`);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible({ timeout: 120_000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Décrocher" }).click();
+  await page.getByRole("button", { name: "Décrocher le cadre" }).click();
+  await expect(page.locator(".vg-lb", { hasText: title })).toHaveCount(0);
+  await expect(page.locator(".vg-lb", { hasText: "Accrocher un souvenir" })).toHaveCount(1);
+});
+
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
 test("the village: decorating my home", async ({ page }) => {
   test.setTimeout(240_000);

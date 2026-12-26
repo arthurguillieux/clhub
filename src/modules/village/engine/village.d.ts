@@ -1,3 +1,4 @@
+import type { Room } from "../domain/museum";
 import type { Opened, Scene, VillageWorld } from "../types";
 
 /** What can be done here, the first one being Enter's. */
@@ -37,6 +38,10 @@ export function onceShown(f: () => void): void;
 export function goTo(scene: Scene, homeId?: string | null): void;
 /** On foot: out of here, along the paths, up to that door; through it unless `enters` is false. */
 export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): void;
+/** What hangs in the museum, room by room, and the room its door opens on. */
+export function exhibit(rooms: Room[], entrance: number): void;
+/** Goes in front of that frame; false: it hangs no more. */
+export function showWork(id: string): boolean;
 export function act(choice?: string): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;

@@ -292,6 +292,9 @@ effectuée pour de vrai au moins une fois.
 - [x] **Le village : à pied, au doigt, et de très loin** (26/12/2026) — plus de téléportation : `walkTo` va jusqu'à la porte
       et la passe ; un doigt qui glisse mène son personnage (`lead`, `engine/village.js`), deux doigts déplacent la vue ;
       en reculant, le sol s'enroule en petite planète (`domain/planet.ts`, `engine/planet.js`, `ROUND` dans `bricks.js`).
+- [x] **Le musée du CLHUB** (27/12/2026) — une porte au fond de l'Agora, une salle par année plus les expositions
+      (`EXHIBITIONS`, `domain/museum.ts`), 7 cadres par salle ; photos en base (`museum_work`, jamais dans `/uploads`,
+      qui est public), servies par `/api/village/musee/[id]` aux seuls membres ; mots sous les cadres (`museum_word`)
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

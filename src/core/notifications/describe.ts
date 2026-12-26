@@ -35,6 +35,8 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind.startsWith("don.") && typeof listingId === "string" && /^[0-9a-f-]{36}$/i.test(listingId)) return `/dons/${listingId}`;
   const homeId = (n.payload as { homeId?: unknown }).homeId;
   if (n.kind === "village.note" && typeof homeId === "string" && /^[0-9a-f-]{36}$/i.test(homeId)) return `/village?chez=${homeId}&mot=1`;
+  const workId = (n.payload as { workId?: unknown }).workId;
+  if (n.kind === "village.museum" && typeof workId === "string" && /^[0-9a-f-]{36}$/i.test(workId)) return `/village?cadre=${workId}`;
   if (n.kind === "village.chest") return "/village?coffre=1";
   if (n.kind === "village.midnight") return "/village?minuit=1";
   const byId = (n.payload as { byId?: unknown }).byId;
@@ -62,6 +64,8 @@ export function describeNotification(n: Notification): string {
       return "🎆 Bientôt minuit ! Tout le club t'attend dans l'Agora pour le compte à rebours.";
     case "village.wave":
       return `👋 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a fait coucou.`;
+    case "village.museum":
+      return `🖼️ ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} a laissé un mot sous « ${String((n.payload as { title?: unknown }).title ?? "ton cadre")} », au musée.`;
     case "village.note":
       return `📌 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a laissé un mot, au village.`;
     case "don.broadcast": {

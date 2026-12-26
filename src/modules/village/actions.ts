@@ -6,7 +6,8 @@ import { auth } from "@/core/auth/config";
 import { getSession } from "@/core/auth/session";
 import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
-import { mayVisit, villageMode } from "./data/access";
+import { mayVisit, museumVisitor, villageMode } from "./data/access";
+import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
 import { waterPlant } from "./data/plants";
@@ -112,4 +113,27 @@ export async function useLookAsPhotoAction(picture: string): Promise<void> {
   const url = await saveAvatar(member.id, Buffer.from(picture.slice(PNG.length), "base64"));
   await auth.api.updateUser({ body: { image: url }, headers: await headers() });
   revalidatePath("/", "layout");
+}
+
+// ───────── The museum. Hanging something goes through /api/village/musee: it is a file. ─────────
+
+async function visitor() {
+  const me = await museumVisitor();
+  if (!me) throw new Error("Le village n'est pas ouvert.");
+  return me;
+}
+export async function relabelWorkAction(id: string, label: Label): Promise<boolean> {
+  return relabel(await visitor(), String(id), { title: String(label.title), by: String(label.by), day: String(label.day), place: String(label.place) });
+}
+export async function takeDownWorkAction(id: string): Promise<boolean> {
+  return takeDown(await visitor(), String(id));
+}
+export async function museumWordsAction(work: string): Promise<WordUnder[]> {
+  return wordsUnder(await visitor(), String(work));
+}
+export async function writeMuseumWordAction(work: string, text: string, word?: string): Promise<boolean> {
+  return writeWord(await visitor(), String(work), String(text), word === undefined ? undefined : String(word));
+}
+export async function eraseMuseumWordAction(id: string): Promise<boolean> {
+  return eraseWord(await visitor(), String(id));
 }

@@ -50,7 +50,7 @@ export const extent = () => {
   const w = Math.max(world.stage.w, ...more.map((a) => (a[0] + 1) * ROOM)),
     h = Math.max(world.stage.h, ...more.map((a) => (a[1] + 1) * ROOM));
   const [x, y] = [0, 1].map((n) => Math.min(0, ...more.map((a) => a[n] * ROOM)));
-  return [x, y, w, h, world.scene.t == "agora" ? 4 : 2.6];
+  return [x, y, w, h, world.scene.t == "agora" || world.scene.t == "musee" ? 4 : 2.6];
 };
 export const wholeDistance = () => {
   const [x0, y0, x1, y1, z] = extent();
@@ -89,7 +89,7 @@ export function fit() {
   const [x0, y0, x1, y1] = extent(),
     d = wholeDistance(),
     { t } = world.scene,
-    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 36 : 27;
+    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 36 : t == "musee" ? 46 : 27;
   if (d <= most || world.edit || (!isPhone() && t != "village")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
   target.d = isPhone() ? most : 62;
   if (t == "agora" && !isPhone()) return void Object.assign(target, { x: 10, y: 8.7 });

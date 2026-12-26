@@ -25,6 +25,8 @@ export interface WrappedData {
   author: { name: string; members: number } | null;
   /** The « coups de main » asked this year, and the answers they got (things offered, people coming). */
   help: { calls: number; answers: number } | null;
+  /** What was hung in the village's museum this year, and the words left there. */
+  museum: { hung: number; words: number } | null;
   /** The quizzes written this year, and the goes played (finished) on them. */
   quizzes: { written: number; played: number } | null;
   /** Arcade games played this year, and whose name is on a board's first place today. */
@@ -156,6 +158,12 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   `);
   const quizRow = qz.rows[0] as { written: number; played: number } | undefined;
 
+  const mu = await db.execute(sql`
+    select (select count(*)::int from museum_work where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}) as hung,
+           (select count(*)::int from museum_word where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}) as words
+  `);
+  const museum = mu.rows[0] as { hung: number; words: number } | undefined;
+
   const ar = await db.execute(sql`select count(*)::int as plays from arcade_score where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}`);
   const arcadePlays = Number((ar.rows[0] as { plays: number } | undefined)?.plays ?? 0);
 
@@ -179,6 +187,7 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
     duels: duelsPlayed > 0 ? { played: duelsPlayed, topName: duelTop?.name ?? "", topWins: duelTop?.wins ?? 0 } : null,
     arcade: arcadePlays > 0 ? { plays: arcadePlays } : null,
     quizzes: quizRow && (Number(quizRow.written) > 0 || Number(quizRow.played) > 0) ? { written: Number(quizRow.written), played: Number(quizRow.played) } : null,
+    museum: museum && Number(museum.hung) > 0 ? { hung: Number(museum.hung), words: Number(museum.words) } : null,
     travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,
     author: author ? { name: author.name, members: Number(author.n) } : null,
     help: help && Number(help.calls) > 0 ? { calls: Number(help.calls), answers: Number(help.answers) } : null,
