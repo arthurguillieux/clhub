@@ -1,4 +1,5 @@
 import { FURNITURE, furniture, garden, PIECE_COLORS, type Piece } from "./catalog";
+import { heightOf } from "./heights";
 import { diceOf, seedOf } from "./look";
 import { PLOT } from "./lots";
 import { holds, overlaps, slimmer, within, type Shape } from "./shape";
@@ -120,9 +121,35 @@ export function shapeOf(i: Placed): Shape {
   const p = garden(i.k);
   return { x: i.x + w / 2, y: i.y + d / 2, w: p?.w ?? 1, d: p?.d ?? 1, r: i.r };
 }
+/** Part of a piece: what it covers, from this height to that one. */
+type Part = Shape & { from: number; to: number };
+/** Its feet and what is above them; most pieces are in one part. */
+export function partsOf(i: Placed): Part[] {
+  const s = shapeOf(i);
+  const p = garden(i.k);
+  const to = heightOf("out", i.k);
+  const [cos, sin] = [Math.cos((i.r * Math.PI) / 2), Math.sin((i.r * Math.PI) / 2)];
+  const feet = (p?.feet ?? []).map(([x, y, w, d]) => {
+    const [u, v] = [x + w / 2 - s.w / 2, y + d / 2 - s.d / 2];
+    return { x: s.x + u * cos - v * sin, y: s.y + u * sin + v * cos, w, d, r: i.r, from: 0, to };
+  });
+  return [...feet, { ...s, from: p?.over ?? 0, to }];
+}
+const meets = (a: Part, b: Part) => a.from < b.to && b.from < a.to && overlaps(a, b);
+/** How high the ground is there: on a terrace, or not. */
+export const deckAt = (h: Pick<House, "yard">, x: number, y: number) => Math.max(0, ...h.yard.map((o) => (garden(o.k)?.deck && holds(shapeOf(o), x, y) ? garden(o.k)!.deck! : 0)));
+/** How high a piece of the garden stands: on the terrace it is on. A mat lies over the edge rather than under it. */
+export function risen(h: Pick<House, "yard">, i: Placed): number {
+  const p = garden(i.k);
+  if (p?.deck) return 0;
+  if (p?.flat) return Math.max(0, ...h.yard.map((o) => (garden(o.k)?.deck && overlaps(shapeOf(o), shapeOf(i)) ? garden(o.k)!.deck! : 0)));
+  const under = p?.feet ? partsOf(i).filter((q) => !q.from) : [shapeOf(i)];
+  return Math.min(...under.map((q) => deckAt(h, q.x, q.y)));
+}
 /** The cells of the plot it takes from those who walk. Something small only takes the one it stands on. */
 export function yardCellsOf(i: Placed): Cell[] {
   const s = shapeOf(i);
+  if (garden(i.k)?.feet) return partsOf(i).filter((p) => !p.from).map((p) => [Math.floor(p.x), Math.floor(p.y)]);
   if (s.w * s.d <= 1) return [[Math.floor(s.x), Math.floor(s.y)]];
   const far = Math.ceil(Math.hypot(s.w, s.d) / 2);
   const out: Cell[] = [];
@@ -149,7 +176,10 @@ export function fits(i: Placed, h: House): boolean {
   if (!first || cells.some((c) => !roomOf(h, c) || !flowsInto(roomOf(h, c), first))) return false;
   if (furniture(i.k)?.flat) return true;
   const entry = key(entryOf(h));
-  const taken = new Set(h.items.filter((o) => o !== i && !furniture(o.k)?.flat).flatMap((o) => cellsOf(o).map(key)));
+  // Something low slips under what hangs on a wall.
+  const [low, high] = [furniture(i.k)?.over ?? 0, heightOf("in", i.k)];
+  const inTheWay = (o: Placed) => !furniture(o.k)?.flat && low < heightOf("in", o.k) && (furniture(o.k)?.over ?? 0) < high;
+  const taken = new Set(h.items.filter((o) => o !== i && inTheWay(o)).flatMap((o) => cellsOf(o).map(key)));
   return cells.every((c) => key(c) !== entry && !taken.has(key(c)));
 }
 
@@ -211,7 +241,7 @@ const FURNISHED: Record<RoomKind, (s: number) => Spot[]> = {
   cuisine: (s) => [["fourneau", 0, 0], ["frigo", 2, 0, s + 1], ["ilot", 3, 0, s], ["manger", 1, 3], ["plante", 5, 4], ["ardoise", 5, 0], ["recettes", 5, 5]],
   chambre: (s) => [["lit", 0, 0, s], ["commode", 2, 0], ["armoire", 4, 0, s + 3], ["tapis", 2, 3, s + 4], ["fauteuil", 4, 4, s, 2]],
   bureau: (s) => [["bureau", 1, 0], ["biblio", 3, 0], ["fauteuil", 1, 1, s, 2], ["plante", 5, 0], ["chat", 4, 4]],
-  jeux: (s) => [["borne", 0, 0, s, 0, "dindon"], ["borne", 1, 0, s + 2, 0, "pigeon"], ["tv", 3, 0], ["tapis", 2, 2, s + 1], ["pouf", 3, 3, s], ["pouf", 4, 4, s + 2], ["lampe", 5, 5]],
+  jeux: (s) => [["borne", 0, 0, s, 0, "dindon"], ["tv", 3, 0], ["tapis", 2, 2, s + 1], ["pouf", 3, 3, s], ["pouf", 4, 4, s + 2], ["lampe", 5, 5]],
   cellier: (s) => [["armoire", 0, 0, s], ["machine", 4, 0]],
   coin: () => [["bureau", 1, 0], ["plante", 5, 0]],
   entree: (s) => [["armoire", 3, 0, s], ["plante", 5, 4]],
@@ -298,18 +328,23 @@ export const houseShapes = (h: House): Shape[] =>
   });
 /** Pieces may nearly touch: their drawing leaves that much room around it. */
 const SNUG = 0.12;
-/** What a piece must not stand on. One walks over a terrace, so only the house stops it. */
-const obstacles = (o: Placed, h: House, gate: Cell): Shape[] =>
+/** What walks through the gate and the door needs that much above. */
+const HEADROOM = 1.4;
+const solid = (to: number) => (s: Shape): Part => ({ ...s, from: 0, to });
+const slim = (p: Part): Part => ({ ...p, ...slimmer(p, SNUG) });
+/** What a piece must not run into. One walks over a terrace, so only the house stops it. */
+const obstacles = (o: Placed, h: House, gate: Cell): Part[] =>
   garden(o.k)?.flat
-    ? houseShapes(h)
+    ? houseShapes(h).map(solid(Infinity))
     : [
-        ...houseShapes(h),
-        ...[...doorstep(h), gate, [gate[0] + 1, gate[1]] as Cell].map((c) => square(c)),
-        ...h.yard.filter((p) => p !== o && !garden(p.k)?.flat).map((p) => slimmer(shapeOf(p), SNUG)),
+        ...houseShapes(h).map(solid(Infinity)),
+        ...[...doorstep(h), gate, [gate[0] + 1, gate[1]] as Cell].map((c) => solid(HEADROOM)(square(c))),
+        ...h.yard.filter((p) => p !== o && !garden(p.k)?.flat).flatMap((p) => partsOf(p).map(slim)),
       ];
-const clear = (o: Placed, around: Shape[]) => {
-  const s = shapeOf(o);
-  return within(s, PLOT) && !around.some((q) => overlaps(slimmer(s, SNUG), q));
+const clear = (o: Placed, around: Part[]) => {
+  if (!within(shapeOf(o), PLOT)) return false;
+  const parts = partsOf(o).map(slim);
+  return !around.some((q) => parts.some((p) => meets(p, q)));
 };
 const leavesWay = (o: Placed, h: House, gate: Cell) => !!garden(o.k)?.flat || wayIn({ ...h, yard: [...h.yard.filter((p) => p !== o), o] }, gate);
 

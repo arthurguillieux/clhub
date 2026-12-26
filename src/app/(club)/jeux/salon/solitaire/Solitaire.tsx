@@ -81,7 +81,7 @@ function Face({ card, selected, hint, label, onClick }: { card: Card; selected?:
         {RANK_LABELS[card.r]}
         {SUITS[card.s]}
       </span>
-      <span aria-hidden className="absolute bottom-[.08em] right-[.14em] text-[1.5em] leading-none opacity-30">
+      <span aria-hidden className="absolute bottom-[.08em] right-[.14em] text-[1.5em] leading-none">
         {SUITS[card.s]}
       </span>
     </button>

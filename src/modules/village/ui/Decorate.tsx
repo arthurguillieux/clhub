@@ -6,6 +6,7 @@ import { Button } from "@/core/ui/components/Button";
 import { prizesAction } from "../actions";
 import { COAT_NAMES, COATS, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
 import { pieceKey } from "../domain/chests";
+import { toast } from "@/core/ui/components/Toaster";
 import { addPiece, dress, emptyStore, furnishRoom, installStore, MAX_DOGS, nameOfPiece, paintPiece, removeRoom, setDogs, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
 import {
   CLADDINGS, FENCES, FLOOR_COLORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type RoomKind,
@@ -113,7 +114,7 @@ export function Decorate({ decor, mine, portraits, festivity, granted, spot }: P
               <Button variant="ghost" onClick={() => decor.turn(1)}>
                 Tourner ↻
               </Button>
-              {piece.k !== "tableau" && (
+              {piece.k !== "tableau" && !(where === "in" && furniture(piece.k)?.one) && (
                 <Button variant="ghost" onClick={decor.copy}>
                   Le même en plus
                 </Button>
@@ -346,6 +347,7 @@ function Catalogue({ decor, house, where, portraits, festivity, granted, progres
   const heaps = [...new Set(store.map((o) => o.k))].map((k) => store.filter((o) => o.k === k));
   const resting = (Object.keys(FEASTS) as Festivity[]).map((f) => ({ f, n: all.filter((o) => o.dec === f && asleep(f, festivity)).length })).filter((r) => r.n);
   const add = (k: string, stored?: number) => {
+    if (where === "in" && furniture(k)?.one && house.items.some((o) => o.k === k)) return toast(`${furniture(k)?.n} : une seule par maison.`);
     const done = decor.apply((h) => addPiece(h, where, k, spot(), decor.gate, stored, decor.step), where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.");
     if (done) decor.select(`${where === "in" ? "it" : "yard"}:${done.at}`);
   };
@@ -361,7 +363,7 @@ function Catalogue({ decor, house, where, portraits, festivity, granted, progres
   return (
     <>
       <p className="text-sm text-muted">
-        Fais glisser ce que tu veux déplacer. Touche-le pour le tourner{where === "in" ? ", ou touche le sol d'une pièce pour la changer." : " ou le retirer."}
+        Appuie longtemps sur un objet pour le soulever, puis fais-le glisser. Touche-le pour le tourner{where === "in" ? ", ou touche le sol d'une pièce pour la changer." : " ou le retirer."}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {where === "in" && house.rooms.length < MAX_ROOMS && (

@@ -2791,6 +2791,8 @@ body {
 }
 
 /* The Toaster's confirmation pill (core/ui/components/Toaster.tsx). */
+/* The villager who says hello (modules/village/ui/WaveBubble.tsx). */
+@keyframes vg-hop { 50% { transform: translateY(-7px) rotate(-4deg); } }
 @keyframes toast-in {
   from {
     opacity: 0;

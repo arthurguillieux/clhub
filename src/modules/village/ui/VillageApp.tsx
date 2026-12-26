@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { householdLabel } from "../domain/homes";
 import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
+import type { Near } from "../engine/village";
 import { awaitAnswer, usePresence } from "@/core/presence/store";
 import { chooseHouseAction, discoverVillageAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
@@ -12,6 +13,7 @@ import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
 import { Decorate } from "./Decorate";
 import { LookEditor } from "./LookEditor";
+import { PreviewBody } from "./Preview";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
 import { VillageStage } from "./Stage";
 import { loadEngine, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
@@ -30,7 +32,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
   const engine = useRef<Engine | null>(null);
   const [flat, setFlat] = useState(false);
   const [shown, setShown] = useState(false);
-  const [near, setNear] = useState<string | null>(null);
+  const [near, setNear] = useState<Near>(null);
   const [scene, setScene] = useState<{ t: Scene; home: string | null }>({ t: "village", home: null });
   const [panel, setPanel] = useState<Panel>(null);
   const [revealing, setRevealing] = useState(!discovered);
@@ -86,7 +88,10 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
     setPanel(null);
     const name = nameOf(who);
     engine.current?.waveAt(who);
-    waveAction(who).then(
+    const me = data?.people.find((p) => p.id === data.me);
+    // My villager comes along, to say it themselves on the other's screen.
+    const drawn = me ? import("../engine/portraits").then((m) => m.portrait(me.look, { size: 220 })).catch(() => null) : Promise.resolve(null);
+    drawn.then((portrait) => waveAction(who, false, portrait)).then(
       (r) => {
         if (r === "now") awaitAnswer();
         toast(
@@ -135,6 +140,10 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
           }}
           onOpen={(what) => (what.kind === "chest" ? openChest() : what.kind === "person" && what.wave ? wave(what.who) : setPanel(what))}
           {...decor.listeners}
+          onLift={(tag) => {
+            setPanel(null);
+            decor.listeners.onLift(tag);
+          }}
         />
       )}
       {!shown && !lost && <p className="absolute inset-0 grid place-items-center bg-[#232a63] font-display text-lg font-extrabold text-white">Le village arrive…</p>}
@@ -144,24 +153,27 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
             <Link href="/" className={PILL}>
-              ‹ Accueil
+              ‹ Quitter le village
             </Link>
             {!lost && (
               <div className="flex flex-col items-end gap-2">
-                <p className={`${PILL} hover:bg-[#0c0c14]/80 ${editing || panel ? "md:hidden" : ""}`}>{editing ? "Déco" : title}</p>
                 {shown && mine && !editing && !panel && !!data?.chests.length && (
                   <button type="button" onClick={() => openChest()} className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl">
                     <span aria-hidden="true">🧰</span> Un coffre t&apos;attend
                   </button>
                 )}
-                {shown && mine && !editing && !panel && (scene.t === "village" || here === mine) && (
-                  <button type="button" onClick={() => decorate(here === mine ? "in" : "out")} className={PILL}>
-                    {here === mine ? "Décorer chez moi" : "Décorer mon terrain"}
+                {shown && mine && !editing && !panel && (
+                  <button type="button" onClick={() => setPanel({ kind: "home", home: mine.id })} className={PILL}>
+                    Personnaliser
                   </button>
                 )}
               </div>
             )}
           </header>
+          {/* Where I am, when the bar below doesn't say it: words, and nothing to touch. */}
+          {here && here !== mine && !lost && !editing && (
+            <p className="pointer-events-none absolute inset-x-0 top-17 px-4 text-center font-display text-xl font-extrabold text-white [text-shadow:0_1px_3px_#14141d,0_2px_12px_rgb(10_10_25/0.9)] md:top-4">{title}</p>
+          )}
 
           {lost && data && <FlatVillage data={data} />}
           {lost && !data && (
@@ -176,25 +188,30 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
               <div className={editing ? "absolute bottom-[calc(44dvh+0.5rem)] left-3 flex gap-2 md:top-18 md:bottom-auto md:flex-col" : "absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex"}>
                 {!panel && (
                   <>
+                    <span className="flex gap-0.5 rounded-full bg-[#0c0c14]/70 p-0.5 text-white md:flex-col">
                     <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
                     <Round label="S'éloigner" onClick={() => engine.current?.zoom(1.25)}>−</Round>
                     <Round label={editing ? "Tourner la vue" : "Tourner"} onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
+                    </span>
                   </>
                 )}
               </div>
               {!panel && !editing && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   {near && (
-                    <Button className="pointer-events-auto min-h-12 px-6 text-base shadow-xl" onClick={() => engine.current?.act()}>
-                      {near}
-                    </Button>
+                    <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
+                      {near.map((c) => (
+                        <Button key={c.t} className="min-h-12 px-6 text-base shadow-xl" onClick={() => engine.current?.act(c.t)}>
+                          {c.n}
+                        </Button>
+                      ))}
+                    </div>
                   )}
                   <nav aria-label="Se déplacer" className="pointer-events-auto flex max-w-full gap-1 overflow-x-auto max-[400px]:gap-0 rounded-full bg-[#0c0c14]/85 p-1 text-white shadow-xl">
                     <Tab on={scene.t === "village"} onClick={() => go("village")}>Village</Tab>
                     <Tab on={!!here && here === mine} onClick={() => go("home", mine?.id ?? null)}>Chez moi</Tab>
+                    <Tab on={!!here && here !== mine} onClick={() => setPanel({ kind: "homes" })}>Les voisins</Tab>
                     <Tab on={scene.t === "agora"} onClick={() => go("agora")}>L&apos;Agora</Tab>
-                    <Tab on={false} onClick={() => openLook(null)}>Avatar</Tab>
-                    <Tab on={false} onClick={() => setPanel({ kind: "homes" })}>Maisons</Tab>
                   </nav>
                 </div>
               )}
@@ -214,7 +231,8 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             <aside
               ref={side}
               aria-label="Panneau du village"
-              className={`absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:h-auto" : "max-h-[62dvh] md:max-h-none"}`}
+              data-look={looksLike(panel)}
+              className={`vg-panel absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface text-ink shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-auto md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:bottom-3 md:h-auto" : "max-h-[62dvh] md:max-h-[calc(100%-1.5rem)]"}`}
             >
               <button type="button" onClick={close} aria-label="Fermer le panneau" className="absolute top-2 right-2 z-10 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink">
                 ✕
@@ -226,6 +244,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                 panel={panel}
                 data={data}
                 world={world}
+                inside={scene.home}
                 portraits={portraits}
                 onEnter={(id) => go("home", id)}
                 onLook={openLook}
@@ -249,11 +268,15 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
   );
 }
 
+/** What the panel is dressed as. */
+const looksLike = (p: NonNullable<Panel>) =>
+  p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 
 function Round({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid h-11 w-11 place-items-center rounded-full bg-[#0c0c14]/80 text-xl font-bold text-white hover:bg-[#0c0c14]">
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="grid h-11 w-11 place-items-center rounded-full text-xl font-bold text-white hover:bg-white/15">
       {children}
     </button>
   );
@@ -270,6 +293,8 @@ interface BodyProps {
   panel: NonNullable<Panel>;
   data: VillageData;
   world: VillageWorld;
+  /** The home I am in. */
+  inside: string | null;
   portraits: Portraits | null;
   onEnter: (home: string) => void;
   onLook: (child: string | null) => void;
@@ -280,7 +305,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onHome, onDecorate, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, onEnter, onLook, onWave, onHome, onDecorate, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -324,7 +349,7 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onH
   }
   if (panel.kind === "corner") {
     const c = CORNERS[panel.corner];
-    return c ? <CornerBody corner={c} /> : null;
+    return c ? <CornerBody corner={c} me={data.me} /> : null;
   }
   if (panel.kind === "piece" && panel.piece === "liege") {
     const home = data.homes.find((h) => h.id === panel.home);
@@ -332,7 +357,19 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onH
   }
   if (panel.kind === "piece" && panel.piece !== "tableau") {
     const c = FURNITURE_PLACES[panel.piece];
-    return c ? <CornerBody corner={c} /> : null;
+    if (!c) return null;
+    const home = data.homes.find((h) => h.id === panel.home);
+    if (panel.piece !== "biblio" || !home) return <CornerBody corner={c} me={data.me} home={panel.home} />;
+    const theirs = !home.members.includes(data.me);
+    const names = home.members.map((id) => ({ id, name: person(id)?.name ?? "un membre" }));
+    return (
+      <CornerBody
+        corner={{ ...c, name: theirs ? `La bibliothèque : ${householdLabel(names.map((n) => n.name))}` : home.members.length > 1 ? "Votre bibliothèque" : "Ta bibliothèque", links: [{ label: theirs ? "Aller dans cette bibliothèque" : "Aller dans ma bibliothèque", href: theirs ? `/bibliotheque/de/${home.members[0]}` : "/bibliotheque" }] }}
+        me={data.me}
+        home={home.id}
+        people={names}
+      />
+    );
   }
   if (panel.kind === "piece") {
     const list = data.trophies[panel.who ?? ""] ?? [];
@@ -342,7 +379,7 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onH
         <Head>{mine ? "Tes trophées" : `Les trophées : ${person(panel.who ?? "")?.name ?? "un membre"}`}</Head>
         <div className="overflow-y-auto px-5 pb-6">
           {list.length === 0 && <p className="text-sm text-muted">Rien encore. Les podiums de la borne et les écussons s&apos;accrocheront ici.</p>}
-          <ul className="divide-y divide-line-soft">
+          <ul className="vg-lines divide-y divide-line-soft">
             {list.map((t) => (
               <li key={t.label} className="flex min-h-12 items-center gap-3 text-sm">
                 <span aria-hidden="true" className="text-2xl">
@@ -384,10 +421,10 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onH
   if (panel.kind === "homes")
     return (
       <>
-        <Head>Les maisons</Head>
+        <Head>Les voisins</Head>
         <div className="overflow-y-auto px-5 pb-6">
           <ul className="divide-y divide-line-soft">
-            {data.homes.map((h) => (
+            {data.homes.filter((h) => !h.members.includes(data.me)).map((h) => (
               <li key={h.id}>
                 <button type="button" onClick={() => onHome(h.id)} className="flex min-h-13 w-full items-center gap-3 text-left text-sm hover:underline">
                   <span className="min-w-0 flex-1 truncate font-semibold">{title(h)}</span>
@@ -439,11 +476,14 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onH
           ))}
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>
+          {inside !== home.id && <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>}
           {mine && (
             <>
+              <Button variant="ghost" onClick={() => onDecorate("in")}>
+                Décorer la maison
+              </Button>
               <Button variant="ghost" onClick={() => onDecorate("out")}>
-                Décorer
+                Décorer le terrain
               </Button>
               <Button variant="ghost" onClick={() => onLook(null)}>
                 Changer mon avatar
@@ -460,19 +500,37 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onWave, onH
 const Head = ({ children }: { children: React.ReactNode }) => <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{children}</h2>;
 const Here = () => <span title="En ligne" aria-label="En ligne" role="img" className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#2fd27a]" />;
 
-function CornerBody({ corner }: { corner: Corner }) {
+function CornerBody({ corner, ...at }: { corner: Corner; me: string; home?: string; people?: { id: string; name: string }[] }) {
   return (
     <>
-      <Head>{corner.name}</Head>
-      <div className="px-5 pb-6">
-        <p className="text-sm text-muted">{corner.text}</p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {corner.links.map((l, i) => (
-            <LinkButton key={l.href} href={l.href} variant={i ? "ghost" : "primary"}>
-              {l.label}
-            </LinkButton>
-          ))}
-        </div>
+      {corner.look !== "book" && <Head>{corner.name}</Head>}
+      <div className={corner.look === "book" ? "flex min-h-0 flex-1 flex-col" : "min-h-0 overflow-y-auto px-5 pb-4"}>
+        {corner.text && <p className="mb-4 text-sm text-muted">{corner.text}</p>}
+        {corner.list && (
+          <ul className="vg-lines divide-y divide-line-soft">
+            {corner.list.map((l) => (
+              <li key={l.href}>
+                <Link href={l.href} className="group flex min-h-12 items-center gap-3 text-sm font-semibold">
+                  <span aria-hidden="true" className="text-2xl">
+                    {l.icon}
+                  </span>
+                  <span className="flex-1 group-hover:underline">{l.label}</span>
+                  <span aria-hidden="true" className="text-muted">
+                    ›
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {corner.preview && <PreviewBody what={corner.preview} {...at} />}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-2 border-t border-line-soft px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {corner.links.map((l, i) => (
+          <LinkButton key={l.href} href={l.href} variant={i ? "ghost" : "primary"}>
+            {l.label}
+          </LinkButton>
+        ))}
       </div>
     </>
   );

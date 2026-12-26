@@ -6,6 +6,9 @@ import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { villageMode } from "@/modules/village/data/access";
 import { chestsForAdmin, giftsLeft } from "@/modules/village/data/chests";
+import { loadVillage } from "@/modules/village/data/village";
+import { householdLabel } from "@/modules/village/domain/homes";
+import { isBare } from "@/modules/village/domain/house";
 import { HomeVillage } from "@/modules/village/ui/HomeVillage";
 import { Chests } from "./Chests";
 import { ModePicker } from "./ModePicker";
@@ -14,8 +17,10 @@ import { PlanPicker } from "./PlanPicker";
 export const metadata: Metadata = { title: "Le village (admin)" };
 
 export default async function VillageAdminPage() {
-  await requireAdmin();
+  const session = await requireAdmin();
   const [mode, chests] = await Promise.all([villageMode(), chestsForAdmin()]);
+  const { homes, people } = mode === "closed" ? { homes: [], people: [] } : await loadVillage(session.member.id);
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "un membre";
   return (
     <Container>
       <Link href="/admin" className="text-sm font-medium text-muted hover:text-ink">
@@ -42,8 +47,12 @@ export default async function VillageAdminPage() {
           <p className="mt-6 text-sm text-muted">Ce que chacun trouvera en haut de son accueil le jour de l&apos;ouverture, toi compris. Touche-le pour voir la surprise, autant de fois que tu veux :</p>
           <HomeVillage state="new" trying />
           <h2 className="mt-8 font-display text-lg font-extrabold">Charger un plan</h2>
-          <p className="mt-1 text-sm text-muted">Une maison préparée dans un fichier prend la place de la tienne, jardin et meubles compris. Tu peux ensuite la décorer comme d&apos;habitude.</p>
-          <PlanPicker />
+          <p className="mt-1 text-sm text-muted">Une maison préparée dans un fichier prend la place d&apos;une autre, jardin et meubles compris. Ses habitants la décorent ensuite comme d&apos;habitude.</p>
+          <PlanPicker
+            homes={homes
+              .map((h) => ({ who: h.members[0]!, name: householdLabel(h.members.map(nameOf)), mine: h.members.includes(session.member.id), bare: isBare(h.house) }))
+              .sort((a, b) => Number(b.mine) - Number(a.mine) || a.name.localeCompare(b.name, "fr"))}
+          />
         </section>
       )}
     </Container>

@@ -23,6 +23,13 @@ describe("a wave", () => {
     expect(late).toHaveBeenCalledOnce();
     expect(takeWaves("w-tom")).toEqual([]);
   });
+  it("carries a picture of the villager, and only a picture", () => {
+    const png = "data:image/png;base64,iVBORw0KGgo=";
+    leaveWave(lea, "w-tom", false, () => {}, "https://ailleurs.example/x.png");
+    leaveWave(lea, "w-tom", false, () => {}, png);
+    leaveWave(lea, "w-tom", true, () => {});
+    expect(takeWaves("w-tom").map((w) => w.portrait)).toEqual([null, png, png]);
+  });
   it("leaves some time before the next, but can be answered at once, one time", () => {
     expect(mayWave("w-tom", "w-lea", true, 0)).toBe(false);
     expect(mayWave("w-lea", "w-tom", false, 0)).toBe(true);

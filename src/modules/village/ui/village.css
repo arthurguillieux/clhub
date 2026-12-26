@@ -4,13 +4,15 @@
 /* What the village's engine puts over its picture (engine/village.js), and the reveal. */
 .vg-stage { position: relative; overflow: hidden; background: linear-gradient(#4a5cc0, #ffc3c4); }
 .vg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; animation: vg-in 0.5s ease-out both; user-select: none; -webkit-user-select: none; }
-.vg-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.vg-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
 .vg-lb { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 16px/1.2 var(--font-display); color: #fff; text-shadow: 0 0 3px #14141d, 0 1px 2px #14141d, 0 2px 9px rgb(10 10 25 / 0.85); will-change: transform; }
 .vg-lb[hidden], .vg-lb.vg-nm:empty { display: none; }
-button.vg-lb { pointer-events: auto; cursor: pointer; padding: 8px 11px; border-radius: 99px; }
-button.vg-lb:hover { background: rgb(20 20 29 / 0.7); }
+/* What can be touched sits on a dark pill, as every button of the village; what only tells something is bare words. */
+button.vg-lb { pointer-events: auto; cursor: pointer; padding: 5px 12px; border-radius: 99px; background: rgb(12 12 20 / 0.74); font-size: 14px; text-shadow: none; }
+button.vg-lb:not(.vg-use, .vg-plus, .vg-word)::before { content: ""; position: absolute; inset: -8px 0; }
+button.vg-lb:hover { background: #0c0c14; }
 button.vg-lb:focus-visible { outline: 3px solid #39ffb0; outline-offset: 2px; }
-.vg-lb.vg-big { font-size: 24px; color: #8ff5da; }
+.vg-lb.vg-big { font-size: 22px; color: #8ff5da; }
 .vg-lb.vg-big small { display: block; max-width: 220px; margin: 0 auto; font: 600 13px/1.25 var(--font-sans); white-space: normal; color: #fff; }
 .vg-lb.vg-me { color: #8ff5da; }
 .vg-lb.vg-nm { background: #fffaea; color: #5f4632; text-shadow: none; border-radius: 99px; padding: 2px 10px; font-size: 13px; box-shadow: 0 2px 6px rgb(20 15 40 / 0.3); transition: opacity 0.2s; }
@@ -31,6 +33,15 @@ button.vg-lb.vg-use:hover { background: none; }
 .vg-use:is(.vg-on, :hover, :focus-visible)::after { content: attr(aria-label); position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50%; padding: 4px 11px; border-radius: 99px; background: #fffaea; color: #3b3128; font: 700 13px/1.3 var(--font-sans); box-shadow: 0 2px 8px rgb(20 15 40 / 0.35); }
 @keyframes vg-breathe { 50% { box-shadow: 0 0 0 2.5px #39ffb0, 0 0 22px 7px rgb(57 255 176 / 0.4), 0 3px 8px rgb(20 15 40 / 0.35); } }
 /* What comes out of a chest. */
+/* From a dog's head, up. */
+.vg-lb.vg-bub.vg-heart { padding: 0; background: none; box-shadow: none; font-size: 30px; animation: vg-heart 1.5s ease-out 2 both; }
+@keyframes vg-heart { from { opacity: 0; translate: 0 14px; scale: 0.3; } 25% { opacity: 1; scale: 1.15; } 60% { opacity: 1; scale: 1; } to { opacity: 0; translate: 0 -34px; scale: 1; } }
+/* The last word of the cork board, pinned over it. */
+.vg-use { z-index: 1; }
+button.vg-lb.vg-word { width: max-content; max-width: 150px; padding: 9px 11px 7px; margin-top: -84px; border-radius: 3px; background: #fff3a8; color: #3b3128; font: 600 12px/1.3 var(--font-sans); text-align: left; white-space: normal; overflow-wrap: anywhere; rotate: -2deg; box-shadow: 0 5px 14px rgb(20 15 40 / 0.45); }
+button.vg-lb.vg-word::before { content: "📌"; position: absolute; inset: -13px auto auto calc(50% - 9px); font-size: 17px; }
+button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; font-weight: 700; opacity: 0.8; }
+.vg-word.vg-new { outline: 3px solid #39ffb0; outline-offset: 2px; }
 .vg-gift { animation: vg-gift 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
 @keyframes vg-gift { from { opacity: 0; transform: translateY(30px) scale(0.4); } }
 /* While decorating, only the « + » of the rooms: the names would hide what is being placed. */
@@ -57,5 +68,96 @@ button.vg-lb.vg-use:hover { background: none; }
 @keyframes vg-rise { from { opacity: 0; transform: translateY(0.5em); } }
 @keyframes vg-name { from { opacity: 0; transform: scale(0.2) rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .vg-canvas, .vg-titles p, .vg-titles h2, .vg-use::before, .vg-gift { animation: none; }
+  .vg-canvas, .vg-titles p, .vg-titles h2, .vg-use::before, .vg-gift, .vg-lb.vg-bub.vg-heart { animation: none; }
 }
+
+/* ───────── Each thing opens as what it is ───────── */
+@font-face { font-family: "vg-arcade"; src: url("../../../app/fonts/vt323-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "vg-script"; src: url("../../../app/fonts/parisienne-latin-400-normal.woff2") format("woff2"); font-display: swap; }
+.vg-script { font-family: "vg-script", cursive; font-weight: 400; }
+.vg-panel[data-look] { animation: vg-open 0.28s ease-out both; }
+@keyframes vg-open { from { opacity: 0; translate: 0 18px; } }
+
+/* The recipe book, open on two pages. */
+.vg-panel[data-look="book"] { --surface: #7a3b22; --ink: #fff4e2; --muted: #f1d9bd; --line: #5c2a16; --line-soft: transparent; --primary: #f6d58a; --primary-ink: #3a1f10; padding: 10px 10px 0; }
+.vg-panel[data-look="book"] > button { color: #3b2a1c; top: 14px; right: 14px; }
+.vg-book { display: flex; color: #3b2a1c; font-family: Georgia, "Times New Roman", serif; perspective: 1400px; }
+.vg-leaf { flex: 1; min-width: 0; height: 50dvh; display: flex; flex-direction: column; padding: 20px 20px 10px; background: #fdf6e6; }
+.vg-left { border-radius: 14px 0 0 4px; }
+.vg-right { border-radius: 4px 14px 0 0; }
+.vg-turn { transform-origin: left center; animation: vg-turn 0.45s ease-out both; }
+@keyframes vg-turn { from { transform: rotateY(-68deg); opacity: 0.2; } }
+@media (min-width: 768px) {
+  .vg-panel[data-look="book"] { width: min(46rem, 60vw); }
+  .vg-book { display: grid; }
+  .vg-leaf { height: min(68dvh, 36rem); }
+  .vg-left { background: linear-gradient(270deg, #cdb894 0, #f3e7cd 26px, #fdf6e6 70px); }
+  .vg-right { background: linear-gradient(90deg, #cdb894 0, #f3e7cd 26px, #fdf6e6 70px); padding-left: 28px; }
+}
+/* On a phone, one page at a time. */
+@media (max-width: 767px) { .vg-under { display: none; } .vg-panel[data-look="book"] { max-height: 74dvh; } .vg-leaf { border-radius: 14px 14px 0 0; } }
+
+/* The slate, in chalk. */
+.vg-panel[data-look="slate"] { --surface: #26382f; --ink: #f6f3e6; --muted: #c4d2c8; --line: #8a5a35; --line-soft: rgb(255 255 255 / 0.22); --primary: #f7e9a0; --primary-ink: #23322c; border: 11px solid #8a5a35; border-radius: 14px; background-image: radial-gradient(90% 60% at 30% 20%, rgb(255 255 255 / 0.09), transparent), radial-gradient(70% 40% at 80% 75%, rgb(255 255 255 / 0.06), transparent); }
+.vg-panel[data-look="slate"] :is(h2, h3, li) { font-family: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", cursive; }
+.vg-panel[data-look="slate"] h2 { text-decoration: underline wavy rgb(255 255 255 / 0.5) 2px; text-underline-offset: 8px; padding-bottom: 20px; }
+.vg-panel[data-look="slate"] .vg-lines > li { border-style: dashed; }
+
+/* The arcade cabinet's screen. */
+.vg-panel[data-look="arcade"] { --surface: #0b0618; --ink: #d9ffe9; --muted: #7fe8ff; --line: #c04dff; --line-soft: rgb(192 77 255 / 0.35); --primary: #ffe019; --primary-ink: #1a1400; border-width: 4px; box-shadow: 0 0 0 5px #17122a, 0 0 34px rgb(192 77 255 / 0.55); font-family: "vg-arcade", monospace; font-size: 20px; }
+.vg-panel[data-look="arcade"]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.22) 0 1px, transparent 1px 3px); }
+.vg-panel[data-look="arcade"] h2 { font: 400 32px/1.1 "vg-arcade", monospace; color: #ff5fd2; text-transform: uppercase; text-shadow: 0 0 12px rgb(255 62 201 / 0.8); }
+.vg-panel[data-look="arcade"] :is(p, h3, b, span, a) { font-family: "vg-arcade", monospace; font-weight: 400; }
+.vg-panel[data-look="arcade"] .text-sm { font-size: 21px; }
+.vg-panel[data-look="arcade"] .text-xs { font-size: 18px; }
+
+/* The cork: whatever is on it is pinned paper. */
+.vg-panel[data-look="cork"] { --surface: #c8995f; --ink: #2f2114; --muted: #4a3219; --line: #7a4e2d; --line-soft: transparent; --primary: #2f4a34; --primary-ink: #ffffff; border: 10px solid #7a4e2d; border-radius: 10px; background-image: radial-gradient(#b5834a 1px, transparent 1.6px), radial-gradient(#dcb27c 1px, transparent 1.6px); background-size: 13px 13px, 17px 17px; background-position: 0 0, 6px 8px; }
+.vg-panel[data-look="cork"] .vg-lines { display: grid; gap: 16px; padding-top: 8px; }
+.vg-panel[data-look="cork"] .vg-lines > li { position: relative; border: 0; padding: 8px 12px 4px; background: #fffaf0; box-shadow: 0 4px 9px rgb(50 28 8 / 0.4); rotate: -0.8deg; }
+.vg-panel[data-look="cork"] .vg-lines > li:nth-child(even) { rotate: 0.9deg; background: #fdf0c4; }
+.vg-panel[data-look="cork"] .vg-lines > li::before { content: ""; position: absolute; top: -6px; left: 50%; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a9a, #d3242f 60%); box-shadow: 0 2px 3px rgb(0 0 0 / 0.4); }
+
+/* Shelves of wood for what is read and watched; of steel, with cardboard labels, for what is lent. */
+.vg-panel[data-look="shelf"] { --surface: #2b1c11; --ink: #fbf1e2; --muted: #dcc4a4; --line: #8a5a35; --line-soft: rgb(255 226 180 / 0.18); --primary: #f0c987; --primary-ink: #2b1c11; border: 8px solid #8a5a35; border-radius: 12px; }
+.vg-panel[data-look="store"] { --surface: #2a3139; --ink: #f1f4f7; --muted: #bcc7d1; --line: #6d7a87; --line-soft: rgb(255 255 255 / 0.16); --primary: #ffb35c; --primary-ink: #2a1a05; border: 6px solid #6d7a87; border-radius: 8px; }
+.vg-panel:is([data-look="shelf"], [data-look="store"]) .vg-covers { row-gap: 18px; }
+.vg-panel:is([data-look="shelf"], [data-look="store"]) .vg-covers a > span:first-child { border-radius: 3px 5px 0 0; background: rgb(0 0 0 / 0.28); }
+.vg-panel:is([data-look="shelf"], [data-look="store"]) .vg-covers b { margin: 0 -6px; padding: 7px 6px 0; border-top: 9px solid #a8743f; }
+.vg-panel[data-look="store"] .vg-covers b { border-top-color: #8896a4; }
+.vg-panel[data-look="store"] .vg-tag { width: fit-content; max-width: 100%; margin-top: 4px; padding: 2px 8px; border-radius: 2px; background: #d9b382; color: #35220d; }
+
+/* The ring: velvet and gold. */
+.vg-panel[data-look="ring"] { --surface: #4a0f1a; --ink: #fff2e0; --muted: #f0c9b4; --line: #d9a441; --line-soft: rgb(217 164 65 / 0.4); --primary: #ffcc4d; --primary-ink: #33090f; border-width: 3px; background-image: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 14px, transparent 14px 34px); }
+.vg-panel[data-look="ring"] h2 { padding-inline: 56px; text-align: center; text-transform: uppercase; color: #ffd97a; }
+
+/* The games table: green felt, and cards on it. */
+.vg-panel[data-look="felt"] { --surface: #11553a; --ink: #f4fff7; --muted: #c5e6d2; --line: #7a4e2d; --line-soft: transparent; --primary: #ffd35c; --primary-ink: #123; border: 10px solid #7a4e2d; border-radius: 22px; background-image: radial-gradient(80% 60% at 50% 30%, rgb(255 255 255 / 0.12), transparent); }
+.vg-panel:is([data-look="felt"], [data-look="cosy"]) .vg-lines { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.vg-panel:is([data-look="felt"], [data-look="cosy"]) .vg-lines > li { border: 0; border-radius: 12px; }
+.vg-panel:is([data-look="felt"], [data-look="cosy"]) .vg-lines a { flex-direction: column; justify-content: center; gap: 6px; min-height: 112px; text-align: center; }
+.vg-panel:is([data-look="felt"], [data-look="cosy"]) .vg-lines a > span:first-child { font-size: 40px; line-height: 1; }
+.vg-panel:is([data-look="felt"], [data-look="cosy"]) .vg-lines a > span { flex: none; }
+.vg-panel:is([data-look="felt"], [data-look="cosy"]) .vg-lines a > span:last-child { display: none; }
+.vg-panel[data-look="felt"] .vg-lines > li { background: #fffdf6; color: #23211c; box-shadow: 0 5px 10px rgb(0 0 0 / 0.35); }
+.vg-panel[data-look="felt"] .vg-lines > li:nth-child(odd) { rotate: -1.6deg; }
+.vg-panel[data-look="felt"] .vg-lines > li:nth-child(even) { rotate: 1.3deg; }
+
+/* The salon: cream, wool and quiet. */
+.vg-panel[data-look="cosy"] { --surface: #fbf5ea; --ink: #4a4a40; --muted: #6b6a5c; --line: #d9bf9b; --line-soft: #eadcc4; --primary: #47624a; --primary-ink: #ffffff; border-width: 5px; font-family: Georgia, "Times New Roman", serif; }
+.vg-panel[data-look="cosy"] h2 { font-family: Georgia, "Times New Roman", serif; color: #47624a; }
+.vg-panel[data-look="cosy"] .vg-lines > li:nth-child(6n + 1) { background: #f2c9c4; }
+.vg-panel[data-look="cosy"] .vg-lines > li:nth-child(6n + 2) { background: #c4d9e8; }
+.vg-panel[data-look="cosy"] .vg-lines > li:nth-child(6n + 3) { background: #f6d2b5; }
+.vg-panel[data-look="cosy"] .vg-lines > li:nth-child(6n + 4) { background: #d8cbe6; }
+.vg-panel[data-look="cosy"] .vg-lines > li:nth-child(6n + 5) { background: #b9cdb0; }
+.vg-panel[data-look="cosy"] .vg-lines > li:nth-child(6n) { background: #f5e2a8; }
+
+/* The feast: a night with its string of lights. */
+.vg-panel[data-look="party"] { --surface: #2a1446; --ink: #fff3fb; --muted: #dfc6f5; --line: #c04dff; --line-soft: rgb(255 255 255 / 0.16); --primary: #ffcc29; --primary-ink: #2a1400; padding-top: 14px; background-image: radial-gradient(circle, #ff5f6d 4px, transparent 5px), radial-gradient(circle, #ffd24d 4px, transparent 5px), radial-gradient(circle, #5fe3a1 4px, transparent 5px); background-size: 72px 16px; background-position: 6px 4px, 30px 7px, 54px 4px; background-repeat: repeat-x; }
+
+/* The trophy board: brass plates on dark wood. */
+.vg-panel[data-look="trophy"] { --surface: #3d2412; --ink: #fff1d6; --muted: #e6c99d; --line: #8a5a35; --line-soft: transparent; --primary: #ffd35c; --primary-ink: #33200a; border: 10px solid #6b4120; border-radius: 10px; }
+.vg-panel[data-look="trophy"] .vg-lines { display: grid; gap: 10px; padding-bottom: 14px; }
+.vg-panel[data-look="trophy"] .vg-lines > li { border: 0; padding: 6px 14px; border-radius: 4px; color: #33200a; background: linear-gradient(170deg, #ffe9a6, #d6a63f 60%, #f0cf78); box-shadow: 0 3px 6px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.7); }
+@media (prefers-reduced-motion: reduce) { .vg-panel[data-look], .vg-turn { animation: none; } }

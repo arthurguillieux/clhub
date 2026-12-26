@@ -85,6 +85,7 @@ export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Ce
   if (!kept && (!pieceOf(where, k)?.n || k === "tableau")) return null;
   const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0, ...like };
   const [w, d] = where === "in" ? sizeOf(o) : yardSizeOf(o);
+  if (where === "in" && furniture(k)?.one && h.items.some((i) => i.k === k)) return null;
   const at: Cell = [near[0] - w / 2, near[1] - d / 2];
   const q = where === "in" ? nearestItem(o, h, at) : nearestYard(o, h, gate, at, step);
   if (!q) return null;
@@ -127,6 +128,7 @@ export function installStore(h: House, where: Where, gate: Cell, asleep: (k: str
   // Largest first, rugs and terraces before what stands on them.
   const size = (o: Placed) => (pieceOf(where, o.k)?.flat ? 100 : 0) + (pieceOf(where, o.k)?.w ?? 1) * (pieceOf(where, o.k)?.d ?? 1);
   for (const o of h[storeOf(where)].filter((p) => !asleep(p.k)).sort((a, b) => size(b) - size(a))) {
+    if (where === "in" && furniture(o.k)?.one && house.items.some((i) => i.k === o.k)) continue;
     if (house[listOf(where)].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) break;
     const q = where === "in" ? nearestItem(o, house) : nearestYard(o, house, gate);
     if (q) house = { ...house, [listOf(where)]: [...house[listOf(where)], q], [storeOf(where)]: house[storeOf(where)].filter((p) => p !== o) };

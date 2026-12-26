@@ -41,27 +41,35 @@ export function WaveBubble() {
           key={wave.id}
           onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
           onPointerLeave={() => setHeld(false)}
-          className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-2 text-sm text-ink shadow-xl motion-safe:animate-[toast-in_180ms_ease-out]"
+          className="vg-hello pointer-events-auto flex max-w-full items-start gap-1 text-sm"
         >
-          {wave.image ? (
+          {wave.portrait ? (
+            // eslint-disable-next-line @next/next/no-img-element -- their villager, drawn a moment ago
+            <img src={wave.portrait} alt="" className="h-24 w-24 shrink-0 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)] motion-safe:animate-[vg-hop_0.6s_ease-out_3]" />
+          ) : wave.image ? (
             // eslint-disable-next-line @next/next/no-img-element -- a small avatar
-            <img src={wave.image} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+            <img src={wave.image} alt="" className="mr-3 h-14 w-14 shrink-0 rounded-full object-cover shadow-lg" />
           ) : (
-            <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full font-bold text-[#08080d]" style={{ background: avatarColor(wave.name) }}>
+            <span aria-hidden="true" className="mr-3 grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold text-[#08080d] shadow-lg" style={{ background: avatarColor(wave.name) }}>
               {avatarInitial(wave.name)}
             </span>
           )}
-          <p className="min-w-0 leading-tight">
-            <b>{wave.name}</b> {wave.reply ? "te répond coucou" : "te fait coucou"} <span aria-hidden="true">👋</span>
-          </p>
-          {!wave.reply && (
-            <button type="button" onClick={answer} className="min-h-11 shrink-0 rounded-full bg-primary px-3 font-bold text-primary-ink">
-              Répondre coucou
+          <div className="relative mt-1 min-w-0 rounded-2xl bg-[#fffaea] py-2 pr-9 pl-3.5 text-[#3b3128] shadow-xl before:absolute before:top-5 before:-left-2 before:border-y-8 before:border-r-10 before:border-y-transparent before:border-r-[#fffaea] before:content-['']">
+            <p className="font-display text-lg leading-tight font-extrabold">
+              Coucou{wave.reply ? " à toi" : ""} ! <span aria-hidden="true">👋</span>
+            </p>
+            <p className="text-xs leading-snug">
+              <b>{wave.name}</b> {wave.reply ? "te répond" : "te fait coucou"} depuis le village
+            </p>
+            {!wave.reply && (
+              <button type="button" onClick={answer} className="mt-1.5 min-h-10 rounded-full bg-[#1f7a55] px-3.5 text-sm font-bold text-white hover:bg-[#17603f]">
+                Répondre coucou
+              </button>
+            )}
+            <button type="button" onClick={() => waveSeen(wave.id)} aria-label="Fermer" className="absolute top-0 right-0 grid h-10 w-10 place-items-center rounded-full text-[#6b5b4a] hover:text-black">
+              ✕
             </button>
-          )}
-          <button type="button" onClick={() => waveSeen(wave.id)} aria-label="Fermer" className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-muted hover:text-ink">
-            ✕
-          </button>
+          </div>
         </div>
       )}
     </div>

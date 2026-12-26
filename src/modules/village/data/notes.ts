@@ -1,10 +1,10 @@
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { member, user, villageHome, villageNote } from "@/core/db/schema";
+import { member, notification, user, villageHome, villageNote } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
 import { NOTE_COLORS } from "../domain/catalog";
-import type { Note } from "../types";
-import { openTo } from "./access";
+import type { Note, Word } from "../types";
+import { hearsOfIt } from "./access";
 import { homeOf, membersOf } from "./prizes";
 
 const MAX = 240;
@@ -14,15 +14,28 @@ const UUID = /^[0-9a-f-]{36}$/i;
 const clean = (text: string) => text.trim().slice(0, MAX);
 const paper = (c: number) => (Number.isInteger(c) && c >= 0 && c < NOTE_COLORS.length ? c : 0);
 
-/** By home, the colours of its last papers. */
-export async function papers(): Promise<Record<string, number[]>> {
-  const out: Record<string, number[]> = {};
-  for (const n of await db.select({ home: villageNote.homeId, color: villageNote.color }).from(villageNote).orderBy(desc(villageNote.createdAt))) {
-    const list = (out[n.home] ??= []);
+/** As much of a word as is read from afar. */
+const GLANCE = 60;
+/** By home, the colours of its last papers, and what the last one says. */
+export async function papers(): Promise<{ notes: Record<string, number[]>; words: Record<string, Word> }> {
+  const notes: Record<string, number[]> = {};
+  const words: Record<string, Word> = {};
+  const rows = await db
+    .select({ home: villageNote.homeId, color: villageNote.color, text: sql<string>`left(${villageNote.text}, ${GLANCE + 1})`, author: user.name })
+    .from(villageNote)
+    .innerJoin(member, eq(member.id, villageNote.authorId))
+    .innerJoin(user, eq(user.id, member.userId))
+    .orderBy(desc(villageNote.createdAt));
+  for (const n of rows) {
+    const list = (notes[n.home] ??= []);
     if (list.length < DRAWN) list.push(n.color);
+    words[n.home] ??= { text: n.text.length > GLANCE ? n.text.slice(0, GLANCE).trimEnd() + "…" : n.text, author: n.author, color: n.color };
   }
-  return out;
+  return { notes, words };
 }
+/** Words left at my home that I haven't read: their notification still waits. Reading the board reads them. */
+const unreadNotes = (me: string) => and(eq(notification.memberId, me), eq(notification.kind, "village.note"), isNull(notification.readAt));
+export const countUnread = (me: string) => db.$count(notification, unreadNotes(me));
 
 export async function notesOf(homeId: string, me: string): Promise<Note[]> {
   if (!UUID.test(homeId)) return [];
@@ -37,6 +50,7 @@ export async function notesOf(homeId: string, me: string): Promise<Note[]> {
       .limit(100),
     homeOf(me),
   ]);
+  if (home?.id === homeId) await db.update(notification).set({ readAt: new Date() }).where(unreadNotes(me));
   return rows.map(({ authorId, at, ...n }) => ({ ...n, mine: authorId === me, removable: authorId === me || home?.id === homeId, at: at.toISOString() }));
 }
 
@@ -49,7 +63,7 @@ export async function addNote(homeId: string, by: { id: string; name: string }, 
   const there = (await membersOf(homeId)).filter((id) => id !== by.id);
   const people = there.length ? await db.select({ id: member.id, role: member.role }).from(member).where(inArray(member.id, there)) : [];
   for (const p of people)
-    if (await openTo(p)) await createNotification({ memberId: p.id, kind: "village.note", payload: { byName: by.name, homeId } }).catch((e: unknown) => console.error("village.note:", e)); // the word is pinned all the same
+    if (await hearsOfIt(p)) await createNotification({ memberId: p.id, kind: "village.note", payload: { byName: by.name, homeId } }).catch((e: unknown) => console.error("village.note:", e)); // the word is pinned all the same
   return true;
 }
 export async function editNote(id: string, me: string, text: string, color: number): Promise<boolean> {

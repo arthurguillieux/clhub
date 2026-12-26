@@ -43,10 +43,12 @@ export async function resendInvitationAction(email: string): Promise<{ ok: true 
   return done;
 }
 
-/** « Révoquer l'invitation »: the address leaves the list (one's own invitations; all of them in admin mode). */
-export async function revokeInvitationAction(email: string): Promise<{ ok: true; info: string } | { ok: false; error: string }> {
+/** « Supprimer l'invitation »: the address leaves the list (one's own invitations; all of them in admin mode). */
+export async function revokeInvitationAction(email: string, everyones: boolean): Promise<{ ok: true; info: string } | { ok: false; error: string }> {
   const session = await getSession();
   if (!session) return { ok: false, error: "Tu dois être connecté." };
+  const admin = await isAdminModeActive();
+  if (everyones && !admin) return { ok: false, error: "Le mode admin s'est refermé : rouvre-le, puis réessaie." };
   // No revalidation here: the row says what happened first, then the page refreshes itself.
-  return revokeInvitation(session.member.id, email, await isAdminModeActive());
+  return revokeInvitation(session.member.id, email, admin);
 }

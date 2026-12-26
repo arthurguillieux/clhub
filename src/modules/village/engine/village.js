@@ -15,7 +15,6 @@ import {
   leaveStage,
   openWays,
   push,
-  reached,
   say,
   somewhere,
   stand,
@@ -25,9 +24,10 @@ import {
 import { drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
+import { flying, gestures, hail, hello, meet, stroke, tagAlong, treat, wait, waveTo } from "./friends";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
 import { PIECES } from "./furniture";
-import { SEASONS, nightOf } from "./seasons";
+import { air, airKey, nightOf, sunHeight } from "./sun";
 import {
   bandHeight,
   bandWidth,
@@ -182,15 +182,15 @@ const gone = (m) => {
 };
 
 function light() {
-  const m = SEASONS[world.season],
+  const m = air(),
     bd = world.scene.t == "band",
     inn = world.scene.t != "village" && !bd,
     c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
   daylight.color.set(inn ? (m.lit ? "#ffe9d2" : "#f4f4ff") : m.hs);
   daylight.groundColor.set(inn ? "#c99f86" : m.hg);
-  daylight.intensity = inn ? (m.ny || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
+  daylight.intensity = inn ? (m.night || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
   sun.color.set(inn ? (m.lit ? "#ffd9b0" : "#fff1d8") : m.sc);
-  sun.intensity = inn ? (m.ny || world.season == "hall" ? 0.42 : m.lit ? 0.62 : 1.05) : m.si;
+  sun.intensity = inn ? (m.night || world.season == "hall" ? 0.42 : m.lit ? 0.62 : 1.05) : m.si;
   const o = inn ? [9, 26, 17] : m.sp;
   sun.position.set(c[0] + o[0], o[1], c[1] + o[2]);
   sun.target.position.set(c[0], 0, c[1]);
@@ -255,9 +255,9 @@ function strike() {
 function build() {
   settlePace(1300);
   strike();
-  // One ground is kept, this season's: it is the heaviest thing there is.
+  // One ground is kept, this season's at this hour: it is the heaviest thing there is.
   for (const k in grounds)
-    if (k != world.season) {
+    if (k != airKey()) {
       grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
       delete grounds[k];
     }
@@ -270,12 +270,11 @@ function build() {
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
-    if (q.act) stage.acts.push(q.act);
   });
   light();
   smoke = gone(smoke);
   flakes = gone(flakes);
-  if (stage.smoke?.length) smoke = dots(stage.smoke.length * 6, PUFF, () => [0, 0, 0, 0.5, SEASONS[world.season].lit ? "#8e8fae" : "#e8eef6"]);
+  if (stage.smoke?.length) smoke = dots(stage.smoke.length * 6, PUFF, () => [0, 0, 0, 0.5, air().lit ? "#8e8fae" : "#e8eef6"]);
   if (stage.snow && !still) {
     const leaves = stage.snow == 2;
     const n = leaves ? 160 : coarse ? 350 : 700;
@@ -295,6 +294,12 @@ function build() {
         .map((c) => "vg-" + c)
         .join(" ");
     e.textContent = l.n;
+    if (l.by) {
+      const by = document.createElement("small");
+      by.textContent = l.by;
+      e.append(by);
+    }
+    if (l.paper) e.style.background = l.paper;
     if (l.al) e.setAttribute("aria-label", l.al);
     if (l.col) e.style.color = l.col;
     if (l.t && t != "band") {
@@ -351,8 +356,9 @@ const doorOf = (i) => {
 };
 const GREETINGS = ["Bienvenue !", "Entre donc !", "Un thé ?"];
 
-function go(scene, at) {
+function go(scene, at, evening = false) {
   obey();
+  world.evening = evening;
   world.scene = scene;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
   lens.fov = scene.t == "band" ? 6 : 28;
@@ -539,10 +545,10 @@ function touch(t) {
   if (k == "borne") return on.onOpen?.({ kind: "corner", corner: "borne" });
   if (k == "chest") return on.onOpen?.({ kind: "chest" });
   if (k == "wave" || k == "who") return on.onOpen?.({ kind: "person", who: a, wave: k == "wave" });
-  if (k == "dog") {
-    const dog = world.cast.find((q) => q.dog && q.id == a);
-    if (dog) say(dog, "Ouaf !");
-  }
+  const friend = world.cast.find((q) => q.id == a);
+  if (k == "pet" && friend) stroke(friend);
+  if (k == "treat" && friend) treat(friend);
+  if (k == "hello" && friend) hello(friend);
 }
 
 // ───────── The loop ─────────
@@ -555,6 +561,17 @@ let shadowsDue = true;
 let turn = 0;
 let nextLife = 0;
 let near = null;
+/** The sun moves on; at dusk and at dawn, the lamps and the windows change. */
+let sunDue = 0;
+function daylightPasses(t) {
+  if (t < sunDue) return;
+  sunDue = t + 30_000;
+  const before = airKey();
+  world.sun = sunHeight(Date.now());
+  if (airKey() != before) build();
+  else light();
+}
+
 /** The reveal: when the houses started to pop up, and until when the camera takes its time. */
 let popping = 0;
 let slowUntil = 0;
@@ -598,7 +615,7 @@ function steer(dt) {
 function pop(t) {
   let done = true;
   world.stage.G.forEach((g, i) => {
-    const u = clamp((t - popping - (g == grounds[world.season] ? 0 : 450 + i * 24)) / 680, 0, 1),
+    const u = clamp((t - popping - (g == grounds[airKey()] ? 0 : 450 + i * 24)) / 680, 0, 1),
       w = u - 1;
     if (u < 1) done = false;
     g.scale.y = Math.max(0.01, 1 + 2.7 * w * w * w + 1.7 * w * w);
@@ -615,7 +632,7 @@ function pop(t) {
 function stroll(t) {
   if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora") return;
   nextLife = t + 2600;
-  const those = world.cast.filter((q) => q != world.me && !q.dog && !q.off);
+  const those = world.cast.filter((q) => q != world.me && !q.dog && !q.off && !(q.tag > t));
   const q = those[turn++ % those.length];
   if (!q || q.path) return;
   if (world.scene.t == "band") return walk(q, clamp(q.hx + ((Math.random() * 3 - 1) | 0), 1, world.stage.w - 2), Math.random() < 0.5 ? 9 : 10);
@@ -650,13 +667,13 @@ function chestLife(t) {
   if (!world.unlocked) {
     const u = (t % 3600) / 520;
     const hop = still || u > 1 ? 0 : Math.sin(u * Math.PI);
-    chest.position.y = 0.07 + hop * 0.16;
+    chest.position.y = chest.userData.z + hop * 0.16;
     chest.rotation.z = u > 1 || still ? 0 : Math.sin(u * Math.PI * 3) * 0.06;
     return;
   }
   const u = still ? 1 : clamp((t - unlocking - 350) / 700, 0, 1),
     w = u - 1;
-  chest.position.y = 0.07;
+  chest.position.y = chest.userData.z;
   chest.rotation.z = t - unlocking < 350 && !still ? Math.sin(t * 0.06) * 0.04 : 0;
   lid.rotation.x = -1.75 * (1 + 2.7 * w * w * w + 1.7 * w * w);
   glow.scale.setScalar(1 + u * 0.6);
@@ -777,13 +794,13 @@ function pinAll() {
     const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
     pin(q.e, q.x + 0.5, q.y + 0.5, -0.05, ` translateY(${under ? 32 : 9}px)`);
     q.e.style.opacity = far && q != world.me ? 0 : 1;
-    pin(q.b, q.x + 0.5, q.y + 0.5, 2 * f, " translateY(-16px)");
+    pin(q.b, q.x + 0.5, q.y + 0.5, (q.dog ? 1.2 : 2) * f, " translateY(-16px)");
   });
 }
 
-/** Another member on stage, not mine, not a child nor a dog. */
-const isOther = (q) => q != world.me && !q.dog && !q.kid && !q.off;
-/** The villager under the finger, name included: they are small, so a little beside will do. */
+/** Anyone on stage but me. */
+const isOther = (q) => q != world.me && !q.off;
+/** The villager, child or dog under the finger, name included: they are small, so a little beside will do. */
 function personAt(X, Y) {
   const r = canvas.getBoundingClientRect(),
     at = (q, z) => {
@@ -795,7 +812,7 @@ function personAt(X, Y) {
   for (const q of world.cast) {
     if (!isOther(q)) continue;
     const [x, feet] = at(q, 0),
-      [, head] = at(q, world.scene.t == "village" ? 1.4 : 1.7),
+      [, head] = at(q, (world.scene.t == "village" ? 1.4 : 1.7) * (q.dog ? 0.65 : q.kid ? 0.75 : 1)),
       off = Math.abs(X - x);
     if (off > Math.max(20, (feet - head) * 0.35) || Y < head - 4 || Y > feet + 22 || off >= least) continue;
     best = q;
@@ -803,34 +820,36 @@ function personAt(X, Y) {
   }
   return best;
 }
-/** An arm up, waving. */
-function hail(q, text = "Coucou !") {
-  q.hail = now() + 2600;
-  say(q, text, 2600);
-}
-const wag = (q, t) => {
-  const { A } = q.g.userData;
-  A[1].rotation.x = -2.75 + Math.sin(t * 0.014) * 0.35 * (still ? 0 : 1);
-};
 /** I say hello: beside them if they are here, from where I stand otherwise. */
-export function waveAt(id) {
-  const { me } = world,
-    q = world.cast.find((z) => z.id == id);
-  obey();
-  getUp(me);
-  me.greets = q ?? me;
-  if (!q || Math.hypot(q.x - me.x, q.y - me.y) < 1.9) return;
-  const [x, y] = [Math.round(q.x), Math.round(q.y)];
-  const by = [[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([i, j]) => [x + i, y + j]).filter(reached);
-  const far = (c) => Math.hypot(c[0] - me.x, c[1] - me.y);
-  if (by.length) walk(me, ...by.sort((a, b) => far(a) - far(b))[0]);
-}
+export const waveAt = (id) => waveTo(world.cast.find((z) => z.id == id) ?? null);
 /** Someone says hello to me: their villager waves, if it is on stage. */
 export function wavedBy(id) {
   const q = world.cast.find((z) => z.id == id);
   if (!q) return;
   if (!q.job?.on && !q.path) q.a = Math.atan2(world.me.x - q.x, world.me.y - q.y);
   hail(q);
+}
+
+/** Out through the doorway, on foot: once I have gone in further, and only when I'm led there. */
+function doorway() {
+  const { me, scene, stage } = world;
+  if (!stage.exit || world.edit || popping || leftAlone(now())) return;
+  const d = Math.hypot(stage.exit[0] - me.x, stage.exit[1] - me.y);
+  if (d > 1.6) return void (cameIn = scene);
+  if (d < 0.6 && cameIn == scene) touch("ville");
+}
+let cameIn = null;
+
+/** The dog that was just touched: what can be done with it, even from afar. */
+let called = null;
+const onStage = (q) => world.cast.includes(q);
+/** A neighbour tells what they are doing, a child is greeted, a dog waits for what I choose. */
+function touchPerson(q) {
+  if (q.kid) return hello(q);
+  if (!q.dog) return touch("who:" + q.id);
+  wait(q);
+  called = { q, till: now() + 7000 };
+  lookAround();
 }
 
 /** What there is to do where I stand. */
@@ -853,13 +872,13 @@ function lookAround() {
       const d = Math.hypot(q.x - me.x, q.y - me.y);
       if (d >= 1.7 || d - 1 >= least) continue;
       least = d - 1;
-      best = q.meet ??= { t: "wave:" + q.id, n: "" };
-      best.n = `Faire coucou à ${q.n}`;
+      best = meet(q);
     }
+  if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
   if (best == near) return;
   near = best;
   lightUp();
-  on.onNear?.(best?.n ?? null);
+  on.onNear?.(best ? (best.all ?? [{ t: best.t, n: best.n }]) : null);
 }
 
 function frame() {
@@ -876,20 +895,17 @@ function frame() {
   const byHand = steer(dt);
   for (const q of [...world.cast]) {
     const walking = follow(q, dt) || (q == world.me && byHand);
+    const led = q.tag > t;
+    if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
     stand(q);
     if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
     else {
       const { t: scene } = world.scene;
       const lives = scene == "home" || (scene == "agora" && q != world.me);
-      if (lives) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
+      if (lives && !led) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
       if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
-      if (q.greets && !walking) {
-        if (q.greets != q) q.a = Math.atan2(q.greets.x - q.x, q.greets.y - q.y);
-        q.greets = null;
-        hail(q);
-      }
-      if (q.hail > t) wag(q, t);
+      gestures(q, walking, t);
       if (scene == "band" && !walking) turnTo(q, 0, dt * 0.5);
       // Through the door, and gone.
       if (q.off && !walking) {
@@ -903,6 +919,8 @@ function frame() {
       q.b.hidden = true;
     }
   }
+  daylightPasses(t);
+  flying(t);
   if (popping) pop(t);
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
   aim(t, dt);
@@ -920,7 +938,10 @@ function frame() {
     whenShown = null;
     f();
   }
-  if (frames % 6 == 0) lookAround();
+  if (frames % 6 == 0) {
+    lookAround();
+    doorway();
+  }
   stroll(t);
 }
 
@@ -961,7 +982,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      world.stage.G.filter((g) => g != grounds[world.season]),
+      world.stage.G.filter((g) => g != grounds[airKey()]),
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -969,6 +990,9 @@ const hit = (X, V) => {
   while (g && !g.userData.t) g = g.parent;
   return g || null;
 };
+/** What of mine is under a finger, or right beside: a bench is mostly gaps. */
+const NEARBY = [[0, 0], [0, 9], [0, -9], [9, 0], [-9, 0]];
+const ownThing = (X, Y) => NEARBY.map(([x, y]) => hit(X + x, Y + y)?.userData.t).find((t) => /^(it:|yard:)/.test(t)) ?? (hit(X, Y)?.userData.t == "house:" + mine() ? "house" : null);
 /** What is under the finger while decorating. */
 const under = (X, Y) => touched(hit(X, Y)?.userData.t, groundAt(X, Y));
 
@@ -992,8 +1016,30 @@ canvas.addEventListener("pointermove", (e) => {
 function lightUp() {
   for (const l of signs) if (l.t) l.e.classList.toggle("vg-on", l.t == near?.t || l.t == pointed);
 }
+/** A finger that stays on something of mine takes hold of it, to move it; done from the start with what is chosen already. */
+const HELD_MS = 420;
+let pressing = 0;
+function takeHold() {
+  if (!grip || grip.moved || pointers.size != 1 || world.scene.t == "band" || popping) return;
+  const tag = world.edit ? grip.on : personAt(grip.x, grip.y) ? null : ownThing(grip.x, grip.y);
+  if (!tag || !/^(it:|yard:|house$)/.test(tag)) return;
+  if (!world.edit) {
+    if (tag.startsWith("it:") && world.scene.i != mine()) return;
+    on.onLift?.(tag);
+    if (!world.edit) return;
+  }
+  const from = groundAt(grip.x, grip.y);
+  if (!from || !grab(tag, from)) return;
+  choose(tag);
+  grip.moved = true;
+  drag(from);
+  navigator.vibrate?.(12);
+  shadowsDue = true;
+}
 canvas.addEventListener("pointerdown", (e) => {
   obey();
+  clearTimeout(pressing);
+  if (e.button == 0) pressing = setTimeout(takeHold, HELD_MS);
   document.activeElement?.blur?.();
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
@@ -1022,7 +1068,9 @@ canvas.addEventListener("pointermove", (e) => {
   const dx = e.clientX - grip.x,
     dy = e.clientY - grip.y;
   if (!grip.moved && Math.hypot(dx, dy) < 7) return;
-  if (world.edit && !grip.moved && !grip.turn && grip.on) {
+  clearTimeout(pressing);
+  // A finger that slides moves the view, unless it is on what is chosen; a mouse takes things directly.
+  if (world.edit && !grip.moved && !grip.turn && grip.on && (e.pointerType == "mouse" || grip.on == world.sel)) {
     const from = groundAt(grip.x, grip.y);
     if (from && grab(grip.on, from)) choose(grip.on);
   }
@@ -1055,6 +1103,7 @@ canvas.addEventListener("pointermove", (e) => {
   target.y = clamp(grip.from.y - r * s - f * c, y0 - 2, y1 + 2);
 });
 function release(e) {
+  clearTimeout(pressing);
   if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
   const { moved, on: found } = grip;
   grip = null;
@@ -1068,9 +1117,10 @@ function release(e) {
   if (moved || e.type == "pointercancel" || popping) return;
   if (world.scene.t == "band") return on.onEnter?.(null);
   const who = personAt(e.clientX, e.clientY);
-  if (who) return touch("who:" + who.id);
+  if (who) return touchPerson(who);
   const g = hit(e.clientX, e.clientY);
-  if (g && touch(g.userData.t) !== false) return;
+  // Something of my garden: one walks to it, as to any place.
+  if (g && !g.userData.t.startsWith("yard:") && touch(g.userData.t) !== false) return;
   const q = groundAt(e.clientX, e.clientY);
   if (q) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
 }
@@ -1196,14 +1246,17 @@ export function update(data) {
   for (const [id, q] of before) if (!data.people.some((p) => p.id == id)) leaveStage(q, true);
   world.me = world.people.find((p) => p.id == data.me);
   world.season = data.season;
+  world.sun = sunHeight(Date.now());
   world.trophies = data.trophies;
   world.chest = data.chest;
+  world.unread = data.unread;
   const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs]).map((q) => [q.id, q]));
   world.homes = data.homes.map((h, home) => ({
     ...h.house,
     id: h.id,
     who: h.members,
     notes: data.notes[h.id] ?? [],
+    word: data.words[h.id] ?? null,
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
     kids: h.kids.map((k) =>
@@ -1235,7 +1288,7 @@ export function update(data) {
   const { t, i } = world.scene;
   // What the scenery is made of: the houses, who is in, the season. A look or a place that changes doesn't rebuild it.
   const now_ = JSON.stringify([
-    data.season,
+    airKey(),
     data.homes.map((h) => [h.id, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
     data.people
       .filter((p) => p.online)
@@ -1244,6 +1297,8 @@ export function update(data) {
     data.trophies,
     data.chest,
     data.notes,
+    data.words,
+    data.unread,
   ]);
   const moved_ = JSON.stringify(data.people.filter((p) => p.online).map((p) => [p.id, p.corner]));
   const moved = moved_ != knownPlaces;
@@ -1310,8 +1365,8 @@ export function goTo(scene, homeId) {
   go(scene == "home" ? { t: "home", i } : { t: scene });
 }
 /** Does what the « near » button says. */
-export function act() {
-  if (near) touch(near.t);
+export function act(t) {
+  if (near) touch(t ?? near.t);
 }
 export const zoom = (k) => (target.d = clamp(target.d * k, 7, wholeDistance() * 1.2));
 export const turnView = (a) => (target.a = world.scene.t == "village" ? target.a + a : clamp(target.a + a, 0.1, 1.47));
@@ -1329,7 +1384,7 @@ export const whoIsHere = () => world.cast.filter((q) => q != world.me && !q.dog 
 
 /** The village comes out of the ground under a camera that swoops down on it. For the first time one sees it. */
 export function reveal() {
-  go({ t: "village" });
+  go({ t: "village" }, undefined, true);
   if (still) return;
   lookAt(21, 24, isPhone() ? 112 : 78);
   target.p = 0.42;

@@ -42,7 +42,7 @@ export interface Decorating {
   turn: (way?: 1 | -1) => void;
   remove: () => void;
   /** For the engine: ui/Stage.tsx. */
-  listeners: { onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void };
+  listeners: { onLift: (tag: string) => void; onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void };
 }
 
 /** Decorating my home, inside and outside: what is chosen, each gesture, and the way back. */
@@ -123,6 +123,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
 
   const move = (tag: string, to: Cell) => apply((h) => (tag === "house" ? moveHouse(h, to, gate) : movePiece(h, where!, numberOf(tag), to, gate, step)));
   const listeners: Decorating["listeners"] = {
+    onLift: (tag) => start(tag.startsWith("it:") ? "in" : "out"),
     onSelect: setSel,
     onDrop: (tag, x, y) => move(tag, [x, y]),
     onNudge: (dx, dy) => {

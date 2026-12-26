@@ -23,6 +23,8 @@ test("a member follows their invitations, revokes one, and the admin sees who in
   // Another member's invitation, still waiting: only the admin may revoke it.
   const { memberId: zed } = await createTestMember(`Zed ${stamp}`, `e2e-zed-${stamp}@example.test`);
   await db.query("insert into invitation (email, token_hash, invited_by_id, expires_at) values ($1, $2, $3, now() + interval '14 days')", [byOther, `hash-other-${stamp}`, zed]);
+  const left = `e2e-left-${stamp}@example.test`;
+  await db.query("insert into invitation (email, token_hash, invited_by_id, expires_at, accepted_at) values ($1, $2, $3, now() + interval '14 days', now())", [left, `hash-left-${stamp}`, zed]);
   await db.end();
 
   await page.goto("/invite");
@@ -41,8 +43,8 @@ test("a member follows their invitations, revokes one, and the admin sees who in
   await expect(row.getByText(/vient de partir/)).toBeVisible();
 
   // Revoked: off the list, and the address can't ask for a sign-in link any more.
-  await row.getByRole("button", { name: `Révoquer l'invitation à ${waiting}` }).click();
-  await row.getByRole("button", { name: "Révoquer l'invitation", exact: true }).click();
+  await row.getByRole("button", { name: `Supprimer l'invitation à ${waiting}` }).click();
+  await row.getByRole("button", { name: "Supprimer l'invitation", exact: true }).click();
   await expect(page.getByText(`${waiting} n'est plus sur la liste : le lien ne marche plus.`)).toBeVisible();
   await expect(list.getByRole("listitem").filter({ hasText: waiting })).toHaveCount(0, { timeout: 15_000 });
   const outsider = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -76,8 +78,13 @@ test("a member follows their invitations, revokes one, and the admin sees who in
   await expect(all.getByRole("listitem").filter({ hasText: friend })).toContainText(/Invitée par e2e/i);
   const other = all.getByRole("listitem").filter({ hasText: byOther });
   await expect(other).toContainText(`Invitée par Zed ${stamp}`);
-  await other.getByRole("button", { name: `Révoquer l'invitation à ${byOther}` }).click();
-  await expect(other).toContainText("Révoquer toutes les invitations");
-  await other.getByRole("button", { name: "Révoquer l'invitation", exact: true }).click();
+  await other.getByRole("button", { name: `Supprimer l'invitation à ${byOther}` }).click();
+  await expect(other).toContainText("cette adresse ne pourra plus créer de compte");
+  await other.getByRole("button", { name: "Supprimer l'invitation", exact: true }).click();
   await expect(page.getByText(`${byOther} n'est plus sur la liste : le lien ne marche plus.`)).toBeVisible();
+  // One that served once, for someone who isn't there any more: no dead end, it goes too.
+  const old = all.getByRole("listitem").filter({ hasText: left });
+  await old.getByRole("button", { name: `Supprimer l'invitation à ${left}` }).click();
+  await old.getByRole("button", { name: "Supprimer l'invitation", exact: true }).click();
+  await expect(page.getByText(`${left} n'est plus sur la liste : le lien ne marche plus.`)).toBeVisible();
 });

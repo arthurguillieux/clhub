@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 
 async function sql(text: string, values: unknown[] = []) {
@@ -13,6 +14,8 @@ async function sql(text: string, values: unknown[] = []) {
 const ME = "(select m.id from member m join \"user\" u on u.id = m.user_id where u.email like 'e2e-member1%' limit 1)";
 const setRole = (role: "admin" | "member") => sql(`update member set role = $1 where id = ${ME}`, [role]);
 
+const NEXT_DOOR = "voisin@village.test";
+
 async function reset() {
   await setRole("member");
   await sql(`delete from village_member where member_id = ${ME}`);
@@ -20,6 +23,8 @@ async function reset() {
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
+  await sql(`delete from village_home where member_id in (select m.id from member m join "user" u on u.id = m.user_id where u.email = '${NEXT_DOOR}')`);
+  await sql(`delete from "user" where email = '${NEXT_DOOR}'`);
   await sql("delete from changelog_entry where summary like 'Le village du CLHUB est ouvert%'");
 }
 test.beforeEach(reset);
@@ -31,6 +36,9 @@ const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le vi
 test("the village: opened by an admin, discovered by a member", async ({ page }) => {
   test.setTimeout(240_000);
   await setRole("admin");
+  const next = randomUUID();
+  await sql(`insert into "user" (id, name, email, email_verified) values ($1, 'Voisin', $2, true)`, [next, NEXT_DOOR]);
+  await sql("insert into member (user_id, role) values ($1, 'member')", [next]);
   await page.goto("/");
   const logo = page.getByRole("link", { name: /LE CLHUB/ }).first();
   for (let i = 0; i < 3; i++) await logo.click();
@@ -63,7 +71,8 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     const sent = chests.getByRole("list", { name: "Coffres envoyés" }).getByRole("listitem").first(); // the latest
     await expect(sent).toContainText("Des oiseaux (essai)");
     await expect(sent).toContainText("pas encore ouvert");
-    expect(await sql("select 1 from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'")).not.toHaveLength(0);
+    // Nobody hears of it before the opening, but the admins who went in by themselves.
+    expect(await sql(`select 1 from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)' and member_id = ${ME}`)).toHaveLength(0);
     await sent.getByRole("button", { name: "Modifier le texte" }).click();
     await sent.getByLabel("Petit mot").fill("De quoi les accueillir.");
     await sent.getByRole("button", { name: "Enregistrer le texte" }).click();
@@ -77,6 +86,18 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
       await page.getByLabel("Le fichier du plan").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(text) });
       await page.getByRole("button", { name: "Remplacer ma maison par ce plan" }).click();
     };
+    // Any house of the village may be chosen; a copy of a decorated one is offered first.
+    const whose = page.getByLabel("Pour quelle maison");
+    await whose.selectOption({ label: "Voisin" });
+    const { homes: all, people } = await (await page.request.get("/api/village")).json();
+    const nextDoor = people.find((p: { name: string }) => p.name === "Voisin").id;
+    const theirs = all.find((h: { members: string[] }) => h.members.includes(nextDoor)).house;
+    await page.getByLabel("Le fichier du plan").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...theirs, wall: theirs.wall === 1 ? 2 : 1 })) });
+    await page.screenshot({ path: "test-results/village-plan.png", fullPage: true });
+    await page.getByRole("button", { name: "Remplacer la maison par ce plan (Voisin)" }).click();
+    await expect(page.getByText("La maison est en place : Voisin")).toBeVisible();
+    expect((await sql("select house from village_home where member_id = $1", [nextDoor]))[0]?.house?.wall).toBe(theirs.wall === 1 ? 2 : 1);
+    await whose.selectOption({ index: 0 });
     await load("[]");
     await expect(page.getByText(/n'est pas un plan de maison/)).toBeVisible();
     const { me, homes } = await (await page.request.get("/api/village")).json();
@@ -133,8 +154,9 @@ test("the village: decorating my home", async ({ page }) => {
   test.setTimeout(240_000);
   await setRole("admin");
   await page.goto("/village");
-  const start = page.getByRole("button", { name: /Décorer (mon terrain|chez moi)/ });
+  const start = page.getByRole("button", { name: "Personnaliser" });
   await start.click({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Décorer le terrain" }).click();
   const panel = page.getByRole("complementary").filter({ has: page.getByRole("button", { name: "Terminer" }) });
   const tap = (name: string | RegExp) => panel.getByRole("button", { name, exact: typeof name === "string" }).click();
   await tap("Dehors");
@@ -213,7 +235,7 @@ test("the village: a wave received during a game", async ({ page }) => {
   });
   await page.goto("/jeux/salon/sudoku");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  waves = [{ id: "w1", from: "00000000-0000-4000-8000-000000000000", name: "Léa", image: null, reply: false }];
+  waves = [{ id: "w1", from: "00000000-0000-4000-8000-000000000000", name: "Léa", image: null, portrait: null, reply: false }];
   await expect(page.getByText("Léa te fait coucou")).toBeVisible({ timeout: 25_000 });
   await expect(page.getByRole("button", { name: "Répondre coucou" })).toBeVisible();
   await expect(page).toHaveURL(/sudoku/);

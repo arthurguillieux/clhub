@@ -235,6 +235,17 @@ export function pencil(s: Sudoku, i: number, d: number): Sudoku | null {
 /** A little help: the right digit in a cell. */
 export const reveal = (s: Sudoku, i: number): Sudoku | null => (isGiven(s, i) || s.entries[i] === s.solution[i] ? null : enter(s, i, s.solution[i]!));
 
+/** Where a little help goes: the chosen cell if it needs any, else a wrong digit, else the empty cell with the fewest possible digits. Null once all is right. */
+export function helpCell(s: Sudoku, chosen: number | null): number | null {
+  const needs = (i: number) => !isGiven(s, i) && s.entries[i] !== s.solution[i];
+  if (chosen !== null && needs(chosen)) return chosen;
+  const wrong = wrongCells(s)[0];
+  if (wrong !== undefined) return wrong;
+  const grid = gridOf(s);
+  const open = grid.flatMap((d, i) => (d ? [] : [{ i, n: bits(candidates(grid, i)) }]));
+  return open.sort((a, b) => a.n - b.n)[0]?.i ?? null;
+}
+
 /** The cells holding a digit that is not the right one. */
 export const wrongCells = (s: Sudoku): number[] => s.entries.flatMap((e, i) => (e && e !== s.solution[i] ? [i] : []));
 

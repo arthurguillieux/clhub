@@ -270,6 +270,10 @@ effectuée pour de vrai au moins une fois.
       on marche, on s'assoit, on cuisine, on lit (`engine/life.js`) ; des repères flottent au-dessus de ce qui
       s'ouvre. Panneau de liège et petits mots (`village_note`, migration 0225). Pour offrir un nouvel objet :
       le dessiner dans `engine/gifts.js`, le nommer dans `domain/catalog.ts` avec `gift: true`
+- [x] **Le village vivant** (26/12/2026) — chaque objet ouvre un aperçu qui lui ressemble (`ui/Preview.tsx`,
+      `ui/RecipeBook.tsx`) ; hauteurs réelles des objets, on passe sous une arche et on pose sur une terrasse
+      (`domain/heights.ts`, vérifié contre les dessins par `engine/heights.test.ts`) ; appui long pour soulever ;
+      chiens et enfants répondent (`engine/friends.js`) ; jour et nuit au vrai soleil (`engine/sun.js`)
 - [ ] Le village, suite : styles de meubles, déco murale, trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

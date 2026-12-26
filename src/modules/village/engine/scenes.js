@@ -6,18 +6,21 @@ import {
   OUTSIDE,
   ROOM,
   cellsOf,
+  deckAt,
   doorRoom,
   doorstep,
   entryOf,
   flowsInto,
   houseCells,
   passage,
+  risen,
   roomAt,
   sizeOf,
   spanOf,
   takenOutside,
   yardCellsOf,
 } from "../domain/house";
+import { NOTE_COLORS } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
@@ -28,7 +31,7 @@ import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
 import { lampPost, leafyTree, pine, pumpkin } from "./nature";
 import { villager } from "./people";
-import { SEASONS, glassOf, nightOf, windowSky } from "./seasons";
+import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
 import { GARDEN_PIECES, buildGardenPiece } from "./yard";
 import { deName, nameOf, online, personOf, together, world } from "./state";
 
@@ -48,7 +51,7 @@ const ours = (h) => (h.who.length + h.kids.length > 1 ? "nous" : "moi");
 const kept = new Map();
 let used = new Set();
 const keep = (make, ...on) => {
-  const key = JSON.stringify([world.season, ...on]);
+  const key = JSON.stringify([airKey(), ...on]);
   let g = kept.get(key);
   if (!g) {
     g = make();
@@ -203,7 +206,7 @@ const SQUARE = [
 
 function groundOf(k) {
   if (grounds[k]) return grounds[k];
-  const m = SEASONS[k],
+  const m = air(),
     b = new Batch();
   world.seed = 11;
   soil(b, 21, 21, m.g);
@@ -383,7 +386,7 @@ function plotModel(i, m) {
 }
 
 export function villageScene() {
-  const m = SEASONS[world.season],
+  const m = air(),
     bl = new Set(),
     G = [],
     acts = [],
@@ -393,7 +396,7 @@ export function villageScene() {
       G.push(g);
       return g;
     };
-  D(groundOf(world.season));
+  D(groundOf(airKey()));
   let stageChest = null;
   const smoke = [];
   const adB = (q, ox = 0, oy = 0) => q.forEach(([x, y]) => bl.add(x + ox + "," + (y + oy)));
@@ -428,10 +431,10 @@ export function villageScene() {
         o.b,
         h.lights,
       );
-      y.userData.t = isMine(i) && world.edit == "out" ? "yard:" + j : null;
+      y.userData.t = isMine(i) ? "yard:" + j : null;
       G.push(y);
       // Two terraces side by side, or one over the other: never quite at the same height.
-      y.position.set(ox + o.x, 0.08 + (GARDEN_PIECES[o.k].flat ? j * 0.003 : 0), oy + o.y);
+      y.position.set(ox + o.x, 0.08 + risen(h, o) + (GARDEN_PIECES[o.k].flat ? j * 0.003 : 0), oy + o.y);
       if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy);
     });
     const f = doorstep(h),
@@ -445,7 +448,8 @@ export function villageScene() {
     if (isMine(i) && !world.edit && (world.chest || world.unlocked)) {
       const [x, y] = chestSpot(h, world.gates[i]);
       const c = chestModel();
-      c.position.set(ox + x + 0.5, 0.07, oy + y + 0.5);
+      c.position.set(ox + x + 0.5, 0.07 + deckAt(h, x + 0.5, y + 0.5), oy + y + 0.5);
+      c.userData.z = c.position.y;
       c.rotation.y = (-h.hr * Math.PI) / 2;
       c.scale.setScalar(0.82);
       stageChest = c;
@@ -456,7 +460,7 @@ export function villageScene() {
       x: ox + h.hx + W / 2,
       y: oy + h.hy + DD / 2,
       z: 2 + (h.lv == 2 ? ST : 0) + (h.sh == 1 ? 0.5 : 1.5),
-      n: family(h) + (awake(h) ? "" : " 💤"),
+      n: family(h) + (awake(h) ? "" : " 💤") + (isMine(i) && world.unread ? " 📌" : ""),
       t: "house:" + i,
       c: isMine(i) ? "me" : "",
     });
@@ -505,7 +509,7 @@ export function villageScene() {
 const litH = (h, m) => (awake(h) ? m : { ...m, lit: 0, off: 1 });
 
 export function bandScene() {
-  const m = SEASONS[world.season],
+  const m = air(),
     G = [],
     labs = [],
     smoke = [],
@@ -611,7 +615,7 @@ export function bandScene() {
 
 /* ---- intérieurs ---- */
 const surroundings = (b, m, w, h) => {
-  world.dim = m.ny || world.season == "hall" ? 0.3 : m.lit ? 0.42 : 0.86;
+  world.dim = m.night || world.season == "hall" ? 0.3 : m.lit ? 0.42 : 0.86;
   b.cyl(w / 2, h / 2, -0.9, 90, 90, 0.6, m.lit ? nightOf(m) : shade(m.g, world.dim), "m", 48);
   world.seed = 23;
   for (let i = 0; i < 60; i++) {
@@ -639,7 +643,7 @@ function useOf(o) {
 
 export function homeScene(i) {
   const h = world.homes[i],
-    m = SEASONS[world.season],
+    m = air(),
     b = new Batch(),
     mx = Math.min(...h.rooms.map((a) => a.x)),
     mn = Math.min(...h.rooms.map((a) => a.y)),
@@ -778,7 +782,12 @@ export function homeScene(i) {
         rd: 1.7,
       });
     // What opens something says so: a mark floats over it.
-    if (f.use) labs.push({ x: o.x + w / 2, y: o.y + d / 2, z: MARKS[o.k][1], n: MARKS[o.k][0], t: "it:" + j, c: "use", al: useOf(o) });
+    if (!f.use) return;
+    const at = { x: o.x + w / 2, y: o.y + d / 2, z: MARKS[o.k][1], t: "it:" + j, al: useOf(o) };
+    if (o.k != "liege" || !h.word) return labs.push({ ...at, n: MARKS[o.k][0], c: "use" });
+    // The last word, to be read from the door.
+    const fresh = isMine(i) ? world.unread : 0;
+    labs.push({ ...at, z: 2.5, n: h.word.text, by: fresh ? `${h.word.author} · ${fresh > 1 ? fresh + " nouveaux mots" : "nouveau"}` : h.word.author, paper: NOTE_COLORS[h.word.color], c: "word" + (fresh ? " new" : ""), al: `${useOf(o)}. Le dernier, de ${h.word.author} : ${h.word.text}` });
   });
   const lits = world.edit ? [] : h.items.filter((o) => o.k == "lit"),
     lit = lits[0],
@@ -823,8 +832,6 @@ export function homeScene(i) {
       if (l) couche(l, k.o, 0, k.baby ? 0.9 : 0.78, "kid:" + j, k.n);
     });
   }
-  acts.push({ x: e[0], y: e[1], t: "ville", n: "Sortir au village", rd: 1.1 });
-  labs.push({ x: e[0] + 0.5, y: e[1] + 0.9, z: 0.5, n: "🚪", t: "ville", c: "use", al: "Sortir au village" });
   if (world.edit && world.growing)
     roomSpots(h).forEach(([x, y]) => {
       const b = new Batch();
@@ -843,6 +850,7 @@ export function homeScene(i) {
     labs,
     LT,
     name: "Chez " + (isMine(i) ? ours(h) : together(h.names)),
+    exit: e,
     ok: (x, y) => !!roomAt(h, (x / ROOM) | 0, (y / ROOM) | 0),
     pass: passage(h),
     big: world.edit && world.growing ? roomSpots(h) : [],
@@ -861,7 +869,7 @@ export const CORNERS = {
 };
 
 export function agoraScene() {
-  const m = SEASONS[world.season],
+  const m = air(),
     w = 20,
     h = 16,
     hall = world.season == "hall",
@@ -1018,7 +1026,6 @@ export function agoraScene() {
     acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, t: "z:" + k, n: z[0] + " : regarder", rd: k == "affiche" ? 2 : 3 });
   }
   acts.push(
-    { x: 10, y: 15, t: "ville", n: "Sortir au village", rd: 1.6 },
     { x: 14, y: 10.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
   );
   return {
@@ -1036,6 +1043,7 @@ export function agoraScene() {
       [16, 12, 3, "#ffb0a0"],
     ],
     name: "L'Agora",
+    exit: [10, 15],
     ok: () => true,
     pass: () => true,
   };

@@ -30,9 +30,9 @@ export async function discoverVillageAction(): Promise<void> {
 }
 
 /** « Coucou ! » to someone, wherever they are in the club. */
-export async function waveAction(to: string, reply = false): Promise<Waved> {
+export async function waveAction(to: string, reply = false, portrait: string | null = null): Promise<Waved> {
   const { member, user } = await villager();
-  return waveTo({ id: member.id, name: user.name, image: user.image ?? null }, String(to), reply === true);
+  return waveTo({ id: member.id, name: user.name, image: user.image ?? null }, String(to), reply === true, typeof portrait === "string" ? portrait : null);
 }
 
 export async function saveLookAction(look: Look): Promise<void> {

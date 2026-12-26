@@ -200,5 +200,7 @@ export function pose(q, t, dt, k) {
 let handled = 0;
 export const obey = () => {
   handled = now();
+  // Whatever I was going to do there, I do something else.
+  if (world.me) world.me.there = null;
 };
 export const leftAlone = (t) => t - handled > 12_000;

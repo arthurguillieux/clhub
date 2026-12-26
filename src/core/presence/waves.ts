@@ -7,6 +7,8 @@ export interface Wave {
   from: string;
   name: string;
   image: string | null;
+  /** Their villager, drawn by their own page. */
+  portrait: string | null;
   /** An answer to mine: no need to answer it again. */
   reply: boolean;
 }
@@ -24,9 +26,11 @@ interface Memory {
   /** « from>to »: when, until it has been answered. */
   open: Map<string, number>;
   count: number;
+  /** The last picture of each villager, for the answers sent from a page that draws none. */
+  portraits: Map<string, string>;
 }
 const holder = globalThis as typeof globalThis & { __clhubWaves?: Memory };
-const memory = () => (holder.__clhubWaves ??= { waiting: new Map(), last: new Map(), open: new Map(), count: 0 });
+const memory = () => (holder.__clhubWaves ??= { waiting: new Map(), last: new Map(), open: new Map(), count: 0, portraits: new Map() });
 
 /** May this one go now? An answer always may, once. */
 export function mayWave(from: string, to: string, reply: boolean, now = Date.now()): boolean {
@@ -45,9 +49,17 @@ export function noteWave(from: string, to: string, reply: boolean, now = Date.no
   }
 }
 
-export function leaveWave(by: { id: string; name: string; image: string | null }, to: string, reply: boolean, late: () => void): void {
+/** A small picture and nothing else: it comes from a browser. */
+const PICTURE = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
+const HEAVY = 120_000;
+
+export function leaveWave(by: { id: string; name: string; image: string | null }, to: string, reply: boolean, late: () => void, portrait?: string | null): void {
   const m = memory();
-  const wave: Wave = { id: String(++m.count), from: by.id, name: by.name, image: by.image, reply };
+  if (portrait && portrait.length <= HEAVY && PICTURE.test(portrait)) {
+    if (m.portraits.size > 200) m.portraits.clear();
+    m.portraits.set(by.id, portrait);
+  }
+  const wave: Wave = { id: String(++m.count), from: by.id, name: by.name, image: by.image, portrait: m.portraits.get(by.id) ?? null, reply };
   m.waiting.set(to, [...(m.waiting.get(to) ?? []), wave]);
   setTimeout(() => {
     const left = m.waiting.get(to);

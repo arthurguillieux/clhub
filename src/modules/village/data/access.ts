@@ -49,6 +49,16 @@ export async function openTo(member: Pick<Member, "role">): Promise<boolean> {
   const mode = await villageMode();
   return mode === "open" || (mode === "admins" && member.role === "admin");
 }
+/**
+ * May something of the village reach them where they are (a notification, a wave)? Before it opens, only the admins who
+ * went in by themselves: the others must not come upon it from their bell.
+ */
+export async function hearsOfIt(them: Pick<Member, "id" | "role">): Promise<boolean> {
+  if ((await villageMode()) === "open") return true;
+  if (!(await openTo(them))) return false;
+  const [been] = await db.select({ id: villageMember.memberId }).from(villageMember).where(eq(villageMember.memberId, them.id));
+  return !!been;
+}
 /** May the one who asks go in? An admin seeing the club as a member may not, before it opens. */
 export async function mayVisit(member: Pick<Member, "role">): Promise<boolean> {
   return (await openTo(member)) && ((await villageMode()) === "open" || !(await isViewingAsMember()));

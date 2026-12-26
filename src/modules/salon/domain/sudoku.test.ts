@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVELS, PEERS, conflicts, countSolutions, emptyCount, enter, gradeGrid, gridOf, isDone, newSudoku, pencil, placed, reveal, wrongCells } from "./sudoku";
+import { LEVELS, PEERS, conflicts, countSolutions, emptyCount, enter, gradeGrid, gridOf, helpCell, isDone, newSudoku, pencil, placed, reveal, wrongCells } from "./sudoku";
 import { GRIDS_PER_LEVEL, SUDOKU_GRIDS } from "./sudokuGrids";
 
 describe("the thirty grids of each level", () => {
@@ -104,6 +104,21 @@ describe("playing", () => {
     expect(isDone(s)).toBe(true);
     expect(emptyCount(s)).toBe(0);
     expect(placed(s).slice(1).every((n) => n === 9)).toBe(true);
+  });
+
+  it("always finds a cell to help with, chosen or not, to the end of the grid", () => {
+    let s = newSudoku(2, 5);
+    const empty = s.puzzle.lastIndexOf(0);
+    const given = s.puzzle.findIndex(Boolean);
+    expect(helpCell(s, empty)).toBe(empty);
+    expect(s.puzzle[helpCell(s, given)!]).toBe(0);
+    // A wrong digit comes first when nothing is chosen.
+    const wrong = enter(s, empty, (s.solution[empty]! % 9) + 1)!;
+    expect(helpCell(wrong, null)).toBe(empty);
+    const turns = emptyCount(s);
+    for (let k = 0; k < turns; k++) s = reveal(s, helpCell(s, null)!)!;
+    expect(isDone(s)).toBe(true);
+    expect(helpCell(s, null)).toBeNull();
   });
 
   it("shows a digit repeated in a row, a column or a box", () => {

@@ -1,5 +1,3 @@
-import { world } from "./state";
-
 /* ---- saisons et lumières ---- */
 export const SEASONS = {
   noel: {
@@ -97,9 +95,3 @@ export const SEASONS = {
     glow: 0,
   },
 };
-
-export const glassOf = (m) => (m.lit ? "#8fd0ea" : "#a9def2");
-
-export const windowSky = () => (SEASONS[world.season].lit ? SEASONS[world.season].hor : "#bfe3f7");
-
-export const nightOf = (m) => (m.ny ? "#141a38" : world.season == "hall" ? "#2b1c26" : "#2e3560");

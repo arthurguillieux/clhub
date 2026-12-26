@@ -8,7 +8,7 @@ import { resendInvitationAction, revokeInvitationAction } from "./actions";
 
 /**
  * What can be done with an invitation not accepted yet: « Renvoyer l'invitation » (a new 14-day link),
- * or « Révoquer » (the address leaves the list; asked once, with what it does).
+ * or « Supprimer » (the address leaves the list; asked once, with what it does).
  */
 export function InvitationActions({ email, admin = false }: { email: string; admin?: boolean }) {
   const router = useRouter();
@@ -37,7 +37,7 @@ export function InvitationActions({ email, admin = false }: { email: string; adm
     <div className="flex flex-col items-end gap-1">
       {revoking ? (
         <div className="flex max-w-xs flex-col items-end gap-2 text-right text-sm">
-          <p>{admin ? `Révoquer toutes les invitations de ${email} ? Les liens ne marcheront plus et l'adresse ne pourra plus créer de compte.` : `Révoquer ton invitation à ${email} ? Le lien ne marchera plus.`}</p>
+          <p>{admin ? `Supprimer l'invitation de ${email} ? Le lien ne marchera plus et cette adresse ne pourra plus créer de compte.` : `Supprimer ton invitation à ${email} ? Le lien ne marchera plus.`}</p>
           <div className="flex gap-2">
             <Button
               type="button"
@@ -45,8 +45,8 @@ export function InvitationActions({ email, admin = false }: { email: string; adm
               disabled={pending}
               onClick={() =>
                 run(
-                  () => revokeInvitationAction(email),
-                  "Invitation révoquée.",
+                  () => revokeInvitationAction(email, admin),
+                  "Invitation supprimée.",
                   () => {
                     setRevoked(true);
                     setTimeout(() => router.refresh(), 4000);
@@ -54,10 +54,10 @@ export function InvitationActions({ email, admin = false }: { email: string; adm
                 )
               }
             >
-              {pending ? "Révocation…" : "Révoquer l'invitation"}
+              {pending ? "Suppression…" : "Supprimer l'invitation"}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setRevoking(false)}>
-              Garder
+              Garder l&apos;invitation
             </Button>
           </div>
         </div>
@@ -66,8 +66,8 @@ export function InvitationActions({ email, admin = false }: { email: string; adm
           <Button type="button" variant="ghost" disabled={pending || message?.ok === true} aria-label={`Renvoyer l'invitation à ${email}`} onClick={() => run(() => resendInvitationAction(email), "Invitation renvoyée ✓")}>
             {pending ? "Envoi…" : message?.ok ? "Renvoyée ✓" : "Renvoyer l'invitation"}
           </Button>
-          <Button type="button" variant="ghost" className="text-red-700 dark:text-red-300" aria-label={`Révoquer l'invitation à ${email}`} onClick={() => setRevoking(true)}>
-            Révoquer
+          <Button type="button" variant="ghost" className="text-red-700 dark:text-red-300" aria-label={`Supprimer l'invitation à ${email}`} onClick={() => setRevoking(true)}>
+            Supprimer
           </Button>
         </div>
       )}

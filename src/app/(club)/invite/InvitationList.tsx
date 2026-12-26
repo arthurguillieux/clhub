@@ -11,10 +11,10 @@ const STATUS: Record<InvitedAddress["status"], { label: string; className: strin
 
 /**
  * The invited addresses: whether they joined (and under which name), the link still valid or not,
- * and « Renvoyer l'invitation » or « Révoquer » for those who haven't come yet. `showInviters` for the admin's list.
+ * and « Renvoyer l'invitation » or « Supprimer » for those who haven't come yet. `showInviters` for the admin's list.
  */
 export function InvitationList({ invitations, showInviters = false }: { invitations: InvitedAddress[]; showInviters?: boolean }) {
-  // showInviters: the admin's list, where « Révoquer » takes every invitation of the address.
+  // showInviters: the admin's list, where « Supprimer » takes every invitation of the address.
   return (
     <ul className="flex flex-col gap-2">
       {invitations.map((i) => {

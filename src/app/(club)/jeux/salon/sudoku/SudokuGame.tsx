@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { LEVELS, PEERS, conflicts, emptyCount, enter, gridOf, isDone, isGiven, newSudoku, pencil, placed, reveal, wrongCells, type Sudoku } from "@/modules/salon/domain/sudoku";
+import { LEVELS, PEERS, conflicts, emptyCount, enter, gridOf, helpCell, isDone, isGiven, newSudoku, pencil, placed, reveal, wrongCells, type Sudoku } from "@/modules/salon/domain/sudoku";
 import { GRIDS_PER_LEVEL } from "@/modules/salon/domain/sudokuGrids";
 import { MiniSudoku } from "../Decor";
 import { Cheer } from "../Cheer";
@@ -118,6 +118,8 @@ function Board({ game, saved, save, onNext }: { game: Sudoku; saved: Saved; save
   const [sel, setSel] = useState<number | null>(null);
   const [pencilOn, setPencilOn] = useState(false);
   const [checked, setChecked] = useState(false);
+  /** What the last little help gave. */
+  const [helped, setHelped] = useState("");
   const cells = useRef<(HTMLButtonElement | null)[]>([]);
   const { hist } = saved;
   const key = gridKey(game.level, game.n);
@@ -137,8 +139,10 @@ function Board({ game, saved, save, onNext }: { game: Sudoku; saved: Saved; save
   const selDigit = sel !== null ? grid[sel]! : 0;
   const peers = useMemo(() => new Set(sel !== null ? PEERS[sel] : []), [sel]);
 
-  const keep = (next: Sudoku, nextHist: Step[]) =>
+  const keep = (next: Sudoku, nextHist: Step[]) => {
+    setHelped("");
     save({ ...saved, saves: { ...saved.saves, [key]: { e: next.entries, o: next.notes } }, done: isDone(next) && !saved.done.includes(key) ? [...saved.done, key] : saved.done, hist: nextHist });
+  };
   const apply = (next: Sudoku | null) => {
     if (!next) return;
     keep(next, [...hist, { entries: game.entries, notes: game.notes }]);
@@ -147,6 +151,14 @@ function Board({ game, saved, save, onNext }: { game: Sudoku; saved: Saved; save
   const press = (d: number) => {
     if (sel === null || done) return;
     apply(pencilOn && d ? pencil(game, sel, d) : enter(game, sel, d));
+  };
+  /** A cell chosen or not, there is always something to help with. */
+  const help = () => {
+    const i = helpCell(game, sel);
+    if (i === null) return;
+    apply(reveal(game, i));
+    setSel(i);
+    setHelped(`Un ${game.solution[i]}, ligne ${Math.floor(i / 9) + 1}, colonne ${(i % 9) + 1}`);
   };
   const undo = () => {
     const prev = hist[hist.length - 1];
@@ -191,7 +203,7 @@ function Board({ game, saved, save, onNext }: { game: Sudoku; saved: Saved; save
   };
 
   const wrongNow = wrongCells(game).length;
-  const status = done ? "Grille terminée 🧩 Bravo !" : checked ? (wrongNow ? `${wrongNow} case${wrongNow > 1 ? "s" : ""} à revoir` : "Tout est juste pour l’instant ✓") : "";
+  const status = done ? "Grille terminée 🧩 Bravo !" : checked ? (wrongNow ? `${wrongNow} case${wrongNow > 1 ? "s" : ""} à revoir` : "Tout est juste pour l’instant ✓") : helped;
 
   return (
     <>
@@ -273,7 +285,7 @@ function Board({ game, saved, save, onNext }: { game: Sudoku; saved: Saved; save
         <button type="button" className={btn} style={tone("#e6eff6", P.sky)} onClick={undo} disabled={hist.length === 0}>
           Un coup en arrière
         </button>
-        <button type="button" className={btn} style={tone("#fbf2d3", P.butter)} onClick={() => apply(sel === null ? null : reveal(game, sel))} disabled={sel === null || done || isGiven(game, sel) || game.entries[sel] === game.solution[sel]}>
+        <button type="button" className={btn} style={tone("#fbf2d3", P.butter)} onClick={help} disabled={done}>
           Un coup de pouce
         </button>
         <button type="button" className={btn} style={tone("#e9f1e3", P.sage)} onClick={() => setChecked(true)} disabled={done}>

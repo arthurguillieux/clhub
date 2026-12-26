@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { installAll } from "./chests";
-import { addPiece, addRoom, copyPiece, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
-import { defaultHouse, houseShapes, kitOf, openRooms, PLANS, settle, soundHouse, wayIn, welcome, yardFits, type House } from "./house";
+import { addPiece, addRoom, copyPiece, installStore, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
+import { defaultHouse, doorstep, fits, houseShapes, kitOf, openRooms, PLANS, risen, settle, soundHouse, wayIn, welcome, yardCellsOf, yardFits, type House } from "./house";
 import { PLOT } from "./lots";
 import { readHouse, readSoundHouse } from "./read";
 import { overlaps, within } from "./shape";
@@ -37,6 +37,60 @@ describe("shapes", () => {
     expect(within({ ...s, x: 1 }, PLOT)).toBe(true);
     expect(within({ ...s, x: 1, r: 0.5 }, PLOT)).toBe(false);
     expect(within({ ...s, x: 0.9 }, PLOT)).toBe(false);
+  });
+});
+
+describe("what goes over and under", () => {
+  const at = (k: string, x: number, y: number, r = 0) => ({ k, x, y, c: 0, r });
+  const bare = { ...made("a", SOUTH, 8), yard: [] };
+  it("an arch or a string of lanterns goes over the way to the door, and one still walks beneath", () => {
+    const [a, b] = doorstep(bare);
+    const x = Math.min(a[0], b[0]) - 0.5;
+    for (const k of ["arche", "lampions"]) {
+      // Before the door, and at the gate.
+      for (const o of [at(k, x, a[1]), at(k, SOUTH[0] - 0.5, SOUTH[1])]) {
+        expect(yardFits(o, bare, SOUTH), k).toBe(true);
+        expect(wayIn({ ...bare, yard: [o] }, SOUTH)).toBe(true);
+      }
+      // A foot in the middle of the way, no.
+      expect(yardFits(at(k, a[0], a[1]), bare, SOUTH)).toBe(false);
+      // Something low stands beneath, a tree doesn't, nor a bench on its foot.
+      const over = { ...bare, yard: [at(k, 1, 14)] };
+      expect(yardFits(at("buisson", 2, 14), over, SOUTH)).toBe(true);
+      expect(yardFits(at("arbre", 2, 14), over, SOUTH)).toBe(false);
+      expect(yardFits(at("banc", 1, 14), over, SOUTH)).toBe(false);
+      // Turned a quarter, its feet turn with it.
+      expect(yardCellsOf(at(k, 1, 12, 1)).map((c) => c[0])).toEqual([1, 1]);
+    }
+  });
+  it("lays a mat on the terrace, and stands what is on it at its height", () => {
+    const deck = { ...bare, yard: [at("terrasse", 1, 13)] };
+    for (const o of [at("paillasson", 2, 13), at("paillasson", 0.5, 13), at("banc", 1, 13)]) {
+      expect(yardFits(o, deck, SOUTH), o.k).toBe(true);
+      expect(risen(deck, o)).toBe(0.13);
+    }
+    expect(risen(deck, at("banc", 6, 13))).toBe(0);
+    expect(risen(deck, deck.yard[0]!)).toBe(0);
+  });
+  it("slips something low under the trophies, not a wardrobe", () => {
+    const h = { ...bare, items: [{ ...at("tableau", 0, 0), w: "a" }] };
+    expect(fits(at("pouf", 1, 0), h)).toBe(true);
+    expect(fits(at("armoire", 0, 0), h)).toBe(false);
+  });
+});
+
+describe("what a house has only once", () => {
+  const borne = { k: "borne", x: 0, y: 0, c: 0, r: 0 };
+  it("isn't added a second time, nor brought out beside the first, and an old house loses the one too many", () => {
+    const h = made("a", SOUTH, 8);
+    const one = { ...h, items: [...h.items.filter((o) => o.k !== "borne")], store: [] };
+    const first = ok(addPiece(one, "in", "borne", [3, 3], SOUTH), SOUTH).house;
+    expect(first.items.filter((o) => o.k === "borne")).toHaveLength(1);
+    expect(addPiece(first, "in", "borne", [6, 6], SOUTH)).toBeNull();
+    const out = installStore({ ...first, store: [borne] }, "in", SOUTH);
+    expect(out?.house.items.filter((o) => o.k === "borne") ?? [borne]).toHaveLength(1);
+    const read = readHouse(JSON.parse(JSON.stringify({ ...first, items: [...first.items, borne], store: [borne] })))!;
+    expect([...read.items, ...read.store].filter((o) => o.k === "borne")).toHaveLength(1);
   });
 });
 

@@ -103,19 +103,20 @@ export async function resendInvitation(memberId: string, memberName: string, raw
 }
 
 /**
- * « Révoquer l'invitation »: the address leaves the list of those allowed in. Its links stop working and
+ * « Supprimer l'invitation »: the address leaves the list of those allowed in. Its links stop working and
  * it can't create an account any more. A member revokes their own invitations (another member's stays);
- * the admin revokes them all. Someone who already joined isn't touched: that's deleting an account.
+ * the admin revokes them all, one that served long ago too (they left the club, or changed address).
+ * Someone who is a member isn't touched: that's deleting an account.
  */
 export async function revokeInvitation(memberId: string, rawEmail: string, admin: boolean): Promise<{ ok: true; info: string } | { ok: false; error: string }> {
   const email = normalize(rawEmail);
   const joined = await memberNamed(email);
-  if (joined) return { ok: false, error: `${joined} a déjà rejoint le CLHUB : révoquer ne sert plus à rien (en admin, c'est « Supprimer » dans la liste des membres).` };
+  if (joined) return { ok: false, error: `${joined} a déjà rejoint le CLHUB : supprimer l'invitation ne sert plus à rien (en admin, c'est « Supprimer » dans la liste des membres).` };
   const gone = await db
     .delete(invitation)
-    .where(and(eq(invitation.email, email), isNull(invitation.acceptedAt), admin ? undefined : eq(invitation.invitedById, memberId)))
+    .where(and(eq(invitation.email, email), admin ? undefined : eq(invitation.invitedById, memberId)))
     .returning({ id: invitation.id });
-  if (!gone.length) return { ok: false, error: "Aucune invitation à révoquer pour cette adresse." };
+  if (!gone.length) return { ok: false, error: "Aucune invitation à supprimer pour cette adresse." };
   const others = await db
     .select({ name: user.name })
     .from(invitation)
@@ -125,6 +126,6 @@ export async function revokeInvitation(memberId: string, rawEmail: string, admin
   const by = [...new Set(others.map((o) => o.name))];
   return {
     ok: true,
-    info: by.length ? `Ton invitation est révoquée, mais ${by.join(" et ")} ${by.length > 1 ? "ont" : "a"} aussi invité ${email} : la sienne reste valable.` : `${email} n'est plus sur la liste : le lien ne marche plus.`,
+    info: by.length ? `Ton invitation est supprimée, mais ${by.join(" et ")} ${by.length > 1 ? "ont" : "a"} aussi invité ${email} : la sienne reste valable.` : `${email} n'est plus sur la liste : le lien ne marche plus.`,
   };
 }

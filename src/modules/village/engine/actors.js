@@ -1,5 +1,6 @@
 import * as T from "three";
-import { cellsOf } from "../domain/house";
+import { cellsOf, deckAt } from "../domain/house";
+import { PLOT } from "../domain/lots";
 import { clamp, now, pick, radial, still, tex } from "./bricks";
 import { dogModel, villager } from "./people";
 import { bfs } from "./scenes";
@@ -61,7 +62,8 @@ function undress(q) {
 export function leaveStage(q, forGood) {
   q.path = null;
   q.sayT = 0;
-  q.dance = 0;
+  q.dance = q.joy = q.tag = 0;
+  q.there = null;
   if (q.g) space.remove(q.g);
   if (forGood && q.g) undress(q);
   q.e?.remove();
@@ -69,8 +71,17 @@ export function leaveStage(q, forGood) {
   q.e = q.b = null;
 }
 
+/** On a terrace, one stands on its boards. */
+const onDeck = ({ x, y }) => {
+  for (let i = 0; i < world.lots.length; i++) {
+    const u = x + 0.5 - world.lots[i][0],
+      v = y + 0.5 - world.lots[i][1];
+    if (u >= 0 && v >= 0 && u < PLOT && v < PLOT) return world.homes[i]?.yard.length ? deckAt(world.homes[i], u, v) : 0;
+  }
+  return 0;
+};
 export const stand = (q) => {
-  q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 : 0.02) + (q.up || 0), q.y + 0.5);
+  q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 + onDeck(q) : 0.02) + (q.up || 0), q.y + 0.5);
   q.g.rotation.y = q.a;
 };
 export const turnTo = (q, a, dt) => {
@@ -178,6 +189,10 @@ export function walk(q, tx, ty, byHand) {
 export const say = (q, text, ms = 2300) => {
   if (!world.cast.includes(q) || !q.b) return;
   q.b.textContent = text;
+  // A heart floats up by itself, without a bubble.
+  q.b.classList.remove("vg-heart");
+  void q.b.offsetWidth;
+  q.b.classList.toggle("vg-heart", text == "❤️");
   q.b.hidden = false;
   q.sayT = now() + ms;
 };
@@ -348,7 +363,7 @@ const basketOf = (h) => {
     n = c.length;
   return { x: c.reduce((s, q) => s + q[0], 0) / n, y: c.reduce((s, q) => s + q[1], 0) / n, r: o.r || 0 };
 };
-/** A dog comes on stage; asleep in its basket at home, when it has one. Coming near offers to stroke it. */
+/** A dog comes on stage; asleep in its basket at home, when it has one. */
 export function callDog(q, x, y) {
   Object.assign(q, { but: null, mode: "", till: now() + 900, seg: 5 });
   enter(q, x, y);
@@ -358,8 +373,6 @@ export function callDog(q, x, y) {
     stand(q);
   }
   q.hx = q.x;
-  q.act = { x: q.x, y: q.y, t: "dog:" + q.id, n: "Caresser " + (q.n || "le chien"), rd: 1.5 };
-  world.stage.acts.push(q.act);
 }
 /** The dog's round: its basket, its bowls, a room or two, someone to greet, and again. */
 export function dogLife(q, w, t, k, dt) {
@@ -391,8 +404,20 @@ export function dogLife(q, w, t, k, dt) {
     to(Q.rotation, "x", -0.2);
     to(Q.rotation, "z", 0.5);
     I.scale.y = 0.95 + Math.sin(t * 0.0022) * 0.012 * k;
+  } else if (q.joy > t) {
+    // Stroked, it looks up and wags; for a treat it jumps and spins.
+    const jumps = q.glee == 2;
+    L.forEach((l) => to(l.rotation, "x", 0));
+    I.position.y = Math.abs(Math.sin(t * (jumps ? 0.012 : 0.006))) * (jumps ? 0.2 : 0.035) * k;
+    to(C.rotation, "x", -0.4);
+    to(C.position, "y", 1.12);
+    C.rotation.z = Math.sin(t * 0.005) * 0.24 * k;
+    to(Q.rotation, "x", 0.7);
+    Q.rotation.z = Math.sin(t * 0.034) * 0.95 * k;
+    if (q.spin > t) q.a += dt * 0.0101 * k;
   } else {
     const f = q.mode == "flaire";
+    to(C.rotation, "z", 0);
     L.forEach((l) => to(l.rotation, "x", 0));
     to(I.position, "y", 0);
     to(C.rotation, "x", f ? 0.95 + Math.sin(t * 0.009) * 0.08 * k : -0.12);
@@ -400,12 +425,8 @@ export function dogLife(q, w, t, k, dt) {
     to(Q.rotation, "x", 0.25);
     Q.rotation.z = Math.sin(t * (f ? 0.012 : 0.021)) * (f ? 0.25 : 0.55) * k;
   }
-  if (q.act) {
-    q.act.x = q.x;
-    q.act.y = q.y;
-  }
   if (z && world.scene.t == "home" && q.lit) turnTo(q, Math.PI / 2 - (q.lit.r * Math.PI) / 2, dt * 0.6);
-  if (w) return;
+  if (w || q.tag > t) return;
   if (q.but) {
     const b = q.but;
     q.but = null;

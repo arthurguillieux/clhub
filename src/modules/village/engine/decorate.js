@@ -1,12 +1,12 @@
 import * as T from "three";
 import { withHouse, yardAt } from "../domain/edit";
 import { PLOT } from "../domain/lots";
-import { FINE, ROOM, fits, houseFits, houseShapes, roomAt, shapeOf, sizeOf, yardFits } from "../domain/house";
+import { FINE, ROOM, fits, houseFits, houseShapes, partsOf, risen, roomAt, sizeOf, yardFits } from "../domain/house";
 import { bas } from "./bricks";
 import { mine } from "./scenes";
-import { SEASONS } from "./seasons";
 import { space } from "./space";
 import { world } from "./state";
+import { air } from "./sun";
 
 /**
  * Decorating, on the picture's side: what is chosen, its mark on the ground, its way under the finger. The rules
@@ -46,7 +46,7 @@ export function layGrid() {
   for (const [x, y, w, d] of strips) at.push(x, 0, y, x, 0, y + d, x + w, 0, y, x + w, 0, y, x, 0, y + d, x + w, 0, y + d);
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
-  lines = new T.Mesh(g, SEASONS[world.season].snow || !out ? ON_SNOW : ON_GRASS);
+  lines = new T.Mesh(g, air().snow || !out ? ON_SNOW : ON_GRASS);
   const [ox, oy] = origin();
   lines.position.set(ox, out ? 0.115 : 0.05, oy);
   lines.renderOrder = 2;
@@ -70,7 +70,7 @@ export function thing(tag) {
     if (!o) return null;
     const rest = { ...h, yard: without(h.yard, n) };
     const at = (x, y) => ({ ...o, x, y });
-    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, shapes: (x, y) => [shapeOf(at(x, y))], ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
+    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, up: (x, y) => risen(rest, at(x, y)), shapes: (x, y) => partsOf(at(x, y)).filter((p, _, all) => !p.from || all.length == 1), ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
   }
   if (tag.startsWith("it:")) {
     const o = h.items[n];
@@ -95,7 +95,7 @@ export function mark(x, y) {
   for (const s of o.shapes(...at)) {
     const m = new T.Mesh(FLAT, color);
     m.scale.set(s.w - 0.06, 1, s.d - 0.06);
-    m.position.set(ox + s.x, world.edit == "out" ? 0.14 : 0.05, oy + s.y);
+    m.position.set(ox + s.x, (world.edit == "out" ? 0.14 : 0.05) + (o.up?.(...at) ?? 0), oy + s.y);
     m.rotation.y = (-s.r * Math.PI) / 2;
     m.renderOrder = 3;
     marks.add(m);

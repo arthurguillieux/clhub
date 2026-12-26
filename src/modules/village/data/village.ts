@@ -18,7 +18,7 @@ import { bringSeason, festivityOf, putAwaySeason } from "../domain/seasonal";
 import { gameIcon } from "../engine/icons";
 import type { Trophy, VillageData, VillageKid } from "../types";
 import { givenTo, markOpened, openedBy, sentChests } from "./chests";
-import { papers } from "./notes";
+import { countUnread, papers } from "./notes";
 import { homeOf, progressOf } from "./prizes";
 
 /** A trophy board has six places. */
@@ -111,7 +111,7 @@ async function settled(all: Roof[]): Promise<Map<string, Saved>> {
 
 /** The whole village, as this member sees it. */
 export async function loadVillage(me: string): Promise<VillageData> {
-  const [people, kids, parents, boards, sent, opened, notes] = await Promise.all([
+  const [people, kids, parents, boards, sent, opened, board, unread] = await Promise.all([
     db
       .select({ id: member.id, name: user.name, number: member.memberNumber, look: villageMember.look, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
       .from(member)
@@ -125,6 +125,7 @@ export async function loadVillage(me: string): Promise<VillageData> {
     sentChests(),
     openedBy(),
     papers(),
+    countUnread(me),
   ]);
   const all = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse })));
   const now = today();
@@ -161,7 +162,8 @@ export async function loadVillage(me: string): Promise<VillageData> {
     festivity: feast,
     chests: pendingChests(opened.get(me) ?? [], sent.filter((c) => !c.withdrawn), feast).map(({ id, title, text, pieces }) => ({ id, title, text, pieces })),
     granted: givenTo(mates, opened, sent),
-    notes,
+    ...board,
+    unread,
   };
 }
 
@@ -207,7 +209,7 @@ export async function saveHouse(memberId: string, homeId: string, raw: unknown, 
 }
 
 /**
- * A whole house from a file (Admin › Le village), instead of mine. A trophy board says « 1 » or « 2 » for the first
+ * A whole house from a file (Admin › Le village), instead of this member's. A trophy board says « 1 » or « 2 » for the first
  * or second of those who live there: a file knows nobody. False when it isn't a house, or doesn't fit the plot.
  */
 export async function loadPlan(memberId: string, raw: unknown): Promise<boolean> {
@@ -224,6 +226,14 @@ export async function loadPlan(memberId: string, raw: unknown): Promise<boolean>
   const gate = gateOf(lots(home.plot + 1)[home.plot]!);
   if (!settle(plan, gate)) return false;
   return typeof (await saveHouse(memberId, home.id, withoutUngiven(plan, granted), home.rev)) === "number";
+}
+
+/** The house of a home as a file that `loadPlan` takes back. */
+export async function planOf(memberId: string): Promise<House | null> {
+  const home = (await loadVillage(memberId)).homes.find((h) => h.members.includes(memberId));
+  if (!home) return null;
+  const numbered = (list: House["items"]) => list.map((o) => (o.k === "tableau" && o.w ? { ...o, w: String(home.members.indexOf(o.w) + 1) } : o));
+  return { ...home.house, items: numbered(home.house.items), store: numbered(home.house.store) };
 }
 
 /**

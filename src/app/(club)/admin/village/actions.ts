@@ -2,10 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/core/auth/admin";
-import { getSession } from "@/core/auth/session";
 import { announceOpening, parseVillageMode, saveVillageMode } from "@/modules/village/data/access";
 import { sendChest, updateChest, withdrawChest } from "@/modules/village/data/chests";
-import { loadPlan } from "@/modules/village/data/village";
+import { loadPlan, planOf } from "@/modules/village/data/village";
 
 export async function setVillageModeAction(mode: string): Promise<void> {
   await requireAdmin();
@@ -15,18 +14,24 @@ export async function setVillageModeAction(mode: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** Puts the house of a file in place of the admin's own. */
-export async function loadPlanAction(text: string): Promise<boolean> {
+const UUID = /^[0-9a-f-]{36}$/i;
+/** The house of this member as it stands, to be kept before another takes its place. */
+export async function keepPlanAction(memberId: string): Promise<string | null> {
   await requireAdmin();
-  const session = await getSession();
-  if (!session || typeof text !== "string" || text.length > 200_000) return false;
+  const plan = UUID.test(memberId) ? await planOf(memberId) : null;
+  return plan && JSON.stringify(plan);
+}
+/** Puts the house of a file in place of the one where this member lives. */
+export async function loadPlanAction(text: string, memberId: string): Promise<boolean> {
+  await requireAdmin();
+  if (!UUID.test(String(memberId)) || typeof text !== "string" || text.length > 200_000) return false;
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
     return false;
   }
-  return loadPlan(session.member.id, raw);
+  return loadPlan(memberId, raw);
 }
 
 const words = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");

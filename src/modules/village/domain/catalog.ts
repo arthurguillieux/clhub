@@ -14,8 +14,16 @@ export interface Piece {
   wood?: true;
   /** One walks over it (a rug, a terrace). */
   flat?: boolean;
+  /** Where it touches the ground, when one walks beneath the rest: x, y, width, depth. */
+  feet?: [number, number, number, number][];
+  /** From this height it covers all its cells; below, only its feet, or nothing when it hangs on a wall. */
+  over?: number;
+  /** A floor to stand on, this high. */
+  deck?: number;
   /** It opens something when one comes near. */
   use?: boolean;
+  /** A house has only one. */
+  one?: boolean;
   /** Of Christmas or Halloween: only there in its season (domain/seasonal.ts). */
   dec?: Festivity;
   /** Won at the arcade or with badges (domain/prizes.ts). */
@@ -26,14 +34,17 @@ export interface Piece {
   l?: [number, number, number];
 }
 
+/** At both ends of three cells. */
+const FEET: [number, number, number, number][] = [[0, 0.25, 0.35, 0.5], [2.65, 0.25, 0.35, 0.5]];
+
 export const FURNITURE = {
   canape: { n: "Canapé", w: 2, d: 1, col: true },
   fauteuil: { n: "Fauteuil", w: 1, d: 1, col: true },
   table: { n: "Table basse", w: 1, d: 1, wood: true },
   manger: { n: "Grande table", w: 3, d: 1, wood: true },
   biblio: { n: "Bibliothèque", w: 2, d: 1, use: true, wood: true },
-  borne: { n: "Borne d'arcade", w: 1, d: 1, col: true, use: true },
-  tableau: { n: "Tableau de chasse", w: 3, d: 1, use: true },
+  borne: { n: "Borne d'arcade", w: 1, d: 1, col: true, use: true, one: true },
+  tableau: { n: "Tableau de chasse", w: 3, d: 1, use: true, over: 0.55 },
   liege: { n: "Panneau de liège", w: 2, d: 1, use: true, wood: true },
   lit: { n: "Lit", w: 2, d: 3, col: true, wood: true },
   berceau: { n: "Berceau", w: 1, d: 1, col: true, wood: true },
@@ -100,7 +111,7 @@ export const GARDEN = {
   arbre: { n: "Arbre", w: 1, d: 1 },
   buisson: { n: "Buisson", w: 1, d: 1 },
   banc: { n: "Banc", w: 2, d: 1, wood: true },
-  terrasse: { n: "Terrasse en bois", w: 3, d: 2, flat: true, wood: true },
+  terrasse: { n: "Terrasse en bois", w: 3, d: 2, flat: true, wood: true, deck: 0.13 },
   salonext: { n: "Salon de jardin", w: 2, d: 2, col: true, wood: true },
   bassin: { n: "Piscine", w: 4, d: 2, tint: ["#e6ded0"] },
   potager: { n: "Potager", w: 2, d: 2, wood: true },
@@ -114,7 +125,7 @@ export const GARDEN = {
   renne: { n: "Renne lumineux", w: 2, d: 1, dec: "noel" },
   sucre: { n: "Sucres d'orge", w: 1, d: 1, dec: "noel" },
   paquets: { n: "Cadeaux", w: 1, d: 1, dec: "noel" },
-  arche: { n: "Arche lumineuse", w: 3, d: 1, dec: "noel" },
+  arche: { n: "Arche lumineuse", w: 3, d: 1, dec: "noel", feet: FEET, over: 1.7 },
   citrouilles: { n: "Citrouilles", w: 2, d: 1, dec: "hall" },
   fantome: { n: "Fantôme", w: 1, d: 1, dec: "hall" },
   tombe: { n: "Pierre tombale", w: 1, d: 1, dec: "hall" },
@@ -122,7 +133,7 @@ export const GARDEN = {
   toiles: { n: "Grande toile d'araignée", w: 2, d: 1, dec: "hall" },
   fontaine: { n: "Fontaine", w: 2, d: 2, prize: true },
   dindonor: { n: "Dindon en or", w: 1, d: 1, prize: true },
-  lampions: { n: "Guirlande de lampions", w: 3, d: 1, prize: true },
+  lampions: { n: "Guirlande de lampions", w: 3, d: 1, prize: true, feet: FEET, over: 1.5 },
   fusee: { n: "Fusée", w: 2, d: 2, prize: true },
   drapeau: { n: "Drapeau du CLHUB", w: 1, d: 1, gift: true, tint: ["#39ffb0"] },
   paillasson: { n: "Paillasson", w: 1, d: 1, gift: true, flat: true, tint: ["#a9713f"] },

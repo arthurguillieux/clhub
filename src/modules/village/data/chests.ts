@@ -3,7 +3,7 @@ import { db } from "@/core/db/client";
 import { member, villageChest, villageChestOpened } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
 import { GIFTS, grantedBy, type Chest } from "../domain/chests";
-import { villageMode } from "./access";
+import { hearsOfIt, villageMode } from "./access";
 
 export interface SentChest extends Chest {
   sentAt: Date;
@@ -32,7 +32,7 @@ export async function chestsForAdmin(): Promise<(SentChest & { opened: number })
 /** What is drawn and that nobody has been offered yet. */
 export const giftsLeft = (sent: SentChest[]) => GIFTS.filter((k) => !sent.some((c) => !c.withdrawn && c.pieces.includes(k)));
 
-/** To every door. While the village is being tried, only the admins hear of it: the others will find it on the opening day. */
+/** To every door. While the village is being tried, only the admins who are in hear of it: the others will find it on the opening day. */
 export async function sendChest(chest: Omit<Chest, "id">, by: string): Promise<number | null> {
   const left = giftsLeft(await sentChests());
   const pieces = [...new Set(chest.pieces)].filter((k) => left.includes(k));
@@ -40,7 +40,9 @@ export async function sendChest(chest: Omit<Chest, "id">, by: string): Promise<n
   await db.insert(villageChest).values({ title: chest.title, text: chest.text, pieces, sentBy: by });
   const mode = await villageMode();
   if (mode === "closed") return 0;
-  const people = await db.select({ id: member.id }).from(member).where(mode === "open" ? undefined : eq(member.role, "admin"));
+  const all = await db.select({ id: member.id, role: member.role }).from(member).where(mode === "open" ? undefined : eq(member.role, "admin"));
+  const hears = await Promise.all(all.map(hearsOfIt));
+  const people = all.filter((_, i) => hears[i]);
   const told = await Promise.allSettled(people.map((p) => createNotification({ memberId: p.id, kind: "village.chest", payload: { title: chest.title } })));
   return told.filter((r) => r.status === "fulfilled").length;
 }

@@ -1,13 +1,18 @@
 import type { Opened, Scene, VillageWorld } from "../types";
 
+/** What can be done here, the first one being Enter's. */
+export type Near = { t: string; n: string }[] | null;
+
 export interface Listeners {
   /** What can be done where I stand (« Entrer chez Léa »), or null. */
-  onNear?(label: string | null): void;
+  onNear?(choices: Near): void;
   onOpen?(what: Opened): void;
   onScene?(scene: { t: Scene; home: string | null }): void;
   /** The band was touched: on someone's doorstep, their home. */
   onEnter?(home: string | null): void;
   /** While decorating: chosen (« yard:3 », « it:5 », « house », « room:1 » or nothing); dropped there, in cells; an arrow; « + », a room here. */
+  /** A finger stayed on this thing of mine: to be moved, once the page decorates. */
+  onLift?(tag: string): void;
   onSelect?(tag: string | null): void;
   onDrop?(tag: string, x: number, y: number): void;
   onNudge?(dx: number, dy: number): void;
@@ -20,7 +25,7 @@ export function pause(yes: boolean): void;
 export function setRhythm(ms: number): void;
 export function onceShown(f: () => void): void;
 export function goTo(scene: Scene, homeId?: string | null): void;
-export function act(): void;
+export function act(choice?: string): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;

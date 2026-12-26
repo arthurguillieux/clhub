@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COATS, PIECE_COLORS, WOODS } from "./catalog";
+import { COATS, furniture, PIECE_COLORS, WOODS } from "./catalog";
 import { GRID, MAX_DOGS, MAX_ITEMS, MAX_YARD, joined } from "./edit";
 import { CLADDINGS, FENCES, FLOOR_COLORS, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLORS, soundHouse, type House, type RoomKind } from "./house";
 import { PLOT } from "./lots";
@@ -37,7 +37,12 @@ const house = z.object({
 /** Null when it isn't a house we could draw. */
 export function readHouse(raw: unknown): House | null {
   const r = house.safeParse(raw);
-  return r.success ? r.data : null;
+  if (!r.success) return null;
+  // Of what a house has only one of, the first is kept.
+  const seen = new Set<string>();
+  const first = (o: { k: string }) => !furniture(o.k)?.one || (!seen.has(o.k) && !!seen.add(o.k));
+  const items = r.data.items.filter(first);
+  return { ...r.data, items, store: r.data.store.filter(first) };
 }
 /** The same, and following every rule on its plot: what a member may save. */
 export function readSoundHouse(raw: unknown, gate: [number, number]): House | null {

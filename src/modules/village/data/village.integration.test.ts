@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, household, householdMember, member, notification, user, villageChest, villageHome } from "@/core/db/schema";
+import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageHome } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
 import { gateOf, lots, PLOT } from "../domain/lots";
@@ -16,7 +16,9 @@ import { addNote, editNote, notesOf, removeNote } from "./notes";
 import { beat, leave } from "@/core/presence/registry";
 import { takeWaves } from "@/core/presence/waves";
 import { waveTo } from "./waves";
-import { loadPlan, loadVillage, openChest, saveHouse, saveOwnHouse } from "./village";
+import { preview } from "./preview";
+import { loadPlan, loadVillage, openChest, planOf, saveHouse, saveLook, saveOwnHouse } from "./village";
+import { PLAIN_LOOK } from "../domain/look";
 
 describe("the plots", () => {
   it("are kept, and the first free one goes to who arrives", () => {
@@ -202,6 +204,21 @@ describe("a house of the village", () => {
     // Not open to members yet: it would give the village away.
     expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("no");
     await db.update(member).set({ role: "admin" }).where(inArray(member.id, [lea, noe]));
+    // An admin who hasn't gone in yet mustn't learn of it from the bell either.
+    expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("no");
+    await addNote(noe, { id: lea, name: "Léa" }, "Coucou", 1);
+    expect(await db.select().from(notification).where(eq(notification.memberId, noe))).toHaveLength(0);
+    for (const id of [lea, noe]) await saveLook(id, PLAIN_LOOK);
+    await addNote(noe, { id: lea, name: "Léa" }, "Je repasse demain. ".repeat(8), 2);
+    expect(await db.select().from(notification).where(and(eq(notification.memberId, noe), eq(notification.kind, "village.note")))).toHaveLength(1);
+    const seen = await loadVillage(noe);
+    expect(seen.unread).toBe(1);
+    // Enough of it to be read from the door, no more.
+    expect(seen.words[noe]).toMatchObject({ author: "Léa", color: 2 });
+    expect(seen.words[noe]!.text.length).toBeLessThanOrEqual(61);
+    expect((await loadVillage(lea)).unread).toBe(0);
+    await notesOf(noe, noe);
+    expect((await loadVillage(noe)).unread).toBe(0);
     beat(as(noe, "Noé"), "/jeux/salon/solitaire");
     try {
       expect(await waveTo(as(lea, "Léa"), noe, false)).toBe("now");
@@ -216,6 +233,28 @@ describe("a house of the village", () => {
     } finally {
       leave(noe);
       await db.update(member).set({ role: "member" }).where(inArray(member.id, [lea, noe]));
+    }
+  });
+
+  it("takes the plan of another house, and keeps the one it replaces", async () => {
+    const before = await planOf(noe);
+    expect(before).not.toBeNull();
+    const plan = JSON.parse(JSON.stringify(await planOf(lea)));
+    expect(await loadPlan(noe, plan)).toBe(true);
+    expect((await home(noe)).house.rooms).toEqual((await home(lea)).house.rooms);
+    expect(await loadPlan(noe, JSON.parse(JSON.stringify(before)))).toBe(true);
+    expect((await home(noe)).house.rooms).toEqual(before!.rooms);
+    expect(await planOf(randomUUID())).toBeNull();
+  });
+
+  it("opens the recipe book on the recipes of the house", async () => {
+    const [r] = await db.insert(recipe).values({ createdById: sam, title: "Essai du village", servings: 4, ingredients: "Farine\nŒufs", instructions: "Mélanger. ".repeat(200) }).returning();
+    try {
+      const book = (await preview("recettes", { id: noe, admin: false }, homeId, null))!.recipes!;
+      expect(book[0]).toMatchObject({ title: "Essai du village", author: "Sam", servings: 4, ingredients: "Farine\nŒufs", cut: true });
+      expect(book[0]!.instructions.length).toBeLessThan(720);
+    } finally {
+      await db.delete(recipe).where(eq(recipe.id, r!.id));
     }
   });
 

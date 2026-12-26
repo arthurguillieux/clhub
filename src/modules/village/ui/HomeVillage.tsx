@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, LinkButton } from "@/core/ui/components/Button";
 import { discoverVillageAction } from "../actions";
+import type { Near } from "../engine/village";
 import { VillageStage } from "./Stage";
 import { loadEngine, reloadVillage, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
@@ -117,7 +118,7 @@ function Band() {
   const world = useVillageWorld(calm);
   const offline = useVillageFailed();
   const [none, setNone] = useState(false);
-  const [near, setNear] = useState<string | null>(null);
+  const [near, setNear] = useState<Near>(null);
   const enter = (home: string | null) => router.push(home ? `/village?chez=${home}` : "/village");
   if (none || (offline && !world))
     return (
@@ -135,7 +136,7 @@ function Band() {
         onClick={() => (near ? void loadEngine().then((e) => e.act()) : enter(null))}
         className="absolute top-5 right-3 inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14] focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
       >
-        {near ?? "Entrer au village"}
+        {near?.[0]?.n ?? "Entrer au village"}
       </button>
     </section>
   );

@@ -325,6 +325,15 @@ test("Le sudoku: write, check, pencil, take back, change grid", async ({ page })
   const a = empties[0]!;
   const b = empties[1]!;
 
+  // A little help, with no cell chosen: it picks one, fills it and says so.
+  const helpButton = page.getByRole("button", { name: "Un coup de pouce" });
+  await expect(helpButton).toBeEnabled();
+  await helpButton.click();
+  await expect(page.getByText(/^Un [1-9], ligne [1-9], colonne [1-9]$/)).toBeVisible();
+  await page.screenshot({ path: "test-results/sudoku-aide.png", fullPage: true });
+  await page.getByRole("button", { name: "Un coup en arrière" }).click();
+  await expect(page.getByText(/^Un [1-9], ligne/)).toHaveCount(0);
+
   // A right digit.
   await cellOf(page, a).click();
   await page.getByRole("button", { name: `Écrire ${game.solution[a]}`, exact: true }).click();

@@ -1,3 +1,4 @@
+import type { ShelfItem } from "@/modules/recos/data/library";
 import type { Festivity } from "./domain/catalog";
 import type { Chest } from "./domain/chests";
 import type { House } from "./domain/house";
@@ -52,6 +53,48 @@ export interface VillageData {
   granted: string[];
   /** By home: the papers on its cork board, the last ones first (NOTE_COLORS). */
   notes: Record<string, number[]>;
+  /** By home: its last word, readable from afar. */
+  words: Record<string, Word>;
+  /** How many words at home I haven't read. */
+  unread: number;
+}
+export interface Word {
+  text: string;
+  author: string;
+  color: number;
+}
+
+export interface PreviewItem {
+  title: string;
+  sub?: string | null;
+  image?: string | null;
+  icon?: string;
+  href: string;
+}
+export interface PreviewGroup {
+  title: string;
+  look: "covers" | "lines";
+  items: PreviewItem[];
+  /** Said when there is nothing. */
+  empty?: string;
+}
+export interface BookRecipe {
+  id: string;
+  title: string;
+  author: string;
+  rating: string | null;
+  servings: number | null;
+  minutes: number | null;
+  ingredients: string;
+  instructions: string;
+  /** Not all of it is here. */
+  cut: boolean;
+}
+/** What a piece of furniture shows of its section (/api/village/apercu). */
+export interface Preview {
+  groups: PreviewGroup[];
+  recipes?: BookRecipe[];
+  library?: { owner: string; total: number; shelves: { id: string; name: string; faceOut: boolean; items: ShelfItem[] }[] };
 }
 
 /** A word on a cork board, for whoever reads it. */
@@ -69,7 +112,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread"> {
   season: Season;
   /** A chest waits at my door. */
   chest: boolean;

@@ -2,70 +2,95 @@
 export interface Corner {
   name: string;
   text: string;
+  /** Each opens as what it is: a book, a slate, an arcade screen (village.css). */
+  look: string;
+  /** What it shows of its section (data/preview.ts). */
+  preview?: string;
+  /** Things to go straight to, listed. */
+  list?: { label: string; href: string; icon: string }[];
+  /** The way out of the village, to the section itself. */
   links: { label: string; href: string }[];
 }
 
 export const CORNERS: Record<string, Corner> = {
   fete: {
-    name: "L'espace fête",
+    name: "L'espace fête", look: "party",
     text: "Le cœur de l'Agora. Il change avec les saisons.",
-    links: [
-      { label: "Célébrer", href: "/celebrer" },
-      { label: "Le nouvel an", href: "/celebrer/nouvel-an" },
+    list: [
+      { label: "Le nouvel an", href: "/celebrer/nouvel-an", icon: "🎆" },
+      { label: "Les anniversaires", href: "/celebrer/anniversaires", icon: "🎂" },
     ],
+    links: [{ label: "Aller dans Célébrer", href: "/celebrer" }],
   },
-  salon: { name: "Le salon", text: "Pelotes, solitaire, sudoku : les jeux tranquilles, au coin du feu.", links: [{ label: "Jouer au calme", href: "/jeux/salon" }] },
+  salon: {
+    name: "Le salon", look: "cosy",
+    text: "Les jeux tranquilles, au coin du feu.",
+    list: [
+      { label: "La pelote de laine", href: "/jeux/salon/pelote", icon: "🧶" },
+      { label: "Rubik's Clhub", href: "/jeux/salon/rubik", icon: "🧊" },
+      { label: "La souris", href: "/jeux/salon/souris", icon: "🐭" },
+      { label: "Les flacons", href: "/jeux/salon/flacons", icon: "🧪" },
+      { label: "Le solitaire", href: "/jeux/salon/solitaire", icon: "🃏" },
+      { label: "Le sudoku", href: "/jeux/salon/sudoku", icon: "✏️" },
+    ],
+    links: [{ label: "Aller au salon", href: "/jeux/salon" }],
+  },
   media: {
-    name: "La médiathèque",
-    text: "Films, séries, romans, jeux : ce que le club conseille, et ce que chacun a chez soi.",
+    name: "La médiathèque", look: "shelf",
+    text: "Ce que le club conseille.",
+    preview: "media",
     links: [
-      { label: "Voir les recos", href: "/recos" },
+      { label: "Aller aux recos", href: "/recos" },
       { label: "Les bibliothèques", href: "/bibliotheque" },
-      { label: "Nos recettes", href: "/recettes" },
+      { label: "Les recettes", href: "/recettes" },
     ],
   },
   pret: {
-    name: "La Prêtothèque",
+    name: "La Prêtothèque", look: "store",
     text: "Tout ce que le club se prête, et ce qu'il donne.",
+    preview: "pret",
     links: [
-      { label: "Emprunter un objet", href: "/pretotheque" },
+      { label: "Aller à la Prêtothèque", href: "/pretotheque" },
       { label: "Les cabanes à dons", href: "/dons" },
     ],
   },
   table: {
-    name: "La table de jeux",
+    name: "La table de jeux", look: "felt",
     text: "Pour s'installer à plusieurs.",
-    links: [
-      { label: "Dés", href: "/jeux/des" },
-      { label: "Scores", href: "/jeux/points" },
-      { label: "Loups-garous", href: "/jeux/loups" },
-      { label: "Killer", href: "/jeux/killer" },
+    list: [
+      { label: "Les dés", href: "/jeux/des", icon: "🎲" },
+      { label: "Les scores", href: "/jeux/points", icon: "🏅" },
+      { label: "Loups-garous", href: "/jeux/loups", icon: "🐺" },
+      { label: "Killer", href: "/jeux/killer", icon: "🕵️" },
     ],
+    links: [{ label: "Voir tous les jeux", href: "/jeux" }],
   },
   arene: {
-    name: "L'arène",
+    name: "L'arène", look: "ring",
     text: "Duels, quiz et buzzer, devant les gradins.",
+    preview: "arene",
     links: [
-      { label: "Défier quelqu'un", href: "/jeux/arene" },
+      { label: "Aller à l'arène", href: "/jeux/arene" },
       { label: "Quiz et buzzer", href: "/jeux/quiz" },
     ],
   },
   affiche: {
-    name: "Le panneau",
-    text: "Les dates, les repas et les comptes du club.",
+    name: "Le panneau", look: "cork",
+    text: "Les dates du club.",
+    preview: "affiche",
     links: [
-      { label: "L'agenda", href: "/agenda" },
+      { label: "Aller à l'agenda", href: "/agenda" },
       { label: "Les potlucks", href: "/repas" },
       { label: "La caisse commune", href: "/caisse" },
     ],
   },
-  borne: { name: "La borne d'arcade", text: "Tous les jeux de la borne, et leurs classements.", links: [{ label: "Jouer", href: "/jeux/arcade" }] },
+  borne: { name: "La borne d'arcade", look: "arcade", text: "Tes records à toi, où que tu joues.", preview: "borne", links: [{ label: "Jouer sur la borne", href: "/jeux/arcade" }] },
 };
 
-/** The furniture that is good for something (the trophy board has its own panel). */
+/** The furniture that is good for something (the trophy board and the cork board have their own panel). */
 export const FURNITURE_PLACES: Record<string, Corner> = {
   borne: CORNERS.borne!,
-  recettes: { name: "Le livre de recettes", text: "Les recettes de tout le club.", links: [{ label: "Ouvrir le livre", href: "/recettes" }] },
-  ardoise: { name: "L'ardoise", text: "Les potlucks à venir, et ce que chacun ramène.", links: [{ label: "Voir les potlucks", href: "/repas" }] },
-  biblio: { name: "La bibliothèque", text: "Ce que chacun lit, regarde et joue.", links: [{ label: "Regarder les étagères", href: "/bibliotheque" }] },
+  recettes: { name: "Le livre de recettes", look: "book", text: "", preview: "recettes", links: [{ label: "Aller aux recettes", href: "/recettes" }] },
+  ardoise: { name: "L'ardoise", look: "slate", text: "", preview: "ardoise", links: [{ label: "Aller aux potlucks", href: "/repas" }] },
+  biblio: { name: "La bibliothèque", look: "shelf", text: "", preview: "biblio", links: [{ label: "Aller dans cette bibliothèque", href: "/bibliotheque" }] },
 };

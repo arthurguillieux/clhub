@@ -5,6 +5,9 @@
 export const world = {
   /** noel, nye, janv, hall, ete: a key of engine/seasons.js, always (small pictures are drawn before any village is shown). */
   season: "ete",
+  /** How high the sun is, in degrees (engine/sun.js); « evening »: as if it were setting, for the reveal. */
+  sun: 30,
+  evening: false,
   /** Everyone: { id, n: name, o: look, on: is here now, doing } and, once on stage, where they stand. */
   people: [],
   me: null,
