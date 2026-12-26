@@ -3,6 +3,14 @@ import { readFileSync } from "node:fs";
 import { LOG_FILE } from "./global-setup";
 import { logLength, waitForLoggedUrl } from "./helpers/log";
 
+// The new year being prepared is always the coming one: fixed dates would be in the past one day.
+const YEAR = new Date().getFullYear();
+const EVE = `${YEAR}-12-31`;
+const SECOND = `${YEAR + 1}-01-02`;
+/** How the pages write the 31st, as a pattern: « jeu\. 31 » one year, « ven\. 31 » the next. */
+const THE_31ST = `${new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(Date.UTC(YEAR, 11, 31)).replace(".", "\\.")} 31`;
+const NEW_DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "short", timeZone: "UTC" }).format(Date.UTC(YEAR + 1, 0, 1)).replace(".", "\\.");
+
 /**
  * « Nouvel an », the whole year: an edition from the spreadsheet's lists, a guest by email who answers
  * on their personal link (no account), takes on a mission and a line of the drinks; the quantities
@@ -60,11 +68,11 @@ async function inviteByMail(page: Page, name: string, email: string) {
 test("nouvel an: invite by mail, answer without an account, quantities, budget, payments, next year", async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000);
   await page.goto("/celebrer/nouvel-an");
-  await page.getByLabel("Titre").fill("Nouvel an 2026");
-  await page.getByLabel("Du").fill("2026-12-31");
-  await page.getByLabel("Au").fill("2027-01-02");
+  await page.getByLabel("Titre").fill(`Nouvel an ${YEAR}`);
+  await page.getByLabel("Du").fill(EVE);
+  await page.getByLabel("Au").fill(SECOND);
   await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
-  await expect(page.getByRole("heading", { name: "Nouvel an 2026" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Nouvel an ${YEAR}` })).toBeVisible();
   const editionUrl = page.url();
   await switchOn(page);
 
@@ -164,10 +172,10 @@ test("nouvel an: invite by mail, answer without an account, quantities, budget, 
 
   // Next year: the same guests, waiting for their answer again.
   await page.goto("/celebrer/nouvel-an");
-  await expect(page.getByLabel("Titre")).toHaveValue("Nouvel an 2027");
+  await expect(page.getByLabel("Titre")).toHaveValue(`Nouvel an ${YEAR + 1}`);
   await expect(page.getByLabel("À partir de")).toHaveValue(/[A-Z0-9]{6}/);
   await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
-  await expect(page.getByRole("heading", { name: "Nouvel an 2027" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Nouvel an ${YEAR + 1}` })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Camille.*à inviter/ })).toBeVisible();
   await ctx.close();
 });
@@ -197,8 +205,8 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   const title = `Nouvel an ${Date.now()}`;
   await page.goto("/celebrer/nouvel-an");
   await page.getByLabel("Titre").fill(title);
-  await page.getByLabel("Du").fill("2026-12-31");
-  await page.getByLabel("Au").fill("2027-01-02");
+  await page.getByLabel("Du").fill(EVE);
+  await page.getByLabel("Au").fill(SECOND);
   const from = page.getByLabel("À partir de");
   if (await from.count()) await from.selectOption("");
   await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
@@ -254,8 +262,8 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   const mission = guest.locator("li", { hasText: "Élaboration des menus" });
   await mission.getByRole("button", { name: "Je m'en charge" }).click();
   await unfold(guest);
-  await guest.getByRole("button", { name: /^Mettre un plat au menu : Dîner, jeu\. 31/ }).click();
-  const box = guest.getByLabel(/^Un plat pour : Dîner, jeu\. 31/);
+  await guest.getByRole("button", { name: new RegExp(`^Mettre un plat au menu : Dîner, ${THE_31ST}`) }).click();
+  const box = guest.getByLabel(new RegExp(`^Un plat pour : Dîner, ${THE_31ST}`));
   await box.fill("Raclette");
   await box.locator("xpath=ancestor::form").getByRole("button", { name: "Mettre au menu" }).click();
   await guest.getByRole("button", { name: /^Raclette au menu/ }).click();
@@ -293,7 +301,7 @@ test("nouvel an: a pasted list, the menus, the nights, the money to come", async
   await page.reload();
   await tabs.getByRole("button", { name: "Repas" }).click();
   await shot(page, "repas");
-  await page.getByRole("button", { name: /^Dîner, jeu\. 31 déc\. : 1 prévu/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^Dîner, ${THE_31ST} déc\\. : 1 prévu`) }).click();
   await expect(page.getByRole("button", { name: /^Raclette/ })).toBeVisible();
   await close(page);
   await tabs.getByRole("button", { name: "Courses" }).click();
@@ -317,8 +325,8 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   test.setTimeout(120_000);
   await page.goto("/celebrer/nouvel-an");
   await page.getByLabel("Titre").fill(`Petit nouvel an ${Date.now()}`);
-  await page.getByLabel("Du").fill("2026-12-31");
-  await page.getByLabel("Au").fill("2027-01-02");
+  await page.getByLabel("Du").fill(EVE);
+  await page.getByLabel("Au").fill(SECOND);
   const from = page.getByLabel("À partir de");
   if (await from.count()) await from.selectOption("");
   await page.getByRole("button", { name: "Préparer ce nouvel an" }).click();
@@ -338,18 +346,18 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await lunchOfThe31st.click();
   await expect(lunchOfThe31st).not.toBeChecked();
   await close(page);
-  await expect(page.getByRole("button", { name: /^Déjeuner, jeu\. 31/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: new RegExp(`^Déjeuner, ${THE_31ST}`) })).toHaveCount(0);
   await page.getByRole("button", { name: "＋ Un autre repas" }).click();
   await page.getByLabel("Jour du repas").selectOption({ index: 1 });
   await page.getByLabel("Moment du repas").selectOption("Autre");
   await page.getByLabel("Nom du repas").fill("Galette");
   await page.getByRole("button", { name: "Ajouter ce repas" }).click();
   const edit = page.locator("summary", { hasText: "le renommer" });
-  await page.getByRole("button", { name: /^Petit déjeuner, ven/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^Petit déjeuner, ${NEW_DAY}`) }).click();
   await edit.click();
-  await expect(page.getByRole("button", { name: /^Monter : Petit déjeuner, ven/ })).toBeDisabled(); // placed at its moment
+  await expect(page.getByRole("button", { name: new RegExp(`^Monter : Petit déjeuner, ${NEW_DAY}`) })).toBeDisabled(); // placed at its moment
   await close(page);
-  await page.getByRole("button", { name: /^Galette, ven/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^Galette, ${NEW_DAY}`) }).click();
   await edit.click();
   const up = page.getByRole("button", { name: /^Monter : Galette/ });
   await expect(up).toBeEnabled(); // not while the new meal is still being saved
@@ -396,7 +404,7 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await guest.getByRole("button", { name: /1 janv\./ }).click();
   await expect(guest.getByRole("button", { name: /^J'apporte quelque chose : .*1 janv/ })).toHaveCount(4);
   const sheet = guest.getByRole("dialog");
-  const bring = guest.getByRole("button", { name: /^J'apporte quelque chose : Petit déjeuner, ven\. 1/ });
+  const bring = guest.getByRole("button", { name: new RegExp(`^J'apporte quelque chose : Petit déjeuner, ${NEW_DAY} 1`) });
   // A game: its window opens at once, on a name and a kind; the rest follows.
   await bring.click();
   await expect(sheet.getByRole("button", { name: "J'apporte ça" })).toBeDisabled();
@@ -420,8 +428,8 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   await sheet.getByRole("button", { name: "Fermer" }).click();
   await expect(guest.getByRole("button", { name: /^des viennoiseries toi/ })).toHaveCount(1);
   // An idea stays light; taking one on opens its sheet.
-  await guest.getByRole("button", { name: /^Une idée : Petit déjeuner, ven\. 1/ }).click();
-  await guest.getByLabel(/^Ton idée pour : Petit déjeuner, ven\. 1/).fill("un paquet de chips");
+  await guest.getByRole("button", { name: new RegExp(`^Une idée : Petit déjeuner, ${NEW_DAY} 1`) }).click();
+  await guest.getByLabel(new RegExp(`^Ton idée pour : Petit déjeuner, ${NEW_DAY} 1`)).fill("un paquet de chips");
   await guest.getByRole("button", { name: "Proposer une idée" }).click();
   await expect(guest.getByRole("button", { name: /^un paquet de chips idée/ })).toBeVisible();
   await guest.getByRole("button", { name: "Je m'en charge" }).click();
@@ -508,12 +516,12 @@ test("nouvel an: meals by moment, who comes to which, what each brings", async (
   // The organizers see it on the meal.
   await page.reload();
   await tabs.getByRole("button", { name: "Repas" }).click();
-  await page.getByRole("button", { name: /^Petit déjeuner, ven/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^Petit déjeuner, ${NEW_DAY}`) }).click();
   await expect(page.getByRole("button", { name: /^des viennoiseries Camille/ })).toBeVisible();
   await close(page);
   // An organizer can write a dish down in someone's name.
-  await page.getByRole("button", { name: /^Dîner, jeu\. 31/ }).click();
-  await page.getByRole("button", { name: /^Pour quelqu'un : Dîner, jeu\. 31/ }).click();
+  await page.getByRole("button", { name: new RegExp(`^Dîner, ${THE_31ST}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^Pour quelqu'un : Dîner, ${THE_31ST}`) }).click();
   await page.getByRole("combobox", { name: /^Au nom de qui/ }).selectOption({ label: "Camille" });
   await page.getByLabel("C'est quoi ?").fill("un gratin");
   await page.getByLabel("Plutôt…").selectOption("dish");
