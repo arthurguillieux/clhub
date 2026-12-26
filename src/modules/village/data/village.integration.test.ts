@@ -17,6 +17,8 @@ import { beat, leave } from "@/core/presence/registry";
 import { takeWaves } from "@/core/presence/waves";
 import { waveTo } from "./waves";
 import { today } from "@/core/date";
+import { isPlant } from "../domain/plants";
+import { waterPlant } from "./plants";
 import { albumOf, birthdaysOn, buildSnowman, keepSouvenir, snowmanOf } from "./souvenirs";
 import { preview } from "./preview";
 import { loadPlan, loadVillage, openChest, planOf, saveHouse, saveLook, saveOwnHouse } from "./village";
@@ -288,6 +290,21 @@ describe("a house of the village", () => {
       await db.delete(villageSnowman);
       if (kept.length) await db.insert(villageSnowman).values(kept);
     }
+  });
+
+  it("has plants that anyone in the village may water", async () => {
+    const before = await home(lea);
+    const planted = addPiece({ ...before.house, items: before.house.items.filter((o) => !isPlant(o.k)) }, "in", "monstera", [1, 1], gate(before.plot))!.house;
+    expect(await saveHouse(lea, homeId, planted, before.rev)).toBe(before.rev + 1);
+    const dry = async () => (await loadVillage(noe)).thirsty[before.id];
+    expect(await dry()).toEqual(["monstera#0"]);
+    // Neither a plant that isn't there nor a home that isn't one.
+    expect(await waterPlant(before.id, "cactus#0")).toBe(false);
+    expect(await waterPlant("nowhere", "monstera#0")).toBe(false);
+    expect(await dry()).toEqual(["monstera#0"]);
+    // Noé is a neighbour, and touches it twice.
+    expect(await Promise.all([waterPlant(before.id, "monstera#0"), waterPlant(before.id, "monstera#0")])).toEqual([true, true]);
+    expect(await dry()).toBeUndefined();
   });
 
   it("knows whose birthday it is, the 29th of February too", async () => {

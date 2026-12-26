@@ -1,6 +1,7 @@
 import { FURNITURE, furniture, GARDEN, garden, type Festivity, type Piece } from "./catalog";
 import { addPiece, installStore, type Change, type Where } from "./edit";
-import { doorstep, houseCells, ROOM, yardCellsOf, type House, type Placed } from "./house";
+import { doorstep, houseCells, partsOf, ROOM, yardCellsOf, type House, type Placed } from "./house";
+import { overlaps, slimmer } from "./shape";
 import { PLOT } from "./lots";
 import { asleep, firstSeason } from "./seasonal";
 
@@ -78,12 +79,14 @@ export function chestSpot(h: House, gate: [number, number]): [number, number] {
   const [door, beside] = doorstep(h);
   const key = (c: [number, number]) => c.join();
   const shut = new Set([...houseCells(h), door, beside, gate, [gate[0] + 1, gate[1]] as [number, number], ...h.yard.filter((o) => !garden(o.k)?.flat).flatMap(yardCellsOf)].map(key));
+  const stand = h.yard.filter((o) => !garden(o.k)?.flat).flatMap((o) => partsOf(o).filter((p) => p.from < 1)).map((p) => slimmer(p, 0.05));
+  const free = (x: number, y: number) => !stand.some((s) => overlaps(s, { x: x + 0.5, y: y + 0.5, w: 0.84, d: 0.84, r: 0 }));
   let best = beside;
   let least = Infinity;
   for (let x = 0; x < PLOT; x++)
     for (let y = 0; y < PLOT; y++) {
       const d = Math.hypot(x - beside[0], y - beside[1]);
-      if (d < least && !shut.has(key([x, y]))) [best, least] = [[x, y], d];
+      if (d < least && !shut.has(key([x, y])) && free(x, y)) [best, least] = [[x, y], d];
     }
   return best;
 }

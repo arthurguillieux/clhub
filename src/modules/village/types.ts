@@ -65,6 +65,8 @@ export interface VillageData {
   snowman: string[];
   /** Whose birthday it is today. */
   birthdays: string[];
+  /** By home: the plants that would like some water today (domain/plants.ts). */
+  thirsty: Record<string, string[]>;
 }
 export interface Word {
   text: string;
@@ -120,7 +122,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "thirsty"> {
   /** The souvenirs I have. */
   found: string[];
   season: Season;

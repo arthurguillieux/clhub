@@ -9,6 +9,7 @@ import { isParent } from "@/modules/children/data";
 import { mayVisit, villageMode } from "./data/access";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
+import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { waveTo, type Waved } from "./data/waves";
 import { markDiscovered, openChest, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
@@ -88,6 +89,12 @@ export async function keepSouvenirAction(k: string): Promise<boolean> {
 /** The next part of today's snowman; who has put what, in order. */
 export async function snowmanAction(step: number): Promise<string[]> {
   return buildSnowman((await villager()).member.id, Number(step));
+}
+
+/** Some water for a plant, at home or at a neighbour's. */
+export async function waterAction(homeId: string, plant: string): Promise<void> {
+  await villager();
+  if (typeof homeId === "string" && typeof plant === "string") await waterPlant(homeId, plant);
 }
 
 /** How far my home is on what can be won for it. */

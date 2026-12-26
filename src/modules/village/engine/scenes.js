@@ -1,3 +1,5 @@
+import { heightOf } from "../domain/heights";
+import { PLANTS } from "../domain/plants";
 import * as T from "three";
 import {
   FLOOR_COLORS,
@@ -18,11 +20,11 @@ import {
   roomAt,
   sizeOf,
   spanOf,
-  takenOutside,
   yardCellsOf,
 } from "../domain/house";
 import { NOTE_COLORS } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
+import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
 import { HILL, PLACES, WILD, inWild, wildBlocks } from "../domain/wild";
@@ -43,7 +45,6 @@ import { deName, nameOf, online, personOf, together, world } from "./state";
 const family = (h) => together([...h.names, ...h.kids.filter((k) => k.named).map((k) => k.n)]);
 const awake = (h) => h.who.some(online);
 const gate = (i) => world.gates[i];
-const inPlot = ([x, y]) => x >= 0 && y >= 0 && x < PLOT && y < PLOT;
 const isMine = (i) => i === mine();
 /** « Chez nous » or « chez moi ». */
 const ours = (h) => (h.who.length + h.kids.length > 1 ? "nous" : "moi");
@@ -342,20 +343,13 @@ function plotModel(i, m) {
     b = new Batch(),
     g = gate(i);
   world.seed = i * 37 + 5;
-  const bl = takenOutside(h, g),
-    ok = (q) => (inPlot(q) && !bl.has(String(q))) || String(q) == String(g) || doorstep(h).some((f) => String(f) == String(q));
-  const f0 = doorstep(h)[0],
-    way = [f0, ...bfs(f0, g, ok)];
-  way.forEach(([x, y], n) => {
-    const q = h.yard.some((o) => GARDEN_PIECES[o.k].flat && yardCellsOf(o).some((c) => c[0] == x && c[1] == y));
-    if (!q) b.at(x + 0.5, y + 0.5, 0.05, n * 0.13, 1, () => b.box(-0.36, -0.34, 0, 0.72, 0.68, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05));
-  });
+  for (const q of slabsOf(h, g)) b.at(q.x, q.y, 0.05, q.r, 1, () => b.box(-q.w / 2, -q.d / 2, 0, q.w, q.d, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05));
   if (h.fence) {
     const f = h.fence,
       dr = (x, y, w, d) => {
         if (f == 3) {
-          b.box(x, y, 0.05, Math.max(w, 0.4), Math.max(d, 0.4), 0.6, m.snow ? "#3d6b52" : "#4f8a4a", "sn", 0.1);
-          if (m.snow) b.box(x + 0.02, y + 0.02, 0.63, Math.max(w, 0.4) - 0.04, Math.max(d, 0.4) - 0.04, 0.08, "#ffffff", "sn");
+          b.box(x, y, 0.05, Math.max(w, 0.3), Math.max(d, 0.3), 0.6, m.snow ? "#3d6b52" : "#4f8a4a", "sn", 0.1);
+          if (m.snow) b.box(x + 0.02, y + 0.02, 0.63, Math.max(w, 0.3) - 0.04, Math.max(d, 0.3) - 0.04, 0.08, "#ffffff", "sn");
         } else {
           const c = f == 1 ? "#fbf7ee" : "#2e2b2b",
             n = Math.round(Math.max(w, d) * (f == 1 ? 3 : 2));
@@ -374,21 +368,22 @@ function plotModel(i, m) {
           for (const z of f == 1 ? [0.18, 0.36] : [0.12, 0.28, 0.44, 0.58]) b.box(x, y, z, Math.max(w, 0.05), Math.max(d, 0.05), 0.06, c, "m", 0.01);
         }
       },
-      e = 0.12,
-      E = PLOT - (f == 3 ? 0.52 : 0.17);
+      // Around the plot rather than on it: what stands along the edge never runs into it.
+      e = f == 3 ? -0.36 : -0.15,
+      E = PLOT + (f == 3 ? 0.06 : 0.1),
+      long = E - e + (f == 3 ? 0.3 : 0.05);
     const top = g[1] == 0;
-    dr(e, e, 0, PLOT - 0.3);
-    dr(E, e, 0, PLOT - 0.3);
+    dr(e, e, 0, long);
+    dr(E, e, 0, long);
     for (const t of [0, 1]) {
       const y = t ? E : e;
       if (top == !t) {
         dr(e, y, g[0] - e - 0.1, 0);
         dr(g[0] + 2.1, y, E - g[0] - 2.1, 0);
-      } else dr(e, y, PLOT - 0.3, 0);
+      } else dr(e, y, long, 0);
     }
   }
-  const mx = g[0] - 0.5,
-    my = g[1] + (g[1] ? 0.7 : 0.3);
+  const [mx, my] = letterboxOf(g);
   b.cyl(mx, my, 0.05, 0.04, 0.05, 0.75, "#6d5a4a").box(mx - 0.2, my - 0.16, 0.78, 0.4, 0.32, 0.26, "#3f7fe0", "gl", 0.08);
   const G = b.group();
   G.position.set(ox, 0, oy);
@@ -679,7 +674,7 @@ export function homeScene(i) {
     LT = [];
   const tall = new Set(
     h.items
-      .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran|cadres|etagere|miroir|horloge/.test(o.k))
+      .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran|cadres|etagere|miroir|horloge|pothos/.test(o.k))
       .flatMap((o) => cellsOf(o))
       .map(String),
   );
@@ -787,7 +782,8 @@ export function homeScene(i) {
   }
   G.push(b.group());
   h.items.forEach((o, j) => {
-    const g = keep(() => pieceModel(o, h), "it", j, o.k, o.c, o.r, o.t, o.b, o.s, o.w, o.g, o.k == "liege" ? h.notes : 0, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
+    const dry = !world.edit && h.dry.has(j);
+    const g = keep(() => pieceModel(dry ? { ...o, dry } : o, h), "it", j, dry, o.k, o.c, o.r, o.t, o.b, o.s, o.w, o.g, o.k == "liege" ? h.notes : 0, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
     g.position.set(o.x, PIECES[o.k].flat ? j * 0.0006 : 0, o.y);
     g.userData.t = "it:" + j;
     G.push(g);
@@ -813,6 +809,11 @@ export function homeScene(i) {
         n: useOf(o),
         rd: 1.7,
       });
+    if (dry) {
+      const at = { x: o.x + w / 2, y: o.y + d / 2, t: "it:" + j };
+      acts.push({ ...at, x: at.x - 0.5, y: at.y - 0.5, n: "Arroser " + PLANTS[o.k].the, rd: 1.7 });
+      labs.push({ ...at, z: heightOf("in", o.k) + 0.3, n: "💧", c: "use dry", al: "Arroser " + PLANTS[o.k].the });
+    }
     // What opens something says so: a mark floats over it.
     if (!f.use) return;
     const at = { x: o.x + w / 2, y: o.y + d / 2, z: MARKS[o.k][1], t: "it:" + j, al: useOf(o) };

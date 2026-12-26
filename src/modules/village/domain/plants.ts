@@ -1,0 +1,46 @@
+import type { Placed } from "./house";
+
+/** The plants of the house: how they are called in a sentence, and how many days they go without water. */
+export const PLANTS: Record<string, { the: string; days: number }> = {
+  plante: { the: "la plante verte", days: 5 },
+  monstera: { the: "la monstera", days: 7 },
+  oxalis: { the: "l'oxalis", days: 3 },
+  figuier: { the: "le figuier lyre", days: 7 },
+  oiseau: { the: "l'oiseau de paradis", days: 5 },
+  palmier: { the: "le palmier", days: 4 },
+  fougere: { the: "la fougère", days: 3 },
+  calathea: { the: "la calathéa", days: 4 },
+  sanse: { the: "la sansevière", days: 12 },
+  pilea: { the: "le piléa", days: 5 },
+  orchidee: { the: "l'orchidée", days: 8 },
+  cactus: { the: "le cactus", days: 16 },
+  grasses: { the: "les petites grasses", days: 14 },
+  pothos: { the: "le pothos", days: 6 },
+};
+export const isPlant = (k: string) => Object.hasOwn(PLANTS, k);
+
+/** Each plant of a house: « monstera#1 » is its second monstera, wherever it is moved. */
+export function plantsOf(items: Pick<Placed, "k">[]): Map<string, number> {
+  const seen: Record<string, number> = {};
+  const out = new Map<string, number>();
+  items.forEach(({ k }, j) => {
+    if (isPlant(k)) out.set(`${k}#${(seen[k] = (seen[k] ?? -1) + 1)}`, j);
+  });
+  return out;
+}
+
+/** Never more a day in one house, however many it has and however long nobody came: a gesture, not a chore. */
+export const A_DAY = 3;
+const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
+/** Which plants would like some water today; `watered`: the last day of each. The one that has waited longest first. */
+export function thirsty(items: Pick<Placed, "k">[], watered: Record<string, string>, day: string): string[] {
+  const today = dayNumber(day);
+  const ids = [...plantsOf(items).keys()];
+  const done = ids.filter((id) => watered[id] === day).length;
+  return ids
+    .map((id) => ({ id, late: watered[id] ? today - dayNumber(watered[id]) - PLANTS[id.split("#")[0]!]!.days : 0 }))
+    .filter((p) => p.late >= 0)
+    .sort((a, b) => b.late - a.late)
+    .slice(0, Math.max(0, A_DAY - done))
+    .map((p) => p.id);
+}

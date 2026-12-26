@@ -274,7 +274,13 @@ effectuée pour de vrai au moins une fois.
       `ui/RecipeBook.tsx`) ; hauteurs réelles des objets, on passe sous une arche et on pose sur une terrasse
       (`domain/heights.ts`, vérifié contre les dessins par `engine/heights.test.ts`) ; appui long pour soulever ;
       chiens et enfants répondent (`engine/friends.js`) ; jour et nuit au vrai soleil (`engine/sun.js`)
-- [ ] Le village, suite : styles de meubles, déco murale, trophées au choix et boîte aux lettres (C), positions en direct (D)
+- [x] **Le village : styles, nature, surprises** (26/12/2026) — quatre styles de meubles, déco murale, nouveau
+      « Personnaliser » ; forêt, mare et colline, animaux, album de souvenirs (`village_souvenir`, migration
+      0226), bonhomme de neige à plusieurs, moments rares du ciel, clins d'œil
+- [x] **Le village : plantes et compatibilité** (26/12/2026) — 14 plantes d'intérieur à arroser sans pression
+      (`domain/plants.ts`, `village_watering`, migration 0227) ; l'allée contourne ce qui est posé
+      (`domain/path.ts`), clôture et boîte aux lettres hors du terrain, chaque dessin tient dans ses cases
+- [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console
       (ASCII), bannière du 4 mai, et deux écussons secrets liés au lanceur de dés (20 et 1

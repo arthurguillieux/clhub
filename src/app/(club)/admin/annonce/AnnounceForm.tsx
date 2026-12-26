@@ -94,7 +94,8 @@ const VILLAGE: typeof BIBLIOTHEQUE = {
     "🎨 Votre maison, vraiment à vous. Façade, toit, clôture, pièces, meubles, couleurs, bois : tout se choisit, se déplace, se tourne et se repeint. Et si vous partagez votre foyer, vous la décorez ensemble.\n\n" +
     "🐻 Votre personnage. Humain, ours, renard, grenouille… Habillez-le, coiffez-le, et faites-en votre photo de profil si le cœur vous en dit.\n\n" +
     "🎡 L'Agora. La grande place, au milieu : le salon, l'arène, la médiathèque, la Prêtothèque. On y croise ceux qui sont là.\n\n" +
-    "📌 Et passez les uns chez les autres. Dans chaque maison, un panneau de liège attend vos petits mots.\n\n" +
+    "📌 Et passez les uns chez les autres. Dans chaque maison, un panneau de liège attend vos petits mots. Et si une plante a soif, l'arrosoir est à vous.\n\n" +
+    "🌲 Une dernière chose : le village ne s'arrête pas aux clôtures. Allez marcher un peu, doucement, et ouvrez l'œil…\n\n" +
     "Les lumières sont allumées. Il ne manque que vous.\n\n" +
     "Arthur",
   path: "/?village=1",

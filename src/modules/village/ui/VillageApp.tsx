@@ -7,7 +7,7 @@ import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Near } from "../engine/village";
 import { awaitAnswer, usePresence } from "@/core/presence/store";
-import { discoverVillageAction, keepSouvenirAction, snowmanAction, waveAction } from "../actions";
+import { discoverVillageAction, keepSouvenirAction, snowmanAction, waterAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
 import { AlbumBody, FoundCard } from "./Album";
 import { BoardBody } from "./Board";
@@ -94,6 +94,11 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
       (snowman) => patchVillage((d) => ({ ...d, snowman })),
       () => toast("La neige n'a pas tenu. Réessaie."),
     );
+  // Drawn standing up again at once; nothing is lost if it couldn't be kept, it will ask again.
+  const water = (home: string, plant: string) => {
+    patchVillage((d) => ({ ...d, thirsty: { ...d.thirsty, [home]: (d.thirsty[home] ?? []).filter((p) => p !== plant) } }));
+    waterAction(home, plant).catch(() => {});
+  };
   const decorate = (where: "in" | "out") => {
     setPanel(null);
     openWorkshop();
@@ -179,6 +184,7 @@ export function VillageApp({ start, discovered, trying = null }: { start: { home
           onNear={setNear}
           onFind={keep}
           onBuild={build}
+          onWater={water}
           onAway={leave}
           onScene={(s) => {
             setScene(s);

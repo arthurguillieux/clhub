@@ -22,7 +22,7 @@ interface Props extends Listeners {
 }
 
 /** Where the engine draws. The scene and the reveal are those of the start: afterwards one asks the engine. */
-export function VillageStage({ world, scene, homeId = null, reveal, className = "", onShown, onFail, onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onFind, onBuild }: Props) {
+export function VillageStage({ world, scene, homeId = null, reveal, className = "", onShown, onFail, onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onFind, onBuild, onWater }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const running = useRef<Engine | null>(null);
   const ready = !!world;
@@ -30,7 +30,7 @@ export function VillageStage({ world, scene, homeId = null, reveal, className = 
   // The engine keeps one set of listeners for the whole visit: they read the latest ones here.
   const heard = useRef<Listeners>({});
   useEffect(() => {
-    heard.current = { onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onFind, onBuild };
+    heard.current = { onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onFind, onBuild, onWater };
   });
   const begin = useEffectEvent((engine: Engine, element: HTMLElement) => {
     engine.update(world!);
@@ -47,6 +47,7 @@ export function VillageStage({ world, scene, homeId = null, reveal, className = 
       onRoom: (x, y) => heard.current.onRoom?.(x, y),
       onFind: (k) => heard.current.onFind?.(k),
       onBuild: (n) => heard.current.onBuild?.(n),
+      onWater: (h, p) => heard.current.onWater?.(h, p),
     };
     engine.mount(element, scene, homeId, listeners, reveal);
     engine.onceShown(() => onShown?.(engine));

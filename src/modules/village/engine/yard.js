@@ -10,8 +10,8 @@ import { lampPost, leafyTree, pine, pumpkin, snowman } from "./nature";
 
 /* jardin */
 export const GARDEN_PIECES = {
-  sapin: { x3: (b, i, m, h) => pine(b, 0.5, 0.5, 0.95, m.snow, h.lights && m.dec == "noel") },
-  arbre: { x3: (b, i, m) => (m.snow ? pine(b, 0.5, 0.5, 1.15, 1, 0, "#3f7a55") : leafyTree(b, 0.5, 0.5, 1, m.leaf)) },
+  sapin: { x3: (b, i, m, h) => pine(b, 0.5, 0.5, 0.95, m.snow, h.lights && m.dec == "noel", undefined, 0.78) },
+  arbre: { x3: (b, i, m) => (m.snow ? pine(b, 0.5, 0.5, 1.15, 1, 0, "#3f7a55", 0.64) : leafyTree(b, 0.5, 0.5, 1, m.leaf, undefined, 0.74)) },
   buisson: {
     x3: (b, i, m) => {
       for (const [x, y, q] of [

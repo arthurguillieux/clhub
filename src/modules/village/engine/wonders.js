@@ -1,3 +1,4 @@
+import { letterboxOf } from "../domain/path";
 import * as T from "three";
 import { FOOTSTEPS, catHome, lying } from "../domain/souvenirs";
 import { JETTY, along, rise } from "../domain/wild";
@@ -71,8 +72,8 @@ function balloons(i) {
     b.slab([[x - 0.008, y, z - 0.27], [x + 0.008, y, z - 0.27], [0.008, 0, 0.9 - j * 0.05], [-0.008, 0, 0.9 - j * 0.05]], 0.012, "#f4ead8");
   });
   const [ox, oy] = world.lots[i],
-    [gx, gy] = world.gates[i];
-  return put("balloons", b.group(), ox + gx - 0.5, oy + gy + (gy ? 0.7 : 0.3), 0);
+    [x, y] = letterboxOf(world.gates[i]);
+  return put("balloons", b.group(), ox + x, oy + y, 0);
 }
 function snowman(n) {
   const b = new Batch();

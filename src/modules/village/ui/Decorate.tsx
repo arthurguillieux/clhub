@@ -24,9 +24,10 @@ type Portraits = typeof import("../engine/portraits");
 const pieceOf = (where: Where, k: string) => (where === "in" ? furniture(k) : garden(k));
 const catalogOf = (where: Where) => (where === "in" ? FURNITURE : GARDEN) as Record<string, Piece>;
 const SHELVES: [name: string, kinds: string][] = [
-  ["Salon", "canape fauteuil pouf table manger tapis chem lampe tv piano biblio aqua plante liege"],
+  ["Salon", "canape fauteuil pouf table manger tapis chem lampe tv piano biblio aqua liege"],
+  ["Plantes", "monstera figuier oiseau palmier fougere calathea oxalis pilea orchidee sanse cactus grasses pothos plante"],
   ["Chambre", "lit berceau armoire commode bureau"],
-  ["Murs", "cadres etagere miroir rideaux horloge liege"],
+  ["Murs", "cadres etagere miroir rideaux horloge pothos liege"],
   ["Cuisine", "fourneau frigo ilot ardoise recettes"],
   ["Salle de bain", "baignoire douche lavabo wc machine"],
   ["Loisirs", "borne photo"],

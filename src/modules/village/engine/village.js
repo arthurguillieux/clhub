@@ -51,6 +51,8 @@ import {
   wholeDistance,
 } from "./space";
 import { online, world } from "./state";
+import { hearWatering, tendPlant, wateringLife } from "./watering";
+import { plantsOf } from "../domain/plants";
 import { beastGroups, beastNear, callWild, dismissWild, meetBeast, pinCry, wildLife } from "./wildlife";
 import { callWonders, dismissWonders, hearWonders, meetWonder, runTurkey, settleSnowman, strikeMidnight, turnOver, wonderGroups, wonderNear, wondersLife } from "./wonders";
 
@@ -555,6 +557,7 @@ function touch(t) {
   if (k == "enter") return go({ t: "home", i: +a });
   if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
   // What opens nothing is for my villager: they go and sit there, or see to it.
+  if (k == "it" && tendPlant(+a)) return;
   if (k == "it" && !PIECES[home.items[+a].k].use) return busyWith(world.me, home.items[+a]);
   if (k == "it") return on.onOpen?.({ kind: "piece", piece: home.items[+a].k, who: home.items[+a].w ?? null, home: home.id });
   if (k == "dort")
@@ -581,6 +584,7 @@ function found(k) {
   on.onFind?.(k);
 }
 hearWonders({ found, build: (step) => on.onBuild?.(step) });
+hearWatering((home, plant) => on.onWater?.(home, plant));
 
 // ───────── The loop ─────────
 
@@ -1001,6 +1005,7 @@ function frame() {
   chestLife(t);
   blowDust(t);
   skyLife(t);
+  wateringLife(t);
   if (wondersLife(t, dt)) shadowsDue = true;
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
   if (shadowsDue && frames % 3 == 0) {
@@ -1086,7 +1091,7 @@ canvas.addEventListener("pointermove", (e) => {
   const who = personAt(e.clientX, e.clientY);
   // In the village, the houses are many and speak for themselves: only the people.
   const t = who ? "who:" + who.id : world.scene.t == "village" ? null : (hit(e.clientX, e.clientY)?.userData.t ?? null);
-  const good = t && (!t.startsWith("it:") || PIECES[world.homes[world.scene.i].items[+t.slice(3)]?.k]?.use) ? t : null;
+  const good = t && (!t.startsWith("it:") || (PIECES[world.homes[world.scene.i].items[+t.slice(3)]?.k]?.use || world.homes[world.scene.i].dry.has(+t.slice(3)))) ? t : null;
   if (good == pointed) return;
   pointed = good;
   canvas.style.cursor = good ? "pointer" : "";
@@ -1382,6 +1387,8 @@ export function update(data) {
     id: h.id,
     who: h.members,
     notes: data.notes[h.id] ?? [],
+    // Which of its things would like some water: where they are in `items`.
+    dry: new Map((data.thirsty[h.id] ?? []).flatMap((id) => (plantsOf(h.house.items).has(id) ? [[plantsOf(h.house.items).get(id), id]] : []))),
     word: data.words[h.id] ?? null,
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
@@ -1427,6 +1434,7 @@ export function update(data) {
     data.unread,
     data.snowman,
     data.birthdays,
+    data.thirsty,
   ]);
   const moved_ = JSON.stringify(data.people.filter((p) => p.online).map((p) => [p.id, p.corner]));
   const moved = moved_ != knownPlaces;

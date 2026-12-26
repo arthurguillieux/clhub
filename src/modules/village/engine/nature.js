@@ -2,7 +2,7 @@ import * as T from "three";
 import { rand, shade } from "./bricks";
 import { world } from "./state";
 
-export const pine = (b, x, y, s, snow, orn, c = "#2c6b4a") =>
+export const pine = (b, x, y, s, snow, orn, c = "#2c6b4a", slim = 1) =>
   b.at(x, y, 0, rand() * 4, s, () => {
     const n = orn ? 12 : world.dim < 1 ? 7 : 9;
     b.cyl(0, 0, 0, 0.14, 0.19, 0.5, "#8a6244", "m", 8);
@@ -10,7 +10,8 @@ export const pine = (b, x, y, s, snow, orn, c = "#2c6b4a") =>
       [0.98, 0.36, 0.95],
       [0.77, 0.92, 0.85],
       [0.53, 1.42, 0.8],
-    ].forEach(([r, z, h], i) => {
+    ].forEach(([wide, z, h], i) => {
+      const r = wide * slim;
       const k = shade(c, (1.05 + i * 0.13) * world.dim);
       b.sph(0, 0, z + 0.2, r, k, "m", 1, 1, 0.3, n).cyl(0, 0, z + 0.24, r * 0.12, r * 0.93, h * 0.86, k, "m", n);
       if (snow)
@@ -31,14 +32,15 @@ export const pine = (b, x, y, s, snow, orn, c = "#2c6b4a") =>
       for (let i = 0; i < 30; i++) {
         const t = i / 30,
           a = i * 2.4,
-          q = 0.98 * (1 - t) * 0.92 + 0.12;
+          q = (0.98 * (1 - t) * 0.92 + 0.12) * slim;
         b.bulb(Math.cos(a) * q, Math.sin(a) * q, 0.5 + t * 1.65, i, 0.06);
       }
       b.sph(0, 0, 2.42, 0.16, "#ffe27a", "on", 1, 1, 1, 6).halo(0, 0, 2.42, 1.3, "#ffc95a");
     }
   });
 
-export const leafyTree = (b, x, y, s, c, fr) =>
+/** `slim`: how much narrower than in the wild, for those that have neighbours. */
+export const leafyTree = (b, x, y, s, c, fr, slim = 1) =>
   b.at(x, y, 0, rand() * 4, s, () => {
     b.cyl(0, 0, 0, 0.15, 0.22, 0.9, "#8a6244", "m", 9);
     [
@@ -48,7 +50,7 @@ export const leafyTree = (b, x, y, s, c, fr) =>
       [0.02, -0.45, 1.24, 0.46],
       [0, 0.42, 1.16, 0.42],
       [0.03, 0, 1.95, 0.46],
-    ].forEach(([a, d, z, r], i) => b.sph(a, d, z, r, shade(c, (0.95 + i * 0.045) * world.dim), "m", 1, 1, 0.9, 10));
+    ].forEach(([a, d, z, r], i) => b.sph(a * slim, d * slim, z, r, shade(c, (0.95 + i * 0.045) * world.dim), "m", slim, slim, 0.9, 10));
     if (fr)
       for (const [a, d, z] of [
         [0.52, 0.5, 1.2],

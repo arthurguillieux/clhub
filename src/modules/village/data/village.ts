@@ -11,6 +11,7 @@ import { chestPiecesIn, opensToo, pendingChests, WELCOME, withoutUngiven } from 
 import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
 import { defaultHouse, isBare, kitOf, settle, welcome, type House } from "../domain/house";
 import { defaultChildLook, defaultLook, readLook, type Look } from "../domain/look";
+import { thirsty } from "../domain/plants";
 import { gateOf, lots } from "../domain/lots";
 import { isWon, prizeOf } from "../domain/prizes";
 import { readHouse, readSoundHouse } from "../domain/read";
@@ -20,6 +21,7 @@ import type { Trophy, VillageData, VillageKid } from "../types";
 import { givenTo, markOpened, openedBy, sentChests } from "./chests";
 import { countUnread, papers } from "./notes";
 import { homeOf, progressOf } from "./prizes";
+import { wateredIn } from "./plants";
 import { albumOf, birthdaysOn, snowmanOf } from "./souvenirs";
 
 /** The shelf shows the first twelve; the panel lists them all. */
@@ -113,7 +115,7 @@ async function settled(all: Roof[]): Promise<Map<string, Saved>> {
 /** The whole village, as this member sees it. */
 export async function loadVillage(me: string): Promise<VillageData> {
   const now = today();
-  const [people, kids, parents, boards, sent, opened, board, unread, souvenirs, snowman, birthdays] = await Promise.all([
+  const [people, kids, parents, boards, sent, opened, board, unread, souvenirs, snowman, birthdays, watered] = await Promise.all([
     db
       .select({ id: member.id, name: user.name, number: member.memberNumber, look: villageMember.look, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
       .from(member)
@@ -131,6 +133,7 @@ export async function loadVillage(me: string): Promise<VillageData> {
     albumOf(me),
     snowmanOf(now),
     birthdaysOn(now),
+    wateredIn(),
   ]);
   const all = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse })));
   const kidsAt = new Map<string, (VillageKid & { girl: boolean })[]>();
@@ -173,6 +176,7 @@ export async function loadVillage(me: string): Promise<VillageData> {
     souvenirs,
     snowman,
     birthdays,
+    thirsty: Object.fromEntries(homes.flatMap((h) => { const some = thirsty(h.house.items, watered[h.id] ?? {}, now); return some.length ? [[h.id, some]] : []; })),
   };
 }
 

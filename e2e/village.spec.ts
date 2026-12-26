@@ -232,6 +232,14 @@ test("the village: my chest and the cork board", async ({ page }) => {
   await page.getByRole("button", { name: "Décrocher" }).click();
   await page.getByRole("button", { name: "Décrocher le mot" }).click();
   await expect(page.getByText("Aucun mot pour l'instant.")).toBeVisible();
+
+  // The new plants would like some water: one drop less once it is given.
+  const dry = async () => (await (await page.request.get("/api/village")).json()).thirsty[after.home.id]?.length ?? 0;
+  const thirst = await dry();
+  expect(thirst).toBeGreaterThan(0);
+  await page.goto(`/village?chez=${after.home.id}`);
+  await page.getByRole("button", { name: /^Arroser/ }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
+  await expect.poll(dry, { timeout: 60_000 }).toBe(thirst - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

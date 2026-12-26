@@ -8,6 +8,7 @@ import { nameOf, world } from "./state";
 import { sizeOf } from "../domain/house";
 import { Batch, lightness, shade } from "./bricks";
 import { gift, pine, pumpkin, snowman } from "./nature";
+import { PLANT_DRAWINGS, drawPlant } from "./plants";
 import { buildVillager } from "./people";
 import { drawStyled, ownColor } from "./styles";
 import { EXAMPLE, PLACES, standAt, trophiesMesh } from "./trophies";
@@ -146,7 +147,8 @@ export const PIECES = {
       [0.24, 0.24, 1.35, 0.52, 0.52, 0.45, "#ffe08a"],
     ],
   },
-  plante: { b: () => [[0.3, 0.3, 0, 0.4, 0.4, 0.42, "#e08a5a"]] },
+  // Drawn in plants.js.
+  ...Object.fromEntries(Object.keys(PLANT_DRAWINGS).map((k) => [k, { b: () => [], x3: (b, i) => drawPlant(b, k, i.dry) }])),
   aqua: {
     b: () => [
       [0.1, 0.1, 0, 1.8, 0.7, 0.6, WD],
@@ -355,13 +357,6 @@ export function dyeOf(piece, i) {
 }
 
 const DETAILS = {
-  plante: (b) => {
-    for (let i = 0; i < 9; i++) {
-      const a = i * 2.4,
-        q = 0.08 + (i % 3) * 0.07;
-      b.sph(0.5 + Math.cos(a) * q, 0.5 + Math.sin(a) * q, 0.62 + i * 0.07, 0.14, i % 2 ? "#3f8f5a" : "#56a86c", "m", 0.8, 0.8, 1.7, 8);
-    }
-  },
   chat: (b) =>
     b
       .sph(0.5, 0.5, 0.32, 0.26, "#e8a04a", "m", 1.25, 0.85, 0.75)
@@ -370,7 +365,7 @@ const DETAILS = {
       .cyl(0.36, 0.62, 0.56, 0, 0.055, 0.12, "#e8a04a", "m", 5)
       .tor(0.62, 0.6, 0.24, 0.2, 0.05, "#c9803a")
       .sph(0.28, 0.775, 0.43, 0.02, "#4a2c12"),
-  sapin: (b) => pine(b, 0.5, 0.5, 0.92, 0, 1),
+  sapin: (b) => pine(b, 0.5, 0.5, 0.92, 0, 1, undefined, 0.68),
   lutin: (b) => b.at(0.5, 0.5, 0, 0, 0.62, () => buildVillager(b, { sk: 1, hc: 2, co: 1, hs: 0, ht: 1, ac: 0 })),
   bonh: (b) => b.at(0.5, 0.5, 0, 0, 1, () => snowman(b)),
   citr: (b) => pumpkin(b, 0.5, 0.5, 1.15),

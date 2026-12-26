@@ -23,6 +23,8 @@ export interface Listeners {
   onFind?(souvenir: string): void;
   /** The next part of the snowman, from 1 up. */
   onBuild?(step: number): void;
+  /** A plant has just been watered (domain/plants.ts › plantsOf). */
+  onWater?(home: string, plant: string): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;

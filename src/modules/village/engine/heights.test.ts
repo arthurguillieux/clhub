@@ -85,10 +85,11 @@ describe("what the rules know of the drawings", () => {
     }
   });
   it("a piece keeps to its cells, whatever its style", () => {
-    for (const [at, { dots }] of styles) {
-      const p = furniture(at.split("/")[0]!)!;
-      expect(dots.filter(([x, y]) => x < -0.13 || y < -0.13 || x > p.w + 0.13 || y > p.d + 0.13), at).toEqual([]);
-    }
+    // The branches of a tree reach a little further: leaves against leaves.
+    const check = (at: string, p: Piece, dots: Dot[], out = 0.13) => expect(dots.filter(([x, y]) => x < -out || y < -out || x > p.w + out || y > p.d + out).slice(0, 1), at).toEqual([]);
+    for (const [at, { dots }] of styles) check(at, furniture(at.split("/")[0]!)!, dots);
+    for (const [k, dots] of drawn.in) check(k, furniture(k)!, dots, k === "sapin" ? 0.28 : 0.13);
+    for (const [k, dots] of drawn.out) check(`out ${k}`, garden(k)!, dots, ["sapin", "arbre"].includes(k) ? 0.34 : k === "drapeau" ? 0.45 : 0.13);
   });
   it("nothing hangs lower than said between the feet", () => {
     const check = (k: string, p: Piece | undefined, dots: Dot[]) => {

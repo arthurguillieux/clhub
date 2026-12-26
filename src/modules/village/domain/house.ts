@@ -100,7 +100,7 @@ export const PLANS: [name: string, rooms: [number, number][]][] = [
   ["Très grande", [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1]]],
 ];
 
-type Cell = [number, number];
+export type Cell = [number, number];
 const key = (c: Cell) => `${c[0]},${c[1]}`;
 
 // ───────── Inside ─────────
@@ -112,6 +112,7 @@ const OPEN: RoomKind[] = ["salon", "cuisine", "coin", "entree"];
 /** The living rooms run into one another, without a wall. */
 export const flowsInto = (a: Room | undefined, b: Room | undefined) => a === b || (!!a && !!b && OPEN.includes(a.t) && OPEN.includes(b.t));
 
+const square = ([x, y]: Cell, side = 1): Shape => ({ x: x + side / 2, y: y + side / 2, w: side, d: side, r: 0 });
 const turned = (p: Piece | undefined, r: number): [number, number] => (!p ? [1, 1] : Math.floor(r) % 2 ? [p.d, p.w] : [p.w, p.d]);
 export const sizeOf = (i: Placed) => turned(furniture(i.k), i.r);
 export const yardSizeOf = (i: Placed) => turned(garden(i.k), i.r);
@@ -140,11 +141,13 @@ export function partsOf(i: Placed): Part[] {
 const meets = (a: Part, b: Part) => a.from < b.to && b.from < a.to && overlaps(a, b);
 /** How high the ground is there: on a terrace, or not. */
 export const deckAt = (h: Pick<House, "yard">, x: number, y: number) => Math.max(0, ...h.yard.map((o) => (garden(o.k)?.deck && holds(shapeOf(o), x, y) ? garden(o.k)!.deck! : 0)));
+/** The stone before the front door: a mat lies on it. */
+const STEP = 0.1;
 /** How high a piece of the garden stands: on the terrace it is on. A mat lies over the edge rather than under it. */
-export function risen(h: Pick<House, "yard">, i: Placed): number {
+export function risen(h: House, i: Placed): number {
   const p = garden(i.k);
   if (p?.deck) return 0;
-  if (p?.flat) return Math.max(0, ...h.yard.map((o) => (garden(o.k)?.deck && overlaps(shapeOf(o), shapeOf(i)) ? garden(o.k)!.deck! : 0)));
+  if (p?.flat) return Math.max(overlaps(slimmer(square(doorstep(h)[0]), 0.02), shapeOf(i)) ? STEP : 0, ...h.yard.map((o) => (garden(o.k)?.deck && overlaps(shapeOf(o), shapeOf(i)) ? garden(o.k)!.deck! : 0)));
   const under = p?.feet ? partsOf(i).filter((q) => !q.from) : [shapeOf(i)];
   return Math.min(...under.map((q) => deckAt(h, q.x, q.y)));
 }
@@ -249,15 +252,15 @@ const put = (k: string, x: number, y: number, c = 0, r = 0, more: Partial<Placed
 type Spot = [k: string, x: number, y: number, c?: number, r?: number, g?: string];
 /** What each kind of room comes with; `s` varies the colours. */
 const FURNISHED: Record<RoomKind, (s: number) => Spot[]> = {
-  salon: (s) => [["tapis", 2, 2, s], ["chem", 4, 0], ["canape", 2, 4, s + 2, 2], ["table", 3, 2], ["lampe", 5, 5], ["plante", 5, 2], ["biblio", 0, 4, 0, 3]],
-  cuisine: (s) => [["fourneau", 0, 0], ["frigo", 2, 0, s + 1], ["ilot", 3, 0, s], ["manger", 1, 3], ["plante", 5, 4], ["ardoise", 5, 0], ["recettes", 5, 5]],
-  chambre: (s) => [["lit", 0, 0, s], ["commode", 2, 0], ["armoire", 4, 0, s + 3], ["tapis", 2, 3, s + 4], ["fauteuil", 4, 4, s, 2]],
-  bureau: (s) => [["bureau", 1, 0], ["biblio", 3, 0], ["fauteuil", 1, 1, s, 2], ["plante", 5, 0], ["chat", 4, 4]],
+  salon: (s) => [["tapis", 2, 2, s], ["chem", 4, 0], ["canape", 2, 4, s + 2, 2], ["table", 3, 2], ["lampe", 5, 5], ["monstera", 5, 2], ["biblio", 0, 4, 0, 3]],
+  cuisine: (s) => [["fourneau", 0, 0], ["frigo", 2, 0, s + 1], ["ilot", 3, 0, s], ["manger", 1, 3], ["pilea", 5, 4], ["ardoise", 5, 0], ["recettes", 5, 5]],
+  chambre: (s) => [["lit", 0, 0, s], ["commode", 2, 0], ["armoire", 4, 0, s + 3], ["tapis", 2, 3, s + 4], ["fauteuil", 4, 4, s, 2], ["oxalis", 0, 5, s]],
+  bureau: (s) => [["bureau", 1, 0], ["biblio", 3, 0], ["fauteuil", 1, 1, s, 2], ["sanse", 5, 0], ["chat", 4, 4]],
   jeux: (s) => [["borne", 0, 0, s, 0, "dindon"], ["tv", 3, 0], ["tapis", 2, 2, s + 1], ["pouf", 3, 3, s], ["pouf", 4, 4, s + 2], ["lampe", 5, 5]],
   cellier: (s) => [["armoire", 0, 0, s], ["machine", 4, 0]],
-  coin: () => [["bureau", 1, 0], ["plante", 5, 0]],
+  coin: () => [["bureau", 1, 0], ["figuier", 5, 0]],
   entree: (s) => [["armoire", 3, 0, s], ["plante", 5, 4]],
-  bain: () => [["baignoire", 0, 0], ["lavabo", 3, 0], ["commode", 5, 0], ["plante", 5, 4]],
+  bain: () => [["baignoire", 0, 0], ["lavabo", 3, 0], ["commode", 5, 0], ["fougere", 5, 4]],
 };
 
 /** Furnishes a room with what fits and closes no way; `only` some of it. */
@@ -331,7 +334,6 @@ export function wayIn(h: House, gate: Cell): boolean {
   return false;
 }
 
-const square = ([x, y]: Cell, side = 1): Shape => ({ x: x + side / 2, y: y + side / 2, w: side, d: side, r: 0 });
 /** The house on its plot, a square per room. */
 export const houseShapes = (h: House): Shape[] =>
   h.rooms.map((a) => {

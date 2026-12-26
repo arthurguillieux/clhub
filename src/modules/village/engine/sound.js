@@ -119,3 +119,15 @@ export function stopShake() {
   p.gain.setTargetAtTime(0, audio.currentTime, 0.05);
   setTimeout(() => p.disconnect(), 400);
 }
+
+/** Water from a can, for so many seconds, and three soft notes when it is done. */
+export function pour(last) {
+  if (!open()) return;
+  const t = audio.currentTime + 0.5;
+  noise(out, { at: t, last: last - 0.7, gain: 0.028, f: 2600, f2: 1900, q: 0.7, attack: 0.35 });
+  for (let s = 0; s < last - 1; s += 0.09 + Math.random() * 0.12) {
+    const f = 700 + Math.random() * 900;
+    note(out, { f, f2: f * 1.5, at: t + s, last: 0.06, gain: 0.018 });
+  }
+  for (const [i, f] of [523, 659, 784].entries()) note(out, { f, at: t + last - 0.55 + i * 0.16, last: 1.3, gain: 0.05, attack: 0.03 });
+}

@@ -99,6 +99,19 @@ export const villageSnowman = pgTable(
   (t) => [primaryKey({ columns: [t.day, t.step] })],
 );
 
+/** The last day each plant of a home was watered: « monstera#1 » (modules/village/domain/plants.ts). */
+export const villageWatering = pgTable(
+  "village_watering",
+  {
+    homeId: uuid("home_id")
+      .notNull()
+      .references(() => villageHome.id, { onDelete: "cascade" }),
+    plant: text("plant").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.homeId, t.plant] })],
+);
+
 /** A word left on the cork board of a home, by those who live there or who came by. */
 export const villageNote = pgTable(
   "village_note",
