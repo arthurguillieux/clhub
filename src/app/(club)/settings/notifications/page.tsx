@@ -16,7 +16,7 @@ export default async function NotificationsPage() {
   const [publicKey, devices] = await Promise.all([vapidPublicKey(), countDevices(session.member.id)]);
   return (
     <Container size="sm">
-      <SettingsHead title="Notifications">Ce qui arrive dans le CLHUB t&apos;attend toujours sur l&apos;accueil ; ici, tu choisis ce qui te prévient aussi sur ton téléphone et par mail.</SettingsHead>
+      <SettingsHead title="Notifications">Ce qui arrive dans le CLHUB t&apos;attend toujours sous la cloche, en haut ; ici, tu choisis ce qui te prévient aussi sur ton téléphone et par mail.</SettingsHead>
       <section className="mt-6">
         <SectionTitle>Sur ton téléphone</SectionTitle>
         <Card className="mt-3 p-5">

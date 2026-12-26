@@ -383,3 +383,20 @@ test("Le sudoku: the last cell ends the grid, and the next one is offered", asyn
   await expect(page.getByRole("button", { name: /^Grille 2 sur 30/ })).toBeVisible();
   await expect(page.getByText("Grille terminée")).toHaveCount(0);
 });
+
+/** The stock still turns, but nothing can come of it: said for sure, and taken back as soon as the game changes. */
+test("Le solitaire: says when a deal is blocked, although there are still cards to draw", async ({ page }) => {
+  const same = (a: { s: number; r: number }, b: { s: number; r: number }) => a.s === b.s && a.r === b.r;
+  const tops = [{ s: 0, r: 13 }, { s: 1, r: 13 }, { s: 2, r: 13 }, { s: 3, r: 13 }, { s: 1, r: 9 }, { s: 2, r: 9 }, { s: 1, r: 7 }];
+  const stock = [{ s: 1, r: 2 }, { s: 2, r: 2 }, { s: 1, r: 3 }];
+  const under = freshDeck().filter((c) => ![...tops, ...stock].some((x) => same(x, c)));
+  const game = { seed: 5, draw: 1, tableau: tops.map((t, p) => [...under.slice(p * 6, p * 6 + 6).map((c) => ({ ...c, up: false })), { ...t, up: true }]), foundations: [[], [], [], []], stock, waste: [] };
+  await page.goto("/jeux/salon/solitaire");
+  await page.evaluate((g) => window.localStorage.setItem("salon-solitaire-v1", g), JSON.stringify({ game, hist: [] }));
+  await page.reload();
+  await expect(page.getByText("Cette donne est bloquée")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "test-results/solitaire-bloque.png", fullPage: true });
+  await page.getByRole("button", { name: "Nouvelle donne" }).click();
+  await expect(page.getByText("Cette donne est bloquée")).toHaveCount(0);
+});

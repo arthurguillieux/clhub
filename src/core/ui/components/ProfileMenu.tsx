@@ -49,6 +49,9 @@ export function ProfileMenu({ user }: { user: HeaderUser }) {
           <Link href="/membres/moi" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
             Mon profil
           </Link>
+          <Link href="/membres" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2.5 text-sm text-ink hover:bg-surface">
+            Les membres
+          </Link>
           {/* The page one comes from rides along, so « Signaler un bug » in Paramètres still knows it. */}
           <Link
             href={pathname.startsWith("/settings") ? "/settings" : `/settings?depuis=${encodeURIComponent(pathname)}`}

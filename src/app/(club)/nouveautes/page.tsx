@@ -4,6 +4,7 @@ import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { Card } from "@/core/ui/components/Card";
 import { formatFrench, type CalendarDate } from "@/core/date";
+import { NewsSeen } from "./NewsSeen";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Nouveautés" };
@@ -34,6 +35,7 @@ export default async function ChangelogPage() {
 
   return (
     <Container size="sm">
+      <NewsSeen />
       <Link href="/" className="-my-2 inline-block py-2 text-sm font-medium text-muted hover:text-ink">
         ← Accueil
       </Link>

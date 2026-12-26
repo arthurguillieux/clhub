@@ -88,12 +88,14 @@ export async function LibraryView({ de }: { de: string | null }) {
   return (
     <Container size="lg">
       <div className="flex items-start justify-between gap-3">
-        {/* The title says whose it is; touched, it lists the club's other Bibliothèques. */}
-        {libraries.length > 1 ? (
-          <details className="group relative min-w-0">
-            <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden" aria-label="Changer de bibliothèque">
-              <PageTitle section="bibliotheque">{ours ? "Notre bibliothèque" : home ? `La bibliothèque de ${homeName}` : mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}`}</PageTitle>
-              <span aria-hidden="true" className="text-xl text-muted transition-transform group-open:rotate-180">
+        <div className="min-w-0">
+        <PageTitle section="bibliotheque">{ours ? "Notre bibliothèque" : home ? `La bibliothèque de ${homeName}` : mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}`}</PageTitle>
+        {/* The others' Bibliothèques, said in words: behind the title's arrow, nobody found them. */}
+        {libraries.length > 1 && (
+          <details className="group relative mt-2 w-fit">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-cat-bricolage [&::-webkit-details-marker]:hidden">
+              {mine || ours ? "Voir celles des autres" : "Changer de bibliothèque"}
+              <span aria-hidden="true" className="transition-transform group-open:rotate-180">
                 ▾
               </span>
             </summary>
@@ -108,9 +110,8 @@ export async function LibraryView({ de }: { de: string | null }) {
               })}
             </nav>
           </details>
-        ) : (
-          <PageTitle section="bibliotheque">{ours ? "Notre bibliothèque" : home ? `La bibliothèque de ${homeName}` : mine ? "Ma bibliothèque" : `La bibliothèque de ${ownerName}`}</PageTitle>
         )}
+        </div>
         {mine && (
           <details className="relative shrink-0">
             <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink glow-box-accent [&::-webkit-details-marker]:hidden">+ Ajouter</summary>

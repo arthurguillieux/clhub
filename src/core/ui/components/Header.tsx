@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { isAdminModeActive } from "@/core/auth/admin";
+import { Bell } from "@/core/notifications/Bell";
 import { PresenceChip } from "@/core/presence/Presence";
 import { ProfileMenu } from "./ProfileMenu";
 import { SectionsMenu } from "./SectionsMenu";
@@ -36,8 +37,9 @@ export async function Header({ user }: { user: HeaderUser }) {
               <path d="m20 20-3.5-3.5" />
             </svg>
           </Link>
-          {/* On a phone the sections are in the bar at the bottom; the members, here as an icon. */}
-          <Link href="/membres" aria-label="Membres" title="Membres" className="-m-2 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink md:hidden">
+          <Bell />
+          {/* On a phone the sections are in the bar at the bottom; the members, here as an icon (in admin mode the bar is full: they're in the profile menu). */}
+          <Link href="/membres" aria-label="Membres" title="Membres" className={`-m-2 h-11 w-11 place-items-center rounded-full text-muted hover:text-ink md:hidden ${isAdmin ? "hidden" : "grid"}`}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
               <circle cx="9" cy="7" r="4" />

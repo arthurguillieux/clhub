@@ -8,10 +8,12 @@ export interface PresenceState {
   /** null until the first answer. */
   others: Here[] | null;
   shown: boolean;
+  /** Notifications not read yet, for the bell; null until the first answer. */
+  unread: number | null;
   open: boolean;
 }
 
-const EMPTY: PresenceState = { others: null, shown: true, open: false };
+const EMPTY: PresenceState = { others: null, shown: true, unread: null, open: false };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 
@@ -25,7 +27,7 @@ export async function beatNow(): Promise<boolean> {
   try {
     const res = await fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: window.location.pathname }), cache: "no-store" });
     if (res.status === 204) return false;
-    if (res.ok) setPresence((await res.json()) as Pick<PresenceState, "others" | "shown">);
+    if (res.ok) setPresence((await res.json()) as Pick<PresenceState, "others" | "shown" | "unread">);
   } catch {
     // offline or restarting: the next beat will tell
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { setShowPresenceAction } from "./actions";
@@ -26,10 +27,11 @@ function Face({ who, size = 40 }: { who: Here; size?: number }) {
   );
 }
 
-/** In the header: a green dot and how many others are here. Nothing when nobody else is. */
+/** In the header: a green dot and how many others are here. Nothing when nobody else is, nor on the home page, which shows their faces. */
 export function PresenceChip() {
   const n = usePresence().others?.length ?? 0;
-  if (!n) return null;
+  const home = usePathname() === "/";
+  if (!n || home) return null;
   const label = `${n} autre${n > 1 ? "s" : ""} membre${n > 1 ? "s" : ""} en ligne : voir où`;
   return (
     <button type="button" onClick={open} aria-label={label} title={label} className="-mx-2 -my-2 flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2 text-sm font-semibold text-ink hover:bg-surface-raised">
@@ -39,32 +41,29 @@ export function PresenceChip() {
   );
 }
 
-/** On the home page: who is here with us, and the way to see what they're up to. */
-export function PresenceCard() {
+/** On the home page, beside the greeting: the faces of those here with us. One tap to see where they are. */
+export function PresenceFaces() {
   const { others } = usePresence();
   const n = others?.length ?? 0;
-  const title = others === null ? "Qui est là ?" : n === 0 ? "Le club est calme, tu gardes la maison ☕" : n === 1 ? `${others[0]!.name} est là en même temps que toi` : `${n} membres sont là en même temps que toi`;
+  if (!n) {
+    return (
+      <button type="button" onClick={open} className="-my-2 min-h-11 shrink-0 text-sm font-medium text-muted hover:text-ink">
+        Qui est là ?
+      </button>
+    );
+  }
+  const label = n === 1 ? `${others![0]!.name} est là en même temps que toi` : `${n} membres sont là en même temps que toi`;
   return (
-    <button type="button" onClick={open} className="mt-4 flex min-h-16 w-full items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-left hover:border-primary/40">
-      {n > 0 ? (
-        <span className="flex shrink-0 -space-x-2.5">
-          {others!.slice(0, 3).map((h) => (
-            <span key={h.id} className="rounded-full ring-2 ring-surface">
-              <Face who={h} size={34} />
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span aria-hidden="true" className="text-xl">👋</span>
-      )}
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-          {n > 0 && <Dot />}
-          <span className="min-w-0">{title}</span>
-        </span>
-        <span className="block text-xs text-muted">{n > 0 ? "Va voir ce qui se passe, et rejoins le mouvement" : "Dès que quelqu'un passe, tu le verras ici"}</span>
+    <button type="button" onClick={open} aria-label={label} title={label} className="-my-1 flex min-h-11 shrink-0 items-center gap-2">
+      <span className="flex -space-x-2">
+        {others!.slice(0, 3).map((h) => (
+          <span key={h.id} className="rounded-full ring-2 ring-ground">
+            <Face who={h} size={34} />
+          </span>
+        ))}
       </span>
-      <span aria-hidden="true" className="text-muted">›</span>
+      {n > 3 && <span className="text-sm font-semibold text-ink">+{n - 3}</span>}
+      <Dot />
     </button>
   );
 }

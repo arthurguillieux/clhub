@@ -170,18 +170,6 @@ export function finishStep(g: Game): Game | null {
   return autoUp(g, { k: "waste" });
 }
 
-/** True when there is still something to do: a move, or a card to draw. Used to say « plus de coups » kindly. */
-export function hasMoves(g: Game): boolean {
-  if (g.stock.length > 0 || g.waste.length > 0) {
-    // Drawing can always change something while the stock turns; stop only if a full tour would change nothing (rare, left to the player).
-    return true;
-  }
-  const srcs: Src[] = [];
-  g.tableau.forEach((pile, p) => pile.forEach((c, i) => c.up && srcs.push({ k: "tab", p, i })));
-  g.foundations.forEach((_, f) => srcs.push({ k: "found", f }));
-  return srcs.some((s) => destinations(g, s).length > 0);
-}
-
 /** What the phone kept, read back with distrust (a bad value starts a new deal). */
 export function readGame(raw: unknown, fallbackSeed: number): Game {
   const bad = () => deal(fallbackSeed);

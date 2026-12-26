@@ -1513,6 +1513,20 @@
       "when": 1798238718602,
       "tag": "0215_children_news",
       "breakpoints": true
+    },
+    {
+      "idx": 216,
+      "version": "7",
+      "when": 1798242925240,
+      "tag": "0216_news_seen",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1798242928826,
+      "tag": "0217_light_home_news",
+      "breakpoints": true
     }
   ]
 }

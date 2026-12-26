@@ -42,6 +42,8 @@ export const member = pgTable("member", {
   agendaPrefs: jsonb("agenda_prefs").notNull().default({}),
   // Shown to the others in « Qui est là ? » while on the site (core/presence); nothing of it is stored.
   showPresence: boolean("show_presence").notNull().default(true),
+  // When they last opened « Nouveautés »: the home page only mentions what came after.
+  newsSeenAt: timestamp("news_seen_at", { withTimezone: true }),
   // Flags for the three trigger-based secret achievements (src/core/achievements/catalog.ts)
   // that can't be computed from existing activity data — set once by the
   // easter-egg record actions in src/core/easterEggs/actions.ts, never reset.

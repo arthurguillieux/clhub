@@ -43,8 +43,9 @@ export async function countUnreadNotifications(memberId: string): Promise<number
   return rows.length;
 }
 
-export async function markNotificationRead(id: string): Promise<void> {
-  await db.update(notification).set({ readAt: new Date() }).where(eq(notification.id, id));
+/** One notification read, by the member it was written to (and by nobody else). */
+export async function markNotificationRead(id: string, memberId: string): Promise<void> {
+  await db.update(notification).set({ readAt: new Date() }).where(and(eq(notification.id, id), eq(notification.memberId, memberId), isNull(notification.readAt)));
 }
 
 export async function markAllNotificationsRead(memberId: string): Promise<void> {

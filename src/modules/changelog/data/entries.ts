@@ -1,6 +1,6 @@
-import { desc } from "drizzle-orm";
+import { desc, eq, gt } from "drizzle-orm";
 import { db } from "@/core/db/client";
-import { changelogEntry } from "@/core/db/schema";
+import { changelogEntry, member } from "@/core/db/schema";
 import type { CalendarDate } from "@/core/date";
 
 export interface ChangelogDay {
@@ -29,7 +29,17 @@ export async function listChangelogDays(): Promise<ChangelogDay[]> {
   return groupByDay(rows);
 }
 
-export async function getLatestChangelogDay(): Promise<ChangelogDay | null> {
-  const days = await listChangelogDays();
-  return days[0] ?? null;
+/** The latest news a member hasn't seen yet (they open « Nouveautés » to see it), or null. */
+export async function unseenNews(seenAt: Date | null): Promise<string | null> {
+  const [row] = await db
+    .select({ summary: changelogEntry.summary })
+    .from(changelogEntry)
+    .where(seenAt ? gt(changelogEntry.createdAt, seenAt) : undefined)
+    .orderBy(desc(changelogEntry.entryDate), desc(changelogEntry.createdAt))
+    .limit(1);
+  return row?.summary ?? null;
+}
+
+export async function markNewsSeen(memberId: string): Promise<void> {
+  await db.update(member).set({ newsSeenAt: new Date() }).where(eq(member.id, memberId));
 }

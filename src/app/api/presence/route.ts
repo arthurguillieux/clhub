@@ -1,4 +1,5 @@
 import { getSession } from "@/core/auth/session";
+import { countUnreadNotifications } from "@/core/notifications";
 import { beat, leave, othersThan } from "@/core/presence/registry";
 
 /**
@@ -15,5 +16,5 @@ export async function POST(request: Request) {
   const { member, user } = session;
   if (member.showPresence) beat({ id: member.id, name: user.name, image: user.image ?? null }, path);
   else leave(member.id);
-  return Response.json({ others: othersThan(member.id), shown: member.showPresence }, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ others: othersThan(member.id), shown: member.showPresence, unread: await countUnreadNotifications(member.id) }, { headers: { "Cache-Control": "no-store" } });
 }

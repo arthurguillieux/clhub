@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { RANK_LABELS, RANK_NAMES, SUITS, SUIT_NAMES, autoUp, canFinish, deal, destinations, drawStock, finishStep, hasMoves, isRed, isWon, move, readGame, type Card, type Dst, type Game, type Src, type TCard } from "@/modules/salon/domain/solitaire";
+import { RANK_LABELS, RANK_NAMES, SUITS, SUIT_NAMES, autoUp, canFinish, deal, destinations, drawStock, finishStep, isRed, isWon, move, readGame, type Card, type Dst, type Game, type Src, type TCard } from "@/modules/salon/domain/solitaire";
+import { lookAhead, type Outlook } from "@/modules/salon/domain/solitaireStuck";
 import { P, SERIF } from "../palette";
 import { Cheer } from "../Cheer";
 
@@ -109,6 +110,22 @@ function Slot({ mark, label, hint, onClick }: { mark?: string; label: string; hi
   );
 }
 
+/** Runs the search a few milliseconds at a time, so that the cards never stutter; `done` gets the answer. Returns how to stop it. */
+function search(g: Game, done: (o: Outlook) => void): () => void {
+  const it = lookAhead(g);
+  let timer = 0;
+  const go = () => {
+    const until = performance.now() + 6;
+    do {
+      const r = it.next();
+      if (r.done) return done(r.value);
+    } while (performance.now() < until);
+    timer = window.setTimeout(go, 12);
+  };
+  timer = window.setTimeout(go, 400); // once the cards have landed
+  return () => window.clearTimeout(timer);
+}
+
 const inFoundations = (g: Game) => g.foundations.reduce((n, f) => n + f.length, 0);
 const sameSrc = (a: Src | null, b: Src) => !!a && JSON.stringify(a) === JSON.stringify(b);
 
@@ -125,7 +142,17 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
   const hints = useMemo(() => (sel ? destinations(game, sel) : []), [game, sel]);
   const hintTab = (p: number) => hints.some((d) => d.k === "tab" && d.p === p);
   const hintFound = (f: number) => hints.some((d) => d.k === "found" && d.f === f);
-  const stuck = !won && !hasMoves(game);
+  // Blocked for good? Said only when it's certain. Three at a time, drawing one at a time may still open a way.
+  const [blocked, setBlocked] = useState<{ game: Game; byOne: boolean } | null>(null);
+  const stuck = blocked?.game === game;
+  useEffect(() => {
+    let stop = search(game, (o) => {
+      if (o !== "stuck") return;
+      if (game.draw === 1) setBlocked({ game, byOne: false });
+      else stop = search({ ...game, draw: 1 }, (one) => setBlocked({ game, byOne: one === "alive" }));
+    });
+    return () => stop();
+  }, [game]);
 
   const root = useRef<HTMLDivElement>(null);
   const tableau = useRef<HTMLDivElement>(null);
@@ -495,7 +522,15 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
       )}
 
       <p role="status" className={`mt-3 min-h-7 text-center text-lg ${SERIF}`} style={{ color: P.sageInk }}>
-        {won ? "Toutes les cartes sont montées 🃏" : stuck ? "Plus aucun coup possible : essaie un coup en arrière, ou une nouvelle donne." : ""}
+        {won ? "Toutes les cartes sont montées 🃏" : ""}
+        {stuck && (
+          <span className="mx-auto block max-w-md rounded-2xl border px-4 py-3" style={{ background: P.butter, borderColor: P.butterD }}>
+            Cette donne est bloquée
+            <span className="mt-0.5 block font-sans text-sm">
+              Même en retournant toute la pioche, plus rien ne peut avancer. {blocked.byOne ? "En piochant une carte à la fois, il reste un chemin." : "Reviens en arrière pour tenter autre chose, ou change de donne."}
+            </span>
+          </span>
+        )}
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
         {canFinish(game) && (
@@ -509,7 +544,7 @@ function Table({ game, hist, save }: { game: Game; hist: Game[]; save: (s: Saved
         <button type="button" className={btn} style={btnStyle} onClick={again}>
           Recommencer cette donne
         </button>
-        <button type="button" className={btn} style={won ? { ...btnStyle, background: P.sky, borderColor: P.skyD } : btnStyle} onClick={fresh}>
+        <button type="button" className={btn} style={won || stuck ? { ...btnStyle, background: P.sky, borderColor: P.skyD } : btnStyle} onClick={fresh}>
           Nouvelle donne
         </button>
       </div>

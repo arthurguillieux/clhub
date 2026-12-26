@@ -6,13 +6,11 @@ import { listFeed, type FeedEntry } from "@/core/activity";
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { listNotifications } from "@/core/notifications";
 import { describeNotification, notificationHref } from "@/core/notifications/describe";
-import type { ActivityEntry, Notification } from "@/core/db/schema";
+import type { ActivityEntry } from "@/core/db/schema";
 import { Container } from "@/core/ui/components/Container";
-import { GroupLabel, PageTitle } from "@/core/ui/components/Heading";
-import { SectionTile } from "@/core/ui/components/SectionIcon";
-import { Card } from "@/core/ui/components/Card";
+import { PageTitle } from "@/core/ui/components/Heading";
 import { categoryLabel } from "@/core/ui/categories";
-import { POLES, sectionById, sectionOfActivity, type SectionId } from "@/core/ui/sections";
+import { sectionById, type SectionId } from "@/core/ui/sections";
 import { listBookingsByBorrower, listPendingRequestsForOwner } from "@/modules/pretotheque/data/bookings";
 import { listMealsFor } from "@/modules/repas/data/meals";
 import { addDays, formatFrench, today as todayDate, type CalendarDate } from "@/core/date";
@@ -20,17 +18,16 @@ import { listClubEventsInRange } from "@/modules/agenda/data/clubEvents";
 import { eventHours } from "@/modules/agenda/domain";
 import { listForMember as birthdaysFor } from "@/modules/anniversaire/data";
 import { listForMember as newYearsFor } from "@/modules/nouvel-an/data";
-import { getLatestChangelogDay } from "@/modules/changelog/data/entries";
+import { unseenNews } from "@/modules/changelog/data/entries";
 import { RelativeTime } from "@/core/ui/components/RelativeTime";
-import { markAllNotificationsReadAction } from "./actions";
-import { vapidPublicKey } from "@/core/notifications/push";
-import { NotifInvite } from "./NotifInvite";
-import { PresenceCard } from "@/core/presence/Presence";
+import { ForYouList } from "./ForYouList";
+import { PresenceFaces } from "@/core/presence/Presence";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: { absolute: "LE CLHUB" } };
 
-const RECENT_ACTIVITY_SHOWN = 3;
+/** How many of each the page shows; the rest is one tap away. */
+const SHOWN = 3;
 
 function describeActivity(a: ActivityEntry): string {
   switch (a.kind) {
@@ -138,7 +135,7 @@ function describeActivity(a: ActivityEntry): string {
 const today = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", weekday: "long", day: "numeric", month: "long" });
 const shortDay = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(new Date(`${iso}T12:00:00Z`));
 
-/** How far ahead « Bientôt » looks. */
+/** How far ahead the coming dates look. */
 const SOON_DAYS = 45;
 
 interface Soon {
@@ -152,25 +149,21 @@ interface Soon {
 
 const MONTHS_SHORT = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
-/** One thing coming: its date as a small calendar leaf, what it is, in its module's colour. */
+const LINE = "flex min-h-14 items-center gap-3 py-2.5";
+
+/** One thing coming: its date in its module's colour, what it is. */
 function SoonRow({ item }: { item: Soon }) {
   const s = sectionById(item.section);
   const [, m, d] = item.date.split("-");
   return (
-    <Link href={item.href} className="flex items-center gap-3 rounded-card border border-line bg-surface px-3 py-2.5 hover:border-primary/40">
-      <span className="flex w-11 shrink-0 flex-col items-center rounded-xl py-1 leading-none" style={{ background: s.color, color: s.ink }}>
-        <span className="font-display text-lg font-extrabold">{Number(d)}</span>
+    <Link href={item.href} className={`${LINE} group`}>
+      <span className="w-10 shrink-0 text-center leading-none" style={{ color: s.color }}>
+        <span className="block font-display text-xl font-extrabold">{Number(d)}</span>
         <span className="text-[11px] font-semibold">{MONTHS_SHORT[Number(m) - 1]}</span>
       </span>
       <span className="min-w-0 flex-1 text-sm">
-        <b className="block truncate text-ink">{item.title}</b>
-        <span className="block truncate text-xs text-muted">
-          {s.short}
-          {item.detail ? ` · ${item.detail}` : ""}
-        </span>
-      </span>
-      <span aria-hidden="true" className="text-muted">
-        ›
+        <b className="block truncate text-ink group-hover:underline">{item.title}</b>
+        <span className="block truncate text-xs text-muted">{item.detail ?? s.short}</span>
       </span>
     </Link>
   );
@@ -185,8 +178,8 @@ interface ForYou {
 }
 
 /**
- * Home, the admins' synthesis (24/11/2026): what needs you pinned on top, then the club's feed with
- * the latest news in it; the sections are the shortcut bar at the bottom (on a computer, a row of tiles).
+ * Home, kept light (26/12/2026): what needs you, the only part in frames and colours; then the club, dates
+ * and news, in plain lines. Each subject once. Notifications live under the bell, the sections in the menu.
  */
 export default async function HomePage() {
   const session = await getSession();
@@ -194,10 +187,10 @@ export default async function HomePage() {
   const me = session.member.id;
 
   const now = todayDate();
-  const [activityEntries, notifications, latestChangelogDay, borrowings, requests, meals, clubEvents, birthdays, newYears] = await Promise.all([
+  const [activityEntries, notifications, news, borrowings, requests, meals, clubEvents, birthdays, newYears] = await Promise.all([
     listFeed(20),
     listNotifications(me, 20),
-    getLatestChangelogDay(),
+    unseenNews(session.member.newsSeenAt),
     listBookingsByBorrower(me),
     listPendingRequestsForOwner(me),
     listMealsFor(me, false),
@@ -206,7 +199,7 @@ export default async function HomePage() {
     newYearsFor(me),
   ]);
   const horizon = addDays(now, SOON_DAYS);
-  // « Bientôt » : what's coming for the club and for you, in date order (the next few only).
+  // What's coming for the club and for you, in date order.
   const soon: Soon[] = [
     ...clubEvents.map((e) => ({ key: `e-${e.id}`, date: e.eventDate, section: "agenda" as const, href: `/agenda?month=${e.eventDate}`, title: e.title, detail: eventHours(e) })),
     ...meals
@@ -220,12 +213,12 @@ export default async function HomePage() {
       .map((n) => ({ key: `n-${n.code}`, date: n.startsOn < now ? now : n.startsOn, section: "nouvelan" as const, href: `/celebrer/nouvel-an/${n.code}`, title: n.title, detail: n.place })),
   ]
     .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 5);
+    .slice(0, 9);
   const wrappedTime = new Date().getMonth() === 11;
   const unread = notifications.filter((n) => !n.readAt);
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const forYou: ForYou[] = [
+  const actions: ForYou[] = [
     ...borrowings
       .filter((b) => b.status === "active")
       .map((b) => ({ key: `b-${b.id}`, section: "pretotheque" as const, href: "/pretotheque/mine", text: <>{b.itemName} : <b>à rendre {b.endDate < todayIso ? "(en retard)" : `le ${shortDay(b.endDate)}`}</b></> })),
@@ -238,132 +231,98 @@ export default async function HomePage() {
       .filter((m) => m.upcoming && m.invited && m.myClaims === 0)
       .slice(0, 3)
       .map((m) => ({ key: `m-${m.id}`, section: "repas" as const, href: `/repas/${m.id}`, text: <>{m.title} ({shortDay(m.date)}) : <b>tu ne ramènes rien encore</b></> })),
-    ...unread.slice(0, 6).map((n) => ({ key: `n-${n.id}`, section: null, href: notificationHref(n), text: describeNotification(n) })),
   ];
-  const olderNotifications = notifications.filter((n) => n.readAt);
-  const recentActivity = activityEntries.slice(0, RECENT_ACTIVITY_SHOWN);
-  const olderActivity = activityEntries.slice(RECENT_ACTIVITY_SHOWN);
+  // A notification about something already in the list, or about the same thing as another, isn't said twice (the bell keeps them all).
+  const said = new Set(actions.map((a) => a.href));
+  const forYou: ForYou[] = [...actions];
+  for (const n of unread) {
+    const href = notificationHref(n);
+    if (href && said.has(href)) continue;
+    if (href && href !== "/pretotheque/mine") said.add(href);
+    forYou.push({ key: `n-${n.id}`, section: null, href, text: describeNotification(n) });
+  }
+  // What the first lines already show isn't repeated among the dates.
+  const onTop = new Set(forYou.slice(0, SHOWN).map((f) => f.href));
+  const dates = soon.filter((x) => !onTop.has(x.href));
+  const [moreDates, moreActivity] = [dates.slice(SHOWN), activityEntries.slice(SHOWN)];
 
   return (
     <Container>
-      <header className="flex flex-col gap-1">
-        <p className="text-sm text-muted first-letter:uppercase">{today.format(new Date())}</p>
-        <PageTitle>Salut {session.user.name} !</PageTitle>
+      <header className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-sm text-muted first-letter:uppercase">{today.format(new Date())}</p>
+          <PageTitle>Salut {session.user.name} !</PageTitle>
+        </div>
+        <PresenceFaces />
       </header>
 
-      <PresenceCard />
+      <section aria-label="Pour toi" className="mt-7">
+        {forYou.length === 0 ? <p className="text-ink/90">Rien ne t&apos;attend : profite.</p> : <ForYouList shown={SHOWN} rows={forYou.map((f) => ({ key: f.key, row: <ForYouRow item={f} /> }))} />}
+      </section>
 
-      <NotifInvite publicKey={await vapidPublicKey()} />
+      <section aria-label="Au club" className="mt-9">
+        <h2 className="font-display text-lg font-extrabold text-ink">Au club</h2>
+        {dates.length + activityEntries.length === 0 && <p className="mt-2 text-sm text-muted">Rien pour l&apos;instant.</p>}
+        <ClubLines dates={dates.slice(0, SHOWN)} entries={activityEntries.slice(0, SHOWN)} me={me} />
+        {moreDates.length + moreActivity.length > 0 && (
+          <details className="group/more">
+            <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-2 text-sm font-semibold text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+              Voir la suite
+              <span aria-hidden="true" className="transition-transform group-open/more:rotate-180">
+                ▾
+              </span>
+            </summary>
+            <ClubLines dates={moreDates} entries={moreActivity} me={me} />
+          </details>
+        )}
+      </section>
 
-      {/* On a computer, the four verbs as tiles (on a phone, they're the bar at the bottom). */}
-      <nav aria-label="Le club" className="mt-6 hidden grid-cols-4 gap-2 md:grid">
-        {POLES.map((p) => (
-          <Link key={p.id} href={p.href} className="flex flex-col items-center gap-1.5 rounded-2xl p-2 text-center text-sm text-ink hover:bg-surface">
-            <SectionTile id={p.id} size={56} />
-            {p.name}
-          </Link>
-        ))}
-      </nav>
-
-      <section aria-label="Pour toi" className="mt-6 flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-3">
-          <GroupLabel>Pour toi</GroupLabel>
-          {unread.length > 0 && (
-            <form action={markAllNotificationsReadAction}>
-              <button type="submit" className="-my-2.5 py-2.5 text-xs font-semibold text-primary hover:underline">
-                Tout marquer comme lu
-              </button>
-            </form>
-          )}
+      {(news || wrappedTime) && (
+        <div className="mt-6 flex flex-col border-t border-line-soft pt-3">
+          {news && <OneLine href="/nouveautes" label="Nouveau" text={news} color="text-news-ink" />}
+          {wrappedTime && <OneLine href="/wrapped" label={`Wrapped ${new Date().getFullYear()}`} text="L'année du club en un coup d'œil" color="text-primary" />}
         </div>
-        {forYou.length === 0 ? (
-          <p className="rounded-card border border-line-soft px-4 py-3 text-sm text-muted">Rien ne t&apos;attend : profite.</p>
-        ) : (
-          <ul className="flex flex-col gap-1.5">
-            {forYou.map((f) => (
-              <li key={f.key}>
-                <ForYouRow item={f} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {olderNotifications.length > 0 && (
-          <FoldedList label={`Notifications déjà lues (${olderNotifications.length})`}>
-            {olderNotifications.map((n) => (
-              <NotificationRow key={n.id} notification={n} />
-            ))}
-          </FoldedList>
-        )}
-      </section>
-
-      {soon.length > 0 && (
-        <section aria-label="Bientôt" className="mt-8 flex flex-col gap-2">
-          <GroupLabel>Bientôt</GroupLabel>
-          <ul className="flex flex-col gap-1.5">
-            {soon.map((item) => (
-              <li key={item.key}>
-                <SoonRow item={item} />
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
-
-      {wrappedTime && (
-        <Link href="/wrapped" className="mt-8 flex items-center gap-3 rounded-card border border-primary/40 bg-surface p-4 hover:border-primary">
-          <span className="min-w-0 flex-1">
-            <span className="block font-display text-lg font-extrabold text-primary">CLHUB Wrapped {new Date().getFullYear()}</span>
-            <span className="block text-sm text-muted">L&apos;année du club en un coup d&apos;œil : ce qu&apos;on a partagé, cuisiné, joué et fêté ensemble.</span>
-          </span>
-          <span aria-hidden="true" className="text-primary">
-            →
-          </span>
-        </Link>
-      )}
-
-      <section aria-label="Dans le club" className="mt-8 flex flex-col gap-2.5">
-        <GroupLabel>Dans le club</GroupLabel>
-        {latestChangelogDay && (
-          <Link href="/nouveautes" className="group flex flex-col gap-1.5 rounded-card border border-news-line bg-news-bg p-4">
-            <span className="text-[11px] font-semibold tracking-[0.14em] text-news-ink uppercase">Nouveau dans le CLHUB · {formatFrench(latestChangelogDay.date as CalendarDate)}</span>
-            <span className="line-clamp-4 text-sm leading-relaxed text-ink">{latestChangelogDay.entries[0]}</span>
-            <span className="text-sm font-semibold text-news-ink group-hover:underline">
-              {latestChangelogDay.entries.length > 1 ? `Lire les ${latestChangelogDay.entries.length} nouveautés` : "Toutes les nouveautés"} ›
-            </span>
-          </Link>
-        )}
-        {activityEntries.length === 0 ? (
-          <p className="text-sm text-muted">Rien pour l&apos;instant.</p>
-        ) : (
-          <>
-            <ul className="flex flex-col gap-2">
-              {recentActivity.map((a) => (
-                <li key={a.id}>
-                  <ActivityRow entry={a} me={me} />
-                </li>
-              ))}
-            </ul>
-            {olderActivity.length > 0 && (
-              <details className="group">
-                <summary className="-mx-1 flex cursor-pointer list-none items-center gap-2 px-1 py-2.5 text-sm font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden="true" className="text-xs transition-transform group-open:rotate-90">
-                    ▸
-                  </span>
-                  Voir les {olderActivity.length} autres
-                </summary>
-                <ul className="flex flex-col gap-2">
-                  {olderActivity.map((a) => (
-                    <li key={a.id}>
-                      <ActivityRow entry={a} me={me} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </>
-        )}
-      </section>
     </Container>
+  );
+}
+
+/** The dates, then what happened: one under the other on a phone, side by side on a computer. */
+function ClubLines({ dates, entries, me }: { dates: Soon[]; entries: FeedEntry[]; me: string }) {
+  const both = dates.length > 0 && entries.length > 0;
+  return (
+    <div className={both ? "md:grid md:grid-cols-2 md:gap-x-10" : ""}>
+      {dates.length > 0 && (
+        <ul className="divide-y divide-line-soft">
+          {dates.map((x) => (
+            <li key={x.key}>
+              <SoonRow item={x} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {entries.length > 0 && (
+        <ul className={`divide-y divide-line-soft ${both ? "border-t border-line-soft md:border-t-0" : ""}`}>
+          {entries.map((a) => (
+            <li key={a.id}>
+              <ActivityRow entry={a} me={me} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function OneLine({ href, label, text, color }: { href: string; label: string; text: string; color: string }) {
+  return (
+    <Link href={href} className="group flex min-h-11 items-center gap-2 text-sm">
+      <b className={`shrink-0 ${color}`}>{label}</b>
+      <span className="min-w-0 flex-1 truncate text-ink/90 group-hover:underline">{text}</span>
+      <span aria-hidden="true" className="text-muted">
+        ›
+      </span>
+    </Link>
   );
 }
 
@@ -393,82 +352,34 @@ function ForYouRow({ item }: { item: ForYou }) {
   );
 }
 
-function NotificationRow({ notification: n }: { notification: Notification }) {
-  const href = notificationHref(n);
-  return (
-    <div className="px-4 py-3 text-sm">
-      <p className="text-muted">
-        {href ? (
-          <Link href={href} className="hover:underline">
-            {describeNotification(n)}
-          </Link>
-        ) : (
-          describeNotification(n)
-        )}
-      </p>
-      <p className="mt-0.5 text-xs text-muted">
-        <RelativeTime date={n.createdAt} />
-      </p>
-    </div>
-  );
-}
-
-
-/** One entry of the club's feed: who (« Toi » for oneself), what, when, which section; a link when it leads somewhere. */
+/** One entry of the club's feed: what, who (« Toi » for oneself), when; a link when it leads somewhere. */
 function ActivityRow({ entry: a, me }: { entry: FeedEntry; me: string }) {
-  const s = sectionOfActivity(a.section);
   const name = a.actorName ?? "Le club";
   const body = (
     <>
-      {a.actorImage ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a small avatar
-        <img src={a.actorImage} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-[#08080d]" style={{ background: avatarColor(name) }} aria-hidden="true">
-          {avatarInitial(name)}
-        </span>
-      )}
+      <span className="grid w-10 shrink-0 place-items-center">
+        {a.actorImage ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a small avatar
+          <img src={a.actorImage} alt="" className="h-8 w-8 rounded-full object-cover" />
+        ) : (
+          <span className="grid h-8 w-8 place-items-center rounded-full text-xs font-bold text-[#08080d]" style={{ background: avatarColor(name) }} aria-hidden="true">
+            {avatarInitial(name)}
+          </span>
+        )}
+      </span>
       <span className="min-w-0 flex-1 text-sm">
-        <b className="text-ink">{a.actorId === me ? "Toi" : name}</b>
-        <span className="block text-ink/90">{describeActivity(a)}</span>
+        <span className="line-clamp-2 text-ink/90 group-hover:underline">{describeActivity(a)}</span>
         <span className="text-xs text-muted">
-          <RelativeTime date={a.createdAt} />
-          {s && (
-            <>
-              {" · "}
-              <span style={{ color: s.color }}>{s.short}</span>
-            </>
-          )}
+          {a.actorId === me ? "Toi" : name}, <RelativeTime date={a.createdAt} />
         </span>
       </span>
-      {a.href && (
-        <span aria-hidden="true" className="shrink-0 text-muted">
-          ›
-        </span>
-      )}
     </>
   );
-  const box = "flex items-center gap-3 rounded-card border border-line bg-surface px-3.5 py-3";
   return a.href ? (
-    <Link href={a.href} className={`${box} transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none`}>
+    <Link href={a.href} className={`${LINE} group`}>
       {body}
     </Link>
   ) : (
-    <div className={box}>{body}</div>
-  );
-}
-
-/** Native <details>: no script, keyboard-accessible, and the summary reads as one clear control. */
-function FoldedList({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <details className="group mt-1">
-      <summary className="-mx-1 flex cursor-pointer list-none items-center gap-2 px-1 py-2.5 text-sm font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
-        <span aria-hidden="true" className="text-xs transition-transform group-open:rotate-90">
-          ▸
-        </span>
-        {label}
-      </summary>
-      <Card className="divide-y divide-line-soft">{children}</Card>
-    </details>
+    <div className={LINE}>{body}</div>
   );
 }

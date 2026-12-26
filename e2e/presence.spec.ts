@@ -47,11 +47,13 @@ test("« Qui est là ? »: the others and their place, never a secret, and not b
   await page.goto("/");
   await expect(async () => {
     await refresh(page);
-    await expect(page.getByText(/(est|sont) là en même temps que toi/)).toBeVisible({ timeout: 1500 });
+    await expect(page.getByRole("button", { name: /(est|sont) là en même temps que toi/ })).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15_000 });
+  await page.screenshot({ path: "test-results/presence-accueil.png" });
+  // Elsewhere, the header says how many.
+  await page.goto("/membres");
   const chip = page.getByRole("button", { name: /en ligne : voir où$/ });
   await expect(chip).toBeVisible();
-  await page.screenshot({ path: "test-results/presence-accueil.png" });
   await chip.click();
   const box = page.getByRole("dialog", { name: "Qui est là ?" });
   // Members of the tests before this one may still be counted for a minute or two: only Nour's line matters.
@@ -82,15 +84,15 @@ test("« Qui est là ? »: the others and their place, never a secret, and not b
 
   // Nour would rather not be shown: gone for the others, and still so after a reload.
   await nour.goto("/");
-  await nour.getByRole("button", { name: /en même temps que toi|tu gardes la maison|Qui est là/ }).click();
+  await nour.getByRole("button", { name: /en même temps que toi|Qui est là/ }).click();
   const hers = nour.getByRole("dialog", { name: "Qui est là ?" });
   const box2 = hers.getByRole("checkbox", { name: /Me montrer aux autres/ });
   await box2.click();
   await expect(box2).toBeEnabled();
   await nour.reload();
-  await nour.getByRole("button", { name: /en même temps que toi|tu gardes la maison|Qui est là/ }).click();
+  await nour.getByRole("button", { name: /en même temps que toi|Qui est là/ }).click();
   await expect(box2).not.toBeChecked({ timeout: 10_000 });
-  await page.getByRole("button", { name: /en même temps que toi|tu gardes la maison/ }).click();
+  await page.getByRole("button", { name: /en ligne : voir où$/ }).click();
   await expect(box.getByRole("checkbox")).toBeVisible();
   await expect(async () => {
     await refresh(page);
