@@ -246,7 +246,8 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
   await expect(down).toHaveCount(0);
 
   // No door opens from afar: one goes there on foot, and in through the door.
-  await page.getByLabel("Se déplacer").getByRole("button", { name: "L'Agora" }).click();
+  await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
   await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
   await page.getByLabel("Laisser un mot").fill(line);
@@ -271,7 +272,8 @@ test("the village: the museum", async ({ page }) => {
   });
   await page.goto("/village");
   await page.getByRole("button", { name: "Personnaliser" }).waitFor({ timeout: 120_000 });
-  await page.getByLabel("Se déplacer").getByRole("button", { name: "L'Agora" }).click();
+  await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
   await page.locator(".vg-lb", { hasText: "Le musée" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator(".vg-lb.vg-plate").dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.locator(".vg-ancestor canvas")).toBeVisible({ timeout: 30_000 });

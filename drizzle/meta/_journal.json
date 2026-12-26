@@ -1653,6 +1653,13 @@
       "when": 1798325175929,
       "tag": "0235_nouveautes_terrains",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1798328585050,
+      "tag": "0236_nouveautes_a_pied",
+      "breakpoints": true
     }
   ]
 }

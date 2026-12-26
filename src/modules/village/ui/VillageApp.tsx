@@ -407,11 +407,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                       ))}
                     </div>
                   )}
-                  <nav aria-label="Se déplacer" className="pointer-events-auto flex max-w-full gap-1 overflow-x-auto max-[400px]:gap-0 rounded-full bg-[#0c0c14]/85 p-1 text-white shadow-xl">
-                    <Tab on={scene.t === "village"} onClick={() => go("village")}>Village</Tab>
-                    <Tab on={!!here && here === mine} onClick={() => go("home", mine?.id ?? null)}>Chez moi</Tab>
-                    <Tab on={scene.t === "agora" || scene.t === "musee"} onClick={() => go("agora")}>L&apos;Agora</Tab>
-                  </nav>
                 </div>
               )}
             </>
@@ -490,14 +485,6 @@ function Round({ label, onClick, children }: { label: string; onClick: () => voi
     </button>
   );
 }
-function Tab({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" aria-current={on ? "true" : undefined} onClick={onClick} className={`min-h-11 shrink-0 rounded-full px-2.5 text-[13px] max-[400px]:px-2 font-semibold sm:px-4 sm:text-sm ${on ? "bg-white/20" : "hover:bg-white/10"}`}>
-      {children}
-    </button>
-  );
-}
-
 interface BodyProps {
   panel: NonNullable<Panel>;
   data: VillageData;
