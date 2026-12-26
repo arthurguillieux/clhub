@@ -197,6 +197,8 @@ export function choicesOf(where: "in" | "out", o: { k: string; s?: number }): { 
 }
 
 /** The papers of the cork board. */
+/** The board of the Agora, where a home's id is expected: everyone's. */
+export const AGORA_BOARD = "agora";
 export const NOTE_COLORS = ["#fff3a8", "#ffd0dc", "#cdeeff", "#d3f5cf", "#fffaf0"];
 export const NOTE_COLOR_NAMES = ["Jaune", "Rose", "Bleu", "Vert", "Blanc"];
 

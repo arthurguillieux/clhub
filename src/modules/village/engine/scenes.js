@@ -451,6 +451,11 @@ export function villageScene() {
       t: "enter:" + i,
       n: isMine(i) ? "Rentrer chez " + ours(h) : "Entrer chez " + together(h.names),
     });
+    // A word can always be left, board or no board: it goes in the letterbox.
+    if (!world.edit && (!isMine(i) || h.word)) {
+      const [u, v] = letterboxOf(world.gates[i]);
+      acts.push({ x: ox + u - 0.5, y: oy + v - 0.5, t: "note:" + i, n: isMine(i) ? "Lire les petits mots" : `Glisser un mot ${h.names.length > 1 ? "aux habitants" : "à " + h.names[0]}`, rd: 1.25 });
+    }
     if (isMine(i) && !world.edit && (world.chest || world.unlocked)) {
       const [x, y] = chestSpot(h, world.gates[i]);
       const c = chestModel();
@@ -505,7 +510,7 @@ export function villageScene() {
   acts.push({ x: 20.5, y: 26, t: "go", n: "Entrer dans l'Agora", k: -0.5 });
   labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big", inside: 1 });
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
-  if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: p.n, t: "walk:" + p.at, c: "far" });
+  if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: m.snow && p.n == "La mare" ? "La patinoire" : p.n, t: "walk:" + p.at, c: "far" });
   acts.push({ x: HILL.x + 0.6, y: HILL.y + 1, rd: 2.2, t: "view", n: "Regarder dans la longue-vue" });
   const { x0, y0, x1, y1 } = world.bounds;
   return {
@@ -986,7 +991,7 @@ export function agoraScene() {
   }
   G.push(b.group());
   const a = (k, x, y, z, c = 0, r = 0, g) => {
-    const o = { k, x, y, c, r, g, z: k == "borne" ? k : z },
+    const o = { k, x, y, c, r, g, z: k == "borne" ? k : z, notes: k == "panneau" ? world.board.notes : undefined },
       q = pieceModel(o);
     items.push(o);
     q.position.set(x, 0, y);
@@ -1057,8 +1062,12 @@ export function agoraScene() {
       c: "zn",
       col: z[1],
     });
-    acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, t: "z:" + k, n: z[0] + " : regarder", rd: k == "affiche" ? 2 : 3 });
+    const words = { t: "z:" + k, n: "Lire les petits mots" };
+    acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, ...(k == "affiche" ? { ...words, rd: 2, all: [words, { t: "dates", n: "Les dates du club" }] } : { t: "z:" + k, n: z[0] + " : regarder", rd: 3 }) });
   }
+  // The last word for everyone, readable from afar.
+  const { word } = world.board;
+  if (word) labs.push({ x: CORNERS.affiche[2], y: CORNERS.affiche[3], z: 3.5, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
   acts.push(
     { x: 14, y: 10.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
   );

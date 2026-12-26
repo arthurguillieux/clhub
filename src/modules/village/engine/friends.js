@@ -15,14 +15,18 @@ const onStage = (q) => world.cast.includes(q);
 
 /** What can be done beside them: one button each. */
 export function meet(q) {
-  if (q.meet?.name == q.n) return q.meet;
+  // My own dog, out for a walk, also comes along or stays.
+  const mine = q.dog && world.scene.t == "village" && isMine(q);
+  const name = q.n + (mine ? (told() ? "?" : "!") : "");
+  if (q.meet?.n == name) return q.meet;
   const all = q.dog
     ? [
         { t: "pet:" + q.id, n: "Caresser " + (q.n || "le chien") },
         { t: "treat:" + q.id, n: "Offrir une friandise" },
+        ...(mine ? [{ t: "heel:" + q.id, n: told() ? "On va se balader ?" : "Lui dire de rester" }] : []),
       ]
     : [{ t: (q.kid ? "hello:" : "wave:") + q.id, n: q.kid && !q.named ? "Faire coucou" : `Faire coucou à ${q.n}` }];
-  return (q.meet = { name: q.n, t: all[0].t, all });
+  return (q.meet = { n: name, t: all[0].t, all });
 }
 
 const AROUND = [1, 2].flatMap((r) => [[r, 0], [0, r], [-r, 0], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]]);
@@ -110,6 +114,67 @@ export function flying(t) {
   const at = (a, b) => a + (b - a) * k;
   g.position.set(at(me.x, q.x) + 0.5, at(0.8, 0.7) + Math.sin(k * Math.PI) * 0.7, at(me.y, q.y) + 0.5);
   g.rotation.set(k * 9, k * 4, 0);
+}
+
+// ───────── A walk with one's dog ─────────
+
+const STAYS = "clhub-chien-reste";
+let stays = null;
+/** Was my dog told to stay? This device remembers. */
+function told() {
+  try {
+    stays ??= localStorage.getItem(STAYS) == "1";
+  } catch {
+    stays = false;
+  }
+  return stays;
+}
+const homeOf = (q) => world.homes.find((h) => h.dogs.includes(q));
+const isMine = (q) => !!homeOf(q)?.who.includes(world.me.id);
+/** It comes along, or stays; the other way round from now. */
+export function tellDog(q) {
+  stays = !told();
+  try {
+    localStorage.setItem(STAYS, stays ? "1" : "0");
+  } catch {}
+  q.meet = null;
+  if (!stays) return glad(q, 2, 1700);
+  Object.assign(q, { path: null, mode: "assis", till: now() + 9000 });
+  say(q, "🐾", 1700);
+}
+/** Whom a dog follows in the village: me when it is mine, otherwise one of its people out there. */
+export function masterOf(q) {
+  const { me, scene, edit, cast } = world;
+  if (!q.dog || scene.t != "village" || edit) return null;
+  const who = homeOf(q)?.who;
+  if (!who) return null;
+  if (who.includes(me.id)) return told() ? null : me;
+  return cast.find((p) => !p.dog && !p.kid && !p.off && who.includes(p.id)) ?? null;
+}
+/** At their heels: a trot, a dash when left behind, and it sits down when they stop. */
+export function heel(q, master, t, dt) {
+  if (!master) {
+    if (q.heels) q.heels = q.pace = 0;
+    return;
+  }
+  q.heels = true;
+  // Someone is seeing to it.
+  if (q.joy > t || q.rest > t || q.tag > t) return;
+  const d = Math.hypot(q.x - master.x, q.y - master.y);
+  q.pace = d > 6 ? 0.0095 : d > 2.8 ? 0.0068 : 0.0048;
+  if (d > 1.9) {
+    q.mode = "";
+    q.sits = 0;
+    const [x, y] = q.after ?? [];
+    if (t < (q.again || 0) || (q.path && Math.hypot(master.x - x, master.y - y) < 1)) return;
+    q.again = t + 260;
+    q.after = [master.x, master.y];
+    return goBeside(q, master);
+  }
+  if (q.path) return;
+  turnTo(q, Math.atan2(master.x - q.x, master.y - q.y), dt * 0.4);
+  q.sits ||= t + 2200;
+  if (t > q.sits) q.mode = "assis";
 }
 
 // ───────── The children ─────────

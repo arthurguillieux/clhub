@@ -64,6 +64,20 @@ export function ring() {
     for (const [k, gain, last] of [[1, 0.2, 2.6], [2.01, 0.12, 1.9], [2.76, 0.09, 1.3], [5.4, 0.05, 0.6]]) note(out, { f: 523 * k, at: audio.currentTime + 0.05 + d, last, gain: gain * (1 - n * 0.12) });
 }
 
+/** Blades on the ice: a push, a jump and its landing, a spin that whistles, a fall. */
+export function playIce(k) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.01;
+  if (k == "pas") noise(out, { at, last: 0.26, gain: 0.03, f: 5200, f2: 2600, q: 0.8, attack: 0.05 });
+  if (k == "saut") noise(out, { at: at + 0.12, last: 0.6, gain: 0.05, f: 900, f2: 3800, q: 1.4, attack: 0.2 });
+  if (k == "toupie") noise(out, { at, last: 2, gain: 0.045, f: 3000, f2: 6500, q: 2.5, attack: 0.7 });
+  if (k == "arabesque") noise(out, { at, last: 2.2, gain: 0.022, f: 4200, f2: 3000, q: 1.2, attack: 0.5 });
+  if (k == "pose" || k == "chute") {
+    note(out, { f: k == "chute" ? 105 : 150, f2: 50, at, last: 0.2, gain: 0.22 });
+    noise(out, { at, last: k == "chute" ? 0.9 : 0.35, gain: 0.07, f: 4500, f2: 1500, q: 0.7 });
+  }
+}
+
 /** The beats of the dance: a minute holds 138; four bars before the drop, eight after. */
 export const BEAT = 60 / 138;
 export const DROP = 16 * BEAT;

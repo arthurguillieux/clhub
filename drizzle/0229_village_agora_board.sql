@@ -1,0 +1,1 @@
+ALTER TABLE "village_note" ALTER COLUMN "home_id" DROP NOT NULL;

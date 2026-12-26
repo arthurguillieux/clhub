@@ -1604,6 +1604,20 @@
       "when": 1798316240853,
       "tag": "0228_nouveautes_minuit",
       "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1798317197333,
+      "tag": "0229_village_agora_board",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1798317447518,
+      "tag": "0230_nouveautes_patinoire",
+      "breakpoints": true
     }
   ]
 }

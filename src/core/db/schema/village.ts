@@ -112,14 +112,12 @@ export const villageWatering = pgTable(
   (t) => [primaryKey({ columns: [t.homeId, t.plant] })],
 );
 
-/** A word left on the cork board of a home, by those who live there or who came by. */
+/** A word left on the cork board of a home, by those who live there or who came by; without a home, on the board of the Agora. */
 export const villageNote = pgTable(
   "village_note",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    homeId: uuid("home_id")
-      .notNull()
-      .references(() => villageHome.id, { onDelete: "cascade" }),
+    homeId: uuid("home_id").references(() => villageHome.id, { onDelete: "cascade" }),
     authorId: uuid("author_id")
       .notNull()
       .references(() => member.id, { onDelete: "cascade" }),

@@ -18,7 +18,7 @@ export interface Souvenir {
 export const SOUVENIRS: Souvenir[] = [
   { k: "gland", n: "Un gland coiffé", text: "Il a gardé son chapeau, même en forêt.", hint: "Au bord d'un sentier, sous les arbres.", lies: { scene: "village", at: [3, -17] } },
   { k: "galet", n: "Un galet en cœur", text: "La mare l'a poli pendant des années, pour toi.", hint: "Au bord de l'eau.", lies: { scene: "village", at: [25, -23] } },
-  { k: "bateau", n: "Un bateau en papier", text: "Amarré au bout du ponton. Son capitaine n'est jamais revenu.", hint: "Tout au bout des planches.", lies: { scene: "village", at: [17, -24] } },
+  { k: "bateau", n: "Un bateau en papier", text: "Amarré au bout du ponton. Son capitaine n'est jamais revenu.", hint: "Tout au bout des planches.", lies: { scene: "village", at: [17, -25] } },
   { k: "cerfvolant", n: "Un cerf-volant perdu", text: "Il a fini sa course derrière la colline.", hint: "Le vent l'a poussé derrière la colline.", lies: { scene: "village", at: [45, -35] } },
   { k: "bocal", n: "Un bocal à lucioles", text: "Le couvercle est ouvert : elles restent parce qu'elles veulent bien.", hint: "Dans la clairière, quand le jour baisse.", lies: { scene: "village", at: [0, -31], when: "dark" } },
   { k: "cle", n: "Une vieille clé", text: "Elle n'ouvre aucune porte du village. Toutes ont été essayées.", hint: "Derrière l'Agora, là où personne ne passe.", lies: { scene: "village", at: [20, 14] } },
@@ -40,7 +40,7 @@ export const lying = (scene: string, found: ReadonlySet<string>, dark: boolean, 
   SOUVENIRS.filter((s) => s.lies?.scene === scene && !found.has(s.k) && (!s.lies.when || (s.lies.when === "dark" ? dark : snow)));
 
 /** The steps in the snow, from the road to the mitten, one after the other. */
-export const FOOTSTEPS: Point[] = [[12.6, -9.6], [9.5, -13.2], [9.2, -18], [8.3, -23], [9.6, -28.5], [8.6, -33], [7.6, -36.2], [7.5, -38.2]];
+export const FOOTSTEPS: Point[] = [[12.6, -9.6], [9.5, -13.2], [8.6, -18], [7.3, -23], [7.2, -28.5], [7.8, -33], [7.6, -36.2], [7.5, -38.2]];
 
 // ───────── The rare moments: worked out from the hour, so that everyone sees them together ─────────
 

@@ -63,7 +63,7 @@ export function describeNotification(n: Notification): string {
     case "village.wave":
       return `👋 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a fait coucou.`;
     case "village.note":
-      return `📌 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} a laissé un mot sur ton panneau de liège, au village.`;
+      return `📌 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a laissé un mot, au village.`;
     case "don.broadcast": {
       const p = n.payload as { by?: string; title?: string };
       return `🎁 ${p.by ?? "Quelqu'un"} propose « ${p.title ?? "?"} » dans les Cabanes à dons.`;

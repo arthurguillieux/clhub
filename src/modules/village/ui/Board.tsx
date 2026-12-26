@@ -5,7 +5,7 @@ import { Button } from "@/core/ui/components/Button";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import { toast } from "@/core/ui/components/Toaster";
 import { notesAction, removeNoteAction, writeNoteAction } from "../actions";
-import { NOTE_COLOR_NAMES, NOTE_COLORS } from "../domain/catalog";
+import { AGORA_BOARD, NOTE_COLOR_NAMES, NOTE_COLORS } from "../domain/catalog";
 import type { Note } from "../types";
 import { reloadVillage } from "./store";
 
@@ -13,7 +13,7 @@ const MAX = 240;
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
 /** The cork board of a home: the words left there, and a new one. */
-export function BoardBody({ home, mine, title }: { home: string; mine: boolean; title: string }) {
+export function BoardBody({ home, mine, title, children }: { home: string; mine: boolean; title: string; children?: React.ReactNode }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
@@ -55,6 +55,7 @@ export function BoardBody({ home, mine, title }: { home: string; mine: boolean; 
     <>
       <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{title}</h2>
       <div className="min-h-0 overflow-y-auto px-5 pb-6">
+        {children}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -70,7 +71,7 @@ export function BoardBody({ home, mine, title }: { home: string; mine: boolean; 
             maxLength={MAX}
             rows={3}
             onChange={(e) => setText(e.target.value)}
-            placeholder={mine ? "Un coucou pour ceux qui passent…" : "Je suis passé te voir !"}
+            placeholder={home === AGORA_BOARD ? "Un mot pour tout le club…" : mine ? "Un coucou pour ceux qui passent…" : "Je suis passé te voir !"}
             className="mt-2 w-full rounded-xl border border-black/10 p-3 text-base text-[#3b3128] placeholder:text-[#3b3128]/60"
             style={{ background: NOTE_COLORS[color] }}
           />

@@ -1,7 +1,7 @@
 import { sizeOf } from "../domain/house";
 import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
-import { enter, reached, say, somewhere, turnTo, walk } from "./actors";
+import { enter, reached, somewhere, turnTo, walk } from "./actors";
 import { world } from "./state";
 
 /**
@@ -15,42 +15,41 @@ const BUSY = {
   fauteuil: { pose: "sit", seat: 0.42 },
   pouf: { pose: "sit", seat: 0.4 },
   trone: { pose: "sit", seat: 0.56 },
-  fourneau: { pose: "hands", says: ["Ça mijote…", "Ça sent bon !"] },
+  fourneau: { pose: "hands" },
   ilot: { pose: "hands" },
-  manger: { pose: "hands", says: ["À table !"] },
+  manger: { pose: "hands" },
   lavabo: { pose: "hands" },
   machine: { pose: "hands" },
   bureau: { pose: "hands" },
-  piano: { pose: "hands", says: ["♪ ♫ ♪"] },
-  borne: { pose: "hands", says: ["Encore une partie !", "Presque !"] },
-  chem: { pose: "warm", says: ["Il fait bon, ici."] },
-  biblio: { pose: "read", says: ["Un bon livre…"] },
-  recettes: { pose: "read", says: ["Et si on cuisinait ?"] },
+  piano: { pose: "hands" },
+  borne: { pose: "hands" },
+  chem: { pose: "warm" },
+  biblio: { pose: "read" },
+  recettes: { pose: "read" },
   ardoise: { pose: "look" },
   tableau: { pose: "look" },
   liege: { pose: "look" },
-  frigo: { pose: "hands", says: ["Un petit creux…"] },
+  frigo: { pose: "hands" },
   tv: { pose: "look" },
   aqua: { pose: "look" },
   plante: { pose: "hands" },
-  sapin: { pose: "look", says: ["Il est beau, ce sapin."] },
-  chat: { pose: "hands", says: ["Bonjour, toi."] },
-  cage: { pose: "look", says: ["Cui cui !"] },
+  sapin: { pose: "look" },
+  chat: { pose: "hands" },
+  cage: { pose: "look" },
   maquette: { pose: "look" },
   telescope: { pose: "look" },
-  juke: { pose: "hands", says: ["♪ ♫ ♪"] },
+  juke: { pose: "hands" },
   train: { pose: "look" },
   // In the Agora.
   ecran: { pose: "look" },
   presentoir: { pose: "read" },
   outils: { pose: "hands" },
   comptoir: { pose: "hands" },
-  duel: { pose: "hands", says: ["À toi !", "Bien joué !"] },
+  duel: { pose: "hands" },
   panneau: { pose: "look" },
   grand: { pose: "look" },
   cadeaux: { pose: "look" },
 };
-const CHAT = ["Ça va ?", "On joue, ce soir ?", "Un café ?", "Tu as vu l'agenda ?", "Belle journée !"];
 
 /** What there is to do: all that is at home, or what is in one's corner of the Agora. */
 const around = (q) => {
@@ -117,7 +116,7 @@ function next(q) {
     if (by.length) {
       const cell = pick(by);
       walk(q, ...cell);
-      q.job = { o: { k: "" }, how: { pose: "look", says: CHAT }, cell, mate, on: false, a: 0 };
+      q.job = { o: { k: "" }, how: { pose: "look" }, cell, mate, on: false, a: 0 };
       return;
     }
   }
@@ -171,7 +170,6 @@ export function liveAtHome(q, walking, t, dt, alone) {
     }
     j.on = true;
     j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.8 : world.scene.t == "agora" ? 3 : 1);
-    if (j.how.says && Math.random() < (j.mate ? 1 : 0.3)) say(q, pick(j.how.says));
     return;
   }
   if (still || !alone || world.edit) return;

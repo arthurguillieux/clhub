@@ -41,6 +41,10 @@ export const world = {
   /** On a phone's band, the house beside mine; and where the Agora stands in the band. */
   guest: -1,
   band: { cx: 0 },
+  /** By member, the line they wrote, over their head. */
+  voices: {},
+  /** The board of the Agora: the colours of its last papers, and what the last one says. */
+  board: { notes: [], word: null },
   /** I walk softly, so as not to scare anyone. */
   soft: false,
   /** The souvenirs I have already (domain/souvenirs.ts). */

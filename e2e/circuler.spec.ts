@@ -71,8 +71,14 @@ test("series, lists crossing the club, asking, the bookshop", async ({ page }) =
 
   // The bookshop: Léa has it, no need to buy it; noted on my list.
   await page.goto("/bibliotheque/en-librairie");
-  await page.getByLabel("L'ISBN du livre").fill("978-2-07-036024-6");
-  await page.getByRole("button", { name: "Chercher" }).click();
+  // Typed before the page listens, it would be forgotten.
+  const search = page.getByRole("button", { name: "Chercher" });
+  await expect(async () => {
+    await page.getByLabel("L'ISBN du livre").fill("");
+    await page.getByLabel("L'ISBN du livre").fill("978-2-07-036024-6");
+    await expect(search).toBeEnabled({ timeout: 1000 });
+  }).toPass();
+  await search.click();
   await expect(page.getByRole("status").filter({ hasText: `${lea} l'a : pas besoin de l'acheter !` })).toBeVisible();
   await page.getByRole("button", { name: "Je le note" }).click();
   await expect(page.getByText("Noté dans ta liste ✓")).toBeVisible();

@@ -7,17 +7,19 @@ export type Point = readonly [number, number];
 /** Where one can walk, in cells, beyond the village. */
 export const WILD = { x0: -12, y0: -46, x1: 52, y1: -6 } as const;
 export const GLADE = { x: -2, y: -28, r: 4.6 } as const;
-export const POND = { x: 17, y: -26, rx: 6.6, ry: 5 } as const;
+export const POND = { x: 17.5, y: -27, rx: 9.2, ry: 7.2 } as const;
 export const HILL = { x: 40, y: -28, r: 11, top: 3.4 } as const;
 /** The boards that go out over the water: its cells. */
-export const JETTY: Point[] = [-20, -21, -22, -23, -24].map((y) => [17, y]);
+export const JETTY: Point[] = [-20, -21, -22, -23, -24, -25].map((y) => [17, y]);
+/** The boat tied to it. */
+export const BOAT = { x0: 18.75, x1: 19.85, y0: -23.6, y1: -21.2 } as const;
 
 /** The paths, from one bend to the next: from each road of the village, and all the way round. */
 export const PATHS: Point[][] = [
   [[12.1, -7.5], [11.2, -11], [6.5, -15], [1.5, -19.5], [-0.8, -24]],
-  [[11.6, -10], [15, -14.5], [17.5, -18.8], [24, -19.2], [30.5, -21], [35.5, -23.6], [38.8, -26.8]],
+  [[11.6, -10], [15, -14.5], [17.5, -18.2], [24.5, -18.6], [30.5, -21], [35.5, -23.6], [38.8, -26.8]],
   [[30.1, -7.5], [30.8, -12], [29.4, -17], [30.5, -21]],
-  [[0.8, -30.5], [5.5, -34.5], [12.5, -35.6], [20, -34.8], [26.5, -31], [29, -25.5], [30.5, -21]],
+  [[0.8, -30.5], [5.5, -34.5], [12.5, -36.6], [20, -36.2], [27.6, -32.6], [29.4, -25.5], [30.5, -21]],
 ];
 /** What lives or lies there, off the paths. */
 export const DENS = { fox: [6, -26], hedgehog: [-5, -25], owl: [-5, -32] } as const satisfies Record<string, Point>;
@@ -93,7 +95,9 @@ export const TREES: Tree[] = (() => {
 export function wildBlocks(frozen: boolean): string[] {
   const out = TREES.map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`);
   out.push("-3,-29", "-2,-29", "-3,-28", "-2,-28", `${Math.floor(DENS.owl[0])},${Math.floor(DENS.owl[1])}`);
-  if (!frozen) for (let x = 8; x < 27; x++) for (let y = -33; y < -18; y++) if (wet(x, y)) out.push(`${x},${y}`);
+  // The boat, on the water as in the ice.
+  for (let y = -24; y < -21; y++) out.push(`18,${y}`, `19,${y}`);
+  if (!frozen) for (let x = 7; x < 29; x++) for (let y = -36; y < -18; y++) if (wet(x, y)) out.push(`${x},${y}`);
   return out;
 }
 export const inWild = (x: number, y: number) => x >= WILD.x0 && x < WILD.x1 && y >= WILD.y0 && y < WILD.y1;

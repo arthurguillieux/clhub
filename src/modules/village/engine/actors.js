@@ -44,8 +44,21 @@ export function dress(q) {
     q.b = tag("vg-bub");
     q.b.hidden = true;
   }
+  voiced(q);
   label(q);
   stand(q);
+}
+/** Over someone, the line they wrote. */
+export function voiced(q) {
+  if (!q.b) return;
+  const text = world.voices[q.id];
+  if (text) {
+    q.b.textContent = text;
+    q.b.classList.remove("vg-heart");
+    q.sayT = 0;
+    q.b.hidden = false;
+  } else if (q.b.classList.contains("vg-voice")) q.b.hidden = true;
+  q.b.classList.toggle("vg-voice", !!text);
 }
 /** Under someone: their name; in the band, a green dot and where they are too. */
 export function label(q) {
@@ -190,7 +203,8 @@ export function walk(q, tx, ty, byHand) {
   if (byHand && world.scene.t != "band" && target.d < wholeDistance() * 0.8) target.follow = true;
 }
 export const say = (q, text, ms = 2300) => {
-  if (!world.cast.includes(q) || !q.b) return;
+  // What they wrote themselves isn't covered by a passing « ❤️ ».
+  if (!world.cast.includes(q) || !q.b || world.voices[q.id]) return;
   q.b.textContent = text;
   // A heart floats up by itself, without a bubble.
   q.b.classList.remove("vg-heart");
@@ -371,7 +385,7 @@ const basketOf = (h) => {
 };
 /** A dog comes on stage; asleep in its basket at home, when it has one. */
 export function callDog(q, x, y) {
-  Object.assign(q, { but: null, mode: "", till: now() + 900, seg: 5 });
+  Object.assign(q, { but: null, mode: "", till: now() + 900, seg: 5, heels: false, pace: 0 });
   enter(q, x, y);
   const bed = world.scene.t == "home" && basketOf(world.homes[world.scene.i]);
   if (bed) {
@@ -444,7 +458,7 @@ export function dogLife(q, w, t, k, dt) {
     Q.rotation.z = Math.sin(t * (f ? 0.012 : 0.021)) * (f ? 0.25 : 0.55) * k;
   }
   if (z && world.scene.t == "home" && q.lit) turnTo(q, Math.PI / 2 - (q.lit.r * Math.PI) / 2, dt * 0.6);
-  if (w || q.tag > t) return;
+  if (w || q.tag > t || q.heels) return;
   if (q.but) {
     const b = q.but;
     q.but = null;

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { chestSpot } from "../domain/chests";
+import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf } from "../domain/house";
 import { gateOf, lots, PLOT, roads } from "../domain/lots";
 import { WILD, rise } from "../domain/wild";
@@ -20,13 +21,15 @@ import {
   somewhere,
   stand,
   turnTo,
+  voiced,
   walk,
 } from "./actors";
 import { crown, drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
-import { flying, gestures, hail, hello, meet, stroke, tagAlong, treat, wait, waveTo } from "./friends";
+import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
+import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
 import { PIECES } from "./furniture";
 import { clearSky, skyLife, skyNear, trySky } from "./heavens";
@@ -353,12 +356,12 @@ const doorOf = (i) => {
   const [x, y] = doorstep(world.homes[i])[0];
   return [world.lots[i][0] + x, world.lots[i][1] + y];
 };
-const GREETINGS = ["Bienvenue !", "Entre donc !", "Un thé ?"];
 
 function go(scene, at, evening = false) {
   obey();
   endShake(true);
   leaveParty();
+  clearIce();
   before = null;
   sky.material.color.setScalar(1);
   sweepDust();
@@ -422,7 +425,8 @@ function go(scene, at, evening = false) {
     homes.forEach((h, i) => {
       if (!awake(h)) return;
       const [x, y] = doorOf(i);
-      if (h.dogs[0]) callDog(h.dogs[0], x + 1, y + 1);
+      const near = h.dogs[0] && masterOf(h.dogs[0]) == me ? [Math.round(me.x), Math.round(me.y)] : [x, y];
+      if (h.dogs[0]) callDog(h.dogs[0], near[0] + 1, near[1] + 1);
       kidsOut(h)
         .slice(0, 3)
         .forEach((k, j) => enter(k, x + 2 + j, y));
@@ -445,10 +449,7 @@ function go(scene, at, evening = false) {
     h.who
       .map((id) => world.people.find((p) => p.id == id))
       .filter((q) => q && q != me && belongs(q))
-      .forEach((q) => {
-        enter(q, ...somewhere());
-        setTimeout(() => say(q, scene.i == mine() ? "Te voilà !" : pick(GREETINGS)), 500);
-      });
+      .forEach((q) => enter(q, ...somewhere()));
   }
   if (scene.t != "band") me.a = scene.t == "village" ? 0.6 : Math.PI;
   fit();
@@ -591,6 +592,15 @@ function touch(t) {
   if (k == "view") return admire(), found("panorama");
   if (k == "sky") return lookUp(a);
   if (k == "back") return comeBack();
+  if (k == "skates") {
+    Object.assign(target, { d: Math.min(target.d, 21), p: 0.62 });
+    return lace();
+  }
+  if (k == "shoes") {
+    target.p = 0.88;
+    return unlace();
+  }
+  if (k == "trick") return trick(a);
   if (meetWonder(k, a)) return;
   if (k == "soft") {
     world.soft = true;
@@ -602,6 +612,7 @@ function touch(t) {
   if (k == "agora") return go({ t: "agora" });
   if (k == "enter") return go({ t: "home", i: +a });
   if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
+  if (k == "note") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: world.homes[+a].id });
   // What opens nothing is for my villager: they go and sit there, or see to it.
   if (k == "it" && tendPlant(+a)) return;
   if (k == "it" && !PIECES[home.items[+a].k].use) return busyWith(world.me, home.items[+a]);
@@ -613,12 +624,15 @@ function touch(t) {
       who: a.startsWith("kid:") ? null : a,
       kid: a.startsWith("kid:") ? home.kids[+a.slice(4)]?.id : null,
     });
+  if (t == "z:affiche") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: AGORA_BOARD });
+  if (k == "dates") return on.onOpen?.({ kind: "corner", corner: "affiche" });
   if (k == "z") return on.onOpen?.({ kind: "corner", corner: a });
   if (k == "borne") return on.onOpen?.({ kind: "corner", corner: "borne" });
   if (k == "chest") return on.onOpen?.({ kind: "chest" });
   if (k == "wave" || k == "who") return on.onOpen?.({ kind: "person", who: a, wave: k == "wave" });
   const friend = world.cast.find((q) => q.id == a);
   if (k == "pet" && friend) stroke(friend);
+  if (k == "heel" && friend) tellDog(friend);
   if (k == "treat" && friend) treat(friend);
   if (k == "hello" && friend) hello(friend);
 }
@@ -658,6 +672,16 @@ let popping = 0;
 let slowUntil = 0;
 let whenShown = null;
 
+/** Which way the arrows go, seen from where the camera is. */
+function wanted() {
+  const kx = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0),
+    ky = (keys.has("u") ? 1 : 0) - (keys.has("d") ? 1 : 0);
+  if (!kx && !ky) return null;
+  const s = Math.sin(view.a),
+    c = Math.cos(view.a),
+    l = Math.hypot(kx, ky);
+  return [(kx * c - ky * s) / l, (-kx * s - ky * c) / l];
+}
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
@@ -676,11 +700,7 @@ function steer(dt) {
     return true;
   }
   me.path = null;
-  const s = Math.sin(view.a),
-    c = Math.cos(view.a),
-    l = Math.hypot(kx, ky),
-    dx = (kx * c - ky * s) / l,
-    dy = (-kx * s - ky * c) / l,
+  const [dx, dy] = wanted(),
     v = dt * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
   if (me.job) getUp(me);
   me.byHand = true;
@@ -901,7 +921,7 @@ function pinAll() {
     const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
     pin(q.e, q.x + 0.5, q.y + 0.5, (q.base || 0) - 0.05, ` translateY(${under ? 32 : 9}px)`);
     q.e.style.opacity = far && q != world.me ? 0 : 1;
-    pin(q.b, q.x + 0.5, q.y + 0.5, (q.base || 0) + (q.dog ? 1.2 : 2) * f, " translateY(-16px)");
+    pin(q.b, q.x + 0.5, q.y + 0.5, (q.base || 0) + (q.up || 0) + (q.dog ? 1.2 : world.voices[q.id] ? 2.15 : 2) * f, world.voices[q.id] ? " translateY(calc(-50% - 8px))" : " translateY(-16px)");
   });
   pinCry(pin);
 }
@@ -976,7 +996,8 @@ function lookAround() {
   // Beside someone, one says hello.
   if (!world.edit && !popping && scene.t != "band")
     for (const q of world.cast) {
-      if (!isOther(q)) continue;
+      // My dog at my heels is always there: one touches it to stroke it.
+      if (!isOther(q) || (q.heels && masterOf(q) == me)) continue;
       const d = Math.hypot(q.x - me.x, q.y - me.y);
       if (d >= 1.7 || d - 1 >= least) continue;
       least = d - 1;
@@ -988,8 +1009,11 @@ function lookAround() {
   }
   if (!world.edit && !popping) best = wonderNear() ?? best;
   if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
+  // On the ice there are only figures; beside it, skates come first.
+  const ice = popping ? null : iceNear();
+  if (ice) best = { t: ice[0].t, n: ice[0].n + (skating() ? "" : (best?.n ?? best?.t)), all: skating() || !best ? ice : [...ice, ...(best.all ?? [{ t: best.t, n: best.n }])] };
   // The sky is for wherever one stands: beside the rest, never instead of it.
-  const up = popping ? null : (lookBack() ?? skyNear());
+  const up = popping ? null : (lookBack() ?? (skating() ? null : skyNear()));
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
@@ -1013,15 +1037,18 @@ function frame() {
   if (wasDancing && !dancing) light();
   wasDancing = dancing;
   const fete = partyLife(t, dt, { sun, daylight, light, sky: sky.material.color });
-  const byHand = !dancing && !fete && steer(dt);
+  const iced = !dancing && !fete && skateLife(t, dt, wanted());
+  const byHand = !dancing && !fete && !iced && steer(dt);
   for (const q of [...world.cast]) {
     // The dancer first, then all of them: they only listen to the music.
     if (fete || (dancing && (q == world.me || dancing == 2 || !q.g?.visible))) continue;
     const walking = follow(q, dt) || (q == world.me && byHand);
     const led = q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
+    if (q.dog) heel(q, masterOf(q), t, dt);
     stand(q);
-    if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
+    if (q == world.me && iced) gestures(q, false, t);
+    else if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
     else {
       const { t: scene } = world.scene;
       const lives = scene == "home" || (scene == "agora" && q != world.me);
@@ -1262,7 +1289,7 @@ function release(e) {
   // Something of my garden: one walks to it, as to any place.
   if (g && !g.userData.t.startsWith("yard:") && touch(g.userData.t) !== false) return;
   const q = groundAt(e.clientX, e.clientY);
-  if (q) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
+  if (q && !skateTo(q[0] - 0.5, q[1] - 0.5)) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
 }
 canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
@@ -1429,6 +1456,7 @@ export function update(data) {
   world.sun = sunHeight(Date.now());
   world.trophies = data.trophies;
   world.chest = data.chest;
+  world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
   world.unread = data.unread;
   data.found.forEach((k) => world.found.add(k));
   world.snowman = data.snowman;
@@ -1566,7 +1594,11 @@ export function setInset(right, bottom) {
   world.inset = [right / 2, bottom / 2];
   if (framed) fit();
 }
-export const speak = (text) => say(world.me, text);
+/** What the others really say, and me: by member. It stays over their head as long as it is there. */
+export function voices(all) {
+  world.voices = all;
+  world.people.forEach(voiced);
+}
 export const danceNow = (all) =>
   world.cast.filter((q) => !q.dog && (all || q == world.me)).forEach((q, i) => setTimeout(() => dance(q, 6000), i * 150));
 /** One of the surprises, at once: for who wants to see them all. */

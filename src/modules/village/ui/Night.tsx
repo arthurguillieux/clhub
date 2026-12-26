@@ -18,10 +18,11 @@ interface Props {
   onJoin: () => void;
   onSound: (yes: boolean) => void;
   onThrow: () => void;
+  onSay: () => void;
 }
 
 /** New Year's Eve over the village: the way in, the countdown, and what one can do meanwhile. */
-export function Night({ party, tonight, tv, qr, here, inAgora, sound, onJoin, onSound, onThrow }: Props) {
+export function Night({ party, tonight, tv, qr, here, inAgora, sound, onJoin, onSound, onThrow, onSay }: Props) {
   if (tv && !party) return <TvStart onStart={onJoin} />;
   if (!party) return tonight && <Invite zero={tonight.zero} onJoin={onJoin} />;
   return (
@@ -38,6 +39,9 @@ export function Night({ party, tonight, tv, qr, here, inAgora, sound, onJoin, on
               <Button onClick={onThrow} className="min-h-12 px-6 text-base shadow-xl">
                 Lancer des confettis
               </Button>
+              <button type="button" onClick={onSay} className="inline-flex min-h-12 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white">
+                Dire quelque chose
+              </button>
               <button type="button" onClick={() => onSound(!sound)} className="inline-flex min-h-12 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white">
                 {sound ? "Couper le son" : "Mettre le son"}
               </button>

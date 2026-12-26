@@ -155,15 +155,14 @@ export function leaveParty() {
   strikeParty();
 }
 
-const HOORAYS = ["Bonne année !", "🎉", "Bonne année à tous !", "🥂", "Youhou !", "❤️", "Meilleurs vœux !"];
+const HOORAYS = ["🎉", "🥂", "❤️", "✨"];
 /** Those who have just opened the village: they say so. */
 function welcomeThem() {
   for (const q of world.people)
     if (q.on && !party.seen.has(q.id)) {
       party.seen.add(q.id);
       if (q == world.me || !world.cast.includes(q)) continue;
-      if (!party.crowd) hail(q);
-      say(q, "Me voilà !", 3500);
+      if (!party.crowd) hail(q, "👋");
     }
 }
 function moveCrowd(t, dt, ms) {

@@ -179,6 +179,45 @@ test("the village: midnight in the Agora", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Lancer en plein écran" })).toBeVisible({ timeout: 90_000 });
 });
 
+/** The rink, a line over my head, a word for everyone in the Agora and one in a letterbox. */
+test("the village: skating, speaking up, and words for the others", async ({ page }) => {
+  test.setTimeout(180_000);
+  await setRole("admin");
+  const line = `Qui patine ? ${Date.now() % 10_000}`;
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
+  });
+  await page.goto("/village");
+  await page.getByRole("button", { name: "Dire quelque chose" }).click({ timeout: 120_000 });
+  await page.getByLabel(/au-dessus de ta tête/).fill(line);
+  await page.getByRole("button", { name: "Afficher la bulle" }).click();
+  await expect(page.locator(".vg-voice", { hasText: line })).toBeVisible();
+
+  // The pond is only frozen in winter.
+  if (await page.locator(".vg-lb", { hasText: "La patinoire" }).count()) {
+    await page.locator(".vg-lb", { hasText: "La patinoire" }).dispatchEvent("click");
+    await page.getByRole("button", { name: "Chausser les patins" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Pirouette" }).click({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Ranger les patins" }).click();
+    await expect(page.getByRole("button", { name: "Pirouette" })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Dire quelque chose" }).click();
+  await page.getByRole("button", { name: "Effacer la bulle" }).click();
+  await expect(page.locator(".vg-voice")).toHaveCount(0);
+
+  await page.getByLabel("Se déplacer").getByRole("button", { name: "L'Agora" }).click();
+  await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click");
+  await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
+  await page.getByLabel("Laisser un mot").fill(line);
+  await page.getByRole("button", { name: "Épingler" }).click();
+  const word = page.getByRole("listitem").filter({ hasText: line });
+  await expect(word).toBeVisible();
+  await word.getByRole("button", { name: "Décrocher" }).click();
+  await page.getByRole("button", { name: "Décrocher le mot" }).click();
+  await expect(word).toHaveCount(0);
+});
+
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
 test("the village: decorating my home", async ({ page }) => {
   test.setTimeout(240_000);

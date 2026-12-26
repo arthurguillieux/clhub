@@ -25,11 +25,13 @@ import { VillageStage } from "./Stage";
 import { loadEngine, patchVillage, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
+import { SayBody, useVoices } from "./Say";
+import { AGORA_BOARD } from "../domain/catalog";
 import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "online" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | { kind: "online" } | { kind: "say" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | null;
 
 /** An admin tries it: so long before midnight, in ms. */
 const TRIAL_MS = 40_000;
@@ -142,6 +144,13 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   }, [over]);
   useAwake(!!partying);
   useConfetti(!!partying && !trying, tv ? 1200 : 4000, (by) => by !== data?.me && engine.current?.confetti(by));
+
+  // What is written over the heads: only what people really wrote.
+  const [voices, speak] = useVoices(shown && !trying);
+  useEffect(() => {
+    if (shown) engine.current?.voices(voices);
+  }, [voices, shown]);
+  useEffect(() => () => engine.current?.voices({}), []);
 
   // The panel pushes the picture aside instead of hiding what it is about.
   useEffect(() => {
@@ -268,6 +277,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                     Personnaliser
                   </button>
                 )}
+                {shown && !editing && !panel && !tv && (
+                  <button type="button" onClick={() => setPanel({ kind: "say" })} className={PILL}>
+                    <span aria-hidden="true" className="mr-1.5">💬</span> Dire quelque chose
+                  </button>
+                )}
                 {shown && !editing && !panel && !!data?.souvenirs.length && (
                   <button type="button" onClick={openAlbum} className={PILL}>
                     Mon album
@@ -291,6 +305,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               here={world?.people.filter((p) => p.online && p.id !== world.me).map((p) => p.name) ?? []}
               inAgora={scene.t === "agora"}
               sound={sound}
+              onSay={() => setPanel({ kind: "say" })}
               onJoin={() => (partying ? go("agora") : void join())}
               onSound={(yes) => {
                 setSound(yes);
@@ -369,6 +384,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onCustom={openCustom}
                 onHousehold={() => setPanel({ kind: "household" })}
                 onHome={(id) => setPanel({ kind: "home", home: id })}
+                onNotes={(id) => setPanel({ kind: "piece", piece: "liege", who: null, home: id })}
+                onDates={() => setPanel({ kind: "corner", corner: "affiche" })}
+                voice={voices[data.me] ?? null}
+                voices={voices}
+                onSay={speak}
                 onReplay={() => {
                   setPanel(null);
                   setRevealing(true);
@@ -419,7 +439,13 @@ interface BodyProps {
   onSee: (corner: string | null) => void;
   onLook: (child: string | null) => void;
   onWave: (who: string) => void;
+  /** The line over my head, those over the others', and a new one. */
+  voice: string | null;
+  voices: Record<string, string>;
+  onSay: (text: string) => Promise<boolean>;
   onHome: (home: string) => void;
+  onNotes: (home: string) => void;
+  onDates: () => void;
   onDecorate: (where: "in" | "out") => void;
   onCustom: () => void;
   onHousehold: () => void;
@@ -427,7 +453,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLook, onWave, onHome, onDecorate, onCustom, onHousehold, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLook, onWave, onHome, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -480,6 +506,14 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
     const c = CORNERS[panel.corner];
     return c ? <CornerBody corner={c} me={data.me} /> : null;
   }
+  if (panel.kind === "piece" && panel.home === AGORA_BOARD)
+    return (
+      <BoardBody home={AGORA_BOARD} mine={false} title="Le panneau du club">
+        <Button variant="ghost" className="mb-4" onClick={onDates}>
+          Voir les dates du club
+        </Button>
+      </BoardBody>
+    );
   if (panel.kind === "piece" && panel.piece === "liege") {
     const home = data.homes.find((h) => h.id === panel.home);
     return home ? <BoardBody key={home.id} home={home.id} mine={home.members.includes(data.me)} title={`Les petits mots : ${title(home).replace(/^C/, "c")}`} /> : null;
@@ -545,6 +579,13 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
       </>
     );
   }
+  if (panel.kind === "say")
+    return (
+      <>
+        <Head>Dire quelque chose</Head>
+        <SayBody current={voice} onSay={onSay} onDone={onClose} />
+      </>
+    );
   if (panel.kind === "online") {
     const here = world.people.filter((p) => p.online && p.id !== data.me);
     const face = (p: { look: VillageWorld["people"][number]["look"] }) => {
@@ -563,6 +604,7 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
                 <span className="min-w-0 flex-1">
                   <b className="block truncate">{p.name}</b>
                   <span className="block text-xs text-muted first-letter:uppercase">{p.doing ?? "dans le CLHUB"}</span>
+                  {voices[p.id] && <span className="mt-1 block text-sm">💬 {voices[p.id]}</span>}
                 </span>
                 <span className="flex gap-2">
                   <Button variant="ghost" onClick={() => onSee(p.corner)}>
@@ -685,6 +727,9 @@ function PanelBody({ panel, data, world, inside, portraits, onEnter, onSee, onLo
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
           {inside !== home.id && <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>}
+          <Button variant="ghost" onClick={() => onNotes(home.id)}>
+            {mine ? "Les petits mots" : "Laisser un mot"}
+          </Button>
           {mine && (
             <Button variant="ghost" onClick={onCustom}>
               Personnaliser

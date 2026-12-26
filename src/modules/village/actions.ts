@@ -68,7 +68,7 @@ export async function openChestAction(id: string): Promise<boolean> {
 /** The cork board of a home: anyone in the village reads it and pins a word there. */
 export async function notesAction(homeId: string): Promise<Note[]> {
   const { member } = await villager();
-  return typeof homeId === "string" ? notesOf(homeId, member.id) : [];
+  return typeof homeId === "string" ? notesOf(homeId, member.id, member.role === "admin") : [];
 }
 /** Pins a word, or changes one of mine (`id`). False when it can't be. */
 export async function writeNoteAction(homeId: string, text: string, color: number, id?: string): Promise<boolean> {
@@ -78,7 +78,7 @@ export async function writeNoteAction(homeId: string, text: string, color: numbe
 }
 export async function removeNoteAction(id: string): Promise<void> {
   const { member } = await villager();
-  if (typeof id === "string") await removeNote(id, member.id);
+  if (typeof id === "string") await removeNote(id, member.id, member.role === "admin");
 }
 
 /** Something for my album. */

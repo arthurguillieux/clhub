@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { member, notification, user, villageHome, villageNote } from "@/core/db/schema";
 import { createNotification } from "@/core/notifications";
-import { NOTE_COLORS } from "../domain/catalog";
+import { AGORA_BOARD, NOTE_COLORS } from "../domain/catalog";
 import type { Note, Word } from "../types";
 import { hearsOfIt } from "./access";
 import { homeOf, membersOf } from "./prizes";
@@ -16,7 +16,7 @@ const paper = (c: number) => (Number.isInteger(c) && c >= 0 && c < NOTE_COLORS.l
 
 /** As much of a word as is read from afar. */
 const GLANCE = 60;
-/** By home, the colours of its last papers, and what the last one says. */
+/** By home (and for the Agora), the colours of its last papers, and what the last one says. */
 export async function papers(): Promise<{ notes: Record<string, number[]>; words: Record<string, Word> }> {
   const notes: Record<string, number[]> = {};
   const words: Record<string, Word> = {};
@@ -26,10 +26,11 @@ export async function papers(): Promise<{ notes: Record<string, number[]>; words
     .innerJoin(member, eq(member.id, villageNote.authorId))
     .innerJoin(user, eq(user.id, member.userId))
     .orderBy(desc(villageNote.createdAt));
-  for (const n of rows) {
-    const list = (notes[n.home] ??= []);
+  for (const { home, ...n } of rows) {
+    const board = home ?? AGORA_BOARD;
+    const list = (notes[board] ??= []);
     if (list.length < DRAWN) list.push(n.color);
-    words[n.home] ??= { text: n.text.length > GLANCE ? n.text.slice(0, GLANCE).trimEnd() + "…" : n.text, author: n.author, color: n.color };
+    words[board] ??= { text: n.text.length > GLANCE ? n.text.slice(0, GLANCE).trimEnd() + "…" : n.text, author: n.author, color: n.color };
   }
   return { notes, words };
 }
@@ -37,26 +38,33 @@ export async function papers(): Promise<{ notes: Record<string, number[]>; words
 const unreadNotes = (me: string) => and(eq(notification.memberId, me), eq(notification.kind, "village.note"), isNull(notification.readAt));
 export const countUnread = (me: string) => db.$count(notification, unreadNotes(me));
 
-export async function notesOf(homeId: string, me: string): Promise<Note[]> {
-  if (!UUID.test(homeId)) return [];
+/** `all`: an admin, who may take down any word of the Agora. */
+export async function notesOf(homeId: string, me: string, all = false): Promise<Note[]> {
+  const club = homeId === AGORA_BOARD;
+  if (!club && !UUID.test(homeId)) return [];
   const [rows, home] = await Promise.all([
     db
       .select({ id: villageNote.id, authorId: villageNote.authorId, author: user.name, text: villageNote.text, color: villageNote.color, at: villageNote.createdAt })
       .from(villageNote)
       .innerJoin(member, eq(member.id, villageNote.authorId))
       .innerJoin(user, eq(user.id, member.userId))
-      .where(eq(villageNote.homeId, homeId))
+      .where(club ? isNull(villageNote.homeId) : eq(villageNote.homeId, homeId))
       .orderBy(desc(villageNote.createdAt))
       .limit(100),
     homeOf(me),
   ]);
   if (home?.id === homeId) await db.update(notification).set({ readAt: new Date() }).where(unreadNotes(me));
-  return rows.map(({ authorId, at, ...n }) => ({ ...n, mine: authorId === me, removable: authorId === me || home?.id === homeId, at: at.toISOString() }));
+  return rows.map(({ authorId, at, ...n }) => ({ ...n, mine: authorId === me, removable: authorId === me || (club ? all : home?.id === homeId), at: at.toISOString() }));
 }
 
 /** Pinned there; the others who live there are told, if the village is open to them. */
 export async function addNote(homeId: string, by: { id: string; name: string }, text: string, color: number): Promise<boolean> {
-  if (!UUID.test(homeId) || !clean(text)) return false;
+  if (!clean(text)) return false;
+  if (homeId === AGORA_BOARD) {
+    await db.insert(villageNote).values({ homeId: null, authorId: by.id, text: clean(text), color: paper(color) });
+    return true;
+  }
+  if (!UUID.test(homeId)) return false;
   const [home] = await db.select({ id: villageHome.id }).from(villageHome).where(eq(villageHome.id, homeId));
   if (!home) return false;
   await db.insert(villageNote).values({ homeId, authorId: by.id, text: clean(text), color: paper(color) });
@@ -71,9 +79,9 @@ export async function editNote(id: string, me: string, text: string, color: numb
   const done = await db.update(villageNote).set({ text: clean(text), color: paper(color) }).where(and(eq(villageNote.id, id), eq(villageNote.authorId, me))).returning({ id: villageNote.id });
   return done.length > 0;
 }
-/** By who wrote it, or by those it hangs at. */
-export async function removeNote(id: string, me: string): Promise<void> {
+/** By who wrote it, or by those it hangs at; in the Agora, by an admin too (`all`). */
+export async function removeNote(id: string, me: string, all = false): Promise<void> {
   if (!UUID.test(id)) return;
   const [note] = await db.select().from(villageNote).where(eq(villageNote.id, id));
-  if (note && (note.authorId === me || (await homeOf(me))?.id === note.homeId)) await db.delete(villageNote).where(eq(villageNote.id, id));
+  if (note && (note.authorId === me || (note.homeId ? (await homeOf(me))?.id === note.homeId : all))) await db.delete(villageNote).where(eq(villageNote.id, id));
 }

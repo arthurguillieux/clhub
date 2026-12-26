@@ -198,6 +198,15 @@ describe("a house of the village", () => {
     expect(hers.removable).toBe(false);
     await removeNote(hers.id, noe);
     expect(await notesOf(homeId, noe)).toHaveLength(2);
+    // The board of the Agora is everyone's: each takes down their own, an admin any.
+    expect(await addNote("agora", { id: noe, name: "Noé" }, "Qui vient au marché ?", 2)).toBe(true);
+    const shared = (await notesOf("agora", lea)).find((n) => n.text === "Qui vient au marché ?")!;
+    expect(shared.removable).toBe(false);
+    expect((await notesOf(homeId, lea)).some((n) => n.id === shared.id)).toBe(false);
+    await removeNote(shared.id, lea);
+    expect((await notesOf("agora", noe)).find((n) => n.id === shared.id)?.removable).toBe(true);
+    await removeNote(shared.id, lea, true);
+    expect((await notesOf("agora", noe)).some((n) => n.id === shared.id)).toBe(false);
     await removeNote(note!.id, sam);
     expect((await notesOf(homeId, lea)).map((n) => n.text)).toEqual(["Bienvenue"]);
   });

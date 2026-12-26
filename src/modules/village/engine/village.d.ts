@@ -47,7 +47,8 @@ export function putBack(): void;
 /** This element follows what is chosen, over it; null: no more. */
 export function hang(element: HTMLElement | null): void;
 export function spot(): [number, number];
-export function speak(text: string): void;
+/** By member, the line over their head; those who say nothing are left out. */
+export function voices(all: Record<string, string>): void;
 export function danceNow(everyone?: boolean): void;
 /** One of the rare surprises, at once: dindon, minuit, avril, etoile, arc, aurore, danse. */
 export function surprise(name: string): void;

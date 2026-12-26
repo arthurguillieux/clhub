@@ -1,5 +1,6 @@
 import { DENS, GLADE, HILL, JETTY, POND, TREES, WALKS, rise } from "../domain/wild";
 import { Batch, rand, shade } from "./bricks";
+import { string } from "./festive";
 import { world } from "./state";
 
 /** The nature north of the village (domain/wild.ts): what doesn't move. It is drawn with the ground, once for a season and an hour. */
@@ -66,12 +67,16 @@ function hill(b, col) {
 function pond(b, m) {
   const { x, y, rx, ry } = POND,
     at = (a, k) => [x + Math.cos(a) * (rx + k), y + Math.sin(a) * (ry + k)];
-  const disc = (k, z, col, mat) => b.poly(Array.from({ length: 40 }, (_, i) => [...at((i / 40) * -6.283, k), z]), col, mat);
+  const disc = (k, z, col, mat) => b.poly(Array.from({ length: 56 }, (_, i) => [...at((i / 56) * -6.283, k), z]), col, mat);
   disc(0.5, 0.03, m.snow ? "#dfe6f4" : "#c9b184", "sn");
   disc(0, 0.05, m.snow ? "#b8dcf0" : "#4f9fc4", "gl");
   if (m.snow) {
     // Someone has been skating.
-    for (let i = 0; i < 4; i++) b.tor(x - 2 + i * 1.5, y + (i % 2) - 0.4, 0.06, 0.8 + i * 0.22, 0.012, "#ffffff", Math.PI / 2, "m", 3.6, i);
+    for (let i = 0; i < 5; i++) b.tor(x - 4 + i * 2.1, y + (i % 2) * 2 - 0.9, 0.06, 0.8 + i * 0.22, 0.012, "#ffffff", Math.PI / 2, "m", 3.6, i);
+    // A rink: lights around the far side, where they hide nobody.
+    const posts = Array.from({ length: 8 }, (_, i) => at(2.35 + i * 0.45, 1));
+    posts.forEach(([u, v]) => b.cyl(u, v, 0, 0.05, 0.06, 2, "#7a5535", "m", 6).sph(u, v, 2.02, 0.08, "#ffffff", "sn", 1, 1, 0.7, 7));
+    posts.slice(1).forEach((q, i) => string(b, [...posts[i], 1.92], [...q, 1.92], 0.4, 9));
   } else {
     disc(-1.6, 0.055, "#3f8db4", "gl");
     for (let i = 0; i < 9; i++) {
@@ -80,15 +85,15 @@ function pond(b, m) {
       if (i % 3 == 0) b.sph(u, v, 0.12, 0.1, "#ffd0e4", "m", 1, 1, 0.7, 7).sph(u, v, 0.17, 0.045, "#ffe26a", "m", 1, 1, 1, 6);
     }
   }
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 58; i++) {
     const a = 2.7 + rand() * 3.6,
       [u, v] = at(a, 0.15 + rand() * 0.5),
       h = 0.6 + rand() * 0.7;
     b.cyl(u, v, 0, 0.012, 0.022, h, m.snow || m.dec ? "#b89f63" : "#5f9348", "m", 4);
     if (i % 3 == 0) b.cyl(u, v, h, 0.045, 0.045, 0.22, "#7a4a2c", "m", 6);
   }
-  for (let i = 0; i < 14; i++) {
-    const [u, v] = at(i * 0.449 + 0.2, 0.45);
+  for (let i = 0; i < 18; i++) {
+    const [u, v] = at(i * 0.349 + 0.2, 0.45);
     if (Math.abs(u - JETTY[0][0] - 0.5) < 1.2 && v > y) continue;
     b.sph(u, v, 0.05, 0.16 + rand() * 0.16, ["#a9a59a", "#8f8c86", "#bcb7aa"][i % 3], "st", 1.2, 1, 0.7, 7);
   }
