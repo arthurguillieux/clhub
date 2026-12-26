@@ -84,22 +84,20 @@ const SALON_ARENE: typeof BIBLIOTHEQUE = {
 
 /** The opening of the village: an event. To send on the day it opens to everyone (Admin › Le village). */
 const VILLAGE: typeof BIBLIOTHEQUE = {
-  subject: "🏘️ Le village du CLHUB ouvre ses portes, et ta maison t'attend",
-  heading: "Le CLHUB présente : LE VILLAGE",
+  subject: "Le CLHUB présente : LE VILLAGE !",
+  heading: "OYEZ, OYEZ !",
   body:
     "Roulement de tambour… 🥁\n\n" +
-    "Il se tramait quelque chose derrière le CLHUB. Des rues, des lampadaires, des toits, un par un. Aujourd'hui, on enlève la bâche : le CLHUB a son village, et chacun de vous y a sa maison.\n\n" +
-    "🎬 D'abord, la surprise. Touchez « Découvrir le village », juste en dessous, montez le son dans votre tête, et regardez. (Le même bouton vous attend aussi sur l'accueil, au cas où.)\n\n" +
-    "🧰 Puis, un coffre. Il est posé devant votre porte. Dedans : de quoi meubler la maison, planter le jardin, et des objets rien que pour vous. Installez tout vous-même, ou laissez faire d'un seul geste. Et gardez un œil dessus : d'autres coffres arriveront au fil de l'année.\n\n" +
-    "🎨 Votre maison, vraiment à vous. Façade, toit, clôture, pièces, meubles, couleurs, bois : tout se choisit, se déplace, se tourne et se repeint. Et si vous partagez votre foyer, vous la décorez ensemble.\n\n" +
+    "Le CLHUB, c'était déjà un lieu mais un lieu beaucoup trop immatériel à notre goût. C'est pourquoi nous avons le plaisir IMMENSE de vous offrir LE VILLAGE dans lequel chacun a sa maison.\n\n" +
+    "🎨 Votre maison, vraiment à vous, personnalisable à votre image. Avec même la possibilité de faire du sur-mesure si vous dessinez un petit plan et que vous l'envoyez à Arthur (mais chut c'est un secret). Façade, toit, clôture, pièces, meubles, couleurs, bois : tout se choisit, se déplace, se tourne et se repeint. Et si vous partagez votre foyer, vous la décorez ensemble.\n\n" +
+    "🧰 Puis, un coffre. Il est posé devant votre porte. Dedans : PLEIN DE DÉCOS DE NOËL ! De temps en temps, un nouveau coffre apparaîtra, avec des objets, des plantes, des meubles nouveaux ou thématiques histoire de faire varier les plaisirs.\n\n" +
     "🐻 Votre personnage. Humain, ours, renard, grenouille… Habillez-le, coiffez-le, et faites-en votre photo de profil si le cœur vous en dit.\n\n" +
     "🎡 L'Agora. La grande place, au milieu : le salon, l'arène, la médiathèque, la Prêtothèque. On y croise ceux qui sont là.\n\n" +
     "📌 Et passez les uns chez les autres. Dans chaque maison, un panneau de liège attend vos petits mots. Et si une plante a soif, l'arrosoir est à vous.\n\n" +
     "🌲 Une dernière chose : le village ne s'arrête pas aux clôtures. Allez marcher un peu, doucement, et ouvrez l'œil…\n\n" +
-    "Les lumières sont allumées. Il ne manque que vous.\n\n" +
-    "Arthur",
+    "Les lumières sont allumées. Il ne manque que vous.",
   path: "/?village=1",
-  cta: "Découvrir le village",
+  cta: "Découvrir le village !",
 };
 
 /** Joyeux Noël: the games unwrapped on 24/12/2026. */
