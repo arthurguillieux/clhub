@@ -263,7 +263,14 @@ effectuée pour de vrai au moins une fois.
       0223 : chacun garde sa maison au milieu), maison à prendre et à poser n'importe où, à une case de la
       clôture, sa terrasse la suit ; grille au sol ou placement libre, flèches, « Le même en plus » ;
       une maison préparée dans un fichier se charge dans Admin › Le village
-- [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
+- [x] **Le village : coffres, couleurs, vie à la maison** (26/12/2026) — une maison neuve est nue ; un coffre
+      attend devant la porte (`domain/chests.ts`) : bienvenue, fêtes, et ceux envoyés depuis Admin › Le
+      village (`village_chest`, `village_chest_opened`, migration 0224) avec notification. « Tout installer »,
+      « Tout ranger », réserve « À placer ». Presque tout se repeint (`t`, `b` : couleur et bois). À la maison,
+      on marche, on s'assoit, on cuisine, on lit (`engine/life.js`) ; des repères flottent au-dessus de ce qui
+      s'ouvre. Panneau de liège et petits mots (`village_note`, migration 0225). Pour offrir un nouvel objet :
+      le dessiner dans `engine/gifts.js`, le nommer dans `domain/catalog.ts` avec `gift: true`
+- [ ] Le village, suite : styles de meubles, déco murale, trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console
       (ASCII), bannière du 4 mai, et deux écussons secrets liés au lanceur de dés (20 et 1

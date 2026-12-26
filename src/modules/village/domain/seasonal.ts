@@ -32,7 +32,7 @@ export function bringSeason(h: House, now: Festivity | null, gate: [number, numb
   }
 }
 
-/** What a house nobody has decorated yet wears by itself. */
+/** What « Tout installer pour moi » puts out of a season's chest. */
 const FIRST: Record<Festivity, { in: string[]; out: string[] }> = {
   noel: { in: ["sapin", "cadeaux"], out: ["renne", "sucre"] },
   hall: { in: ["citr", "toile"], out: ["citrouilles", "fantome"] },
@@ -41,7 +41,7 @@ export function firstSeason(h: House, now: Festivity | null, gate: [number, numb
   if (!now) return h;
   const room = h.rooms.find((a) => a.t === "salon") ?? h.rooms[0]!;
   const [w, d] = spanOf(h);
-  let house = h;
+  let house: House = now === "noel" ? { ...h, lights: true } : h;
   for (const k of FIRST[now].in) house = addPiece(house, "in", k, [(room.x + 0.5) * ROOM, (room.y + 0.5) * ROOM], gate)?.house ?? house;
   for (const k of FIRST[now].out) house = addPiece(house, "out", k, [Math.min(PLOT, h.hx + w / 2), Math.min(PLOT, h.hy + d + 2)], gate)?.house ?? house;
   return house;

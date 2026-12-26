@@ -1,0 +1,181 @@
+import { sizeOf } from "../domain/house";
+import { now, pick, still } from "./bricks";
+import { PIECES } from "./furniture";
+import { reached, say, somewhere, turnTo, walk } from "./actors";
+import { world } from "./state";
+
+/**
+ * Life at home. Nobody runs about: one goes to the sofa, to the stove, to the shelves, stays there a while, and goes
+ * on. The children do run. Mine does the same once I have left it alone for a moment, and obeys as soon as I am back.
+ */
+
+/** How one busies oneself with each piece: the pose, how high its seat is, what may be said. */
+const BUSY = {
+  canape: { pose: "sit", seat: 0.42 },
+  fauteuil: { pose: "sit", seat: 0.42 },
+  pouf: { pose: "sit", seat: 0.4 },
+  trone: { pose: "sit", seat: 0.56 },
+  fourneau: { pose: "hands", says: ["Ça mijote…", "Ça sent bon !"] },
+  ilot: { pose: "hands" },
+  manger: { pose: "hands", says: ["À table !"] },
+  lavabo: { pose: "hands" },
+  machine: { pose: "hands" },
+  bureau: { pose: "hands" },
+  piano: { pose: "hands", says: ["♪ ♫ ♪"] },
+  borne: { pose: "hands", says: ["Encore une partie !", "Presque !"] },
+  chem: { pose: "warm", says: ["Il fait bon, ici."] },
+  biblio: { pose: "read", says: ["Un bon livre…"] },
+  recettes: { pose: "read", says: ["Et si on cuisinait ?"] },
+  ardoise: { pose: "look" },
+  tableau: { pose: "look" },
+  liege: { pose: "look" },
+  frigo: { pose: "hands", says: ["Un petit creux…"] },
+  tv: { pose: "look" },
+  aqua: { pose: "look" },
+  plante: { pose: "hands" },
+  sapin: { pose: "look", says: ["Il est beau, ce sapin."] },
+  chat: { pose: "hands", says: ["Bonjour, toi."] },
+  cage: { pose: "look", says: ["Cui cui !"] },
+  maquette: { pose: "look" },
+  telescope: { pose: "look" },
+  juke: { pose: "hands", says: ["♪ ♫ ♪"] },
+  train: { pose: "look" },
+};
+const CHAT = ["Ça va ?", "On joue, ce soir ?", "Un café ?", "Tu as vu l'agenda ?", "Belle journée !"];
+
+const homeNow = () => world.homes[world.scene.i];
+const samePiece = (a, b) => a.k == b.k && a.x == b.x && a.y == b.y && a.r == b.r;
+
+/** From a piece's own plan, its centre being 0,0, to the room's. */
+const turned = ([u, v], r = 0) => [[u, v], [-v, u], [-u, -v], [v, -u]][r % 4];
+/** The places where one can busy oneself with it: the cell one stands on, which way one looks, the seat if any. */
+function placesAt(o) {
+  const f = PIECES[o.k],
+    how = BUSY[o.k];
+  if (!how) return [];
+  const [w, d] = sizeOf(o),
+    cx = o.x + w / 2,
+    cy = o.y + d / 2,
+    faces = (-(o.r || 0) * Math.PI) / 2,
+    out = [];
+  for (let i = 0; i < f.w; i++) {
+    const u = i + 0.5 - f.w / 2,
+      [fx, fy] = turned([u, f.d / 2 + 0.5], o.r),
+      cell = [Math.floor(cx + fx), Math.floor(cy + fy)];
+    if (!reached(cell)) continue;
+    const [sx, sy] = turned([u, 0.04], o.r);
+    out.push({ o, how, cell, a: how.seat ? faces : faces + Math.PI, seat: how.seat ? [cx + sx - 0.5, cy + sy - 0.5] : null });
+  }
+  return out;
+}
+const taken = (q, p) => world.cast.some((z) => z != q && z.job && z.job.cell[0] == p.cell[0] && z.job.cell[1] == p.cell[1]);
+
+function begin(q, p) {
+  walk(q, ...p.cell);
+  q.job = { ...p, on: false };
+}
+/** Goes and busies oneself with this piece; false when there is nothing to do there, or no way to it. */
+export function busyWith(q, o) {
+  const free = placesAt(o).filter((p) => !taken(q, p));
+  if (!free.length) return false;
+  const far = (p) => Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y);
+  begin(q, free.sort((a, b) => far(a) - far(b))[0]);
+  return true;
+}
+/** Gets up at once: where the piece was may not be there any more. */
+export function getUp(q) {
+  if (q.job?.on && q.job.seat) [q.x, q.y] = q.job.cell;
+  q.job = null;
+  q.up = 0;
+}
+/** After the scenery was drawn again: who sits on something that has moved gets up. */
+export function settleDown() {
+  const h = world.scene.t == "home" && !world.edit ? homeNow() : null;
+  for (const q of world.cast) if (q.job && !h?.items.some((o) => samePiece(o, q.job.o))) getUp(q);
+}
+
+/** What next: somewhere near rather than at the other end, never twice the same. */
+function next(q) {
+  const dice = Math.random();
+  if (q.kid && dice < 0.6) return walk(q, ...somewhere());
+  const mate = pick(world.cast.filter((z) => z != q && !z.dog && !z.path));
+  if (mate && dice < 0.16) {
+    const by = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [Math.round(mate.x) + x, Math.round(mate.y) + y]).filter(reached);
+    if (by.length) {
+      const cell = pick(by);
+      walk(q, ...cell);
+      q.job = { o: { k: "" }, how: { pose: "look", says: CHAT }, cell, mate, on: false, a: 0 };
+      return;
+    }
+  }
+  const all = homeNow()
+    .items.filter((o) => !q.was || !samePiece(o, q.was))
+    .flatMap(placesAt)
+    .filter((p) => !taken(q, p))
+    .map((p) => ({ p, n: (p.how.seat ? 2.2 : 1) / (1 + Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y) / 5) }));
+  if (!all.length) return walk(q, ...somewhere());
+  let r = Math.random() * all.reduce((s, x) => s + x.n, 0);
+  begin(q, (all.find((x) => (r -= x.n) <= 0) ?? all[0]).p);
+}
+
+/** One moment of someone at home. `alone`: they decide for themselves. */
+export function liveAtHome(q, walking, t, dt, alone) {
+  const j = q.job;
+  if (j?.on) {
+    const k = Math.min(1, dt * 0.007);
+    if (j.seat) {
+      q.x += (j.seat[0] - q.x) * k;
+      q.y += (j.seat[1] - q.y) * k;
+      q.up = (q.up || 0) + (j.how.seat - (q.kid ? 0.29 : 0.42) - (q.up || 0)) * k;
+    }
+    turnTo(q, j.mate ? Math.atan2(j.mate.x - q.x, j.mate.y - q.y) : j.a, dt * 0.6);
+    if (t > j.until && (alone || j.mate)) {
+      q.was = j.o;
+      const { seat, cell } = j;
+      q.job = null;
+      if (seat) q.path = [[...cell]];
+      q.rest = t + 900 + Math.random() * 3200;
+    }
+    return;
+  }
+  if (q.up) q.up = Math.abs(q.up) < 0.01 ? 0 : q.up * (1 - Math.min(1, dt * 0.009));
+  if (walking) return;
+  if (j) {
+    if (Math.hypot(q.x - j.cell[0], q.y - j.cell[1]) > 0.7) {
+      q.job = null;
+      return;
+    }
+    j.on = true;
+    j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.5 : 1);
+    if (j.how.says && Math.random() < (j.mate ? 1 : 0.3)) say(q, pick(j.how.says));
+    return;
+  }
+  if (still || !alone || world.edit) return;
+  q.rest ??= t + 1200 + Math.random() * 4000;
+  if (t > q.rest) {
+    q.rest = t + 1500;
+    next(q);
+  }
+}
+
+/** Arms and legs of who is busy, over a breath's stillness. */
+export function pose(q, t, dt, k) {
+  const { I, L, A } = q.g.userData,
+    how = q.job.how.pose,
+    e = Math.min(1, dt * 0.01),
+    to = (o, v) => {
+      o.rotation.x += (v - o.rotation.x) * e;
+    },
+    s = Math.sin(t * 0.006 + q.n.length) * k;
+  for (const l of L) to(l, how == "sit" ? -1.5 : 0);
+  const arms = { sit: [-0.75, -0.75], hands: [-1.05 + s * 0.22, -1.05 - s * 0.22], warm: [-1.35, -1.35], read: [-1.25, -1.1], look: [0.1, 0.1] }[how];
+  A.forEach((a, i) => to(a, arms[i]));
+  I.position.y = Math.sin(t * 0.002 + q.n.length) * 0.008 * k;
+  I.rotation.set(0, 0, 0);
+}
+/** I have been left alone for a moment. */
+let handled = 0;
+export const obey = () => {
+  handled = now();
+};
+export const leftAlone = (t) => t - handled > 12_000;

@@ -7,6 +7,8 @@ import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import { chooseHouseAction, discoverVillageAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
+import { BoardBody } from "./Board";
+import { ChestBody } from "./Chest";
 import { Decorate } from "./Decorate";
 import { LookEditor } from "./LookEditor";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
@@ -19,8 +21,8 @@ type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
 type Panel = Opened | { kind: "look"; child: string | null } | { kind: "homes" } | null;
 
-/** The village, full screen. `start`: straight into a home, or to the avatar. */
-export function VillageApp({ start, discovered }: { start: { home: string | null; look: boolean }; discovered: boolean }) {
+/** The village, full screen. `start`: straight into a home, to its cork board, to the avatar or to my chest. */
+export function VillageApp({ start, discovered }: { start: { home: string | null; look: boolean; chest: boolean; note: boolean }; discovered: boolean }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
@@ -44,6 +46,11 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
   };
   const openLook = (child: string | null) => {
     setPanel({ kind: "look", child });
+    openWorkshop();
+  };
+  const openChest = (e = engine.current) => {
+    e?.showChest(); // changing place closes what was open: the panel comes after
+    setPanel({ kind: "chest" });
     openWorkshop();
   };
   const decorate = (where: "in" | "out") => {
@@ -91,6 +98,8 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             setShown(true);
             if (!discovered) discoverVillageAction().catch(() => {});
             else if (start.look) openLook(null);
+            else if (start.chest) openChest(e);
+            else if (start.note && start.home) setPanel({ kind: "piece", piece: "liege", who: null, home: start.home });
           }}
           onFail={() => {
             setFlat(true);
@@ -101,7 +110,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             setScene(s);
             setPanel(null);
           }}
-          onOpen={setPanel}
+          onOpen={(what) => (what.kind === "chest" ? openChest() : setPanel(what))}
           {...decor.listeners}
         />
       )}
@@ -117,6 +126,11 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             {!lost && (
               <div className="flex flex-col items-end gap-2">
                 <p className={`${PILL} hover:bg-[#0c0c14]/80 ${editing || panel ? "md:hidden" : ""}`}>{editing ? "Déco" : title}</p>
+                {shown && mine && !editing && !panel && !!data?.chests.length && (
+                  <button type="button" onClick={() => openChest()} className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl">
+                    <span aria-hidden="true">🧰</span> Un coffre t&apos;attend
+                  </button>
+                )}
                 {shown && mine && !editing && !panel && (scene.t === "village" || here === mine) && (
                   <button type="button" onClick={() => decorate(here === mine ? "in" : "out")} className={PILL}>
                     {here === mine ? "Décorer chez moi" : "Décorer mon terrain"}
@@ -136,7 +150,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
 
           {!lost && shown && (
             <>
-              <div className={editing ? "absolute top-18 left-3 flex flex-col gap-2" : "absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex"}>
+              <div className={editing ? "absolute bottom-[calc(44dvh+0.5rem)] left-3 flex gap-2 md:top-18 md:bottom-auto md:flex-col" : "absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex"}>
                 {!panel && (
                   <>
                     <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
@@ -170,7 +184,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
               aria-label="Décorer"
               className="absolute inset-x-0 bottom-0 flex h-[44dvh] flex-col rounded-t-3xl border border-line bg-surface shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:h-auto md:w-[25rem] md:rounded-card"
             >
-              <Decorate festivity={data?.festivity ?? null} decor={decor} mine={mine} portraits={portraits} spot={() => engine.current?.spot() ?? [6, 6]} />
+              <Decorate festivity={data?.festivity ?? null} granted={data?.granted ?? []} decor={decor} mine={mine} portraits={portraits} spot={() => engine.current?.spot() ?? [6, 6]} />
             </aside>
           )}
           {panel && !editing && data && world && (
@@ -182,6 +196,9 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
               <button type="button" onClick={close} aria-label="Fermer le panneau" className="absolute top-2 right-2 z-10 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink">
                 ✕
               </button>
+              {panel.kind === "chest" && mine ? (
+                <ChestBody data={data} mine={mine} portraits={portraits} engine={engine} decor={decor} onDecorate={decorate} onClose={close} />
+              ) : (
               <PanelBody
                 panel={panel}
                 data={data}
@@ -199,6 +216,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                 }}
                 onClose={close}
               />
+              )}
             </aside>
           )}
         </>
@@ -255,6 +273,10 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onD
   if (panel.kind === "corner") {
     const c = CORNERS[panel.corner];
     return c ? <CornerBody corner={c} /> : null;
+  }
+  if (panel.kind === "piece" && panel.piece === "liege") {
+    const home = data.homes.find((h) => h.id === panel.home);
+    return home ? <BoardBody key={home.id} home={home.id} mine={home.members.includes(data.me)} title={`Les petits mots : ${title(home).replace(/^C/, "c")}`} /> : null;
   }
   if (panel.kind === "piece" && panel.piece !== "tableau") {
     const c = FURNITURE_PLACES[panel.piece];
@@ -332,6 +354,7 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onD
       </>
     );
 
+  if (panel.kind !== "home") return null;
   const home = data.homes.find((h) => h.id === panel.home);
   if (!home) return null;
   const mine = home.members.includes(data.me);

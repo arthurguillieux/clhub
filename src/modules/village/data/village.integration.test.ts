@@ -3,14 +3,17 @@
  * A home keeps its plot whoever comes and goes, and its house is only changed by those who live there.
  */
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, household, householdMember, member, user, villageHome } from "@/core/db/schema";
+import { arcadeScore, household, householdMember, member, notification, user, villageChest, villageHome } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
 import { gateOf, lots, PLOT } from "../domain/lots";
-import { loadPlan, loadVillage, saveHouse, saveOwnHouse } from "./village";
+import { WELCOME } from "../domain/chests";
+import { sendChest, withdrawChest } from "./chests";
+import { addNote, editNote, notesOf, removeNote } from "./notes";
+import { loadPlan, loadVillage, openChest, saveHouse, saveOwnHouse } from "./village";
 
 describe("the plots", () => {
   it("are kept, and the first free one goes to who arrives", () => {
@@ -118,6 +121,76 @@ describe("a house of the village", () => {
     const { house } = await home(lea);
     expect(house.wall).toBe(1);
     expect(house.items.filter((o) => o.k === "tableau").map((o) => o.w).sort()).toEqual([lea, sam].sort());
+  });
+
+  it("is given what its chests hold, once one of its people has opened them", async () => {
+    const { house, plot, rev } = await home(sam);
+    const withFlag = addPiece(house, "out", "drapeau", [2, 2], gate(plot))!.house;
+    expect(await saveHouse(sam, homeId, withFlag, rev)).toBe("refused");
+    expect((await loadVillage(lea)).chests[0]!.id).toBe(WELCOME);
+    expect(await openChest(lea, WELCOME)).toBe(true);
+    expect(await openChest(lea, WELCOME)).toBe(false);
+    // Sam, who had the house open too, still has theirs to open.
+    const now = await home(sam);
+    expect(now.rev).toBe(rev + 1);
+    expect(await saveHouse(sam, homeId, addPiece(now.house, "out", "drapeau", [2, 2], gate(plot))!.house, rev + 1)).toBe(rev + 2);
+    expect((await loadVillage(sam)).chests[0]!.id).toBe(WELCOME);
+
+    const [before] = await db.select().from(villageChest).where(eq(villageChest.title, "Test : des oiseaux"));
+    expect(before).toBeUndefined();
+    try {
+      expect(await sendChest({ title: "Test : rien", text: "", pieces: ["in:canape"] }, lea)).toBeNull();
+      await sendChest({ title: "Test : des oiseaux", text: "", pieces: ["in:cage"] }, lea);
+      const [chest] = await db.select().from(villageChest).where(eq(villageChest.title, "Test : des oiseaux"));
+      expect((await loadVillage(noe)).chests.map((c) => c.id)).toContain(chest!.id);
+      expect(await openChest(lea, chest!.id)).toBe(true);
+      await withdrawChest(chest!.id);
+      expect((await loadVillage(noe)).chests.map((c) => c.id)).not.toContain(chest!.id);
+      expect((await loadVillage(sam)).granted).toContain("in:cage"); // who opened it keeps it, for the whole home
+    } finally {
+      await db.delete(villageChest).where(eq(villageChest.title, "Test : des oiseaux"));
+      await db.delete(notification).where(sql`${notification.kind} = 'village.chest' and ${notification.payload}->>'title' = 'Test : des oiseaux'`);
+    }
+  });
+
+  it("is never an old one kept in memory, even when it starts again from the first save", async () => {
+    const first = await home(noe);
+    const save = (wall: number) => saveHouse(noe, noe, { ...first.house, wall }, 0);
+    for (const wall of [1, 2]) {
+      await db.delete(villageHome).where(eq(villageHome.id, noe));
+      await loadVillage(noe); // a plot again
+      expect(await save(wall)).toBe(1);
+      expect((await home(noe)).house.wall).toBe(wall);
+    }
+    await db.delete(villageHome).where(eq(villageHome.id, noe));
+  });
+
+  it("fills the store of a house nobody has furnished", async () => {
+    const bare = await home(noe);
+    expect(bare.house.yard).toEqual([]);
+    expect(await openChest(noe, WELCOME)).toBe(true);
+    const { house } = await home(noe);
+    expect(house.items).toEqual(bare.house.items);
+    expect(house.store.length).toBeGreaterThan(3);
+    expect(house.ystore.length).toBeGreaterThan(0);
+  });
+
+  it("has a cork board anyone can write on, and only its people can clear", async () => {
+    expect(await addNote(homeId, { id: noe, name: "Noé" }, "  Coucou !  ", 1)).toBe(true);
+    expect(await addNote(homeId, { id: noe, name: "Noé" }, "   ", 1)).toBe(false);
+    expect(await addNote(randomUUID(), { id: noe, name: "Noé" }, "Perdu", 1)).toBe(false);
+    const [note] = await notesOf(homeId, lea);
+    expect(note).toMatchObject({ author: "Noé", text: "Coucou !", color: 1, mine: false, removable: true });
+    expect((await loadVillage(sam)).notes[homeId]).toEqual([1]);
+    expect(await editNote(note!.id, lea, "Pas de moi", 0)).toBe(false);
+    expect(await editNote(note!.id, noe, "Salut !", 0)).toBe(true);
+    await addNote(homeId, { id: lea, name: "Léa" }, "Bienvenue", 2);
+    const hers = (await notesOf(homeId, noe)).find((n) => n.author === "Léa")!;
+    expect(hers.removable).toBe(false);
+    await removeNote(hers.id, noe);
+    expect(await notesOf(homeId, noe)).toHaveLength(2);
+    await removeNote(note!.id, sam);
+    expect((await notesOf(homeId, lea)).map((n) => n.text)).toEqual(["Bienvenue"]);
   });
 
   it("goes with its household, and the plot can be taken again", async () => {

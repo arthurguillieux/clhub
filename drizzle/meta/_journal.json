@@ -1569,6 +1569,20 @@
       "when": 1798293053746,
       "tag": "0223_village_larger_plots",
       "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
+      "when": 1798297500202,
+      "tag": "0224_village_chests",
+      "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1798297904983,
+      "tag": "0225_village_notes",
+      "breakpoints": true
     }
   ]
 }

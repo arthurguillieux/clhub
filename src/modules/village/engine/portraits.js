@@ -61,8 +61,8 @@ export const portrait = (look, options = {}) =>
   );
 
 /** A piece of furniture (« in ») or of a garden (« out »). */
-export const pieceThumb = (where, k, c = 0) =>
-  picture(`${where}|${k}|${c}|${world.season}`, () => (where == "in" ? pieceModel({ k, x: 0, y: 0, c, r: 0 }) : gardenModel({ k, c, r: 0 }, SEASONS[world.season])), { size: 120 });
+export const pieceThumb = (where, k, c = 0, t, b) =>
+  picture(`${where}|${k}|${c}|${t}|${b}|${world.season}`, () => (where == "in" ? pieceModel({ k, x: 0, y: 0, c, r: 0, t, b }) : gardenModel({ k, c, r: 0, t, b }, SEASONS[world.season])), { size: 120 });
 /** A whole house, from its front. */
 export const houseThumb = (house) => picture("h" + JSON.stringify(house) + world.season, () => houseModel(house, { ...SEASONS[world.season], lit: 0, off: 1 }), { size: 140, a: 0.45, p: 0.42 });
 

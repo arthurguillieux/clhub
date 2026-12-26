@@ -5,7 +5,9 @@ import { LinkButton } from "@/core/ui/components/Button";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { villageMode } from "@/modules/village/data/access";
+import { chestsForAdmin, giftsLeft } from "@/modules/village/data/chests";
 import { HomeVillage } from "@/modules/village/ui/HomeVillage";
+import { Chests } from "./Chests";
 import { ModePicker } from "./ModePicker";
 import { PlanPicker } from "./PlanPicker";
 
@@ -13,7 +15,7 @@ export const metadata: Metadata = { title: "Le village (admin)" };
 
 export default async function VillageAdminPage() {
   await requireAdmin();
-  const mode = await villageMode();
+  const [mode, chests] = await Promise.all([villageMode(), chestsForAdmin()]);
   return (
     <Container>
       <Link href="/admin" className="text-sm font-medium text-muted hover:text-ink">
@@ -24,6 +26,13 @@ export default async function VillageAdminPage() {
         <p className="mt-1 text-sm text-muted">Qui le voit. Tu peux changer d&apos;avis à tout moment.</p>
       </div>
       <ModePicker initial={mode} />
+      {mode !== "closed" && (
+        <Chests
+          open={mode === "open"}
+          left={giftsLeft(chests)}
+          sent={chests.map((c) => ({ ...c, day: c.sentAt.toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" }) }))}
+        />
+      )}
       {mode !== "closed" && (
         <section aria-label="L'essayer" className="mt-8">
           <h2 className="font-display text-lg font-extrabold">L&apos;essayer</h2>

@@ -129,7 +129,7 @@ function Band() {
     );
   return (
     <section aria-label="Le village" className="vg-band relative h-[210px] border-b border-line-soft bg-[#8f8fc2] sm:h-[220px]">
-      <VillageStage world={world} scene="band" className="h-full" onNear={setNear} onEnter={enter} onFail={() => setNone(true)} />
+      <VillageStage world={world} scene="band" className="h-full" onNear={setNear} onOpen={(what) => what.kind === "chest" && router.push("/village?coffre=1")} onEnter={enter} onFail={() => setNone(true)} />
       <button
         type="button"
         onClick={() => (near ? void loadEngine().then((e) => e.act()) : enter(null))}

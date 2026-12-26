@@ -119,6 +119,8 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
       season: seasonOf(decor?.id ?? null, day),
       homes: village.homes,
       trophies: village.trophies,
+      notes: village.notes,
+      chest: village.chests.length > 0,
       people: village.people.map(({ id, name, look }) => ({ id, name, look, online: here.has(id) || (id === village.me && shown), doing: here.get(id) ?? null })),
     };
   }, [village, others, decor, shown]);

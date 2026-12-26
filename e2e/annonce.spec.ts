@@ -17,8 +17,12 @@ test("admin announcement with a picture", async ({ page }) => {
   const dir = "public/uploads/annonces";
   const before = new Set(fs.existsSync(dir) ? fs.readdirSync(dir) : []);
   await page.goto("/admin/annonce");
-  // The ready-made texts: Joyeux Noël first, the salon and the arène, the quiz and the arcade one click away.
+  // The ready-made texts: the village first, with its picture; Joyeux Noël, the salon and the arène, the quiz and the arcade one click away.
+  await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Le CLHUB présente : LE VILLAGE");
+  await expect(page.locator('img[src^="blob:"]')).toBeVisible();
+  await page.getByRole("button", { name: "Joyeux Noël" }).click();
   await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Joyeux Noël !");
+  await expect(page.locator('img[src^="blob:"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Le salon et l'arène" }).click();
   await expect(page.getByLabel("Titre dans le mail")).toHaveValue("Le salon et l'arène");
   await page.getByRole("button", { name: "Les quiz" }).click();

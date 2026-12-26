@@ -24,7 +24,7 @@ export const MAX_ITEMS = 120;
 export const MAX_YARD = 60;
 export const MAX_DOGS = 3;
 /** Put away rather than thrown out: the house would bring them back by itself. */
-const KEPT = ["tableau", "lit", "berceau", "panier"];
+const KEPT = ["tableau", "liege", "lit", "berceau", "panier"];
 
 const listOf = (where: Where) => (where === "in" ? "items" : "yard") as "items" | "yard";
 const storeOf = (where: Where) => (where === "in" ? "store" : "ystore") as "store" | "ystore";
@@ -67,6 +67,14 @@ export function paintPiece(h: House, where: Where, j: number, c: number): Change
   const o = h[listOf(where)][j];
   return o && pieceOf(where, o.k)?.col ? swap(h, where, j, { ...o, c }) : null;
 }
+/** Another colour (`t`) or wood (`b`) than its own; null: its own again. */
+export function tintPiece(h: House, where: Where, j: number, what: "t" | "b", value: number | null): Change | null {
+  const o = h[listOf(where)][j];
+  if (!o || !(what === "t" ? pieceOf(where, o.k)?.tint : pieceOf(where, o.k)?.wood)) return null;
+  const plain = { ...o };
+  delete plain[what];
+  return swap(h, where, j, value === null ? plain : { ...plain, [what]: value });
+}
 
 /** One more piece, as near as can be to `near` (its middle). `stored`: one that had been put away. */
 export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Cell, stored?: number, step = FINE, like: Partial<Placed> = {}): Change | null {
@@ -88,7 +96,7 @@ export function copyPiece(h: House, where: Where, j: number, gate: Cell, step = 
   const o = h[listOf(where)][j];
   if (!o) return null;
   const [w, d] = where === "in" ? sizeOf(o) : yardSizeOf(o);
-  return addPiece(h, where, o.k, [o.x + w * 1.5, o.y + d / 2], gate, -1, step, { c: o.c, r: o.r, ...(o.g ? { g: o.g } : {}) });
+  return addPiece(h, where, o.k, [o.x + w * 1.5, o.y + d / 2], gate, -1, step, { ...o });
 }
 
 export function removePiece(h: House, where: Where, j: number): Change | null {
@@ -96,6 +104,39 @@ export function removePiece(h: House, where: Where, j: number): Change | null {
   if (!o) return null;
   const house = { ...h, [listOf(where)]: h[listOf(where)].filter((p) => p !== o) };
   return where === "in" && KEPT.includes(o.k) ? { house: { ...house, store: [...h.store, o] } } : { house };
+}
+
+/** Put away more than this, and the oldest go: the catalogue has them all. */
+const MAX_STORE = 150;
+const stash = (store: Placed[], more: Placed[]) => {
+  const all = [...store, ...more];
+  let over = all.length - MAX_STORE;
+  return all.filter((o) => KEPT.includes(o.k) || over-- <= 0);
+};
+/** Puts everything away, in the garden, in the house or in one of its rooms: each piece remembers its place. */
+export function tidy(h: House, where: Where, room?: number): Change | null {
+  const a = room === undefined ? null : h.rooms[room];
+  const goes = (o: Placed) => !a || (Math.floor(o.x / ROOM) === a.x && Math.floor(o.y / ROOM) === a.y);
+  const gone = h[listOf(where)].filter(goes);
+  if (!gone.length) return null;
+  return { house: { ...h, [listOf(where)]: h[listOf(where)].filter((o) => !goes(o)), [storeOf(where)]: stash(h[storeOf(where)], gone) } };
+}
+/** What had been put away, back where it was or beside; `asleep`: what stays put away for now. */
+export function installStore(h: House, where: Where, gate: Cell, asleep: (k: string) => boolean = () => false): Change | null {
+  let house = h;
+  // Largest first, rugs and terraces before what stands on them.
+  const size = (o: Placed) => (pieceOf(where, o.k)?.flat ? 100 : 0) + (pieceOf(where, o.k)?.w ?? 1) * (pieceOf(where, o.k)?.d ?? 1);
+  for (const o of h[storeOf(where)].filter((p) => !asleep(p.k)).sort((a, b) => size(b) - size(a))) {
+    if (house[listOf(where)].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) break;
+    const q = where === "in" ? nearestItem(o, house) : nearestYard(o, house, gate);
+    if (q) house = { ...house, [listOf(where)]: [...house[listOf(where)], q], [storeOf(where)]: house[storeOf(where)].filter((p) => p !== o) };
+  }
+  return house === h ? null : { house };
+}
+/** Forgets what is put away, but for what the house would bring back by itself and the feasts to come. */
+export function emptyStore(h: House, where: Where, asleep: (k: string) => boolean = () => false): Change | null {
+  const kept = h[storeOf(where)].filter((o) => KEPT.includes(o.k) || asleep(o.k));
+  return kept.length === h[storeOf(where)].length ? null : { house: { ...h, [storeOf(where)]: kept } };
 }
 
 // ───────── The house itself ─────────
@@ -113,7 +154,7 @@ export function withHouse(h: House): number[] {
   const touched = houseShapes(h).map(wider);
   const decks: Placed[] = [];
   for (let more = true; more; ) {
-    const next = h.yard.filter((o) => o.k === "terrasse" && !decks.includes(o) && touched.some((s) => overlaps(shapeOf(o), s)));
+    const next = h.yard.filter((o) => garden(o.k)?.flat && !decks.includes(o) && touched.some((s) => overlaps(shapeOf(o), s)));
     decks.push(...next);
     touched.push(...next.map((o) => wider(shapeOf(o))));
     more = next.length > 0;
@@ -312,7 +353,7 @@ export function furnishRoom(before: House, n: number): Change | null {
   return furnish(h, a, (a.w + n) % PIECE_COLORS.length) ? { house: h, at: n } : null;
 }
 
-export type Style = Pick<House, "clad" | "wall" | "fr" | "win" | "lv" | "roof" | "sh" | "fence">;
+export type Style = Pick<House, "clad" | "wall" | "fr" | "win" | "lv" | "roof" | "sh" | "fence" | "lights">;
 export const dress = (h: House, set: Partial<Style>): Change => ({ house: { ...h, ...set } });
 
 /** The dogs of the house. The first one gets its basket. */

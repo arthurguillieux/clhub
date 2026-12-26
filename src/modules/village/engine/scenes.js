@@ -18,10 +18,12 @@ import {
   takenOutside,
   yardCellsOf,
 } from "../domain/house";
+import { chestSpot } from "../domain/chests";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, pieceColor, pieceModel } from "./furniture";
+import { chestModel } from "./gifts";
 import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
 import { lampPost, leafyTree, pine, pumpkin } from "./nature";
@@ -392,6 +394,7 @@ export function villageScene() {
       return g;
     };
   D(groundOf(world.season));
+  let stageChest = null;
   const smoke = [];
   const adB = (q, ox = 0, oy = 0) => q.forEach(([x, y]) => bl.add(x + ox + "," + (y + oy)));
   world.homes.forEach((h, i) => {
@@ -421,6 +424,8 @@ export function villageScene() {
         o.k,
         o.c,
         o.r,
+        o.t,
+        o.b,
         h.lights,
       );
       y.userData.t = isMine(i) && world.edit == "out" ? "yard:" + j : null;
@@ -437,6 +442,16 @@ export function villageScene() {
       t: "enter:" + i,
       n: isMine(i) ? "Rentrer chez " + ours(h) : "Entrer chez " + together(h.names),
     });
+    if (isMine(i) && !world.edit && (world.chest || world.unlocked)) {
+      const [x, y] = chestSpot(h, world.gates[i]);
+      const c = chestModel();
+      c.position.set(ox + x + 0.5, 0.07, oy + y + 0.5);
+      c.rotation.y = (-h.hr * Math.PI) / 2;
+      c.scale.setScalar(0.82);
+      stageChest = c;
+      D(c, "chest");
+      acts.push({ x: ox + x, y: oy + y, t: "chest", n: "Ouvrir le coffre", k: -0.6 });
+    }
     labs.push({
       x: ox + h.hx + W / 2,
       y: oy + h.hy + DD / 2,
@@ -475,6 +490,7 @@ export function villageScene() {
     w: world.bounds.x1,
     h: world.bounds.y1,
     G,
+    chest: stageChest,
     bl,
     acts,
     labs,
@@ -554,6 +570,13 @@ export function bandScene() {
       const q = rects(h.rooms)[0];
       smoke.push([x + q.x * OUTSIDE + 0.68, y + q.y * OUTSIDE + 0.58, 0.7 + ST * (h.lv == 2 ? 2 : 1) + Math.min(q.w, q.d) * OUTSIDE * 0.46 + 0.1]);
     }
+    if (isMine(i) && world.chest) {
+      const c = chestModel();
+      c.position.set(x + W1 - 0.5, 0.05, 7.9);
+      c.scale.setScalar(0.85);
+      c.userData.t = "chest";
+      G.push(c);
+    }
     pine(b, x + W1 + 1.1, 6.6, 0.8, m.snow, m.dec == "noel" && n.lit && h.lights);
   };
   let x = cx - GA;
@@ -603,7 +626,10 @@ const surroundings = (b, m, w, h) => {
 };
 
 /** What one can do by a piece of furniture. */
+/** The mark of each, and how high it floats. */
+const MARKS = { borne: ["🕹️", 2.35], recettes: ["📖", 1.75], ardoise: ["🍽️", 2.3], biblio: ["📚", 2.6], tableau: ["🏆", 2.95], liege: ["📌", 2.65] };
 function useOf(o) {
+  if (o.k == "liege") return "Lire les petits mots";
   if (o.k == "borne") return "Jouer à la borne d'arcade";
   if (o.k == "recettes") return "Ouvrir le livre de recettes";
   if (o.k == "ardoise") return "Lire l'ardoise des potlucks";
@@ -615,7 +641,6 @@ export function homeScene(i) {
   const h = world.homes[i],
     m = SEASONS[world.season],
     b = new Batch(),
-    my = isMine(i),
     mx = Math.min(...h.rooms.map((a) => a.x)),
     mn = Math.min(...h.rooms.map((a) => a.y)),
     G = [],
@@ -726,9 +751,9 @@ export function homeScene(i) {
   }
   G.push(b.group());
   h.items.forEach((o, j) => {
-    const g = keep(() => pieceModel(o, h), "it", j, o.k, o.c, o.r, o.w, o.g, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
+    const g = keep(() => pieceModel(o, h), "it", j, o.k, o.c, o.r, o.t, o.b, o.w, o.g, o.k == "liege" ? h.notes : 0, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
     g.position.set(o.x, PIECES[o.k].flat ? j * 0.0006 : 0, o.y);
-    g.userData.t = my || PIECES[o.k].use ? "it:" + j : null;
+    g.userData.t = "it:" + j;
     G.push(g);
     if (!PIECES[o.k].flat) cellsOf(o).forEach((q) => bl.add(q + ""));
     const f = PIECES[o.k],
@@ -752,6 +777,8 @@ export function homeScene(i) {
         n: useOf(o),
         rd: 1.7,
       });
+    // What opens something says so: a mark floats over it.
+    if (f.use) labs.push({ x: o.x + w / 2, y: o.y + d / 2, z: MARKS[o.k][1], n: MARKS[o.k][0], t: "it:" + j, c: "use", al: useOf(o) });
   });
   const lits = world.edit ? [] : h.items.filter((o) => o.k == "lit"),
     lit = lits[0],
@@ -797,6 +824,7 @@ export function homeScene(i) {
     });
   }
   acts.push({ x: e[0], y: e[1], t: "ville", n: "Sortir au village", rd: 1.1 });
+  labs.push({ x: e[0] + 0.5, y: e[1] + 0.9, z: 0.5, n: "🚪", t: "ville", c: "use", al: "Sortir au village" });
   if (world.edit && world.growing)
     roomSpots(h).forEach(([x, y]) => {
       const b = new Batch();

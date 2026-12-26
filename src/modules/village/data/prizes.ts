@@ -14,12 +14,20 @@ export async function homeOf(memberId: string): Promise<{ id: string; members: s
     .where(eq(member.id, memberId));
   if (!mine) return null;
   if (!mine.householdId || mine.ownHouse) return { id: memberId, members: [memberId] };
+  return { id: mine.householdId, members: await underTheRoof(mine.householdId) };
+}
+async function underTheRoof(householdId: string): Promise<string[]> {
   const all = await db
     .select({ id: householdMember.memberId, ownHouse: villageMember.ownHouse })
     .from(householdMember)
     .leftJoin(villageMember, eq(villageMember.memberId, householdMember.memberId))
-    .where(eq(householdMember.householdId, mine.householdId));
-  return { id: mine.householdId, members: all.filter((m) => !m.ownHouse).map((m) => m.id) };
+    .where(eq(householdMember.householdId, householdId));
+  return all.filter((m) => !m.ownHouse).map((m) => m.id);
+}
+/** A home has the id of its household, or of the only member there. */
+export async function membersOf(homeId: string): Promise<string[]> {
+  const [alone] = await db.select({ id: member.id }).from(member).where(eq(member.id, homeId));
+  return alone ? [alone.id] : underTheRoof(homeId);
 }
 
 export async function progressOf(members: string[]): Promise<Progress> {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { COATS, PIECE_COLORS } from "./catalog";
+import { COATS, PIECE_COLORS, WOODS } from "./catalog";
 import { GRID, MAX_DOGS, MAX_ITEMS, MAX_YARD, joined } from "./edit";
 import { CLADDINGS, FENCES, FLOOR_COLORS, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLORS, soundHouse, type House, type RoomKind } from "./house";
 import { PLOT } from "./lots";
@@ -8,7 +8,7 @@ import { PLOT } from "./lots";
 const upTo = (n: number) => z.number().int().min(0).max(n - 1);
 const cell = z.number().int().min(-1).max(40);
 const quarter = z.number().min(0).max(PLOT).multipleOf(0.25);
-const more = { k: z.string().max(20), c: upTo(PIECE_COLORS.length), w: z.string().max(40).optional(), g: z.string().max(30).optional() };
+const more = { k: z.string().max(20), c: upTo(PIECE_COLORS.length), w: z.string().max(40).optional(), g: z.string().max(30).optional(), t: upTo(PIECE_COLORS.length).optional(), b: upTo(WOODS.length).optional() };
 const item = z.object({ ...more, x: cell, y: cell, r: upTo(4) });
 const outdoor = z.object({ ...more, x: quarter, y: quarter, r: z.number().min(0).max(3.5).multipleOf(0.5) });
 const house = z.object({
@@ -27,6 +27,7 @@ const house = z.object({
   hy: upTo(PLOT),
   hr: upTo(4),
   dogs: z.array(z.object({ n: z.string().trim().max(20), c: upTo(COATS.length) })).max(MAX_DOGS),
+  lights: z.boolean().optional(),
   store: z.array(item).max(300),
   ystore: z.array(outdoor).max(300),
   walls: z.array(z.string().regex(/^[vh],\d{1,2},\d{1,2}$/)).max(300).optional(),

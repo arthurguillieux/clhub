@@ -1,4 +1,5 @@
 import type { Festivity } from "./domain/catalog";
+import type { Chest } from "./domain/chests";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
 
@@ -46,11 +47,32 @@ export interface VillageData {
   ownHouse: boolean;
   /** The feast of the moment, whose decorations can be put out. */
   festivity: Festivity | null;
+  /** The chests that wait at my door, and what those opened at home have brought (« in:cage »). */
+  chests: Chest[];
+  granted: string[];
+  /** By home: the papers on its cork board, the last ones first (NOTE_COLORS). */
+  notes: Record<string, number[]>;
+}
+
+/** A word on a cork board, for whoever reads it. */
+export interface Note {
+  id: string;
+  author: string;
+  /** I wrote it. */
+  mine: boolean;
+  /** I may take it down: I wrote it, or it is my board. */
+  removable: boolean;
+  text: string;
+  color: number;
+  /** ISO */
+  at: string;
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes"> {
   season: Season;
+  /** A chest waits at my door. */
+  chest: boolean;
   people: { id: string; name: string; look: Look; online: boolean; doing: string | null }[];
 }
 
@@ -61,4 +83,5 @@ export type Opened =
   | { kind: "home"; home: string }
   | { kind: "piece"; piece: string; who: string | null; home: string }
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
-  | { kind: "corner"; corner: string };
+  | { kind: "corner"; corner: string }
+  | { kind: "chest" };

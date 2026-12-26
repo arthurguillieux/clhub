@@ -9,11 +9,11 @@ import { VillageApp } from "@/modules/village/ui/VillageApp";
 
 export const metadata: Metadata = { title: "Le village" };
 
-export default async function VillagePage({ searchParams }: { searchParams: Promise<{ chez?: string; avatar?: string }> }) {
+export default async function VillagePage({ searchParams }: { searchParams: Promise<{ chez?: string; avatar?: string; coffre?: string; mot?: string }> }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
   if (!(await mayVisit(session.member))) redirect("/");
-  const { chez, avatar } = await searchParams;
+  const { chez, avatar, coffre, mot } = await searchParams;
   const [row] = await db.select({ at: villageMember.discoveredAt }).from(villageMember).where(eq(villageMember.memberId, session.member.id));
-  return <VillageApp start={{ home: chez ?? null, look: avatar === "1" }} discovered={!!row?.at || (await villageMode()) !== "open"} />;
+  return <VillageApp start={{ home: chez ?? null, look: avatar === "1", chest: coffre === "1", note: mot === "1" }} discovered={!!row?.at || (await villageMode()) !== "open"} />;
 }

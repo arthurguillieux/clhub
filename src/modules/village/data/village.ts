@@ -7,15 +7,18 @@ import { achievement, child, childParent, householdMember, member, memberAchieve
 import { GAMES } from "@/modules/arcade/domain/games";
 import { isBaby } from "@/modules/children/domain";
 import type { Festivity } from "../domain/catalog";
+import { chestPiecesIn, opensToo, pendingChests, WELCOME, withoutUngiven } from "../domain/chests";
 import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
-import { defaultHouse, settle, welcome, type House } from "../domain/house";
+import { defaultHouse, isBare, kitOf, settle, welcome, type House } from "../domain/house";
 import { defaultChildLook, defaultLook, readLook, type Look } from "../domain/look";
 import { gateOf, lots } from "../domain/lots";
 import { isWon, prizeOf } from "../domain/prizes";
 import { readHouse, readSoundHouse } from "../domain/read";
-import { bringSeason, festivityOf, firstSeason, putAwaySeason } from "../domain/seasonal";
+import { bringSeason, festivityOf, putAwaySeason } from "../domain/seasonal";
 import { gameIcon } from "../engine/icons";
 import type { Trophy, VillageData, VillageKid } from "../types";
+import { givenTo, markOpened, openedBy, sentChests } from "./chests";
+import { papers } from "./notes";
 import { homeOf, progressOf } from "./prizes";
 
 /** A trophy board has six places. */
@@ -47,7 +50,7 @@ async function trophies(): Promise<Record<string, Trophy[]>> {
 const built = new Map<string, House>();
 /** Furnishing a house takes the NAS a while, and the same people get the same house: each is only made once. Not to be changed by who reads it. */
 function houseOf(roof: Roof, turn: number, gate: [number, number], children: { id: string; baby: boolean; girl: boolean }[], feast: Festivity | null, saved?: Saved): House {
-  const key = JSON.stringify([roof, turn, gate, children.map((c) => [c.id, c.baby, c.girl]), saved ? [saved.id, saved.rev] : null, feast]);
+  const key = JSON.stringify([roof, turn, gate, children.map((c) => [c.id, c.baby, c.girl]), saved ? [saved.id, saved.rev, saved.updatedAt] : null, feast]);
   let house = built.get(key);
   if (!house) {
     // Read afresh: what follows changes it.
@@ -57,7 +60,6 @@ function houseOf(roof: Roof, turn: number, gate: [number, number], children: { i
     settle(house, gate);
     welcome(house, roof.members, children);
     if (own) bringSeason(house, feast, gate);
-    else house = firstSeason(house, feast, gate);
     if (built.size > 300) built.clear();
     built.set(key, house);
   }
@@ -69,10 +71,12 @@ interface Saved {
   plot: number | null;
   house: unknown;
   rev: number;
+  /** A home that comes back after having gone counts from 0 again: its number alone wouldn't tell the two apart. */
+  updatedAt: Date;
 }
 /** Every home on its plot. The new ones are given theirs here, one visitor at a time. */
 async function settled(all: Roof[]): Promise<Map<string, Saved>> {
-  const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, house: villageHome.house, rev: villageHome.rev }).from(villageHome);
+  const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, house: villageHome.house, rev: villageHome.rev, updatedAt: villageHome.updatedAt }).from(villageHome);
   const ids = all.map((r) => r.id);
   const known = (rows: Saved[]) => new Map(rows.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
   let rows = await read();
@@ -107,7 +111,7 @@ async function settled(all: Roof[]): Promise<Map<string, Saved>> {
 
 /** The whole village, as this member sees it. */
 export async function loadVillage(me: string): Promise<VillageData> {
-  const [people, kids, parents, boards] = await Promise.all([
+  const [people, kids, parents, boards, sent, opened, notes] = await Promise.all([
     db
       .select({ id: member.id, name: user.name, number: member.memberNumber, look: villageMember.look, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
       .from(member)
@@ -118,6 +122,9 @@ export async function loadVillage(me: string): Promise<VillageData> {
     db.select({ id: child.id, name: child.name, kind: child.kind, bornOn: child.bornOn, look: villageChild.look }).from(child).leftJoin(villageChild, eq(villageChild.childId, child.id)).orderBy(asc(child.createdAt)),
     db.select({ childId: childParent.childId, memberId: childParent.memberId }).from(childParent).orderBy(asc(childParent.createdAt)),
     trophies(),
+    sentChests(),
+    openedBy(),
+    papers(),
   ]);
   const all = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse })));
   const now = today();
@@ -143,6 +150,7 @@ export async function loadVillage(me: string): Promise<VillageData> {
     return { id: r.id, members: r.members, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
   });
   const mine = people.find((p) => p.id === me);
+  const mates = homes.find((h) => h.members.includes(me))?.members ?? [me];
   return {
     me,
     people: people.map((p) => ({ id: p.id, name: p.name, look: p.look ? readLook(p.look) : defaultLook(p.id), made: !!p.look })),
@@ -151,6 +159,9 @@ export async function loadVillage(me: string): Promise<VillageData> {
     household: mine?.householdId ? people.filter((p) => p.householdId === mine.householdId && p.id !== me).map((p) => p.name) : [],
     ownHouse: !!mine?.ownHouse,
     festivity: feast,
+    chests: pendingChests(opened.get(me) ?? [], sent.filter((c) => !c.withdrawn), feast).map(({ id, title, text, pieces }) => ({ id, title, text, pieces })),
+    granted: givenTo(mates, opened, sent),
+    notes,
   };
 }
 
@@ -180,6 +191,13 @@ export async function saveHouse(memberId: string, homeId: string, raw: unknown, 
     const won = await progressOf(mine.members);
     if (more.some((p) => !isWon(p, won))) return "refused";
   }
+  // So must what comes from a chest have been given.
+  const had = chestPiecesIn(readHouse(home.house));
+  const added = chestPiecesIn(house).filter((k) => !had.includes(k));
+  if (added.length) {
+    const given = givenTo(mine.members, await openedBy(), await sentChests());
+    if (added.some((k) => !given.includes(k))) return "refused";
+  }
   const [done] = await db
     .update(villageHome)
     .set({ house, rev: rev + 1, updatedAt: new Date() })
@@ -195,7 +213,7 @@ export async function saveHouse(memberId: string, homeId: string, raw: unknown, 
 export async function loadPlan(memberId: string, raw: unknown): Promise<boolean> {
   const plan = readHouse(raw);
   if (!plan) return false;
-  const { homes, festivity } = await loadVillage(memberId);
+  const { homes, granted } = await loadVillage(memberId);
   const home = homes.find((h) => h.members.includes(memberId));
   if (!home) return false;
   plan.items = plan.items.flatMap((o) => {
@@ -205,7 +223,29 @@ export async function loadPlan(memberId: string, raw: unknown): Promise<boolean>
   });
   const gate = gateOf(lots(home.plot + 1)[home.plot]!);
   if (!settle(plan, gate)) return false;
-  return typeof (await saveHouse(memberId, home.id, firstSeason(plan, festivity, gate), home.rev)) === "number";
+  return typeof (await saveHouse(memberId, home.id, withoutUngiven(plan, granted), home.rev)) === "number";
+}
+
+/**
+ * Opens a chest that waits for this member. With the welcome one, a house nobody has furnished gets what it takes to:
+ * put away, for them to place, or to have placed all at once. False when no such chest waits.
+ */
+export async function openChest(memberId: string, id: string): Promise<boolean> {
+  for (let tries = 0; tries < 3; tries++) {
+    const { chests, homes, festivity } = await loadVillage(memberId);
+    if (!chests.some((c) => c.id === id)) return false;
+    const home = homes.find((h) => h.members.includes(memberId));
+    if (id === WELCOME && home && isBare(home.house)) {
+      const [eldest] = await db.select({ number: member.memberNumber }).from(member).where(eq(member.id, home.members[0]!));
+      const kit = kitOf(home.house, gateOf(lots(home.plot + 1)[home.plot]!), home.kids.length > 0, eldest?.number ?? 0);
+      const house = { ...home.house, store: [...home.house.store, ...kit.items], ystore: [...home.house.ystore, ...kit.yard] };
+      // Someone else at home was changing it: once more, from what it has become.
+      if ((await saveHouse(memberId, home.id, house, home.rev)) === "stale") continue;
+    }
+    await markOpened(memberId, opensToo(id, festivity));
+    return true;
+  }
+  return false;
 }
 
 export const saveChildLook = (childId: string, look: Look) =>

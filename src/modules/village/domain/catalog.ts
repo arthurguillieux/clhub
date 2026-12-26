@@ -6,8 +6,12 @@ export interface Piece {
   n?: string;
   w: number;
   d: number;
-  /** It comes in colours. */
+  /** It comes in colours: `c`, one of PIECE_COLORS. */
   col?: boolean;
+  /** It has a colour of its own, and can be painted another: `t`. What is painted: these colours of its drawing, the first one giving the tone. */
+  tint?: string[];
+  /** Part of it is wood, whose shade can be chosen: `b`, one of WOODS. */
+  wood?: true;
   /** One walks over it (a rug, a terrace). */
   flat?: boolean;
   /** It opens something when one comes near. */
@@ -16,6 +20,8 @@ export interface Piece {
   dec?: Festivity;
   /** Won at the arcade or with badges (domain/prizes.ts). */
   prize?: boolean;
+  /** Offered in a chest (domain/chests.ts): only for the homes that have opened it. */
+  gift?: boolean;
   /** Where its light is: x, y, height. */
   l?: [number, number, number];
 }
@@ -23,38 +29,39 @@ export interface Piece {
 export const FURNITURE = {
   canape: { n: "Canapé", w: 2, d: 1, col: true },
   fauteuil: { n: "Fauteuil", w: 1, d: 1, col: true },
-  table: { n: "Table basse", w: 1, d: 1 },
-  manger: { n: "Grande table", w: 3, d: 1 },
-  biblio: { n: "Bibliothèque", w: 2, d: 1, use: true },
+  table: { n: "Table basse", w: 1, d: 1, wood: true },
+  manger: { n: "Grande table", w: 3, d: 1, wood: true },
+  biblio: { n: "Bibliothèque", w: 2, d: 1, use: true, wood: true },
   borne: { n: "Borne d'arcade", w: 1, d: 1, col: true, use: true },
   tableau: { n: "Tableau de chasse", w: 3, d: 1, use: true },
-  lit: { n: "Lit", w: 2, d: 3, col: true },
-  berceau: { n: "Berceau", w: 1, d: 1, col: true },
-  bureau: { n: "Bureau", w: 2, d: 1 },
-  chem: { n: "Cheminée", w: 2, d: 1, l: [1, 1, 0.7] },
-  lampe: { n: "Lampe", w: 1, d: 1, l: [0.5, 0.5, 1.7] },
-  plante: { n: "Plante", w: 1, d: 1 },
+  liege: { n: "Panneau de liège", w: 2, d: 1, use: true, wood: true },
+  lit: { n: "Lit", w: 2, d: 3, col: true, wood: true },
+  berceau: { n: "Berceau", w: 1, d: 1, col: true, wood: true },
+  bureau: { n: "Bureau", w: 2, d: 1, tint: ["#2b2b3a"], wood: true },
+  chem: { n: "Cheminée", w: 2, d: 1, l: [1, 1, 0.7], tint: ["#d9c9b5", "#c9b8a4"], wood: true },
+  lampe: { n: "Lampe", w: 1, d: 1, l: [0.5, 0.5, 1.7], tint: ["#ffe3a0", "#ffe08a"] },
+  plante: { n: "Plante", w: 1, d: 1, tint: ["#e08a5a"] },
   tapis: { n: "Tapis", w: 3, d: 3, col: true, flat: true },
   pouf: { n: "Pouf", w: 1, d: 1, col: true },
-  tv: { n: "Télévision", w: 2, d: 1 },
-  piano: { n: "Piano", w: 2, d: 1 },
-  aqua: { n: "Aquarium", w: 2, d: 1 },
+  tv: { n: "Télévision", w: 2, d: 1, wood: true },
+  piano: { n: "Piano", w: 2, d: 1, tint: ["#26242b"] },
+  aqua: { n: "Aquarium", w: 2, d: 1, wood: true },
   photo: { n: "Appareil photo sur pied", w: 1, d: 1 },
-  fourneau: { n: "Cuisinière", w: 2, d: 1 },
+  fourneau: { n: "Cuisinière", w: 2, d: 1, tint: ["#eef2f7"] },
   frigo: { n: "Réfrigérateur", w: 1, d: 1, col: true },
-  ilot: { n: "Îlot de cuisine", w: 2, d: 1, col: true },
-  recettes: { n: "Livre de recettes", w: 1, d: 1, use: true },
-  ardoise: { n: "Ardoise des potlucks", w: 1, d: 1, use: true },
+  ilot: { n: "Îlot de cuisine", w: 2, d: 1, col: true, wood: true },
+  recettes: { n: "Livre de recettes", w: 1, d: 1, use: true, tint: ["#e8404d"], wood: true },
+  ardoise: { n: "Ardoise des potlucks", w: 1, d: 1, use: true, tint: ["#2f4a44"], wood: true },
   armoire: { n: "Armoire", w: 2, d: 1, col: true },
-  commode: { n: "Table de chevet", w: 1, d: 1, l: [0.5, 0.38, 1.2] },
-  baignoire: { n: "Baignoire", w: 2, d: 1 },
-  douche: { n: "Douche", w: 2, d: 1 },
-  lavabo: { n: "Lavabo", w: 1, d: 1 },
-  wc: { n: "Toilettes", w: 1, d: 1 },
-  machine: { n: "Lave-linge", w: 1, d: 1 },
-  panier: { n: "Panier en palettes", w: 2, d: 1, col: true },
-  gamelle: { n: "Gamelles", w: 1, d: 1 },
-  chat: { n: "Le chat", w: 1, d: 1 },
+  commode: { n: "Table de chevet", w: 1, d: 1, l: [0.5, 0.38, 1.2], tint: ["#ffe3a0"], wood: true },
+  baignoire: { n: "Baignoire", w: 2, d: 1, tint: ["#ffffff"] },
+  douche: { n: "Douche", w: 2, d: 1, tint: ["#ffffff"] },
+  lavabo: { n: "Lavabo", w: 1, d: 1, tint: ["#ffffff"], wood: true },
+  wc: { n: "Toilettes", w: 1, d: 1, tint: ["#ffffff", "#e9e9f0"] },
+  machine: { n: "Lave-linge", w: 1, d: 1, tint: ["#ffffff"] },
+  panier: { n: "Panier en palettes", w: 2, d: 1, col: true, wood: true },
+  gamelle: { n: "Gamelles", w: 1, d: 1, wood: true },
+  chat: { n: "Le chat", w: 1, d: 1, tint: ["#c04d6a"] },
   sapin: { n: "Sapin de Noël", w: 1, d: 1, dec: "noel", l: [0.5, 1, 1.4] },
   cadeaux: { n: "Cadeaux", w: 1, d: 1, dec: "noel" },
   bougies: { n: "Bougies", w: 1, d: 1, dec: "noel" },
@@ -74,6 +81,8 @@ export const FURNITURE = {
   trone: { n: "Trône doré", w: 1, d: 1, prize: true },
   lave: { n: "Lampe à lave", w: 1, d: 1, prize: true, l: [0.5, 0.5, 1.2] },
   telescope: { n: "Télescope", w: 1, d: 1, prize: true },
+  maquette: { n: "Maquette du village", w: 2, d: 1, gift: true, wood: true },
+  cage: { n: "Cage aux oiseaux", w: 1, d: 1, gift: true, tint: ["#e2b04a"] },
   // The Agora's own
   comptoir: { w: 3, d: 1 },
   outils: { w: 2, d: 1 },
@@ -90,16 +99,16 @@ export const GARDEN = {
   sapin: { n: "Sapin", w: 1, d: 1 },
   arbre: { n: "Arbre", w: 1, d: 1 },
   buisson: { n: "Buisson", w: 1, d: 1 },
-  banc: { n: "Banc", w: 2, d: 1 },
-  terrasse: { n: "Terrasse en bois", w: 3, d: 2, flat: true },
-  salonext: { n: "Salon de jardin", w: 2, d: 2, col: true },
-  bassin: { n: "Piscine", w: 4, d: 2 },
-  potager: { n: "Potager", w: 2, d: 2 },
+  banc: { n: "Banc", w: 2, d: 1, wood: true },
+  terrasse: { n: "Terrasse en bois", w: 3, d: 2, flat: true, wood: true },
+  salonext: { n: "Salon de jardin", w: 2, d: 2, col: true, wood: true },
+  bassin: { n: "Piscine", w: 4, d: 2, tint: ["#e6ded0"] },
+  potager: { n: "Potager", w: 2, d: 2, wood: true },
   lanterne: { n: "Lanterne", w: 1, d: 1 },
-  barbecue: { n: "Barbecue", w: 1, d: 1 },
-  balancoire: { n: "Balançoire", w: 2, d: 1 },
+  barbecue: { n: "Barbecue", w: 1, d: 1, tint: ["#26242b"] },
+  balancoire: { n: "Balançoire", w: 2, d: 1, tint: ["#d9343f"], wood: true },
   voiture: { n: "Voiture", w: 2, d: 3, col: true },
-  niche: { n: "Niche", w: 1, d: 1 },
+  niche: { n: "Niche", w: 1, d: 1, tint: ["#b5402e"], wood: true },
   bonh: { n: "Bonhomme de neige", w: 1, d: 1, dec: "noel" },
   traineau: { n: "Traîneau", w: 3, d: 2, dec: "noel" },
   renne: { n: "Renne lumineux", w: 2, d: 1, dec: "noel" },
@@ -115,6 +124,11 @@ export const GARDEN = {
   dindonor: { n: "Dindon en or", w: 1, d: 1, prize: true },
   lampions: { n: "Guirlande de lampions", w: 3, d: 1, prize: true },
   fusee: { n: "Fusée", w: 2, d: 2, prize: true },
+  drapeau: { n: "Drapeau du CLHUB", w: 1, d: 1, gift: true, tint: ["#39ffb0"] },
+  paillasson: { n: "Paillasson", w: 1, d: 1, gift: true, flat: true, tint: ["#a9713f"] },
+  nichoir: { n: "Nichoir", w: 1, d: 1, gift: true, tint: ["#4a90d9"], wood: true },
+  mangeoire: { n: "Mangeoire à oiseaux", w: 1, d: 1, gift: true, wood: true },
+  bainoiseaux: { n: "Bain d'oiseaux", w: 1, d: 1, gift: true, tint: ["#d9d4ca"] },
 } satisfies Record<string, Piece>;
 
 export const furniture = (key: string): Piece | undefined => (Object.hasOwn(FURNITURE, key) ? (FURNITURE as Record<string, Piece>)[key] : undefined);
@@ -123,6 +137,16 @@ export const garden = (key: string): Piece | undefined => (Object.hasOwn(GARDEN,
 /** The colours of what comes in colours. */
 export const PIECE_COLORS = ["#e8404d", "#2f9e6b", "#3f7fe0", "#8f57c9", "#f0a93a", "#2b2b3a", "#f1ece0", "#e79ab0", "#6fb7b2", "#8a5a35"];
 export const PIECE_COLOR_NAMES = ["Rouge", "Vert", "Bleu", "Violet", "Ocre", "Noir", "Blanc", "Rose", "Turquoise", "Bois"];
+
+/** The papers of the cork board. */
+export const NOTE_COLORS = ["#fff3a8", "#ffd0dc", "#cdeeff", "#d3f5cf", "#fffaf0"];
+export const NOTE_COLOR_NAMES = ["Jaune", "Rose", "Bleu", "Vert", "Blanc"];
+
+/** The shades of wood: its name, what it looks like, and how each colour of the drawing is turned (0: as drawn). */
+export const WOODS = ["#d8b283", "#6b4429", "#f1ece0", "#33302f"];
+export const WOOD_NAMES = ["Clair", "Foncé", "Blanc", "Noir"];
+/** The colours that stand for wood in the drawings. */
+export const WOOD_TONES = ["#a8703f", "#d09a63", "#8a5a35", "#c98f5a", "#d9b48a", "#b98a55", "#c79a64", "#a97b48", "#d9a86c", "#c08a4e", "#6b4226", "#9a6a42", "#7a5230"];
 
 /** The dogs' coats: main colour, highlights, dark parts. */
 export const COATS = [

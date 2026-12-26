@@ -1,4 +1,5 @@
 import * as T from "three";
+import { chestSpot } from "../domain/chests";
 import { doorstep, entryOf } from "../domain/house";
 import { gateOf, lots, PLOT, roads } from "../domain/lots";
 import {
@@ -23,6 +24,8 @@ import {
 import { drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
+import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown } from "./life";
+import { PIECES } from "./furniture";
 import { SEASONS, nightOf } from "./seasons";
 import {
   bandHeight,
@@ -263,6 +266,7 @@ function build() {
   stage.G.forEach((g) => space.add(g));
   layGrid();
   openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : [10, 14]);
+  settleDown();
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
     if (q.act) stage.acts.push(q.act);
@@ -277,6 +281,8 @@ function build() {
     flakes = dots(n, PUFF, (j) => [0, 0, 0, leaves ? 0.2 : 0.09 + (j % 4) * 0.025, leaves ? ["#e0802e", "#b4552d", "#d9a92e"][j % 3] : "#ffffff"]);
     flakes.userData.r = Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random(), 0.6 + Math.random() * 0.8]);
   }
+  pointed = null;
+  canvas.style.cursor = "";
   labels.replaceChildren();
   signs = stage.labs.map((l) => {
     const e = document.createElement(l.t && t != "band" ? "button" : "span");
@@ -295,9 +301,10 @@ function build() {
       e.onclick = () => touch(l.t);
     }
     labels.append(e);
-    return { e, x: l.x, y: l.y, z: l.z };
+    return { e, x: l.x, y: l.y, z: l.z, t: l.t };
   });
   world.cast.forEach(dress);
+  lightUp();
   mark();
   shadowsDue = true;
 }
@@ -317,6 +324,7 @@ const doorOf = (i) => {
 const GREETINGS = ["Bienvenue !", "Entre donc !", "Un thé ?"];
 
 function go(scene, at) {
+  obey();
   world.scene = scene;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
   lens.fov = scene.t == "band" ? 6 : 28;
@@ -482,6 +490,7 @@ export function nudge(k) {
 
 /** Something was touched, or chosen when near it: « enter:2 », « it:5 », « z:salon »… */
 function touch(t) {
+  if (world.scene.t == "band" && t == "chest") return on.onOpen?.({ kind: "chest" });
   if (world.scene.t == "band") return on.onEnter?.(t.startsWith("enter:") ? world.homes[+t.slice(6)].id : null);
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
@@ -492,6 +501,8 @@ function touch(t) {
   if (k == "agora") return go({ t: "agora" });
   if (k == "enter") return go({ t: "home", i: +a });
   if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
+  // What opens nothing is for my villager: they go and sit there, or see to it.
+  if (k == "it" && !PIECES[home.items[+a].k].use) return busyWith(world.me, home.items[+a]);
   if (k == "it") return on.onOpen?.({ kind: "piece", piece: home.items[+a].k, who: home.items[+a].w ?? null, home: home.id });
   if (k == "dort")
     return on.onOpen?.({
@@ -502,6 +513,7 @@ function touch(t) {
     });
   if (k == "z") return on.onOpen?.({ kind: "corner", corner: a });
   if (k == "borne") return on.onOpen?.({ kind: "corner", corner: "borne" });
+  if (k == "chest") return on.onOpen?.({ kind: "chest" });
   if (k == "dog") {
     const dog = world.cast.find((q) => q.dog && q.id == a);
     if (dog) say(dog, "Ouaf !");
@@ -546,7 +558,9 @@ function steer(dt) {
     l = Math.hypot(kx, ky),
     dx = (kx * c - ky * s) / l,
     dy = (-kx * s - ky * c) / l,
-    v = dt * (scene.t == "village" ? 0.0062 : 0.0044);
+    v = dt * (scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
+  if (me.job) getUp(me);
+  me.byHand = true;
   const moved = push(me, dx * v, dy * v);
   turnTo(me, Math.atan2(dx, dy), dt);
   target.follow = true;
@@ -574,7 +588,7 @@ function pop(t) {
 
 /** Every so often, one of the others goes for a stroll. */
 function stroll(t) {
-  if (t < nextLife || still) return;
+  if (t < nextLife || still || world.scene.t == "home") return;
   nextLife = t + 2600;
   const those = world.cast.filter((q) => q != world.me && !q.dog);
   const q = those[turn++ % those.length];
@@ -600,6 +614,67 @@ function stroll(t) {
       [21, 12],
     ]),
   );
+}
+
+/** The chest at my door: a little hop now and then; its lid, once it is being opened, and what flies out of it. */
+let unlocking = 0;
+let sparks = null;
+function chestLife(t) {
+  const { chest } = world.stage;
+  if (!chest) return;
+  const { lid, glow } = chest.userData;
+  if (!world.unlocked) {
+    const u = (t % 3600) / 520;
+    const hop = still || u > 1 ? 0 : Math.sin(u * Math.PI);
+    chest.position.y = 0.07 + hop * 0.16;
+    chest.rotation.z = u > 1 || still ? 0 : Math.sin(u * Math.PI * 3) * 0.06;
+    return;
+  }
+  const u = still ? 1 : clamp((t - unlocking - 350) / 700, 0, 1),
+    w = u - 1;
+  chest.position.y = 0.07;
+  chest.rotation.z = t - unlocking < 350 && !still ? Math.sin(t * 0.06) * 0.04 : 0;
+  lid.rotation.x = -1.75 * (1 + 2.7 * w * w * w + 1.7 * w * w);
+  glow.scale.setScalar(1 + u * 0.6);
+  if (!sparks) return;
+  const s = (t - unlocking - 420) / 1000,
+    p = sparks.geometry.attributes.position,
+    z = sparks.geometry.attributes.s;
+  sparks.userData.v.forEach(([x, y, up, size], i) => {
+    p.setXYZ(i, chest.position.x + x * Math.max(0, s), 0.7 + up * Math.max(0, s) - 2.6 * Math.max(0, s) ** 2, chest.position.z + y * Math.max(0, s));
+    z.setX(i, s < 0 ? 0 : size * clamp(2 - s, 0, 1));
+  });
+  p.needsUpdate = z.needsUpdate = true;
+  if (s > 2) sparks = gone(sparks);
+}
+/** In front of my chest, close. */
+export function showChest() {
+  if (world.scene.t != "village") go({ t: "village" });
+  const i = mine();
+  if (i < 0) return;
+  const [x, y] = chestSpot(world.homes[i], world.gates[i]);
+  lookAt(world.lots[i][0] + x + 0.5, world.lots[i][1] + y + 0.5, 13);
+  target.p = 0.5;
+}
+/** Its lid opens; it stays open until `closeChest`. */
+export function openChest() {
+  world.unlocked = true;
+  unlocking = now();
+  shadowsDue = true;
+  sparks = gone(sparks);
+  if (still) return;
+  sparks = dots(46, PUFF, (i) => [0, 0, 0, 0, ["#39ffb0", "#ffe26a", "#ff5fbd", "#8ec5ff", "#ffffff"][i % 5]]);
+  sparks.userData.v = Array.from({ length: 46 }, () => {
+    const a = Math.random() * 6.283,
+      r = 0.4 + Math.random() * 1.5;
+    return [Math.cos(a) * r, Math.sin(a) * r, 2.6 + Math.random() * 2.2, 0.1 + Math.random() * 0.12];
+  });
+}
+export function closeChest() {
+  if (!world.unlocked) return;
+  world.unlocked = false;
+  sparks = gone(sparks);
+  if (!stopped && world.scene.t == "village") build();
 }
 
 function drift(t) {
@@ -694,6 +769,7 @@ function lookAround() {
     }
   if (best == near) return;
   near = best;
+  lightUp();
   on.onNear?.(best?.n ?? null);
 }
 
@@ -714,7 +790,10 @@ function frame() {
     stand(q);
     if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
     else {
-      animate(q, walking, t, still ? 0 : 1);
+      const home = world.scene.t == "home";
+      if (home) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
+      if (home && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
+      else animate(q, walking, t, still ? 0 : 1, dt);
       if (world.scene.t == "band" && !walking) turnTo(q, 0, dt * 0.5);
     }
     if (q.sayT && q.sayT < t) {
@@ -726,6 +805,7 @@ function frame() {
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
   aim(t, dt);
   drift(t);
+  chestLife(t);
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
   if (shadowsDue && frames % 3 == 0) {
     renderer.shadowMap.needsUpdate = true;
@@ -791,7 +871,25 @@ const hit = (X, V) => {
 const under = (X, Y) => touched(hit(X, Y)?.userData.t, groundAt(X, Y));
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+/** With a mouse: a hand over what opens something, and its mark lights up. */
+let pointed = null;
+let looked = 0;
+canvas.addEventListener("pointermove", (e) => {
+  if (e.pointerType != "mouse" || pointers.size || !["home", "agora"].includes(world.scene.t) || world.edit || now() - looked < 90) return;
+  looked = now();
+  const t = hit(e.clientX, e.clientY)?.userData.t ?? null;
+  const good = t && (!t.startsWith("it:") || PIECES[world.homes[world.scene.i].items[+t.slice(3)]?.k]?.use) ? t : null;
+  if (good == pointed) return;
+  pointed = good;
+  canvas.style.cursor = good ? "pointer" : "";
+  lightUp();
+});
+/** The marks of what is near me, or under the mouse. */
+function lightUp() {
+  for (const l of signs) if (l.t) l.e.classList.toggle("vg-on", l.t == near?.t || l.t == pointed);
+}
 canvas.addEventListener("pointerdown", (e) => {
+  obey();
   document.activeElement?.blur?.();
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
@@ -866,9 +964,9 @@ function release(e) {
   if (moved || e.type == "pointercancel" || popping) return;
   if (world.scene.t == "band") return on.onEnter?.(null);
   const g = hit(e.clientX, e.clientY);
-  if (g) return touch(g.userData.t);
+  if (g && touch(g.userData.t) !== false) return;
   const q = groundAt(e.clientX, e.clientY);
-  if (q) walk(world.me, Math.floor(q[0]), Math.floor(q[1]));
+  if (q) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
 }
 canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
@@ -888,6 +986,7 @@ function keydown(e) {
   const free = !at || at == document.body || host?.contains(at);
   if (stopped || hidden || !free || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
   const k = ARROWS[e.key];
+  if (k) obey();
   if (k && (world.scene.t != "band" || k == "l" || k == "r")) {
     if (world.edit) {
       if (!world.sel || world.sel.startsWith("room:")) return;
@@ -991,13 +1090,15 @@ export function update(data) {
   world.me = world.people.find((p) => p.id == data.me);
   world.season = data.season;
   world.trophies = data.trophies;
+  world.chest = data.chest;
   const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs]).map((q) => [q.id, q]));
   world.homes = data.homes.map((h, home) => ({
     ...h.house,
     id: h.id,
     who: h.members,
+    notes: data.notes[h.id] ?? [],
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
-    lights: 1,
+    lights: h.house.lights === false ? 0 : 1,
     kids: h.kids.map((k) =>
       Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, o: k.look, home }),
     ),
@@ -1034,6 +1135,8 @@ export function update(data) {
       .map((p) => p.id)
       .sort(),
     data.trophies,
+    data.chest,
+    data.notes,
   ]);
   const changed = now_ != known || loose;
   loose = false;

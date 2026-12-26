@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { installAll } from "./chests";
 import { addPiece, addRoom, copyPiece, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
-import { defaultHouse, houseShapes, openRooms, PLANS, settle, soundHouse, wayIn, welcome, yardFits, type House } from "./house";
+import { defaultHouse, houseShapes, kitOf, openRooms, PLANS, settle, soundHouse, wayIn, welcome, yardFits, type House } from "./house";
 import { PLOT } from "./lots";
 import { readHouse, readSoundHouse } from "./read";
 import { overlaps, within } from "./shape";
@@ -12,7 +13,9 @@ function made(id: string, gate: Cell, turn?: number): House {
   const h = defaultHouse(id, false, turn);
   settle(h, gate);
   welcome(h, ["m1"]);
-  return h;
+  // As who opens the welcome chest and has all of it placed.
+  const kit = kitOf(h, gate, false, turn ?? 0);
+  return installAll({ ...h, store: kit.items, ystore: kit.yard }, gate, [], null, true)!.house;
 }
 const ok = (c: Change | null, gate: Cell) => {
   expect(c).not.toBeNull();

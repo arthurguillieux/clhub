@@ -34,6 +34,9 @@ export interface Placed {
   w?: string;
   /** The game on an arcade cabinet's screen. */
   g?: string;
+  /** Painted (PIECE_COLORS) and its wood (WOODS); none: as it comes. */
+  t?: number;
+  b?: number;
 }
 
 export interface Dog {
@@ -60,6 +63,8 @@ export interface House {
   hy: number;
   hr: number;
   dogs: Dog[];
+  /** Strings of lights at Christmas. None said: those of before the chests, which all had them. */
+  lights?: boolean;
   /** What had to be put away, kept for later. */
   store: Placed[];
   ystore: Placed[];
@@ -213,10 +218,11 @@ const FURNISHED: Record<RoomKind, (s: number) => Spot[]> = {
   bain: () => [["baignoire", 0, 0], ["lavabo", 3, 0], ["commode", 5, 0], ["plante", 5, 4]],
 };
 
-/** Furnishes a room with what fits and closes no way. */
-export function furnish(h: House, a: Room, s: number): number {
+/** Furnishes a room with what fits and closes no way; `only` some of it. */
+export function furnish(h: House, a: Room, s: number, only?: readonly string[]): number {
   let n = 0;
   for (const [k, x, y, c = 0, r = 0, g] of FURNISHED[a.t](s)) {
+    if (only && !only.includes(k)) continue;
     const i = put(k, a.x * ROOM + x, a.y * ROOM + y, c, r, g ? { g } : {});
     if (fits(i, h) && !blocks(i, h)) {
       h.items.push(i);
@@ -228,7 +234,7 @@ export function furnish(h: House, a: Room, s: number): number {
 
 /** The first place for a piece, against a wall when it belongs there; the rooms in the order given. */
 export function place(h: House, k: string, rooms: Room[], c = 0, more: Partial<Placed> = {}): Placed | null {
-  const wall = ["tableau", "biblio", "armoire", "chem", "borne", "lit"].includes(k);
+  const wall = ["tableau", "liege", "biblio", "armoire", "chem", "borne", "lit"].includes(k);
   for (const a of rooms)
     for (const r of wall ? [0, 3] : [0, 1])
       for (let y = 0; y < ROOM; y++)
@@ -416,24 +422,28 @@ const outward = (v: number) => (v < 6 ? v : v + PLOT - 12);
 const SPARE = /jeux|bureau/;
 const FOR_A_FAMILY = MODELS.filter((m) => SPARE.test(m.rooms) || m.rooms.split("chambre").length > 2);
 
+const modelOf = (family: boolean, turn: number) => {
+  const models = family ? FOR_A_FAMILY : MODELS;
+  return { m: models[turn % models.length]!, again: turn >= models.length };
+};
 /**
  * The house someone gets before touching anything: always the same for the same home. `turn` is the member number
  * of the eldest member there: neighbours never get the same model, and the colours change once all have been given.
+ * Its plot is bare: what goes on it waits in the welcome chest (`kitOf`).
  */
 export function defaultHouse(id: string, family = false, turn = seedOf(id)): House {
   const seed = seedOf(id);
   const dice = diceOf(seed);
-  const models = family ? FOR_A_FAMILY : MODELS;
-  const m = models[turn % models.length]!;
+  const { m, again } = modelOf(family, turn);
   const rooms = family && m.rooms.split("chambre").length === 2 ? m.rooms.replace(SPARE, "chambre") : m.rooms;
   const kinds = rooms.split(" ") as RoomKind[];
   const [clad, wall, fr, win, lv, roof, sh, fence] = m.look;
   const [hx, hy, hr] = m.at;
-  const recolor = family || turn >= models.length;
+  const recolor = family || again;
   const h: House = {
     rooms: PLANS[m.plan]![1].map(([x, y], j) => ({ x, y, t: kinds[j]!, w: (seed + j * 2) % INSIDE_COLORS.length, f: (seed + j) % 4 })),
     items: [],
-    yard: m.yard.map(([k, x, y, c = 0, r = 0]) => ({ k, x: outward(x), y: outward(y), c, r })),
+    yard: [],
     clad,
     wall: recolor ? dice(WALL_COLORS.length) : wall,
     fr,
@@ -446,10 +456,27 @@ export function defaultHouse(id: string, family = false, turn = seedOf(id)): Hou
     hy: hy + (PLOT - 12) / 2,
     hr,
     dogs: [],
+    lights: false,
     store: [],
     ystore: [],
   };
   return h;
+}
+
+/** What a house comes with, whoever lives there: what opens something. */
+const BASICS = ["borne", "biblio", "recettes", "ardoise"];
+const colours = (h: House) => seedOf(h.items.find((i) => i.k === "tableau")?.w ?? "") % 997;
+/** Nobody has furnished it or planted anything yet. */
+export const isBare = (h: House) => !h.yard.length && !h.ystore.length && [...h.items, ...h.store].every((i) => [...BASICS, "liege", "tableau", "lit", "berceau", "panier"].includes(i.k));
+/** What is needed to furnish this house and plant its garden, each piece where it would go. */
+export function kitOf(h: House, gate: Cell, family: boolean, turn: number): Pick<House, "items" | "yard"> {
+  const full: House = { ...h, items: [...h.items], yard: [] };
+  full.rooms.forEach((a, j) => furnish(full, a, colours(h) + j));
+  for (const [k, x, y, c = 0, r = 0] of modelOf(family, turn).m.yard) {
+    const o = nearestYard({ k, x: outward(x), y: outward(y), c, r }, full, gate);
+    if (o) full.yard = [...full.yard, o];
+  }
+  return { items: full.items.filter((i) => !h.items.includes(i)), yard: full.yard };
 }
 
 export interface Dweller {
@@ -472,8 +499,13 @@ export function welcome(h: House, members: string[], children: Dweller[] = []): 
   const [first] = h.rooms.filter((a) => a.t === "salon");
   const rooms = [...(first ? [first] : []), ...h.rooms.filter((a) => a !== first)];
   for (const id of members) if (!owned.some((i) => i.k === "tableau" && i.w === id)) place(h, "tableau", rooms, 0, { w: id });
-  // An empty house (just built) is furnished once the boards have their wall.
-  if (!owned.some((i) => i.k !== "tableau")) h.rooms.forEach((a, j) => furnish(h, a, (seedOf(members[0] ?? "") % 997) + j));
+  // A house just built gets what opens something once the boards have their wall, each in its own room or else in another.
+  if (!owned.some((i) => i.k !== "tableau")) {
+    h.rooms.forEach((a, j) => furnish(h, a, colours(h) + j, BASICS));
+    for (const k of BASICS) if (!h.items.some((i) => i.k === k)) place(h, k, rooms, colours(h) + 2, k === "borne" ? { g: "dindon" } : {});
+  }
+  // The cork board, where those who come by leave a note.
+  if (!owned.some((i) => i.k === "liege")) place(h, "liege", rooms);
   const bedrooms = h.rooms.filter((a) => a.t === "chambre");
   const nearBed = [...bedrooms, ...h.rooms.filter((a) => a.t !== "chambre")];
   const count = (k: string) => [...h.items, ...h.store].filter((i) => i.k === k).length;

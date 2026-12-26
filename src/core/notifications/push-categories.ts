@@ -13,6 +13,7 @@ export const PUSH_CATEGORIES: PushCategory[] = [
   { key: "recos", label: "Les recos", description: "Quelqu'un recommande la même chose que toi, commente une reco que tu suis, un livre de ta liste arrive chez quelqu'un du club, ou ton import Babelio est fini." },
   { key: "evenements", label: "Tes évènements", description: "La veille d'un potluck, les relances, le cadeau choisi ou acheté, les nouvelles d'un nouvel an." },
   { key: "jeux", label: "La borne d'arcade", description: "Quelqu'un vient de battre ton record du club sur un jeu de la borne." },
+  { key: "village", label: "Le village", description: "Un coffre t'attend devant ta maison, ou quelqu'un a laissé un mot chez toi." },
   { key: "duels", label: "Les duels", description: "Un défi qu'on te lance, une invitation à une table de Perudo, ou c'est à toi de jouer dans un duel de l'arène." },
 ];
 
@@ -24,6 +25,7 @@ export function pushCategoryOf(kind: string): string | null {
   if (kind.startsWith("booking.") || kind.startsWith("help.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";
   if (kind.startsWith("meal.") || kind.startsWith("nye.") || kind.startsWith("birthday.") || kind.startsWith("lettre.") || kind === "jeux.bring") return "evenements";
+  if (kind.startsWith("village.")) return "village";
   if (kind === "arcade.dethroned") return "jeux";
   return null;
 }

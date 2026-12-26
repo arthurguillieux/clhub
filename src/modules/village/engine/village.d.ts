@@ -35,3 +35,7 @@ export function spot(): [number, number];
 export function speak(text: string): void;
 export function danceNow(everyone?: boolean): void;
 export function reveal(): void;
+/** The chest at my door: goes there, opens its lid, closes it when all is said. */
+export function showChest(): void;
+export function openChest(): void;
+export function closeChest(): void;

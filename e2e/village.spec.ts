@@ -16,6 +16,9 @@ const setRole = (role: "admin" | "member") => sql(`update member set role = $1 w
 async function reset() {
   await setRole("member");
   await sql(`delete from village_member where member_id = ${ME}`);
+  await sql(`delete from village_chest_opened where member_id = ${ME}`);
+  await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
+  await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql("delete from changelog_entry where summary like 'Le village du CLHUB est ouvert%'");
 }
@@ -38,9 +41,10 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
   const choose = async (name: RegExp) => {
     await page.goto("/admin/village");
     await page.getByRole("radio", { name }).click();
-    await expect(page.getByText(/Le village est /)).toBeVisible();
     await expect(page.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("radio", { name })).toBeEnabled();
+    const saved = String((await sql("select value from club_setting where key = 'village'"))[0]?.value);
+    expect(saved).toContain(String(name).includes("Ouvert") ? "open" : "admins");
   };
 
   try {
@@ -48,6 +52,25 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await choose(/Entre admins/);
     await expect(news(page)).toBeVisible();
     await expect(page.getByRole("link", { name: "Entrer au village" })).toBeVisible();
+
+    // A chest for every house: chosen from pictures, sent, reworded, taken back.
+    const chests = page.getByRole("region", { name: "Les coffres" });
+    const gift = chests.locator("form button[aria-pressed]").first();
+    await expect(gift.locator("img")).toBeVisible();
+    await gift.click();
+    await chests.getByLabel("Titre").fill("Des oiseaux (essai)");
+    await chests.getByRole("button", { name: "Envoyer le coffre" }).click();
+    const sent = chests.getByRole("list", { name: "Coffres envoyés" }).getByRole("listitem").first(); // the latest
+    await expect(sent).toContainText("Des oiseaux (essai)");
+    await expect(sent).toContainText("pas encore ouvert");
+    expect(await sql("select 1 from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'")).not.toHaveLength(0);
+    await sent.getByRole("button", { name: "Modifier le texte" }).click();
+    await sent.getByLabel("Petit mot").fill("De quoi les accueillir.");
+    await sent.getByRole("button", { name: "Enregistrer le texte" }).click();
+    await expect(sent).toContainText("De quoi les accueillir.");
+    await sent.getByRole("button", { name: "Reprendre le coffre" }).click();
+    await page.getByRole("button", { name: "Reprendre le coffre" }).last().click();
+    await expect(sent).toContainText("repris");
 
     // A house from a file takes the place of theirs; any other file is refused.
     const load = async (text: string) => {
@@ -143,6 +166,40 @@ test("the village: decorating my home", async ({ page }) => {
   const kept = async () => (await sql(`select house from village_home where house is not null and (member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME}))`))[0]?.house;
   await expect.poll(async () => (await kept())?.items.some((o: { k: string }) => o.k === "piano")).toBe(true);
   expect((await kept()).yard.some((o: { k: string; r: number }) => o.k === "banc" && o.r === 0.5)).toBe(true);
+});
+
+/** A bare house, the chest at its door, everything placed at once; then a word on the cork board. On a phone. */
+test("the village: my chest and the cork board", async ({ page }) => {
+  test.setTimeout(240_000);
+  await setRole("admin");
+  await page.setViewportSize({ width: 375, height: 740 });
+  const here = async () => {
+    const { me, homes, chests, notes } = await (await page.request.get("/api/village")).json();
+    return { home: homes.find((h: { members: string[] }) => h.members.includes(me)), chests, notes };
+  };
+  const before = await here();
+  expect(before.home.house.yard).toEqual([]);
+  expect(before.chests[0].id).toBe("bienvenue");
+
+  await page.goto("/village?coffre=1");
+  await page.getByRole("button", { name: "Ouvrir le coffre" }).click({ timeout: 120_000 });
+  await expect(page.getByRole("list", { name: "Dans le coffre" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Tout installer pour moi" }).click();
+  await expect(page.getByText("Tout est installé")).toBeVisible();
+  await expect.poll(async () => (await here()).home.house.yard.length).toBeGreaterThan(0);
+  const after = await here();
+  expect(after.chests).toEqual([]);
+  expect(after.home.house.items.length).toBeGreaterThan(before.home.house.items.length + 5);
+
+  await page.goto(`/village?chez=${after.home.id}&mot=1`);
+  await page.getByLabel("Laisser un mot").fill("Coucou !", { timeout: 120_000 });
+  await page.getByRole("button", { name: "Épingler" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: "Coucou !" })).toBeVisible();
+  expect((await here()).notes[after.home.id]).toEqual([0]);
+  await page.getByRole("button", { name: "Décrocher" }).click();
+  await page.getByRole("button", { name: "Décrocher le mot" }).click();
+  await expect(page.getByText("Aucun mot pour l'instant.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 /** No 3D here: said plainly, and the houses in plain words. */

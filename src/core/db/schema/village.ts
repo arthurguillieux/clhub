@@ -1,4 +1,4 @@
-import { boolean, integer, jsonb, pgTable, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { child } from "./child";
 import { household } from "./household";
 import { member } from "./member";
@@ -46,3 +46,48 @@ export const villageHome = pgTable("village_home", {
   rev: integer("rev").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** A chest sent to the whole club from Admin › Le village: new things for the houses. Those that come by themselves are in domain/chests.ts. */
+export const villageChest = pgTable("village_chest", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  text: text("text").notNull(),
+  /** « in:cage », « out:nichoir » */
+  pieces: jsonb("pieces").$type<string[]>().notNull(),
+  sentBy: uuid("sent_by").references(() => member.id, { onDelete: "set null" }),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Taken back: it no longer waits at anyone's door. Who had opened it keeps what it held. */
+  withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+});
+
+/** Who has opened which: `chest` is an id above, or the name of one that comes by itself (« bienvenue », « noel »). */
+export const villageChestOpened = pgTable(
+  "village_chest_opened",
+  {
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    chest: text("chest").notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.chest] })],
+);
+
+/** A word left on the cork board of a home, by those who live there or who came by. */
+export const villageNote = pgTable(
+  "village_note",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    homeId: uuid("home_id")
+      .notNull()
+      .references(() => villageHome.id, { onDelete: "cascade" }),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    /** NOTE_COLORS (modules/village/domain/catalog.ts) */
+    color: integer("color").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("village_note_home_idx").on(t.homeId, t.createdAt)],
+);

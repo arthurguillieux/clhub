@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { Input, Label, Textarea } from "@/core/ui/components/Field";
 import { AnnouncementEmail } from "@/core/mail/templates/AnnouncementEmail";
@@ -82,7 +82,26 @@ const SALON_ARENE: typeof BIBLIOTHEQUE = {
   cta: "Aller jouer",
 };
 
-/** Joyeux Noël: the games unwrapped on 24/12/2026, proposed by default. */
+/** The opening of the village: an event. To send on the day it opens to everyone (Admin › Le village). */
+const VILLAGE: typeof BIBLIOTHEQUE = {
+  subject: "🏘️ Le village du CLHUB ouvre ses portes, et ta maison t'attend",
+  heading: "Le CLHUB présente : LE VILLAGE",
+  body:
+    "Roulement de tambour… 🥁\n\n" +
+    "Il se tramait quelque chose derrière le CLHUB. Des rues, des lampadaires, des toits, un par un. Aujourd'hui, on enlève la bâche : le CLHUB a son village, et chacun de vous y a sa maison.\n\n" +
+    "🎬 D'abord, la surprise. Sur l'accueil, un bouton « Nouveauté : Le village du CLHUB » vous attend. Montez le son dans votre tête, touchez-le, et regardez.\n\n" +
+    "🧰 Puis, un coffre. Il est posé devant votre porte. Dedans : de quoi meubler la maison, planter le jardin, et des objets rien que pour vous. Installez tout vous-même, ou laissez faire d'un seul geste. Et gardez un œil dessus : d'autres coffres arriveront au fil de l'année.\n\n" +
+    "🎨 Votre maison, vraiment à vous. Façade, toit, clôture, pièces, meubles, couleurs, bois : tout se choisit, se déplace, se tourne et se repeint. Et si vous partagez votre foyer, vous la décorez ensemble.\n\n" +
+    "🐻 Votre personnage. Humain, ours, renard, grenouille… Habillez-le, coiffez-le, et faites-en votre photo de profil si le cœur vous en dit.\n\n" +
+    "🎡 L'Agora. La grande place, au milieu : le salon, l'arène, la médiathèque, la Prêtothèque. On y croise ceux qui sont là.\n\n" +
+    "📌 Et passez les uns chez les autres. Dans chaque maison, un panneau de liège attend vos petits mots.\n\n" +
+    "Les lumières sont allumées. Il ne manque que vous.\n\n" +
+    "Arthur",
+  path: "/",
+  cta: "Découvrir le village",
+};
+
+/** Joyeux Noël: the games unwrapped on 24/12/2026. */
 const NOEL: typeof BIBLIOTHEQUE = {
   subject: "🎄 Joyeux Noël du CLHUB, avec quelques jeux dans les chaussons",
   heading: "Joyeux Noël !",
@@ -100,7 +119,8 @@ const NOEL: typeof BIBLIOTHEQUE = {
   cta: "Aller jouer",
 };
 
-const TEMPLATES = [
+const TEMPLATES: { id: string; label: string; text: typeof BIBLIOTHEQUE; image?: string }[] = [
+  { id: "village", label: "Le village", text: VILLAGE, image: "/mail/le-village.jpg" },
   { id: "noel", label: "Joyeux Noël", text: NOEL },
   { id: "salon-arene", label: "Le salon et l'arène", text: SALON_ARENE },
   { id: "arcade", label: "La borne d'arcade", text: ARCADE },
@@ -137,15 +157,30 @@ export const pill = (on: boolean) => `flex min-h-10 cursor-pointer items-center 
  * An announcement: how it goes (mail, notification, both), to whom (everyone, or the members
  * ticked), a preview, a test to oneself first, then the real thing after one more question.
  */
-export function AnnounceForm({ members, mailable }: { members: { id: string; name: string }[]; mailable: number }) {
+export function AnnounceForm({ members, mailable, villageOpen }: { members: { id: string; name: string }[]; mailable: number; villageOpen: boolean }) {
   const [state, action, pending] = useActionState<AnnounceState, FormData>(announceAction, { status: "idle" });
-  const [a, setA] = useState<typeof BIBLIOTHEQUE>(NOEL);
+  const [a, setA] = useState<typeof BIBLIOTHEQUE>(VILLAGE);
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [imageProblem, setImageProblem] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel>("mail");
   const [to, setTo] = useState<"all" | "some">("all");
   const [chosen, setChosen] = useState<string[]>([]);
   const [confirming, setConfirming] = useState(false);
+  const load = (src: string) =>
+    fetch(src)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => setImage({ blob, url: URL.createObjectURL(blob) }))
+      .catch(() => setImageProblem("L'image prête n'a pas pu être chargée : tu peux en choisir une autre."));
+  /** A ready text, with its picture when it has one. */
+  const pick = (t: (typeof TEMPLATES)[number]) => {
+    setA(t.text);
+    if (image) URL.revokeObjectURL(image.url);
+    setImage(null);
+    if (t.image) void load(t.image);
+  };
+  useEffect(() => {
+    if (TEMPLATES[0]!.image) void load(TEMPLATES[0]!.image);
+  }, []);
   const set = (k: keyof typeof BIBLIOTHEQUE) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setA({ ...a, [k]: e.target.value });
   const mail = channel !== "notif";
   const count = to === "some" ? chosen.length : channel === "mail" ? mailable : members.length;
@@ -164,12 +199,17 @@ export function AnnounceForm({ members, mailable }: { members: { id: string; nam
           <legend className="text-sm font-medium text-ink">Texte de départ</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {TEMPLATES.map((t) => (
-              <button key={t.id} type="button" onClick={() => setA(t.text)} className={pill(a === t.text)}>
+              <button key={t.id} type="button" onClick={() => pick(t)} className={pill(a === t.text)}>
                 {t.label}
               </button>
             ))}
           </div>
           <p className="mt-1.5 text-xs text-muted">Un texte prêt à envoyer ou à réécrire. En choisir un autre remplace ce que tu as écrit.</p>
+          {!villageOpen && a.subject === VILLAGE.subject && (
+            <p role="note" className="mt-2 rounded-xl border border-line bg-surface p-3 text-sm text-ink">
+              Le village n&apos;est pas encore ouvert à tout le club : ouvre-le d&apos;abord dans Admin › Le village, sinon personne ne trouvera le bouton.
+            </p>
+          )}
         </fieldset>
 
         <fieldset>

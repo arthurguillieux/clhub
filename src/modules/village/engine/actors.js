@@ -70,7 +70,7 @@ export function leaveStage(q, forGood) {
 }
 
 export const stand = (q) => {
-  q.g.position.set(q.x + 0.5, world.scene.t == "village" ? 0.09 : 0.02, q.y + 0.5);
+  q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 : 0.02) + (q.up || 0), q.y + 0.5);
   q.g.rotation.y = q.a;
 };
 export const turnTo = (q, a, dt) => {
@@ -113,6 +113,8 @@ const flood = (c) => {
 export function openWays(from) {
   world.stage.reach = from ? flood(from) : null;
 }
+/** Can one get there on foot? */
+export const reached = (c) => !!world.stage.reach?.has(c + "");
 const nearest = (x, y) => {
   let best = null,
     least = 1e9;
@@ -129,7 +131,7 @@ const nearest = (x, y) => {
 /** Someone left where one can't be (a piece moved, a room taken away) comes back to the nearest place. */
 export const bringBack = (q) => {
   const { reach } = world.stage;
-  if (!reach?.size || q.mode == "dodo" || reach.has(cellUnder(q) + "")) return;
+  if (!reach?.size || q.mode == "dodo" || (q.job?.on && q.job.seat) || reach.has(cellUnder(q) + "")) return;
   [q.x, q.y] = nearest(q.x, q.y);
   q.path = null;
   if (q.g) stand(q);
@@ -152,7 +154,7 @@ export const somewhere = () => {
 export const enter = (q, x, y) => {
   const { reach } = world.stage;
   if (!free(x, y) || (reach?.size && !reach.has(x + "," + y))) [x, y] = somewhere();
-  Object.assign(q, { x, y, a: 0.6, path: null });
+  Object.assign(q, { x, y, a: 0.6, path: null, job: null, up: 0, rest: undefined });
   if (!world.cast.includes(q)) world.cast.push(q);
   dress(q);
 };
@@ -160,13 +162,18 @@ export const enter = (q, x, y) => {
 // ───────── What one does ─────────
 
 /** Walks there, or as near as can be. */
-export function walk(q, tx, ty) {
-  const p = bfs([Math.round(q.x), Math.round(q.y)], [tx, ty], (n, a) => free(...n) && world.stage.pass(a, n), 1);
+export function walk(q, tx, ty, byHand) {
+  const seated = q.job?.on && q.job.seat ? q.job.cell : null;
+  q.job = null;
+  let p = bfs(seated ?? [Math.round(q.x), Math.round(q.y)], [tx, ty], (n, a) => free(...n) && world.stage.pass(a, n), 1);
+  if (world.scene.t != "band") p = straight(seated ?? [q.x, q.y], p);
+  if (seated) p.unshift(seated);
+  q.byHand = !!byHand;
   if (still && p.length) {
     [q.x, q.y] = p[p.length - 1];
     stand(q);
   } else q.path = p.length ? p : null;
-  if (q == world.me && world.scene.t != "band" && target.d < wholeDistance() * 0.8) target.follow = true;
+  if (byHand && world.scene.t != "band" && target.d < wholeDistance() * 0.8) target.follow = true;
 }
 export const say = (q, text, ms = 2300) => {
   if (!world.cast.includes(q) || !q.b) return;
@@ -211,6 +218,31 @@ const squeeze = (cx, cy) => {
   }
   return [cx, cy];
 };
+/** Is the way clear, as the crow flies? */
+const clear = ([x0, y0], [x1, y1]) => {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.12);
+  for (let i = 1; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n + 0.5,
+      y = y0 + ((y1 - y0) * i) / n + 0.5;
+    if (!free(Math.floor(x), Math.floor(y))) return false;
+    const [a, b] = squeeze(x, y);
+    if (Math.hypot(a - x, b - y) > 0.02) return false;
+  }
+  return true;
+};
+/** The same way without its right angles: straight on wherever nothing stands in between. */
+const straight = (from, p) => {
+  const out = [];
+  let a = from;
+  for (let i = 0; i < p.length; ) {
+    let j = Math.min(p.length - 1, i + 16);
+    while (j > i && !clear(a, p[j])) j--;
+    out.push((a = p[j]));
+    i = j + 1;
+  }
+  return out;
+};
+
 /** One step by hand, sliding along the walls; false when stuck. */
 export function push(q, dx, dy) {
   bringBack(q);
@@ -246,10 +278,18 @@ export function push(q, dx, dy) {
   return Math.hypot(q.x - x0, q.y - y0) > l * 0.08;
 }
 
+/** How fast one goes, in cells a millisecond. At home one walks, a little quicker when called; only children run. */
+export const paceOf = (q) => {
+  // A dog trots (1.15) or dashes (2); neither it nor a child goes so fast that one can't follow them.
+  const dash = q.dog ? Math.min(q.vif || 1.15, 1.6) : 1;
+  if (world.scene.t == "village") return q.dog ? 0.0036 * dash : q.kid ? 0.0042 : 0.0056;
+  if (world.scene.t != "home") return q.dog ? 0.0024 * dash : 0.0036;
+  return q.dog ? 0.0016 * dash : q.kid ? 0.0024 : q.byHand ? 0.0025 : 0.0017;
+};
 /** Along their path; true when still walking. */
 export function follow(q, dt) {
   if (!q.path) return false;
-  let d = dt * (world.scene.t == "village" ? 0.0056 : 0.0036) * (q.dog ? q.vif || 1.15 : 1);
+  let d = dt * paceOf(q);
   while (d > 0 && q.path.length) {
     const [a, b] = q.path[0],
       dx = a - q.x,
@@ -271,10 +311,13 @@ export function follow(q, dt) {
   return true;
 }
 /** Legs, arms and breath. */
-export function animate(q, walking, t, k) {
+export function animate(q, walking, t, k, dt) {
   const { I, L, A } = q.g.userData;
   if (walking) {
-    const s = Math.sin(t * 0.012) * k;
+    // The slower one goes, the smaller and the rarer the steps.
+    const v = Math.min(1, paceOf(q) / 0.0036);
+    q.gait = (q.gait || 0) + dt * 0.012 * (0.35 + 0.65 * v);
+    const s = Math.sin(q.gait) * k * (0.45 + 0.55 * v);
     L[0].rotation.x = s * 0.75;
     L[1].rotation.x = -s * 0.75;
     A[0].rotation.x = -s * 0.7;
@@ -322,7 +365,7 @@ export function callDog(q, x, y) {
 export function dogLife(q, w, t, k, dt) {
   const { I, L, C, Q } = q.g.userData,
     z = q.mode == "dodo" && !w,
-    s = Math.sin(t * (q.vif > 1.5 ? 0.024 : 0.017)) * k,
+    s = Math.sin(t * (q.vif > 1.5 ? 0.017 : 0.012)) * k,
     e = Math.min(1, dt * 0.01),
     to = (o, p, v) => {
       o[p] += (v - o[p]) * e;

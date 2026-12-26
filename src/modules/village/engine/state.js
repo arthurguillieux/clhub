@@ -3,8 +3,8 @@
  * There is one village on a page, so one state. Only village.js writes to it, from what the page gives.
  */
 export const world = {
-  /** noel, nye, hall, clair, ete: engine/seasons.js */
-  season: "clair",
+  /** noel, nye, janv, hall, ete: a key of engine/seasons.js, always (small pictures are drawn before any village is shown). */
+  season: "ete",
   /** Everyone: { id, n: name, o: look, on: is here now, doing } and, once on stage, where they stand. */
   people: [],
   me: null,
@@ -15,6 +15,9 @@ export const world = {
   gates: [],
   roads: [],
   bounds: { x0: -6, y0: -6, x1: 48, y1: 48 },
+  /** A chest waits at my door; one has just been opened, and stays there until its panel closes. */
+  chest: false,
+  unlocked: false,
   /** By member: { icon, rank (1 to 3, none for a badge), label }. */
   trophies: {},
   /** Decorating my home: « out » (the plot), « in » (the rooms), or null; and what is chosen (engine/decorate.js). */

@@ -17,6 +17,9 @@ export const linear = (h) => LC[h] || (LC[h] = new T.Color(h).convertSRGBToLinea
 
 const rgbOf = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
+/** How light a colour is, from 0 to 1. */
+export const lightness = (h) => rgbOf(h).reduce((s, v, i) => s + v * [0.3, 0.59, 0.11][i], 0) / 255;
+
 export const shade = (h, k) =>
   "#" +
   rgbOf(h)
@@ -316,7 +319,7 @@ export class Batch {
   }
   raw(P, N, U, col, k) {
     const e = this.M.elements,
-      l = linear(col),
+      l = linear(this.dye?.(col) ?? col),
       nv = P.length / 3,
       b = place(this.bk, k, nv),
       hu = !!MAT[k].map,

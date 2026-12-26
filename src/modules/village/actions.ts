@@ -7,11 +7,13 @@ import { getSession } from "@/core/auth/session";
 import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, villageMode } from "./data/access";
+import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
-import { markDiscovered, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
+import { markDiscovered, openChest, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
 import type { House } from "./domain/house";
 import { readLook, type Look } from "./domain/look";
 import type { Progress } from "./domain/prizes";
+import type { Note } from "./types";
 
 async function villager() {
   const session = await getSession();
@@ -46,6 +48,28 @@ export async function saveHouseAction(homeId: string, house: House, rev: number)
   const { member } = await villager();
   if (typeof homeId !== "string" || !Number.isInteger(rev)) return "refused";
   return saveHouse(member.id, homeId, house, rev);
+}
+
+/** The chest at my door. */
+export async function openChestAction(id: string): Promise<boolean> {
+  const { member } = await villager();
+  return typeof id === "string" && openChest(member.id, id);
+}
+
+/** The cork board of a home: anyone in the village reads it and pins a word there. */
+export async function notesAction(homeId: string): Promise<Note[]> {
+  const { member } = await villager();
+  return typeof homeId === "string" ? notesOf(homeId, member.id) : [];
+}
+/** Pins a word, or changes one of mine (`id`). False when it can't be. */
+export async function writeNoteAction(homeId: string, text: string, color: number, id?: string): Promise<boolean> {
+  const { member, user } = await villager();
+  if (typeof homeId !== "string" || typeof text !== "string") return false;
+  return id ? editNote(id, member.id, text, color) : addNote(homeId, { id: member.id, name: user.name }, text, color);
+}
+export async function removeNoteAction(id: string): Promise<void> {
+  const { member } = await villager();
+  if (typeof id === "string") await removeNote(id, member.id);
 }
 
 /** How far my home is on what can be won for it. */

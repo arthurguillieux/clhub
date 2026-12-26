@@ -4,7 +4,8 @@ import { yardSizeOf } from "../domain/house";
 import { Batch } from "./bricks";
 import { FESTIVE_GARDEN } from "./festive";
 import { PRIZES_GARDEN } from "./prizes";
-import { WD, pieceColor } from "./furniture";
+import { WD, dyeOf, pieceColor } from "./furniture";
+import { GIFTS_GARDEN } from "./gifts";
 import { lampPost, leafyTree, pine, pumpkin, snowman } from "./nature";
 
 /* jardin */
@@ -106,7 +107,7 @@ export const GARDEN_PIECES = {
           [0.05, 0.5, 0.85],
         ],
         0.06,
-        m.snow ? "#ffffff" : "#b5402e",
+        "#b5402e",
       )
         .slab(
           [
@@ -116,22 +117,26 @@ export const GARDEN_PIECES = {
             [0.05, 0.5, 0.85],
           ],
           0.06,
-          m.snow ? "#ffffff" : "#b5402e",
+          "#b5402e",
         )
         .sph(0.5, 0.8, 0.22, 0.16, "#1b1826", "m", 1, 0.1, 1.2);
+      // The snow leaves the edge of the roof to be seen.
+      if (m.snow) for (const e of [0.78, 0.22]) b.slab([[0.1, e, 0.6], [0.9, e, 0.6], [0.9, 0.5, 0.9], [0.1, 0.5, 0.9]], 0.05, "#ffffff");
     },
   },
   bonh: { x3: (b) => b.at(0.5, 0.5, 0, 0, 1.1, () => snowman(b)) },
 };
 
-const MORE = { ...FESTIVE_GARDEN, ...PRIZES_GARDEN };
+const MORE = { ...FESTIVE_GARDEN, ...PRIZES_GARDEN, ...GIFTS_GARDEN };
 for (const k in MORE) GARDEN_PIECES[k] = { x3: MORE[k] };
 for (const k in GARDEN_PIECES) Object.assign(GARDEN_PIECES[k], GARDEN[k]);
 
 export const buildGardenPiece = (b, i, m, h) => {
   const f = GARDEN_PIECES[i.k],
     [w, d] = yardSizeOf(i);
+  b.dye = dyeOf(f, i);
   b.at(w / 2, d / 2, 0, i.r || 0, 1, () => b.at(-f.w / 2, -f.d / 2, 0, 0, 1, () => f.x3(b, i, m, h)));
+  b.dye = null;
 };
 
 export const gardenModel = (i, m) => {

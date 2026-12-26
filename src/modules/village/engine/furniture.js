@@ -1,11 +1,12 @@
 import { FESTIVE_INSIDE } from "./festive";
 import { PRIZES_INSIDE } from "./prizes";
 import * as T from "three";
-import { FURNITURE, PIECE_COLORS } from "../domain/catalog";
+import { FURNITURE, NOTE_COLORS, PIECE_COLORS, WOODS, WOOD_TONES } from "../domain/catalog";
+import { GIFTS_INSIDE } from "./gifts";
 import { gameIcon } from "./icons";
 import { nameOf, world } from "./state";
 import { sizeOf } from "../domain/house";
-import { Batch, DG, shade } from "./bricks";
+import { Batch, DG, lightness, shade } from "./bricks";
 import { gift, pine, pumpkin, snowman } from "./nature";
 import { buildVillager } from "./people";
 
@@ -54,6 +55,22 @@ export const PIECES = {
       [2, 0.35, 0.7, 0.35, 0.35, 0.14, "#7fae4a"],
       [2.5, 0.4, 0.7, 0.2, 0.2, 0.35, "#4a90d9"],
     ],
+  },
+  liege: {
+    b: () => [
+      [0.12, 0.2, 0, 0.09, 0.12, 2.2, WD],
+      [1.79, 0.2, 0, 0.09, 0.12, 2.2, WD],
+      [0.02, 0.3, 0.92, 1.96, 0.08, 1.36, WD],
+      [0.1, 0.35, 1, 1.8, 0.05, 1.2, "#d6a56c"],
+    ],
+    // One paper for each of the last notes left there.
+    x3: (b, i) =>
+      (i.notes ?? [0, 1, 2, 3]).slice(0, 10).forEach((c, n) => {
+        const x = 0.17 + (n % 5) * 0.34,
+          z = 1.68 - ((n / 5) | 0) * 0.56 + ((n * 7) % 3) * 0.03;
+        b.box(x, 0.4, z, 0.29, 0.012, 0.36, NOTE_COLORS[c] ?? NOTE_COLORS[0], "m", 0).sph(x + 0.145, 0.42, z + 0.32, 0.026, ["#e8404d", "#3f7fe0", "#2f9e6b"][n % 3]);
+        for (let l = 0; l < 3; l++) b.box(x + 0.05, 0.411, z + 0.07 + l * 0.07, 0.19 - (l ? 0 : 0.07), 0.003, 0.014, "#7a6a58", "m", 0);
+      }),
   },
   biblio: {
     b: () => [
@@ -302,7 +319,17 @@ photo:{b:()=>[],x3:b=>{for(const a of[.5,2.6,4.7])b.mat(new T.Matrix4().compose(
 tableau:{b:()=>[[0,0,.55,3,.12,2.05,'#5a3a24'],[.1,.12,.65,2.8,.03,1.85,'#23233a']]},
 };
 
-export const pieceColor = (i) => PIECE_COLORS[i % PIECE_COLORS.length];
+// Its « Bois » is a hair away from the wood of the drawings: a cushion of that colour isn't painted with the legs.
+export const pieceColor = (i) => (i % PIECE_COLORS.length == 9 ? "#8a5a36" : PIECE_COLORS[i % PIECE_COLORS.length]);
+
+/** Another colour, another wood than those of the drawing, its lights and darks kept. Null when it stays as drawn. */
+export function dyeOf(piece, i) {
+  const tint = i.t == null ? null : piece.tint,
+    wood = i.b != null && piece.wood;
+  if (!tint && !wood) return null;
+  const like = (to, c, ref) => shade(to, Math.max(0.72, Math.min(1.3, lightness(c) / lightness(ref))));
+  return (c) => (tint?.includes(c) ? like(pieceColor(i.t), c, tint[0]) : wood && WOOD_TONES.includes(c) ? like(WOODS[i.b], c, "#a8703f") : c);
+}
 
 const DETAILS = {
   plante: (b) => {
@@ -481,7 +508,7 @@ function boardTexture(name, trophies) {
   return t;
 }
 
-const MORE = { ...FESTIVE_INSIDE, ...PRIZES_INSIDE };
+const MORE = { ...FESTIVE_INSIDE, ...PRIZES_INSIDE, ...GIFTS_INSIDE };
 for (const k in MORE) PIECES[k] = { b: () => [], x3: MORE[k] };
 // Sizes, names and lights are the catalogue's: one truth for the rules and the drawing.
 for (const k in PIECES) Object.assign(PIECES[k], FURNITURE[k], DETAILS[k] && { x3: DETAILS[k] });
@@ -490,6 +517,7 @@ const buildPiece = (b, i) => {
   const f = PIECES[i.k],
     [w, d] = sizeOf(i),
     q = pieceColor(i.c || 0);
+  b.dye = dyeOf(f, i);
   b.at(w / 2, d / 2, 0, i.r || 0, 1, () =>
     b.at(-f.w / 2, -f.d / 2, 0, 0, 1, () => {
       if (f.flat) {
@@ -502,11 +530,12 @@ const buildPiece = (b, i) => {
       f.x3?.(b, i);
     }),
   );
+  b.dye = null;
 };
 
 export const pieceModel = (i, h) => {
   const b = new Batch();
-  buildPiece(b, i);
+  buildPiece(b, h ? { ...i, notes: h.notes } : i);
   const G = b.group();
   if (i.k == "tableau" && h) {
     const m = new T.Mesh(

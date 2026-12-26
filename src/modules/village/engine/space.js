@@ -91,7 +91,7 @@ export function fit() {
     most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 36 : 27;
   if (d <= most || world.edit || (!isPhone() && t != "village")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
   target.d = isPhone() ? most : 62;
-  if (t == "agora") return void Object.assign(target, { x: 10, y: 8.7 });
+  if (t == "agora" && !isPhone()) return void Object.assign(target, { x: 10, y: 8.7 });
   target.x = world.me.x + 0.5;
   target.y = world.me.y + 0.5;
   target.follow = true;
