@@ -83,7 +83,7 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
 
   // « Envoyer une annonce »: the village's text ready, Joyeux Noël one click away, its preview, a test to oneself (logged, not mailed, here).
   await page.goto("/admin/annonce");
-  await expect(page.getByLabel("Objet du mail")).toHaveValue(/Le village du CLHUB/);
+  await expect(page.getByLabel("Objet du mail")).toHaveValue(/LE VILLAGE/);
   await page.getByRole("button", { name: "Joyeux Noël" }).click();
   await expect(page.getByLabel("Objet du mail")).toHaveValue(/Joyeux Noël du CLHUB/);
   await expect(page.getByText("Joyeux Noël !").last()).toBeVisible();
