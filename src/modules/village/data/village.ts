@@ -1,15 +1,22 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { today } from "@/core/date";
+import { decorOn } from "@/core/decor/decors";
+import { decorMode } from "@/core/decor/server";
 import { db } from "@/core/db/client";
-import { achievement, child, childParent, householdMember, member, memberAchievement, user, villageChild, villageMember } from "@/core/db/schema";
+import { achievement, child, childParent, householdMember, member, memberAchievement, user, villageChild, villageHome, villageMember } from "@/core/db/schema";
 import { GAMES } from "@/modules/arcade/domain/games";
 import { isBaby } from "@/modules/children/domain";
-import { podium, roofOfChild, roofs, type Roof } from "../domain/homes";
+import type { Festivity } from "../domain/catalog";
+import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
 import { defaultHouse, settle, welcome, type House } from "../domain/house";
 import { defaultChildLook, defaultLook, readLook, type Look } from "../domain/look";
 import { gateOf, lots } from "../domain/lots";
+import { isWon, prizeOf } from "../domain/prizes";
+import { readHouse, readSoundHouse } from "../domain/read";
+import { bringSeason, festivityOf, firstSeason, putAwaySeason } from "../domain/seasonal";
 import { gameIcon } from "../engine/icons";
 import type { Trophy, VillageData, VillageKid } from "../types";
+import { homeOf, progressOf } from "./prizes";
 
 /** A trophy board has six places. */
 const ON_THE_BOARD = 6;
@@ -39,17 +46,63 @@ async function trophies(): Promise<Record<string, Trophy[]>> {
 
 const built = new Map<string, House>();
 /** Furnishing a house takes the NAS a while, and the same people get the same house: each is only made once. Not to be changed by who reads it. */
-function houseOf(roof: Roof, turn: number, gate: [number, number], children: { id: string; baby: boolean; girl: boolean }[]): House {
-  const key = JSON.stringify([roof, turn, gate, children.map((c) => [c.id, c.baby, c.girl])]);
+function houseOf(roof: Roof, turn: number, gate: [number, number], children: { id: string; baby: boolean; girl: boolean }[], feast: Festivity | null, saved?: Saved): House {
+  const key = JSON.stringify([roof, turn, gate, children.map((c) => [c.id, c.baby, c.girl]), saved ? [saved.id, saved.rev] : null, feast]);
   let house = built.get(key);
   if (!house) {
-    house = defaultHouse(roof.id, children.length > 0, turn);
+    // Read afresh: what follows changes it.
+    const own = readHouse(structuredClone(saved?.house));
+    house = own ?? defaultHouse(roof.id, children.length > 0, turn);
+    putAwaySeason(house, feast);
     settle(house, gate);
     welcome(house, roof.members, children);
+    if (own) bringSeason(house, feast, gate);
+    else house = firstSeason(house, feast, gate);
     if (built.size > 300) built.clear();
     built.set(key, house);
   }
   return house;
+}
+
+interface Saved {
+  id: string;
+  plot: number | null;
+  house: unknown;
+  rev: number;
+}
+/** Every home on its plot. The new ones are given theirs here, one visitor at a time. */
+async function settled(all: Roof[]): Promise<Map<string, Saved>> {
+  const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, house: villageHome.house, rev: villageHome.rev }).from(villageHome);
+  const ids = all.map((r) => r.id);
+  const known = (rows: Saved[]) => new Map(rows.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
+  let rows = await read();
+  if (plots(ids, known(rows)).changed.size) {
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('village_home'))`);
+      const now = await tx.select({ id: villageHome.id, plot: villageHome.plot }).from(villageHome);
+      // Who lives where, read again now that it's our turn: someone may have come or left since, and their plot isn't ours to give.
+      const people = await tx
+        .select({ id: member.id, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
+        .from(member)
+        .leftJoin(villageMember, eq(villageMember.memberId, member.id))
+        .leftJoin(householdMember, eq(householdMember.memberId, member.id))
+        .orderBy(asc(member.memberNumber))
+        .for("key share", { of: member });
+      const isMember = (id: string) => people.some((p) => p.id === id);
+      const homes = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse }))).map((r) => r.id);
+      const { changed } = plots(homes, new Map(now.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const]))));
+      if (!changed.size) return;
+      // Whoever left a plot that is taken again finds another one if they come back.
+      await tx.update(villageHome).set({ plot: null }).where(inArray(villageHome.plot, [...changed.values()]));
+      for (const [id, plot] of changed)
+        await tx
+          .insert(villageHome)
+          .values({ id, plot, ...(isMember(id) ? { memberId: id } : { householdId: id }) })
+          .onConflictDoUpdate({ target: villageHome.id, set: { plot } });
+    });
+    rows = await read();
+  }
+  return new Map(rows.map((r) => [r.id, r]));
 }
 
 /** The whole village, as this member sees it. */
@@ -77,11 +130,17 @@ export async function loadVillage(me: string): Promise<VillageData> {
     const look = k.look ? readLook(k.look) : defaultChildLook(k.id);
     kidsAt.set(roof.id, [...(kidsAt.get(roof.id) ?? []), { id: k.id, name, named: !!k.name, baby: isBaby(k.bornOn, now), look, mine: theirs.includes(me), girl: k.kind === "fille" }]);
   }
-  const plots = lots(all.length);
-  const homes = all.map((r, i) => {
+  const feast = festivityOf(decorOn(await decorMode(), now));
+  const saved = await settled(all);
+  const ground = lots(1 + Math.max(0, ...all.map((r) => saved.get(r.id)?.plot ?? 0)));
+  const homes = all.map((r) => {
     const children = kidsAt.get(r.id) ?? [];
-    const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(plots[i]!), children);
-    return { id: r.id, members: r.members, house, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
+    const own = saved.get(r.id);
+    const plot = own?.plot ?? 0;
+    // Two people move in together: they start from the house one of them had made.
+    const from = own?.house ? own : r.members.map((id) => saved.get(id)).find((s) => s?.house);
+    const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(ground[plot]!), children, feast, from);
+    return { id: r.id, members: r.members, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
   });
   const mine = people.find((p) => p.id === me);
   return {
@@ -91,6 +150,7 @@ export async function loadVillage(me: string): Promise<VillageData> {
     trophies: boards,
     household: mine?.householdId ? people.filter((p) => p.householdId === mine.householdId && p.id !== me).map((p) => p.name) : [],
     ownHouse: !!mine?.ownHouse,
+    festivity: feast,
   };
 }
 
@@ -100,5 +160,33 @@ const put = (memberId: string, set: Partial<typeof villageMember.$inferInsert>) 
 export const saveLook = (memberId: string, look: Look) => put(memberId, { look });
 export const markDiscovered = (memberId: string) => put(memberId, { discoveredAt: new Date() });
 export const saveOwnHouse = (memberId: string, ownHouse: boolean) => put(memberId, { ownHouse });
+const prizesIn = (h: House | null) => (h ? [...[...h.items, ...h.store].map((o) => prizeOf("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => prizeOf("out", o.k))].filter((p) => !!p) : []);
+
+/**
+ * Saves the house of the home this member lives in. « stale »: someone else there changed it meanwhile; « refused »:
+ * it isn't theirs, or breaks the rules. Otherwise its new number.
+ */
+export async function saveHouse(memberId: string, homeId: string, raw: unknown, rev: number): Promise<number | "stale" | "refused"> {
+  const mine = await homeOf(memberId);
+  if (homeId !== mine?.id) return "refused";
+  const [home] = await db.select({ plot: villageHome.plot, house: villageHome.house }).from(villageHome).where(eq(villageHome.id, homeId));
+  if (!home || home.plot === null) return "refused";
+  const house = readSoundHouse(raw, gateOf(lots(home.plot + 1)[home.plot]!));
+  if (!house) return "refused";
+  // A prize that wasn't there yet must have been won.
+  const before = prizesIn(readHouse(home.house));
+  const more = prizesIn(house).filter((p) => !before.includes(p));
+  if (more.length) {
+    const won = await progressOf(mine.members);
+    if (more.some((p) => !isWon(p, won))) return "refused";
+  }
+  const [done] = await db
+    .update(villageHome)
+    .set({ house, rev: rev + 1, updatedAt: new Date() })
+    .where(and(eq(villageHome.id, homeId), eq(villageHome.rev, rev)))
+    .returning({ rev: villageHome.rev });
+  return done?.rev ?? "stale";
+}
+
 export const saveChildLook = (childId: string, look: Look) =>
   db.insert(villageChild).values({ childId, look }).onConflictDoUpdate({ target: villageChild.childId, set: { look, updatedAt: new Date() } });

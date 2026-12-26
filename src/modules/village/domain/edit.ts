@@ -1,0 +1,295 @@
+import { furniture, garden, PIECE_COLORS } from "./catalog";
+import {
+  cellsOf, doorstep, fits, furnish, houseCells, houseFits, houseShapes, INSIDE_COLORS, MAX_ROOMS, nearestItem, nearestYard, openRooms, ROOM, roomAt, settle, sizeOf, spanOf, yardSizeOf,
+  type Dog, type House, type Placed, type Room,
+} from "./house";
+import { PLOT } from "./lots";
+import type { Shape } from "./shape";
+
+/**
+ * Decorating, one gesture at a time: each takes a house and gives another one that follows the rules, with a word
+ * to say when something else had to move; or null when it can't be done. The house given never changes.
+ */
+export type Where = "in" | "out";
+export interface Change {
+  house: House;
+  /** The piece touched, at its index in `items` or `yard`. */
+  at?: number;
+  note?: string;
+}
+type Cell = [number, number];
+
+export const GRID: Cell = [5, 3];
+export const MAX_ITEMS = 120;
+export const MAX_YARD = 40;
+export const MAX_DOGS = 3;
+/** Put away rather than thrown out: the house would bring them back by itself. */
+const KEPT = ["tableau", "lit", "berceau", "panier"];
+
+const listOf = (where: Where) => (where === "in" ? "items" : "yard") as "items" | "yard";
+const storeOf = (where: Where) => (where === "in" ? "store" : "ystore") as "store" | "ystore";
+const pieceOf = (where: Where, k: string) => (where === "in" ? furniture(k) : garden(k));
+export const nameOfPiece = (where: Where, k: string) => pieceOf(where, k)?.n ?? "Objet";
+const many = (n: number, one: string, more: string) => (n === 1 ? one : more.replace("%", String(n)));
+
+const swap = (h: House, where: Where, j: number, q: Placed): Change => ({ house: { ...h, [listOf(where)]: h[listOf(where)].map((o, i) => (i === j ? q : o)) }, at: j });
+
+/** To the place asked for, or the nearest one that is free. */
+export function movePiece(h: House, where: Where, j: number, to: Cell, gate: Cell): Change | null {
+  const o = h[listOf(where)][j];
+  if (!o) return null;
+  const q = where === "in" ? nearestItem(o, h, to) : nearestYard(o, h, gate, to);
+  return q && swap(h, where, j, q);
+}
+
+/** Around its own centre: a quarter turn inside, an eighth in the garden. */
+export function turnPiece(h: House, where: Where, j: number, gate: Cell, way: 1 | -1 = 1): Change | null {
+  const o = h[listOf(where)][j];
+  if (!o) return null;
+  const r = (o.r + way * (where === "in" ? 1 : 0.5) + 4) % 4;
+  const size = where === "in" ? sizeOf : yardSizeOf;
+  const [w, d] = size(o);
+  const [w2, d2] = size({ ...o, r });
+  const at: Cell = [o.x + (w - w2) / 2, o.y + (d - d2) / 2];
+  const turned = { ...o, r };
+  if (where === "out") {
+    const q = nearestYard(turned, { ...h, yard: h.yard.filter((p) => p !== o) }, gate, at);
+    return q && swap(h, where, j, q);
+  }
+  const rest = { ...h, items: h.items.filter((p) => p !== o) };
+  const q = nearestItem(turned, rest, at);
+  return q && swap(h, where, j, q);
+}
+
+export function paintPiece(h: House, where: Where, j: number, c: number): Change | null {
+  const o = h[listOf(where)][j];
+  return o && pieceOf(where, o.k)?.col ? swap(h, where, j, { ...o, c }) : null;
+}
+
+/** One more piece, as near as can be to `near` (its middle). `stored`: one that had been put away. */
+export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Cell, stored?: number): Change | null {
+  const list = listOf(where);
+  if (h[list].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) return null;
+  const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k) : stored;
+  const kept = h[storeOf(where)][from];
+  if (!kept && (!pieceOf(where, k)?.n || k === "tableau")) return null;
+  const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0 };
+  const [w, d] = where === "in" ? sizeOf(o) : yardSizeOf(o);
+  const at: Cell = [near[0] - w / 2, near[1] - d / 2];
+  const q = where === "in" ? nearestItem(o, h, at) : nearestYard(o, h, gate, at);
+  if (!q) return null;
+  return { house: { ...h, [list]: [...h[list], q], ...(kept ? { [storeOf(where)]: h[storeOf(where)].filter((_, i) => i !== from) } : {}) }, at: h[list].length };
+}
+
+export function removePiece(h: House, where: Where, j: number): Change | null {
+  const o = h[listOf(where)][j];
+  if (!o) return null;
+  const house = { ...h, [listOf(where)]: h[listOf(where)].filter((p) => p !== o) };
+  return where === "in" && KEPT.includes(o.k) ? { house: { ...house, store: [...h.store, o] } } : { house };
+}
+
+// ───────── The house itself ─────────
+
+/** What moved in the garden to make room for the house, in words. */
+function aside(before: House, after: House): string | undefined {
+  const gone = after.ystore.length - before.ystore.length;
+  if (gone > 0) return many(gone, "Un objet du jardin n'a plus de place : il t'attend dans « Rangés ».", "% objets du jardin n'ont plus de place : ils t'attendent dans « Rangés ».");
+  const n = after.yard.filter((o, i) => o.x !== before.yard[i]?.x || o.y !== before.yard[i]?.y).length;
+  return n ? many(n, "Un objet du jardin s'est décalé.", "% objets du jardin se sont décalés.") : undefined;
+}
+/** The house near this place, turned that way, and the garden out of its way. */
+function stand(h: House, [x, y]: Cell, hr: number, gate: Cell): Change | null {
+  let best: { d: number; at: Cell } | null = null;
+  for (let n = 0; n < PLOT * PLOT; n++) {
+    const at: Cell = [n % PLOT, Math.floor(n / PLOT)];
+    const d = Math.hypot(at[0] - x, at[1] - y);
+    if ((!best || d < best.d) && houseFits({ ...h, hx: at[0], hy: at[1], hr }, gate)) best = { d, at };
+  }
+  if (!best) return null;
+  const house: House = { ...h, hx: best.at[0], hy: best.at[1], hr };
+  settle(house, gate);
+  return { house, note: aside(h, house) };
+}
+export const moveHouse = (h: House, to: Cell, gate: Cell) => stand(h, [Math.round(to[0]), Math.round(to[1])], h.hr, gate);
+
+/** A quarter turn on itself. */
+export function turnHouse(h: House, gate: Cell): Change | null {
+  const [w, d] = h.hr % 2 ? spanOf(h).reverse() : spanOf(h);
+  const at: Cell = [h.hx + (w! - d!) / 2, h.hy + (d! - w!) / 2];
+  for (const turn of [1, 2, 3]) {
+    const done = stand(h, at, (h.hr + turn) % 4, gate);
+    if (done) return done;
+  }
+  return null;
+}
+
+/** What no longer stands anywhere after the walls have moved: the nearest place, or put away. */
+function reseat(h: House): number {
+  let away = 0;
+  const all = h.items;
+  h.items = [];
+  // Those that still fit where they are come first, so that they stay.
+  const still = all.filter((o) => fits(o, { ...h, items: all }));
+  const open = h.rooms.length;
+  const back = new Map<Placed, Placed>();
+  for (const o of [...still, ...all.filter((p) => !still.includes(p))]) {
+    const here = fits(o, h) && (furniture(o.k)?.flat || openRooms(h, o) >= Math.min(open, openRooms(h)));
+    const q = here ? o : nearestItem(o, h);
+    if (q && Math.hypot(q.x - o.x, q.y - o.y) <= ROOM) {
+      back.set(o, q);
+      h.items = [...h.items, q];
+    } else {
+      h.store = [...h.store, o];
+      away++;
+    }
+  }
+  h.items = all.flatMap((o) => back.get(o) ?? []);
+  return away;
+}
+
+/**
+ * Other rooms: those that stay keep their place, or move with what they hold; the furniture of the others is put
+ * away. Outside, the rooms that stay don't move: `stood` is where each of them stands now, in the order of `before.rooms`.
+ */
+export function setRooms(before: House, cells: Cell[], gate: Cell, stood: Shape[] = houseShapes(before)): Change | null {
+  if (!cells.length || cells.length > MAX_ROOMS) return null;
+  const spare = before.rooms.filter((a) => !cells.some(([x, y]) => a.x === x && a.y === y));
+  const from = new Map<Room, Cell>();
+  const rooms = cells.map(([x, y], j): Room => {
+    const same = roomAt(before, x, y);
+    const a = same ?? spare.shift();
+    const room: Room = a ? { ...a, x, y } : { x, y, t: "chambre", w: (before.rooms[0]!.w + j * 3) % INSIDE_COLORS.length, f: before.rooms[0]!.f };
+    if (a) from.set(room, [a.x, a.y]);
+    return room;
+  });
+  const items: Placed[] = [];
+  const store = [...before.store];
+  for (const o of before.items) {
+    const [x, y] = [Math.floor(o.x / ROOM), Math.floor(o.y / ROOM)];
+    const room = rooms.find((a) => from.get(a)?.[0] === x && from.get(a)?.[1] === y);
+    if (room) items.push({ ...o, x: o.x + (room.x - x) * ROOM, y: o.y + (room.y - y) * ROOM });
+    else store.push(o);
+  }
+  // The low walls and the doors one made stay with the rooms that haven't moved.
+  const stays = (x: number, y: number) => {
+    const c: Cell = [Math.floor(x / ROOM), Math.floor(y / ROOM)];
+    const room = rooms.find((a) => a.x === c[0] && a.y === c[1]);
+    return !!room && from.get(room)?.[0] === c[0] && from.get(room)?.[1] === c[1];
+  };
+  const h: House = {
+    ...before,
+    rooms,
+    items,
+    store,
+    ...(before.walls ? { walls: before.walls.filter((c) => stays(...(c.split(",").slice(1).map(Number) as Cell))) } : {}),
+    ...(before.gaps ? { gaps: before.gaps.filter((c) => { const [x, y] = c.split(",").map(Number) as Cell; return stays(x, y) && stays(x - 1, y); }) } : {}),
+  };
+  const anchor = rooms.findIndex((a) => from.get(a)?.[0] === a.x && from.get(a)?.[1] === a.y);
+  if (anchor >= 0) {
+    const was = stood[before.rooms.findIndex((a) => a.x === rooms[anchor]!.x && a.y === rooms[anchor]!.y)]!;
+    const is = houseShapes(h)[anchor]!;
+    h.hx += was.x - is.x;
+    h.hy += was.y - is.y;
+  }
+  const lost = store.length - before.store.length + reseat(h);
+  if (!settle(h, gate)) return null;
+  return { house: h, note: lost > 0 ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : aside(before, h) };
+}
+
+/** Everything one room to the east, or to the south: to build to the west or to the north of the first ones. */
+function pushed(h: House, dx: number, dy: number): House {
+  if (!dx && !dy) return h;
+  const wall = (c: string) => {
+    const [o, x, y] = c.split(",");
+    return `${o},${Number(x) + dx * ROOM},${Number(y) + dy * ROOM}`;
+  };
+  const gap = (c: string) => {
+    const [x, y] = c.split(",").map(Number) as Cell;
+    return `${x + dx * ROOM},${y + dy * ROOM}`;
+  };
+  return {
+    ...h,
+    rooms: h.rooms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })),
+    items: h.items.map((o) => ({ ...o, x: o.x + dx * ROOM, y: o.y + dy * ROOM })),
+    ...(h.walls ? { walls: h.walls.map(wall) } : {}),
+    ...(h.gaps ? { gaps: h.gaps.map(gap) } : {}),
+  };
+}
+
+/** Where a room can be added; -1 is to the west or to the north of the first ones. */
+export function roomSpots(h: Pick<House, "rooms">): Cell[] {
+  if (h.rooms.length >= MAX_ROOMS) return [];
+  const [w, d] = [Math.max(...h.rooms.map((a) => a.x + 1)), Math.max(...h.rooms.map((a) => a.y + 1))];
+  const out: Cell[] = [];
+  for (let y = d < GRID[1] ? -1 : 0; y < GRID[1]; y++)
+    for (let x = w < GRID[0] ? -1 : 0; x < GRID[0]; x++) if (!roomAt(h, x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => roomAt(h, x + a!, y + b!))) out.push([x, y]);
+  return out;
+}
+export function addRoom(h: House, x: number, y: number, gate: Cell): Change | null {
+  if (!roomSpots(h).some((c) => c[0] === x && c[1] === y)) return null;
+  const [dx, dy] = [x < 0 ? 1 : 0, y < 0 ? 1 : 0];
+  const base = pushed(h, dx, dy);
+  const done = setRooms(base, [...base.rooms.map((a): Cell => [a.x, a.y]), [x + dx, y + dy]], gate, houseShapes(h));
+  return done && { ...done, at: base.rooms.length };
+}
+export function removeRoom(h: House, n: number, gate: Cell): Change | null {
+  const left = h.rooms.filter((_, i) => i !== n);
+  if (!left.length || !joined(left)) return null;
+  const [dx, dy] = [Math.min(...left.map((a) => a.x)), Math.min(...left.map((a) => a.y))];
+  const lost = { ...h, rooms: left, items: h.items.filter((o) => cellsOf(o).every(([x, y]) => roomAt({ rooms: left }, Math.floor(x / ROOM), Math.floor(y / ROOM)))) };
+  const away = h.items.filter((o) => !lost.items.includes(o));
+  const base = pushed(lost, -dx, -dy);
+  const done = setRooms({ ...base, store: [...h.store, ...away] }, base.rooms.map((a): Cell => [a.x, a.y]), gate, houseShapes(h).filter((_, i) => i !== n));
+  if (!done) return null;
+  return { house: done.house, note: away.length ? many(away.length, "Son meuble t'attend dans « Rangés ».", "Ses % meubles t'attendent dans « Rangés ».") : done.note };
+}
+/** All the rooms hold together. */
+export function joined(rooms: Pick<Room, "x" | "y">[]): boolean {
+  const seen = rooms.slice(0, 1);
+  for (const a of seen) for (const b of rooms) if (!seen.includes(b) && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1) seen.push(b);
+  return seen.length === rooms.length;
+}
+
+/** Another use, other colours. The living rooms run into one another, the others have walls: the furniture may have to move. */
+export function setRoom(before: House, n: number, set: Partial<Pick<Room, "t" | "w" | "f">>, gate: Cell): Change | null {
+  if (!before.rooms[n]) return null;
+  const h: House = { ...before, rooms: before.rooms.map((a, i) => (i === n ? { ...a, ...set } : a)) };
+  if (set.t === undefined || set.t === before.rooms[n].t) return { house: h, at: n };
+  const lost = reseat(h);
+  if (!settle(h, gate)) return null;
+  return { house: h, at: n, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
+}
+/** Puts in the room what such a room usually holds, around what is there. */
+export function furnishRoom(before: House, n: number): Change | null {
+  const h: House = { ...before, items: [...before.items] };
+  const a = h.rooms[n];
+  if (!a || h.items.length > MAX_ITEMS - 8) return null;
+  return furnish(h, a, (a.w + n) % PIECE_COLORS.length) ? { house: h, at: n } : null;
+}
+
+export type Style = Pick<House, "clad" | "wall" | "fr" | "win" | "lv" | "roof" | "sh" | "fence">;
+export const dress = (h: House, set: Partial<Style>): Change => ({ house: { ...h, ...set } });
+
+/** The dogs of the house. The first one gets its basket. */
+export function setDogs(before: House, dogs: Dog[]): Change {
+  const h: House = { ...before, dogs: dogs.slice(0, MAX_DOGS) };
+  if (h.dogs.length && ![...h.items, ...h.store].some((o) => o.k === "panier")) {
+    const [w, d] = [Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM, Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM];
+    const q = nearestItem({ k: "panier", x: 0, y: 0, c: 9, r: 0 }, h, [w / 2, d / 2]);
+    if (q) h.items = [...h.items, q];
+  }
+  return { house: h };
+}
+
+/** What stands on this cell of the plot: for a finger that misses something thin. */
+export const yardAt = (h: House, x: number, y: number): number => {
+  let best = -1;
+  let least = 0.9;
+  h.yard.forEach((o, j) => {
+    const [w, d] = yardSizeOf(o);
+    const far = Math.hypot(x - o.x - w / 2, y - o.y - d / 2) - Math.min(w, d) / 2;
+    if (far < least) [best, least] = [j, far];
+  });
+  return best;
+};
+export const onHouse = (h: House, x: number, y: number) => [...houseCells(h), ...doorstep(h)].some((c) => c[0] === Math.floor(x) && c[1] === Math.floor(y));

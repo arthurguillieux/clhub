@@ -9,12 +9,12 @@ import { VillageStage } from "./Stage";
 import { loadEngine, reloadVillage, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
 
-/** At the top of the home page: « Nouveauté » the first time, then the reveal, then the band for good. */
-export function HomeVillage({ state }: { state: "new" | "band" }) {
+/** At the top of the home page: « Nouveauté » the first time, then the reveal, then the band for good. `trying`: an admin looking at it beforehand, as many times as they like. */
+export function HomeVillage({ state, trying }: { state: "new" | "band"; trying?: boolean }) {
   const [step, setStep] = useState<"new" | "reveal" | "band">(state);
   if (step === "band") return <Band />;
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6">
+    <div className={trying ? "mt-3" : "mx-auto w-full max-w-2xl px-4 pt-6 sm:px-6"}>
       <button
         type="button"
         onClick={() => setStep("reveal")}
@@ -27,7 +27,7 @@ export function HomeVillage({ state }: { state: "new" | "band" }) {
           <b className="text-primary">Nouveauté</b> : Le village du CLHUB
         </span>
       </button>
-      {step === "reveal" && <Reveal onClose={(seen) => setStep(seen ? "band" : "new")} />}
+      {step === "reveal" && <Reveal onClose={(seen) => setStep(seen && !trying ? "band" : "new")} />}
     </div>
   );
 }

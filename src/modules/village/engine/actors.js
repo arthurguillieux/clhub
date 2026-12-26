@@ -315,7 +315,7 @@ export function callDog(q, x, y) {
     stand(q);
   }
   q.hx = q.x;
-  q.act = { x: q.x, y: q.y, t: "dog:" + q.id, n: "Caresser " + q.n, rd: 1.5 };
+  q.act = { x: q.x, y: q.y, t: "dog:" + q.id, n: "Caresser " + (q.n || "le chien"), rd: 1.5 };
   world.stage.acts.push(q.act);
 }
 /** The dog's round: its basket, its bowls, a room or two, someone to greet, and again. */

@@ -6,7 +6,7 @@ import type { VillageMode } from "@/modules/village/types";
 import { setVillageModeAction } from "./actions";
 
 const CHOICES: { id: VillageMode; name: string; hint: string; done: string }[] = [
-  { id: "admins", name: "Entre admins", hint: "Seuls les admins voient le village : pour l'essayer tranquillement.", done: "Le village est réservé aux admins" },
+  { id: "admins", name: "Entre admins", hint: "Rien n'apparaît sur l'accueil, pour personne. Les admins entrent par cette page, et « Qui est là ? » n'en dit rien.", done: "Le village est réservé aux admins" },
   { id: "open", name: "Ouvert à tout le club", hint: "Chacun trouve sur son accueil le bouton « Nouveauté : Le village du CLHUB », et le découvre en le touchant.", done: "Le village est ouvert à tout le club" },
   { id: "closed", name: "Fermé", hint: "Personne ne le voit. Les avatars déjà créés sont gardés.", done: "Le village est fermé" },
 ];

@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useDecor } from "@/core/decor/DecorProvider";
 import { usePresence } from "@/core/presence/store";
+import { toast } from "@/core/ui/components/Toaster";
+import { saveHouseAction } from "../actions";
+import type { House } from "../domain/house";
 import { seasonOf } from "../domain/season";
 import type { VillageData, VillageWorld } from "../types";
 
@@ -19,10 +22,16 @@ const subscribe = (f: () => void) => {
 };
 
 export async function reloadVillage(): Promise<void> {
+  await saveHouseNow();
+  if (!waiting) await ask();
+}
+async function ask() {
   try {
     const res = await fetch("/api/village", { cache: "no-store" });
     if (!res.ok) throw new Error(String(res.status));
-    data = (await res.json()) as VillageData;
+    const fresh = (await res.json()) as VillageData;
+    // Something was moved at home meanwhile: what is on screen is newer.
+    if (!waiting || !data) data = fresh;
     failed = false;
   } catch {
     failed = !data;
@@ -34,6 +43,61 @@ export function patchVillage(change: (d: VillageData) => VillageData) {
   if (data) data = change(data);
   tell();
 }
+
+/** What the village is made of right now, for what can't wait for the page to draw again. */
+export const villageNow = () => data;
+
+// ───────── My house, saved by itself a moment after each gesture ─────────
+
+/** The home whose house isn't saved yet. */
+let waiting: string | null = null;
+let saving: Promise<void> | null = null;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let trouble = false;
+const setHome = (id: string, set: { house?: House; rev?: number }) => patchVillage((d) => ({ ...d, homes: d.homes.map((h) => (h.id === id ? { ...h, ...set } : h)) }));
+
+export function changeHouse(homeId: string, house: House) {
+  setHome(homeId, { house });
+  waiting = homeId;
+  clearTimeout(timer);
+  timer = setTimeout(saveHouseNow, 700);
+}
+/** Resolves once all is saved, or has failed: then it is tried again by itself. */
+export function saveHouseNow(): Promise<void> {
+  clearTimeout(timer);
+  if (!waiting && !saving) return Promise.resolve();
+  return (saving ??= send().finally(() => {
+    saving = null;
+    tell();
+  }));
+}
+async function send() {
+  while (waiting) {
+    const id = waiting;
+    waiting = null;
+    const home = data?.homes.find((h) => h.id === id);
+    if (!home) return;
+    let answer: Awaited<ReturnType<typeof saveHouseAction>>;
+    try {
+      answer = await saveHouseAction(id, home.house, home.rev);
+    } catch {
+      waiting = id;
+      trouble = true;
+      timer = setTimeout(saveHouseNow, 5000);
+      return;
+    }
+    trouble = false;
+    if (typeof answer === "number") setHome(id, { rev: answer });
+    else {
+      waiting = null;
+      clearTimeout(timer);
+      toast(answer === "stale" ? "La maison a changé entre-temps chez toi : voici sa dernière version." : "Ce changement n'a pas pu être gardé : voici ta maison telle qu'elle était.");
+      await ask();
+    }
+  }
+}
+/** The last gestures couldn't be saved yet. */
+export const useSaveTrouble = () => useSyncExternalStore(subscribe, () => trouble, () => false);
 
 export const useVillageData = () => useSyncExternalStore(subscribe, () => data, () => null);
 export const useVillageFailed = () => useSyncExternalStore(subscribe, () => failed, () => false);

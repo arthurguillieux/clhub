@@ -17,8 +17,11 @@ export const world = {
   bounds: { x0: 0, x1: 42, y1: 42 },
   /** By member: { icon, rank (1 to 3, none for a badge), label }. */
   trophies: {},
-  /** False, or « in »: the furniture is being moved. */
-  edit: false,
+  /** Decorating my home: « out » (the plot), « in » (the rooms), or null; and what is chosen (engine/decorate.js). */
+  edit: null,
+  sel: null,
+  /** The places where a room can be added are shown. */
+  growing: false,
   /** Size of the canvas on the page; what a panel covers of it, on the right and at the bottom. */
   width: 800,
   height: 220,

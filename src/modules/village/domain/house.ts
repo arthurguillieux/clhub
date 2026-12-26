@@ -1,6 +1,7 @@
 import { FURNITURE, furniture, garden, PIECE_COLORS, type Piece } from "./catalog";
 import { diceOf, seedOf } from "./look";
 import { PLOT } from "./lots";
+import { holds, overlaps, slimmer, within, type Shape } from "./shape";
 
 /**
  * A house: rooms of 6 × 6 cells inside, drawn 2 × 2 on its plot outside. Pure rules, shared by the server
@@ -22,7 +23,7 @@ export interface Room {
   f: number;
 }
 
-/** Something placed: what, where, its colour, its quarter turns. */
+/** Something placed: what, where, its colour, its quarter turns. In a garden, to the quarter of a cell and the eighth of a turn. */
 export interface Placed {
   k: string;
   x: number;
@@ -103,12 +104,26 @@ const OPEN: RoomKind[] = ["salon", "cuisine", "coin", "entree"];
 /** The living rooms run into one another, without a wall. */
 export const flowsInto = (a: Room | undefined, b: Room | undefined) => a === b || (!!a && !!b && OPEN.includes(a.t) && OPEN.includes(b.t));
 
-const turned = (p: Piece | undefined, r: number): [number, number] => (!p ? [1, 1] : r % 2 ? [p.d, p.w] : [p.w, p.d]);
+const turned = (p: Piece | undefined, r: number): [number, number] => (!p ? [1, 1] : Math.floor(r) % 2 ? [p.d, p.w] : [p.w, p.d]);
 export const sizeOf = (i: Placed) => turned(furniture(i.k), i.r);
 export const yardSizeOf = (i: Placed) => turned(garden(i.k), i.r);
 const spread = (i: Placed, [w, d]: [number, number]): Cell[] => Array.from({ length: w * d }, (_, n) => [i.x + Math.floor(n / d), i.y + (n % d)] as Cell);
 export const cellsOf = (i: Placed) => spread(i, sizeOf(i));
-export const yardCellsOf = (i: Placed) => spread(i, yardSizeOf(i));
+/** What a piece of the garden covers: a rectangle around its centre. */
+export function shapeOf(i: Placed): Shape {
+  const [w, d] = yardSizeOf(i);
+  const p = garden(i.k);
+  return { x: i.x + w / 2, y: i.y + d / 2, w: p?.w ?? 1, d: p?.d ?? 1, r: i.r };
+}
+/** The cells of the plot it takes from those who walk. Something small only takes the one it stands on. */
+export function yardCellsOf(i: Placed): Cell[] {
+  const s = shapeOf(i);
+  if (s.w * s.d <= 1) return [[Math.floor(s.x), Math.floor(s.y)]];
+  const far = Math.ceil(Math.hypot(s.w, s.d) / 2);
+  const out: Cell[] = [];
+  for (let x = Math.floor(s.x) - far; x <= s.x + far; x++) for (let y = Math.floor(s.y) - far; y <= s.y + far; y++) if (holds(s, x + 0.5, y + 0.5)) out.push([x, y]);
+  return out;
+}
 
 /** The room of the front door: the southernmost, the entrance or the living room first. */
 export function doorRoom(h: Pick<House, "rooms">): Room {
@@ -150,27 +165,34 @@ export function passage(h: House): (a: Cell, b: Cell) => boolean {
   };
 }
 
-/** How many free cells can't be reached from the front door, with one more piece or not. */
-export function shutCells(h: House, more?: Placed): number {
+const takenInside = (h: House, more?: Placed) => new Set([...h.items, ...(more ? [more] : [])].filter((o) => !furniture(o.k)?.flat).flatMap((o) => cellsOf(o).map(key)));
+/** The cells one can walk to from the front door, with one more piece or not. */
+function reached(h: House, taken: Set<string>): Set<string> {
   const pass = passage(h);
-  const taken = new Set([...h.items, ...(more ? [more] : [])].filter((o) => !furniture(o.k)?.flat).flatMap((o) => cellsOf(o).map(key)));
-  const free = (c: Cell) => !!roomOf(h, c) && !taken.has(key(c));
   const queue: Cell[] = [entryOf(h)];
   const seen = new Set(queue.map(key));
   for (const a of queue)
     for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
       const n: Cell = [a[0] + dx, a[1] + dy];
-      if (!seen.has(key(n)) && free(n) && pass(a, n)) {
+      if (!seen.has(key(n)) && roomOf(h, n) && !taken.has(key(n)) && pass(a, n)) {
         seen.add(key(n));
         queue.push(n);
       }
     }
-  let shut = 0;
-  for (const a of h.rooms) for (let n = 0; n < ROOM * ROOM; n++) {
-    const c: Cell = [a.x * ROOM + (n % ROOM), a.y * ROOM + Math.floor(n / ROOM)];
-    if (free(c) && !seen.has(key(c))) shut++;
-  }
-  return shut;
+  return seen;
+}
+const roomCells = (a: Room): Cell[] => Array.from({ length: ROOM * ROOM }, (_, n) => [a.x * ROOM + (n % ROOM), a.y * ROOM + Math.floor(n / ROOM)] as Cell);
+
+/** How many free cells can't be reached from the front door, with one more piece or not. */
+export function shutCells(h: House, more?: Placed): number {
+  const taken = takenInside(h, more);
+  const seen = reached(h, taken);
+  return h.rooms.flatMap(roomCells).filter((c) => !taken.has(key(c)) && !seen.has(key(c))).length;
+}
+/** How many rooms one can walk into. */
+export function openRooms(h: House, more?: Placed): number {
+  const seen = reached(h, takenInside(h, more));
+  return h.rooms.filter((a) => roomCells(a).some((c) => seen.has(key(c)))).length;
 }
 /** Would this piece close a way? Nothing is ever added by itself where it would. */
 export const blocks = (i: Placed, h: House) => !furniture(i.k)?.flat && shutCells(h, i) > shutCells(h);
@@ -238,17 +260,92 @@ export function doorstep(h: House): [Cell, Cell] {
 }
 const inPlot = ([x, y]: Cell) => x >= 0 && y >= 0 && x < PLOT && y < PLOT;
 
-/** The cells of the plot where nothing more can stand. */
+/** The cells of the plot one can't walk on, or that must stay free: the house, before the door and the gate, the garden. */
 export const takenOutside = (h: House, gate: Cell, but?: Placed) =>
   new Set([...houseCells(h), ...doorstep(h), gate, [gate[0] + 1, gate[1]] as Cell, ...h.yard.filter((o) => o !== but && !garden(o.k)?.flat).flatMap(yardCellsOf)].map(key));
 
-export function yardFits(o: Placed, h: House, gate: Cell): boolean {
-  const cells = yardCellsOf(o);
-  if (!cells.every(inPlot)) return false;
-  const taken = garden(o.k)?.flat ? new Set(houseCells(h).map(key)) : takenOutside(h, gate, o);
-  return cells.every((c) => !taken.has(key(c)));
+/** Can one walk from the gate to the front door? */
+export function wayIn(h: House, gate: Cell): boolean {
+  const shut = new Set([...houseCells(h), ...h.yard.filter((o) => !garden(o.k)?.flat).flatMap(yardCellsOf)].map(key));
+  const goal = key(doorstep(h)[0]);
+  const queue: Cell[] = [gate, [gate[0] + 1, gate[1]] as Cell].filter((c) => !shut.has(key(c)));
+  const seen = new Set(queue.map(key));
+  for (const a of queue) {
+    if (key(a) === goal) return true;
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      const n: Cell = [a[0] + dx, a[1] + dy];
+      if (inPlot(n) && !seen.has(key(n)) && !shut.has(key(n))) {
+        seen.add(key(n));
+        queue.push(n);
+      }
+    }
+  }
+  return false;
 }
-export const houseFits = (h: House, gate: Cell) => [...houseCells(h), ...doorstep(h)].every(inPlot) && !houseCells(h).some((c) => key(c) === key(gate));
+
+const square = ([x, y]: Cell, side = 1): Shape => ({ x: x + side / 2, y: y + side / 2, w: side, d: side, r: 0 });
+/** The house on its plot, a square per room. */
+export const houseShapes = (h: House): Shape[] =>
+  h.rooms.map((a) => {
+    const cells = [0, 1, 2, 3].map((i) => onPlot(h, a.x * OUTSIDE + (i % 2), a.y * OUTSIDE + (i >> 1)));
+    return square([Math.min(...cells.map((c) => c[0])), Math.min(...cells.map((c) => c[1]))], OUTSIDE);
+  });
+/** Pieces may nearly touch: their drawing leaves that much room around it. */
+const SNUG = 0.12;
+/** What a piece must not stand on. One walks over a terrace, so only the house stops it. */
+const obstacles = (o: Placed, h: House, gate: Cell): Shape[] =>
+  garden(o.k)?.flat
+    ? houseShapes(h)
+    : [
+        ...houseShapes(h),
+        ...[...doorstep(h), gate, [gate[0] + 1, gate[1]] as Cell].map((c) => square(c)),
+        ...h.yard.filter((p) => p !== o && !garden(p.k)?.flat).map((p) => slimmer(shapeOf(p), SNUG)),
+      ];
+const clear = (o: Placed, around: Shape[]) => {
+  const s = shapeOf(o);
+  return within(s, PLOT) && !around.some((q) => overlaps(slimmer(s, SNUG), q));
+};
+const leavesWay = (o: Placed, h: House, gate: Cell) => !!garden(o.k)?.flat || wayIn({ ...h, yard: [...h.yard.filter((p) => p !== o), o] }, gate);
+
+/** Can this piece stand here: on the plot, on nothing else, and still leaving a way to the door. */
+export const yardFits = (o: Placed, h: House, gate: Cell): boolean => clear(o, obstacles(o, h, gate)) && leavesWay(o, h, gate);
+
+/** Steps away from a point, the nearest first: `n` steps of `by` each way. */
+const around = (n: number, by: number): Cell[] => {
+  const all: Cell[] = [];
+  for (let x = -n; x <= n; x++) for (let y = -n; y <= n; y++) all.push([x * by, y * by]);
+  return all.sort((a, b) => a[0] ** 2 + a[1] ** 2 - b[0] ** 2 - b[1] ** 2);
+};
+/** The finest step in a garden, in cells. */
+export const FINE = 0.25;
+let fine: Cell[] | null = null;
+let whole: Cell[] | null = null;
+
+/** The same piece where it can stand, as near as can be to where it was wanted. `o` may already be in the garden, or not. */
+export function nearestYard(o: Placed, h: House, gate: Cell, at: Cell = [o.x, o.y]): Placed | null {
+  fine ??= around(PLOT / FINE, FINE);
+  const rest = { ...h, yard: h.yard.filter((p) => p !== o) };
+  const near = obstacles(o, rest, gate);
+  const from = at.map((v) => Math.round(Math.min(PLOT, Math.max(-2, v)) / FINE) * FINE) as Cell;
+  for (const [dx, dy] of fine) {
+    const q = { ...o, x: from[0] + dx, y: from[1] + dy };
+    if (clear(q, near) && leavesWay(q, rest, gate)) return q;
+  }
+  return null;
+}
+/** The same inside: whole cells, closing no room. */
+export function nearestItem(o: Placed, h: House, at: Cell = [o.x, o.y]): Placed | null {
+  whole ??= around(5 * ROOM, 1);
+  const rest = { ...h, items: h.items.filter((p) => p !== o) };
+  const open = openRooms(rest);
+  for (const [dx, dy] of whole) {
+    const q = { ...o, x: Math.round(at[0]) + dx, y: Math.round(at[1]) + dy };
+    if (fits(q, rest) && (furniture(o.k)?.flat || openRooms(rest, q) >= open)) return q;
+  }
+  return null;
+}
+
+export const houseFits = (h: House, gate: Cell) => [...houseCells(h), ...doorstep(h)].every(inPlot) && !houseCells(h).some((c) => key(c) === key(gate)) && wayIn({ ...h, yard: [] }, gate);
 
 /**
  * Puts the house back on its plot, as near as can be, then what the garden holds around it (what finds no
@@ -268,20 +365,22 @@ export function settle(h: House, gate: Cell): boolean {
     if (!best) return false;
     Object.assign(h, best.at);
   }
-  const out = h.yard.filter((o) => !yardFits(o, h, gate));
-  h.yard = h.yard.filter((o) => !out.includes(o));
-  const area = (o: Placed) => yardSizeOf(o)[0] * yardSizeOf(o)[1];
-  for (const o of out.sort((a, b) => area(b) - area(a))) {
-    let best: { d: number; q: Placed } | null = null;
-    const onAnother = (q: Placed) => !!garden(o.k)?.flat && h.yard.some((p) => garden(p.k)?.flat && yardCellsOf(p).some((c) => yardCellsOf(q).some((e) => key(e) === key(c))));
-    for (let n = 0; n < PLOT * PLOT; n++) {
-      const q = { ...o, x: n % PLOT, y: Math.floor(n / PLOT) };
-      const d = Math.hypot(q.x - o.x, q.y - o.y);
-      if (d < (best?.d ?? 7) && yardFits(q, h, gate) && !onAnother(q)) best = { d, q };
+  // Those that still have their place keep it; the others find the nearest one, the largest first.
+  const all = h.yard;
+  const area = (o: Placed) => shapeOf(o).w * shapeOf(o).d;
+  const moved = all.filter((o) => !clear(o, obstacles(o, h, gate)));
+  const kept = all.filter((o) => !moved.includes(o));
+  h.yard = [];
+  const at = new Map<Placed, Placed>();
+  for (const o of [...kept, ...moved.sort((a, b) => area(b) - area(a))]) {
+    const q = nearestYard(o, h, gate);
+    if (!q) h.ystore = [...h.ystore, o];
+    else {
+      at.set(o, q);
+      h.yard = [...h.yard, q];
     }
-    if (best) h.yard.push(best.q);
-    else h.ystore.push(o);
   }
+  h.yard = all.flatMap((o) => at.get(o) ?? []); // in the order they were in
   return true;
 }
 
@@ -360,19 +459,24 @@ export interface Dweller {
  * per baby, a bed for the other children, a basket per dog. Touches nothing else.
  */
 export function welcome(h: House, members: string[], children: Dweller[] = []): void {
-  h.items = h.items.filter((i) => i.k !== "tableau" || (i.w && members.includes(i.w)));
+  const theirs = (i: Placed) => i.k !== "tableau" || (!!i.w && members.includes(i.w));
+  h.items = h.items.filter(theirs);
+  h.store = h.store.filter(theirs);
+  // What someone put away stays away: it counts as being there.
+  const owned = [...h.items, ...h.store];
   const [first] = h.rooms.filter((a) => a.t === "salon");
   const rooms = [...(first ? [first] : []), ...h.rooms.filter((a) => a !== first)];
-  for (const id of members) if (!h.items.some((i) => i.k === "tableau" && i.w === id)) place(h, "tableau", rooms, 0, { w: id });
+  for (const id of members) if (!owned.some((i) => i.k === "tableau" && i.w === id)) place(h, "tableau", rooms, 0, { w: id });
   // An empty house (just built) is furnished once the boards have their wall.
-  if (!h.items.some((i) => i.k !== "tableau")) h.rooms.forEach((a, j) => furnish(h, a, (seedOf(members[0] ?? "") % 997) + j));
+  if (!owned.some((i) => i.k !== "tableau")) h.rooms.forEach((a, j) => furnish(h, a, (seedOf(members[0] ?? "") % 997) + j));
   const bedrooms = h.rooms.filter((a) => a.t === "chambre");
   const nearBed = [...bedrooms, ...h.rooms.filter((a) => a.t !== "chambre")];
+  const count = (k: string) => [...h.items, ...h.store].filter((i) => i.k === k).length;
   const babies = children.filter((k) => k.baby);
-  for (let n = h.items.filter((i) => i.k === "berceau").length; n < babies.length; n++) if (!place(h, "berceau", nearBed, babies[n]!.girl ? 7 : 8)) break;
+  for (let n = count("berceau"); n < babies.length; n++) if (!place(h, "berceau", nearBed, babies[n]!.girl ? 7 : 8)) break;
   const beds = 1 + children.filter((k) => !k.baby).length;
-  for (let n = h.items.filter((i) => i.k === "lit").length; n < beds; n++) if (!place(h, "lit", [...bedrooms].reverse(), 4 + n)) break;
-  if (h.dogs.length && !h.items.some((i) => i.k === "panier")) place(h, "panier", rooms, 9);
+  for (let n = count("lit"); n < beds; n++) if (!place(h, "lit", [...bedrooms].reverse(), 4 + n)) break;
+  if (h.dogs.length && !count("panier")) place(h, "panier", rooms, 9);
 }
 
 /** Is this a house we could draw, and that follows the rules? For what comes from a browser. */

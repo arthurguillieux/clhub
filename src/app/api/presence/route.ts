@@ -1,5 +1,6 @@
 import { getSession } from "@/core/auth/session";
 import { countUnreadNotifications } from "@/core/notifications";
+import { villageMode } from "@/modules/village/data/access";
 import { beat, leave, othersThan } from "@/core/presence/registry";
 
 /**
@@ -12,7 +13,9 @@ export async function POST(request: Request) {
   const session = await getSession();
   if (!session) return new Response(null, { status: 204 });
   const body = (await request.json().catch(() => null)) as { path?: unknown } | null;
-  const path = typeof body?.path === "string" ? body.path.slice(0, 300) : "";
+  const asked = typeof body?.path === "string" ? body.path.slice(0, 300) : "";
+  // Whoever tries the village before it opens is at home for the others: it stays a surprise.
+  const path = /^\/(village|admin\/village)(\/|$)/.test(asked) && (await villageMode()) !== "open" ? "/" : asked;
   const { member, user } = session;
   if (member.showPresence) beat({ id: member.id, name: user.name, image: user.image ?? null }, path);
   else leave(member.id);

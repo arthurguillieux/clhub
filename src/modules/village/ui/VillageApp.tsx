@@ -7,11 +7,13 @@ import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import { chooseHouseAction, discoverVillageAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
+import { Decorate } from "./Decorate";
 import { LookEditor } from "./LookEditor";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
 import { VillageStage } from "./Stage";
 import { loadEngine, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
+import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
@@ -33,9 +35,21 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
   const side = useRef<HTMLElement>(null);
   const close = useCallback(() => setPanel(null), []);
 
+  const mine = data?.homes.find((h) => h.members.includes(data.me)) ?? null;
+  const decor = useDecorating(engine, mine);
+  const editing = !!decor.where;
+
+  const openWorkshop = () => {
+    if (!portraits) import("../engine/portraits").then(setPortraits, () => toast("L'atelier n'a pas pu s'ouvrir. Réessaie."));
+  };
   const openLook = (child: string | null) => {
     setPanel({ kind: "look", child });
-    if (!portraits) import("../engine/portraits").then(setPortraits, () => toast("L'atelier d'avatars n'a pas pu s'ouvrir. Réessaie."));
+    openWorkshop();
+  };
+  const decorate = (where: "in" | "out") => {
+    setPanel(null);
+    openWorkshop();
+    decor.start(where);
   };
   // The second, tiny renderer goes with the page.
   useEffect(() => () => portraits?.closeStudio(), [portraits]);
@@ -45,7 +59,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
     const el = side.current;
     const wide = matchMedia("(min-width: 768px)").matches;
     engine.current?.setInset(el && wide ? el.offsetWidth : 0, el && !wide ? el.offsetHeight : 0);
-  }, [panel, portraits]);
+  }, [panel, portraits, editing]);
   useEffect(() => {
     if (!panel) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -57,7 +71,6 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
     setPanel(null);
     engine.current?.goTo(t, home);
   };
-  const mine = data?.homes.find((h) => h.members.includes(data.me)) ?? null;
   const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
   const title = scene.t === "agora" ? "L'Agora" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
@@ -89,6 +102,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             setPanel(null);
           }}
           onOpen={setPanel}
+          {...decor.listeners}
         />
       )}
       {!shown && !lost && <p className="absolute inset-0 grid place-items-center bg-[#232a63] font-display text-lg font-extrabold text-white">Le village arrive…</p>}
@@ -100,7 +114,16 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             <Link href="/" className={PILL}>
               ‹ Accueil
             </Link>
-            {!lost && <p className={`${PILL} hover:bg-[#0c0c14]/80`}>{title}</p>}
+            {!lost && (
+              <div className="flex flex-col items-end gap-2">
+                <p className={`${PILL} hover:bg-[#0c0c14]/80 ${editing || panel ? "md:hidden" : ""}`}>{editing ? "Déco" : title}</p>
+                {shown && mine && !editing && !panel && (scene.t === "village" || here === mine) && (
+                  <button type="button" onClick={() => decorate(here === mine ? "in" : "out")} className={PILL}>
+                    {here === mine ? "Décorer chez moi" : "Décorer mon terrain"}
+                  </button>
+                )}
+              </div>
+            )}
           </header>
 
           {lost && data && <FlatVillage data={data} />}
@@ -113,16 +136,16 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
 
           {!lost && shown && (
             <>
-              <div className="absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex">
+              <div className={editing ? "absolute top-18 left-3 flex flex-col gap-2" : "absolute top-1/2 right-3 hidden -translate-y-1/2 flex-col gap-2 md:flex"}>
                 {!panel && (
                   <>
                     <Round label="Se rapprocher" onClick={() => engine.current?.zoom(0.8)}>+</Round>
                     <Round label="S'éloigner" onClick={() => engine.current?.zoom(1.25)}>−</Round>
-                    <Round label="Tourner" onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
+                    <Round label={editing ? "Tourner la vue" : "Tourner"} onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
                   </>
                 )}
               </div>
-              {!panel && (
+              {!panel && !editing && (
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   {near && (
                     <Button className="pointer-events-auto min-h-12 px-6 text-base shadow-xl" onClick={() => engine.current?.act()}>
@@ -141,7 +164,16 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
             </>
           )}
 
-          {panel && data && world && (
+          {editing && mine && !lost && (
+            <aside
+              ref={side}
+              aria-label="Décorer"
+              className="absolute inset-x-0 bottom-0 flex h-[44dvh] flex-col rounded-t-3xl border border-line bg-surface shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:h-auto md:w-[25rem] md:rounded-card"
+            >
+              <Decorate festivity={data?.festivity ?? null} decor={decor} mine={mine} portraits={portraits} spot={() => engine.current?.spot() ?? [6, 6]} />
+            </aside>
+          )}
+          {panel && !editing && data && world && (
             <aside
               ref={side}
               aria-label="Panneau du village"
@@ -157,6 +189,7 @@ export function VillageApp({ start, discovered }: { start: { home: string | null
                 portraits={portraits}
                 onEnter={(id) => go("home", id)}
                 onLook={openLook}
+                onDecorate={decorate}
                 onHome={(id) => setPanel({ kind: "home", home: id })}
                 onReplay={() => {
                   setPanel(null);
@@ -199,11 +232,12 @@ interface BodyProps {
   onEnter: (home: string) => void;
   onLook: (child: string | null) => void;
   onHome: (home: string) => void;
+  onDecorate: (where: "in" | "out") => void;
   onReplay: () => void;
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onDecorate, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -332,9 +366,14 @@ function PanelBody({ panel, data, world, portraits, onEnter, onLook, onHome, onR
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => onEnter(home.id)}>{mine ? "Rentrer" : "Entrer"}</Button>
           {mine && (
-            <Button variant="ghost" onClick={() => onLook(null)}>
-              Changer mon avatar
-            </Button>
+            <>
+              <Button variant="ghost" onClick={() => onDecorate("out")}>
+                Décorer
+              </Button>
+              <Button variant="ghost" onClick={() => onLook(null)}>
+                Changer mon avatar
+              </Button>
+            </>
           )}
         </div>
         {mine && data.household.length > 0 && <Roof data={data} onMoved={onClose} />}

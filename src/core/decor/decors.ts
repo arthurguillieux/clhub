@@ -24,8 +24,8 @@ export interface DecorCard {
 }
 
 export const DECORS: DecorCard[] = [
-  { id: "noel", name: "Noël", emoji: "🎄", from: "12-01", to: "01-06", hint: "Guirlande, neige, vert sapin et rouge.", bulbs: ["#e8404d", "#e8b33a", "#4fae76", "#7fb5da"], wire: "#3f6b54", falling: "snow", fallColors: ["#bcd6e8"], salon: "Le salon a mis son habit de Noël 🎄" },
-  { id: "halloween", name: "Halloween", emoji: "🎃", from: "10-17", to: "11-02", hint: "Citrouilles, feuilles mortes, orange et violet.", bulbs: ["#f08a24", "#9a5bd6", "#f08a24", "#7fae4a"], wire: "#5b4a6b", pumpkins: true, falling: "leaves", fallColors: ["#d9772b", "#b4552d", "#c99a2e"], salon: "Le salon joue à se faire peur, mais doucement 🎃" },
+  { id: "noel", name: "Noël", emoji: "🎄", from: "12-01", to: "01-01", hint: "Guirlande, neige, vert sapin et rouge.", bulbs: ["#e8404d", "#e8b33a", "#4fae76", "#7fb5da"], wire: "#3f6b54", falling: "snow", fallColors: ["#bcd6e8"], salon: "Le salon a mis son habit de Noël 🎄" },
+  { id: "halloween", name: "Halloween", emoji: "🎃", from: "10-01", to: "11-02", hint: "Citrouilles, feuilles mortes, orange et violet.", bulbs: ["#f08a24", "#9a5bd6", "#f08a24", "#7fae4a"], wire: "#5b4a6b", pumpkins: true, falling: "leaves", fallColors: ["#d9772b", "#b4552d", "#c99a2e"], salon: "Le salon joue à se faire peur, mais doucement 🎃" },
 ];
 
 export const decorById = (id: DecorId | null): DecorCard | null => DECORS.find((d) => d.id === id) ?? null;

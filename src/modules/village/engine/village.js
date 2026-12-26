@@ -20,8 +20,9 @@ import {
   turnTo,
   walk,
 } from "./actors";
+import { drag, drop, grab, holding, letGo, mark, slide, touched } from "./decorate";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
-import { agoraScene, bandScene, coarse, grounds, homeScene, mine, villageScene } from "./scenes";
+import { agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
 import { SEASONS, nightOf } from "./seasons";
 import {
   bandHeight,
@@ -51,7 +52,7 @@ import { online, world } from "./state";
 let host = null;
 let stopped = true;
 let hidden = false;
-/** What the page listens to: { onNear(label | null), onOpen(what), onScene({ t, home }), onEnter() }. */
+/** What the page listens to: village.d.ts › Listeners. */
 let on = {};
 
 // ───────── The picture ─────────
@@ -229,18 +230,19 @@ function light() {
   });
 }
 
+const discard = (g) =>
+  g.traverse((o) => {
+    if (o.geometry && o.geometry != DG) o.geometry.dispose();
+    if (o.isMesh && o.geometry == DG && o.material.map && !Object.values(DM).includes(o.material)) {
+      o.material.map.dispose();
+      o.material.dispose();
+    }
+  });
 /** Takes the scenery down. */
 function strike() {
   (world.stage.G ?? []).forEach((g) => {
     space.remove(g);
-    if (Object.values(grounds).includes(g)) return;
-    g.traverse((o) => {
-      if (o.geometry && o.geometry != DG) o.geometry.dispose();
-      if (o.isMesh && o.geometry == DG && o.material.map && !Object.values(DM).includes(o.material)) {
-        o.material.map.dispose();
-        o.material.dispose();
-      }
-    });
+    if (!g.userData.kept && !Object.values(grounds).includes(g)) discard(g);
   });
   world.stage = {};
 }
@@ -257,6 +259,7 @@ function build() {
     }
   const { t, i } = world.scene;
   const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : homeScene(i));
+  prune(discard);
   stage.G.forEach((g) => space.add(g));
   openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? [21, 27] : [10, 14]);
   world.cast.forEach((q) => {
@@ -294,6 +297,7 @@ function build() {
     return { e, x: l.x, y: l.y, z: l.z };
   });
   world.cast.forEach(dress);
+  mark();
   shadowsDue = true;
 }
 
@@ -314,7 +318,7 @@ function go(scene, at) {
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
   lens.fov = scene.t == "band" ? 6 : 28;
   measure();
-  world.edit = false;
+  stopEditing();
   world.cast.forEach((q) => leaveStage(q));
   world.cast = [];
   keys.clear();
@@ -403,11 +407,76 @@ function go(scene, at) {
   on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null });
 }
 
+// ───────── Decorating my home ─────────
+
+/** Something was dropped, and the page hasn't answered yet. */
+let loose = false;
+function stopEditing() {
+  world.edit = world.sel = null;
+  loose = world.growing = false;
+  letGo();
+  mark();
+  labels.classList.remove("vg-editing");
+}
+/** « out »: my plot; « in »: my rooms; null: done. Goes there first. */
+export function setEdit(mode) {
+  const { t, i } = world.scene;
+  if (mode == "out" && t != "village") go({ t: "village" });
+  if (mode == "in" && (t != "home" || i != mine())) go({ t: "home", i: mine() });
+  stopEditing();
+  world.edit = mode;
+  labels.classList.toggle("vg-editing", !!mode);
+  keys.clear();
+  near = null;
+  on.onNear?.(null);
+  build();
+  target.p = mode == "out" ? 0.82 : mode ? 0.86 : world.scene.t == "village" ? 0.52 : 0.66;
+  fit();
+}
+/** Shows where a room can be added. */
+export function setGrowing(yes) {
+  world.growing = yes;
+  build();
+  fit();
+}
+export function select(tag) {
+  world.sel = tag;
+  mark();
+}
+function choose(tag) {
+  if (tag == world.sel) return;
+  select(tag);
+  on.onSelect?.(tag);
+}
+/** What was dropped goes back where it was: the page found it no place. */
+export function putBack() {
+  loose = false;
+  mark();
+}
+/** Where one is looking, in cells of my plot or of my rooms: a new piece goes there. In front of the house, outside. */
+export function spot() {
+  if (world.edit != "out") return [view.x, view.y];
+  const [x, y] = world.lots[mine()];
+  return [view.x - x + Math.sin(view.a) * 4, view.y - y + Math.cos(view.a) * 4].map((v) => clamp(v, 1, PLOT - 1));
+}
+/** An arrow of the keyboard, seen from where the camera is: the nearest direction of the grid. */
+function nudge(k) {
+  const [kx, ky] = { r: [1, 0], l: [-1, 0], u: [0, 1], d: [0, -1] }[k],
+    s = Math.sin(target.a),
+    c = Math.cos(target.a),
+    dx = kx * c - ky * s,
+    dy = -kx * s - ky * c;
+  // On the diagonal, each arrow keeps its own axis.
+  on.onNudge?.(...(Math.abs(dx) > Math.abs(dy) + 0.02 || (Math.abs(Math.abs(dx) - Math.abs(dy)) <= 0.02 && kx) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]));
+}
+
 /** Something was touched, or chosen when near it: « enter:2 », « it:5 », « z:salon »… */
 function touch(t) {
   if (world.scene.t == "band") return on.onEnter?.(t.startsWith("enter:") ? world.homes[+t.slice(6)].id : null);
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
+  if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
+  if (world.edit) return;
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? [21, 27] : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   if (k == "agora") return go({ t: "agora" });
@@ -447,6 +516,7 @@ let whenShown = null;
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
+  if (world.edit) return false;
   const kx = (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0),
     ky = (keys.has("u") ? 1 : 0) - (keys.has("d") ? 1 : 0);
   if ((!kx && !ky) || !world.cast.includes(me)) return false;
@@ -643,6 +713,7 @@ function frame() {
     }
   }
   if (popping) pop(t);
+  if (!holding() && !loose && slide(dt)) shadowsDue = true;
   aim(t, dt);
   drift(t);
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
@@ -706,13 +777,20 @@ const hit = (X, V) => {
   while (g && !g.userData.t) g = g.parent;
   return g || null;
 };
+/** What is under the finger while decorating. */
+const under = (X, Y) => touched(hit(X, Y)?.userData.t, groundAt(X, Y));
 
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("pointerdown", (e) => {
   document.activeElement?.blur?.();
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
   canvas.setPointerCapture(e.pointerId);
-  if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey };
+  if (holding()) {
+    // A second finger: it is the view that is being moved, after all.
+    letGo();
+    build();
+  }
+  if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey, on: world.edit ? under(e.clientX, e.clientY) : null };
   else if (grip) {
     const [a, b] = [...pointers.values()];
     grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])] };
@@ -732,7 +810,18 @@ canvas.addEventListener("pointermove", (e) => {
   const dx = e.clientX - grip.x,
     dy = e.clientY - grip.y;
   if (!grip.moved && Math.hypot(dx, dy) < 7) return;
+  if (world.edit && !grip.moved && !grip.turn && grip.on) {
+    // The house fills the picture: it only follows the finger once chosen. The rest does at once.
+    const from = (grip.on != "house" || world.sel == "house") && groundAt(grip.x, grip.y);
+    if (from && grab(grip.on, from)) choose(grip.on);
+  }
   grip.moved = true;
+  if (holding()) {
+    const q = groundAt(e.clientX, e.clientY);
+    if (q) drag(q);
+    if (!coarse) shadowsDue = true;
+    return;
+  }
   if (world.scene.t == "band") {
     const seen = bandWidth(),
       { w } = world.stage;
@@ -756,8 +845,15 @@ canvas.addEventListener("pointermove", (e) => {
 });
 function release(e) {
   if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
-  const { moved } = grip;
+  const { moved, on: found } = grip;
   grip = null;
+  if (holding()) {
+    const q = drop();
+    if (e.type == "pointercancel" || !q) return mark();
+    loose = true;
+    return on.onDrop?.(q.tag, q.x, q.y);
+  }
+  if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping) return;
   if (world.scene.t == "band") return on.onEnter?.(null);
   const g = hit(e.clientX, e.clientY);
@@ -784,6 +880,11 @@ function keydown(e) {
   if (stopped || hidden || !free || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
   const k = ARROWS[e.key];
   if (k && (world.scene.t != "band" || k == "l" || k == "r")) {
+    if (world.edit) {
+      if (!world.sel || world.sel.startsWith("room:")) return;
+      e.preventDefault();
+      return nudge(k);
+    }
     e.preventDefault();
     keys.add(k);
   } else if (e.key == "Enter" && at == document.body && near) {
@@ -798,6 +899,8 @@ addEventListener("blur", () => keys.clear());
 // A phone may take the graphics back: everything is drawn again when they return.
 canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
 canvas.addEventListener("webglcontextrestored", () => {
+  strike();
+  prune(discard);
   for (const k in grounds) delete grounds[k];
   if (world.me) build();
 });
@@ -848,6 +951,7 @@ export function unmount(element) {
 let resting = 0;
 function rest() {
   strike();
+  prune(discard);
   smoke = gone(smoke);
   flakes = gone(flakes);
   for (const k in grounds) {
@@ -893,8 +997,9 @@ export function update(data) {
       return Object.assign(actors.get(id) ?? { id, dog: 1, x: 0, y: 0, a: 0, seg: 0 }, { n: d.n, o: { coat: d.c }, home });
     }),
   }));
-  if (world.lots.length != world.homes.length) {
-    const all = lots(world.homes.length);
+  const ground = lots(1 + Math.max(0, ...data.homes.map((h) => h.plot)));
+  const all = data.homes.map((h) => ground[h.plot]);
+  if (JSON.stringify(all.map((l) => [l.x, l.y])) != JSON.stringify(world.lots)) {
     world.lots = all.map((l) => [l.x, l.y]);
     world.gates = all.map(gateOf);
     world.roads = roads(all);
@@ -913,14 +1018,15 @@ export function update(data) {
   // What the scenery is made of: the houses, who is in, the season. A look or a place that changes doesn't rebuild it.
   const now_ = JSON.stringify([
     data.season,
-    data.homes.map((h) => [h.id, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
+    data.homes.map((h) => [h.id, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
     data.people
       .filter((p) => p.online)
       .map((p) => p.id)
       .sort(),
     data.trophies,
   ]);
-  const changed = now_ != known;
+  const changed = now_ != known || loose;
+  loose = false;
   known = now_;
   if (stopped || !world.me) return;
   if (!changed) return world.cast.forEach((q) => (q.dog ? null : dress(q)));
@@ -943,6 +1049,13 @@ export function update(data) {
     .filter((q) => !world.cast.includes(q) && (t != "home" || home.who.includes(q.id)))
     .slice(0, 12)
     .forEach((q) => enter(q, ...somewhere()));
+  // A dog that has just arrived comes out at once.
+  world.homes.forEach((h, j) => {
+    const dog = h.dogs[0];
+    if (!dog || world.cast.includes(dog) || !awake(h) || (t == "home" ? j != i : t != "village")) return;
+    const [x, y] = t == "home" ? somewhere() : doorOf(j);
+    callDog(dog, x, y);
+  });
 }
 
 export function goTo(scene, homeId) {

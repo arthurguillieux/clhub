@@ -1,3 +1,5 @@
+import { FESTIVE_INSIDE } from "./festive";
+import { PRIZES_INSIDE } from "./prizes";
 import * as T from "three";
 import { FURNITURE, PIECE_COLORS } from "../domain/catalog";
 import { gameIcon } from "./icons";
@@ -479,6 +481,8 @@ function boardTexture(name, trophies) {
   return t;
 }
 
+const MORE = { ...FESTIVE_INSIDE, ...PRIZES_INSIDE };
+for (const k in MORE) PIECES[k] = { b: () => [], x3: MORE[k] };
 // Sizes, names and lights are the catalogue's: one truth for the rules and the drawing.
 for (const k in PIECES) Object.assign(PIECES[k], FURNITURE[k], DETAILS[k] && { x3: DETAILS[k] });
 

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { COATS } from "../domain/catalog";
 import { CLOTH_COLORS, EYES, FURS, HAIR_COLORS, PLAIN_LOOK, SKINS } from "../domain/look";
 import { Batch, shade } from "./bricks";
 
@@ -459,10 +460,8 @@ export function villager(o0) {
     A = [];
   const C = new T.Group();
   C.scale.set(0.84, BZ, 0.84);
-  I.add(
-    C,
-    mk((b) => b.at(0, 0, HZ, 0, HK, () => humanHead(b, o))),
-  );
+  const head = mk((b) => b.at(0, 0, HZ, 0, HK, () => humanHead(b, o)));
+  I.add(C, head);
   C.add(mk((b) => torso(b, o)));
   for (const s of [-1, 1]) {
     const l = mk((b) => leg(b, o)),
@@ -477,18 +476,11 @@ export function villager(o0) {
   G.add(I);
   const q = [0.9, 1, 1.09][o.ta];
   I.scale.set(q > 1 ? 1 : q, q, q > 1 ? 1 : q);
-  G.userData = { I, L, A };
+  G.userData = { I, L, A, head };
   return G;
 }
 
 /* the dog: head and muzzle of a border collie, longer legs; main colour, highlights, dark parts */
-export const COATS = [
-  ["#1d1c22", "#34323d", "#26252d"],
-  ["#6b4226", "#8a5a38", "#553219"],
-  ["#d69a4e", "#f0d3a0", "#b97f38"],
-  ["#f1ece0", "#ffffff", "#d9cfbd"],
-  ["#8d92a0", "#b9bdc9", "#70757f"],
-];
 export function dogModel(coat = 0) {
   const [DN, DN2, DN3] = COATS[coat] ?? COATS[0];
   const G = new T.Group(),

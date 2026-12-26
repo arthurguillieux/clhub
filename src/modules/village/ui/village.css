@@ -19,6 +19,11 @@ button.vg-lb:focus-visible { outline: 3px solid #39ffb0; outline-offset: 2px; }
 .vg-lb.vg-zz { background: rgb(35 40 90 / 0.82); border-radius: 99px; font-size: 13px; text-shadow: none; padding: 6px 11px; }
 .vg-lb.vg-zz::before { content: "💤 "; }
 
+.vg-lb.vg-plus { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; background: #39ffb0; color: #06291c; font-size: 28px; text-shadow: none; box-shadow: 0 3px 12px rgb(0 0 0 / 0.35); }
+button.vg-lb.vg-plus:hover { background: #8ff5da; }
+/* While decorating, only the « + » of the rooms: the names would hide what is being placed. */
+.vg-editing .vg-lb:not(.vg-plus) { display: none; }
+
 /* The band, small and quiet: only names. */
 .vg-band .vg-lb.vg-big { font-size: 18px; }
 .vg-band .vg-lb.vg-hs { font-size: 12px; opacity: 0.94; }

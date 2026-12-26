@@ -18,9 +18,11 @@ import {
   takenOutside,
   yardCellsOf,
 } from "../domain/house";
+import { roomSpots } from "../domain/edit";
 import { PLOT } from "../domain/lots";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, pieceColor, pieceModel } from "./furniture";
+import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
 import { lampPost, leafyTree, pine, pumpkin } from "./nature";
 import { villager } from "./people";
@@ -36,6 +38,34 @@ const inPlot = ([x, y]) => x >= 0 && y >= 0 && x < PLOT && y < PLOT;
 const isMine = (i) => i === mine();
 /** « Chez nous » or « chez moi ». */
 const ours = (h) => (h.who.length + h.kids.length > 1 ? "nous" : "moi");
+
+/*
+ * What the scenery is made of is kept from one drawing to the next: moving a bench only makes the garden path again.
+ * A key says everything the model depends on.
+ */
+const kept = new Map();
+let used = new Set();
+const keep = (make, ...on) => {
+  const key = JSON.stringify([world.season, ...on]);
+  let g = kept.get(key);
+  if (!g) {
+    g = make();
+    g.userData.kept = true;
+    kept.set(key, g);
+  }
+  used.add(key);
+  g.scale.y = 1;
+  return g;
+};
+/** Once the stage is set: gives back what isn't on it any more. */
+export function prune(discard) {
+  for (const [key, g] of kept)
+    if (!used.has(key)) {
+      discard(g);
+      kept.delete(key);
+    }
+  used = new Set();
+}
 
 /* ---- chemins ---- */
 export const bfs = (s, g, ok, near) => {
@@ -246,6 +276,13 @@ function groundOf(k) {
   ])
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
   b.at(21, 21, 0.06, 0, 1, () => buildAgora(b, m));
+  if (m.dec)
+    dressStreets(
+      b,
+      m.dec,
+      world.roads.filter((y) => y < 30),
+      (x, y) => !near(x, y, 0),
+    );
   if (m.dec == "noel") pine(b, 16.6, 25.6, 1.75, 1, 1);
   else if (m.dec) for (let i = 0; i < 5; i++) pumpkin(b, 16.2 + (i % 3) * 0.7, 25.2 + (i > 1) * 0.7, 1 + (i % 2) * 0.5);
   else leafyTree(b, 16.4, 25.6, 1.6, m.leaf);
@@ -346,16 +383,37 @@ export function villageScene() {
   const adB = (q, ox = 0, oy = 0) => q.forEach(([x, y]) => bl.add(x + ox + "," + (y + oy)));
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
-    D(plotModel(i, m), "mail:" + i);
-    const g = D(houseModel(h, litH(h, m)), "house:" + i);
+    const shell = [h.rooms.map((a) => [a.x, a.y, a.t]), h.clad, h.wall, h.fr, h.win, h.lv, h.roof, h.sh, h.hr];
+    D(
+      keep(() => plotModel(i, m), "plot", i, ox, oy, shell, h.hx, h.hy, h.fence, h.yard),
+      "mail:" + i,
+    );
+    const g = D(
+      keep(() => ((world.seed = i + 3), houseModel(h, litH(h, m))), "house", i, shell, awake(h), h.lights),
+      "house:" + i,
+    );
     g.position.set(ox + h.hx, 0, oy + h.hy);
     adB(houseCells(h), ox, oy);
     h.yard.forEach((o, j) => {
-      const b = new Batch();
-      world.seed = j * 91 + i + 3;
-      buildGardenPiece(b, o, m, h);
-      const y = D(b.group(), isMine(i) && world.edit == "out" ? "yard:" + j : null);
-      y.position.set(ox + o.x, 0.08, oy + o.y);
+      const y = keep(
+        () => {
+          const b = new Batch();
+          world.seed = j * 91 + i + 3;
+          buildGardenPiece(b, o, m, h);
+          return b.group();
+        },
+        "yard",
+        i,
+        j,
+        o.k,
+        o.c,
+        o.r,
+        h.lights,
+      );
+      y.userData.t = isMine(i) && world.edit == "out" ? "yard:" + j : null;
+      G.push(y);
+      // Two terraces side by side, or one over the other: never quite at the same height.
+      y.position.set(ox + o.x, 0.08 + (GARDEN_PIECES[o.k].flat ? j * 0.003 : 0), oy + o.y);
       if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy);
     });
     const f = doorstep(h),
@@ -391,6 +449,7 @@ export function villageScene() {
   for (let x = 15; x < 27; x++)
     for (let y = 15; y < 27; y++)
       if ((Math.hypot(x - 20.5, y - 20.5) < 5 && !((x == 20 || x == 21) && y > 25)) || (x < 17 && y > 24) || (x > 24 && y > 24)) bl.add(x + "," + y);
+  if (m.dec) adB(STREET_CELLS);
   const ag = new T.Mesh(new T.CylinderGeometry(4.8, 5.3, 6.5, 16), new T.MeshBasicMaterial({ visible: false }));
   ag.position.set(21, 3.2, 21);
   D(ag, "agora");
@@ -493,6 +552,7 @@ export function bandScene() {
     x += w1(i);
   }
   for (let q = 3; q < w; q += 9) lampPost(b, q, 8.1, m.lit);
+  if (m.dec) dressBand(b, m.dec, w);
   G.push(b.group());
   labs.push({ x: cx, y: 2.6, z: 8.9, n: "L'Agora", c: "big" });
   acts.push({ x: cx, y: 9.5, rd: 4, t: "go", n: "Entrer dans l'Agora" });
@@ -512,14 +572,6 @@ export function bandScene() {
 }
 
 /* ---- intérieurs ---- */
-const cand = (h) => {
-  const o = [];
-  for (let y = 0; y < 3; y++)
-    for (let x = 0; x < 5; x++)
-      if (!roomAt(h, x, y) && (roomAt(h, x - 1, y) || roomAt(h, x + 1, y) || roomAt(h, x, y - 1) || roomAt(h, x, y + 1))) o.push([x, y]);
-  return h.rooms.length < 10 ? o : [];
-};
-
 const surroundings = (b, m, w, h) => {
   world.dim = m.ny || world.season == "hall" ? 0.3 : m.lit ? 0.42 : 0.86;
   b.cyl(w / 2, h / 2, -0.9, 90, 90, 0.6, m.lit ? nightOf(m) : shade(m.g, world.dim), "m", 48);
@@ -562,7 +614,13 @@ export function homeScene(i) {
       .flatMap((o) => cellsOf(o))
       .map(String),
   );
-  surroundings(b, m, ROOM * 5, ROOM);
+  G.push(
+    keep(() => {
+      const q = new Batch();
+      surroundings(q, m, ROOM * 5, ROOM);
+      return q.group();
+    }, "around"),
+  );
   const e = entryOf(h),
     dr = doorRoom(h),
     Hh = 2.9,
@@ -653,9 +711,9 @@ export function homeScene(i) {
   }
   G.push(b.group());
   h.items.forEach((o, j) => {
-    const g = pieceModel(o, h);
-    g.position.set(o.x, 0, o.y);
-    if (my || PIECES[o.k].use) g.userData.t = "it:" + j;
+    const g = keep(() => pieceModel(o, h), "it", j, o.k, o.c, o.r, o.w, o.g, o.w ? [nameOf(o.w), world.trophies[o.w]] : 0);
+    g.position.set(o.x, PIECES[o.k].flat ? j * 0.0006 : 0, o.y);
+    g.userData.t = my || PIECES[o.k].use ? "it:" + j : null;
     G.push(g);
     if (!PIECES[o.k].flat) cellsOf(o).forEach((q) => bl.add(q + ""));
     const f = PIECES[o.k],
@@ -724,14 +782,14 @@ export function homeScene(i) {
     });
   }
   acts.push({ x: e[0], y: e[1], t: "ville", n: "Sortir au village", rd: 1.1 });
-  if (world.edit)
-    cand(h).forEach(([x, y]) => {
+  if (world.edit && world.growing)
+    roomSpots(h).forEach(([x, y]) => {
       const b = new Batch();
       b.box(x * ROOM + 0.2, y * ROOM + 0.2, -0.2, ROOM - 0.4, ROOM - 0.4, 0.08, "#1f6b4f", "m", 0.03);
       const g = b.group();
-      g.userData.t = `room:${x}:${y}`;
+      g.userData.t = `new:${x}:${y}`;
       G.push(g);
-      labs.push({ x: x * ROOM + 3, y: y * ROOM + 3, z: 0.1, n: "+", t: `room:${x}:${y}`, c: "plus", al: "Ajouter une pièce ici" });
+      labs.push({ x: x * ROOM + 3, y: y * ROOM + 3, z: 0.1, n: "+", t: `new:${x}:${y}`, c: "plus", al: "Ajouter une pièce ici" });
     });
   return {
     w: Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM,
@@ -744,7 +802,7 @@ export function homeScene(i) {
     name: "Chez " + (isMine(i) ? ours(h) : together(h.names)),
     ok: (x, y) => !!roomAt(h, (x / ROOM) | 0, (y / ROOM) | 0),
     pass: passage(h),
-    big: world.edit ? cand(h) : [],
+    big: world.edit && world.growing ? roomSpots(h) : [],
   };
 }
 
@@ -888,11 +946,15 @@ export function agoraScene() {
     ])
       a("citr", x, y, "fete");
     a("fant", 12, 7, "fete");
+    a("squel", 5, 6, "salon");
+    a("toile", 19, 7, "pret");
   } else if (m.dec) {
     a("grand", 9, 7, "fete");
     a(m.ny ? "champ" : "bonh", 12, 8, "fete");
     a(m.ny ? "champ" : "lutin", 7, 8, "fete");
-    if (m.ny) a("boule26", 11, 10, "fete");
+    a("train", 11, 9, "fete");
+    a("cadeaux", 8, 9, "fete");
+    if (m.ny) a("boule26", 10, 10, "fete");
   } else {
     a("plante", 10, 8, "fete");
     a("plante", 9, 8, "fete");

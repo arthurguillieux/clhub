@@ -1,6 +1,11 @@
 import * as T from "three";
 import { DG, MAT } from "./bricks";
+import { pieceModel } from "./furniture";
+import { houseModel } from "./houses";
 import { villager } from "./people";
+import { SEASONS } from "./seasons";
+import { world } from "./state";
+import { gardenModel } from "./yard";
 
 /** Small pictures of a model, for the panels and for a member's photo. A second, tiny renderer draws them; it goes when nobody needs it. */
 let studio = null;
@@ -18,8 +23,8 @@ function open() {
   return { renderer, scene, lens: new T.PerspectiveCamera(20, 1, 0.1, 200) };
 }
 
-/** `make` gives the model; `a` turns around it, `p` looks from above, `zoom` frames, `up` is the height looked at (0: the middle). */
-export function picture(key, make, { a = 0.55, p = 0.35, zoom = 1.02, up = 0, size = 170 } = {}) {
+/** `make` gives the model; `a` turns around it, `p` looks from above, `zoom` frames; `head`: only the head, whole, with air around it for a round photo. */
+export function picture(key, make, { a = 0.55, p = 0.35, zoom = 1.02, head = false, size = 170 } = {}) {
   const at = `${size}|${key}`;
   if (kept.has(at)) return kept.get(at);
   studio ??= open();
@@ -30,10 +35,10 @@ export function picture(key, make, { a = 0.55, p = 0.35, zoom = 1.02, up = 0, si
     if (o.isPoints || o.material == MAT.po) o.visible = false;
   });
   scene.add(g);
-  const box = new T.Box3().setFromObject(g),
+  const box = new T.Box3().setFromObject((head && g.userData.head) || g),
     c = box.getCenter(new T.Vector3()),
-    d = (box.getSize(new T.Vector3()).length() / 2 / Math.sin(Math.PI / 18)) * 0.8 * zoom;
-  if (up) c.y = up;
+    s = box.getSize(new T.Vector3()),
+    d = head ? (Math.max(s.x, s.y) * zoom) / 2 / Math.tan(Math.PI / 18) + s.z / 2 : (s.length() / 2 / Math.sin(Math.PI / 18)) * 0.8 * zoom;
   lens.position.set(c.x + Math.sin(a) * Math.cos(p) * d, c.y + Math.sin(p) * d, c.z + Math.cos(a) * Math.cos(p) * d);
   lens.lookAt(c);
   renderer.render(scene, lens);
@@ -52,8 +57,14 @@ export const portrait = (look, options = {}) =>
   picture(
     "p" + JSON.stringify([look, options]),
     () => villager(look),
-    options.head ? { a: 0.35, p: 0.06, zoom: 0.7, up: 1.4, ...options } : { a: 0.35, p: 0.1, zoom: 1.02, ...options },
+    options.head ? { a: 0.35, p: 0.06, zoom: 1.22, ...options } : { a: 0.35, p: 0.1, zoom: 1.02, ...options },
   );
+
+/** A piece of furniture (« in ») or of a garden (« out »). */
+export const pieceThumb = (where, k, c = 0) =>
+  picture(`${where}|${k}|${c}|${world.season}`, () => (where == "in" ? pieceModel({ k, x: 0, y: 0, c, r: 0 }) : gardenModel({ k, c, r: 0 }, SEASONS[world.season])), { size: 120 });
+/** A whole house, from its front. */
+export const houseThumb = (house) => picture("h" + JSON.stringify(house) + world.season, () => houseModel(house, { ...SEASONS[world.season], lit: 0, off: 1 }), { size: 140, a: 0.45, p: 0.42 });
 
 export function closeStudio() {
   studio?.renderer.dispose();

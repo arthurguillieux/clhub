@@ -19,6 +19,25 @@ export function roofs(members: { id: string; householdId: string | null; ownHous
   return out;
 }
 
+/**
+ * Each home keeps its plot for good; a new one gets the first that nobody lives on. `known`: the plots given so far,
+ * those of homes that are gone included. `changed`: what to write down.
+ */
+export function plots(homes: string[], known: Map<string, number>): { at: Map<string, number>; changed: Map<string, number> } {
+  const at = new Map(homes.flatMap((id) => (known.has(id) ? [[id, known.get(id)!] as const] : [])));
+  const taken = new Set(at.values());
+  const changed = new Map<string, number>();
+  let next = 0;
+  for (const id of homes) {
+    if (at.has(id)) continue;
+    while (taken.has(next)) next++;
+    taken.add(next);
+    at.set(id, next);
+    changed.set(id, next);
+  }
+  return { at, changed };
+}
+
 /** A child lives with the first of their parents who has a house, once only. */
 export const roofOfChild = (all: Roof[], parents: string[]): Roof | undefined => all.find((r) => r.members.includes(parents[0] ?? "")) ?? all.find((r) => r.members.some((m) => parents.includes(m)));
 

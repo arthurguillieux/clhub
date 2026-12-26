@@ -1555,6 +1555,13 @@
       "when": 1798283774635,
       "tag": "0221_village",
       "breakpoints": true
+    },
+    {
+      "idx": 222,
+      "version": "7",
+      "when": 1798289472641,
+      "tag": "0222_village_home",
+      "breakpoints": true
     }
   ]
 }

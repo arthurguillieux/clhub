@@ -1,6 +1,9 @@
 import * as T from "three";
 import { GARDEN } from "../domain/catalog";
 import { yardSizeOf } from "../domain/house";
+import { Batch } from "./bricks";
+import { FESTIVE_GARDEN } from "./festive";
+import { PRIZES_GARDEN } from "./prizes";
 import { WD, pieceColor } from "./furniture";
 import { lampPost, leafyTree, pine, pumpkin, snowman } from "./nature";
 
@@ -121,10 +124,18 @@ export const GARDEN_PIECES = {
   bonh: { x3: (b) => b.at(0.5, 0.5, 0, 0, 1.1, () => snowman(b)) },
 };
 
+const MORE = { ...FESTIVE_GARDEN, ...PRIZES_GARDEN };
+for (const k in MORE) GARDEN_PIECES[k] = { x3: MORE[k] };
 for (const k in GARDEN_PIECES) Object.assign(GARDEN_PIECES[k], GARDEN[k]);
 
 export const buildGardenPiece = (b, i, m, h) => {
   const f = GARDEN_PIECES[i.k],
     [w, d] = yardSizeOf(i);
   b.at(w / 2, d / 2, 0, i.r || 0, 1, () => b.at(-f.w / 2, -f.d / 2, 0, 0, 1, () => f.x3(b, i, m, h)));
+};
+
+export const gardenModel = (i, m) => {
+  const b = new Batch();
+  buildGardenPiece(b, i, m, { lights: 1 });
+  return b.group();
 };

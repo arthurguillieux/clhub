@@ -1,3 +1,5 @@
+export type Festivity = "noel" | "hall";
+
 /** What can stand in a house or a garden: its name and the cells it takes. The engine draws each `key` (engine/furniture.js, engine/yard.js). */
 export interface Piece {
   /** Its name; none for what only the Agora has. */
@@ -10,8 +12,10 @@ export interface Piece {
   flat?: boolean;
   /** It opens something when one comes near. */
   use?: boolean;
-  /** A decoration of Christmas or Halloween. */
-  dec?: "noel" | "hall";
+  /** Of Christmas or Halloween: only there in its season (domain/seasonal.ts). */
+  dec?: Festivity;
+  /** Won at the arcade or with badges (domain/prizes.ts). */
+  prize?: boolean;
   /** Where its light is: x, y, height. */
   l?: [number, number, number];
 }
@@ -59,6 +63,17 @@ export const FURNITURE = {
   citr: { n: "Citrouille", w: 1, d: 1, dec: "hall" },
   fant: { n: "Fantôme", w: 1, d: 1, dec: "hall" },
   chaud: { n: "Chaudron", w: 1, d: 1, dec: "hall" },
+  chaussettes: { n: "Chaussettes à remplir", w: 2, d: 1, dec: "noel" },
+  train: { n: "Petit train", w: 2, d: 2, dec: "noel" },
+  rennep: { n: "Renne en bois", w: 1, d: 1, dec: "noel" },
+  toile: { n: "Toile d'araignée", w: 1, d: 1, dec: "hall" },
+  squel: { n: "Squelette", w: 1, d: 1, dec: "hall" },
+  neon: { n: "Néon d'arcade", w: 2, d: 1, prize: true, l: [1, 1, 1.2] },
+  juke: { n: "Juke-box", w: 1, d: 1, prize: true, l: [0.5, 1, 1] },
+  facettes: { n: "Boule à facettes", w: 1, d: 1, prize: true, l: [0.5, 0.5, 1.6] },
+  trone: { n: "Trône doré", w: 1, d: 1, prize: true },
+  lave: { n: "Lampe à lave", w: 1, d: 1, prize: true, l: [0.5, 0.5, 1.2] },
+  telescope: { n: "Télescope", w: 1, d: 1, prize: true },
   // The Agora's own
   comptoir: { w: 3, d: 1 },
   outils: { w: 2, d: 1 },
@@ -86,6 +101,20 @@ export const GARDEN = {
   voiture: { n: "Voiture", w: 2, d: 3, col: true },
   niche: { n: "Niche", w: 1, d: 1 },
   bonh: { n: "Bonhomme de neige", w: 1, d: 1, dec: "noel" },
+  traineau: { n: "Traîneau", w: 3, d: 2, dec: "noel" },
+  renne: { n: "Renne lumineux", w: 2, d: 1, dec: "noel" },
+  sucre: { n: "Sucres d'orge", w: 1, d: 1, dec: "noel" },
+  paquets: { n: "Cadeaux", w: 1, d: 1, dec: "noel" },
+  arche: { n: "Arche lumineuse", w: 3, d: 1, dec: "noel" },
+  citrouilles: { n: "Citrouilles", w: 2, d: 1, dec: "hall" },
+  fantome: { n: "Fantôme", w: 1, d: 1, dec: "hall" },
+  tombe: { n: "Pierre tombale", w: 1, d: 1, dec: "hall" },
+  epouvantail: { n: "Épouvantail", w: 1, d: 1, dec: "hall" },
+  toiles: { n: "Grande toile d'araignée", w: 2, d: 1, dec: "hall" },
+  fontaine: { n: "Fontaine", w: 2, d: 2, prize: true },
+  dindonor: { n: "Dindon en or", w: 1, d: 1, prize: true },
+  lampions: { n: "Guirlande de lampions", w: 3, d: 1, prize: true },
+  fusee: { n: "Fusée", w: 2, d: 2, prize: true },
 } satisfies Record<string, Piece>;
 
 export const furniture = (key: string): Piece | undefined => (Object.hasOwn(FURNITURE, key) ? (FURNITURE as Record<string, Piece>)[key] : undefined);
@@ -94,3 +123,13 @@ export const garden = (key: string): Piece | undefined => (Object.hasOwn(GARDEN,
 /** The colours of what comes in colours. */
 export const PIECE_COLORS = ["#e8404d", "#2f9e6b", "#3f7fe0", "#8f57c9", "#f0a93a", "#2b2b3a", "#f1ece0", "#e79ab0", "#6fb7b2", "#8a5a35"];
 export const PIECE_COLOR_NAMES = ["Rouge", "Vert", "Bleu", "Violet", "Ocre", "Noir", "Blanc", "Rose", "Turquoise", "Bois"];
+
+/** The dogs' coats: main colour, highlights, dark parts. */
+export const COATS = [
+  ["#1d1c22", "#34323d", "#26252d"],
+  ["#6b4226", "#8a5a38", "#553219"],
+  ["#d69a4e", "#f0d3a0", "#b97f38"],
+  ["#f1ece0", "#ffffff", "#d9cfbd"],
+  ["#8d92a0", "#b9bdc9", "#70757f"],
+];
+export const COAT_NAMES = ["Noir", "Marron", "Sable", "Blanc", "Gris"];

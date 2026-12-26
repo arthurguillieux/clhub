@@ -7,6 +7,11 @@ export interface Listeners {
   onScene?(scene: { t: Scene; home: string | null }): void;
   /** The band was touched: on someone's doorstep, their home. */
   onEnter?(home: string | null): void;
+  /** While decorating: chosen (« yard:3 », « it:5 », « house », « room:1 » or nothing); dropped there, in cells; an arrow; « + », a room here. */
+  onSelect?(tag: string | null): void;
+  onDrop?(tag: string, x: number, y: number): void;
+  onNudge?(dx: number, dy: number): void;
+  onRoom?(x: number, y: number): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -19,6 +24,11 @@ export function act(): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;
+export function setEdit(mode: "in" | "out" | null): void;
+export function setGrowing(yes: boolean): void;
+export function select(tag: string | null): void;
+export function putBack(): void;
+export function spot(): [number, number];
 export function speak(text: string): void;
 export function danceNow(everyone?: boolean): void;
 export function reveal(): void;

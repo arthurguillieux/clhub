@@ -252,8 +252,14 @@ effectuée pour de vrai au moins une fois.
       `modules/village/engine`, chargé seulement quand on en a besoin ; règles pures dans `domain`.
       Interrupteur dans Admin › Le village (entre admins au départ). Qualité réglée selon l'appareil,
       liste en toutes lettres sans 3D.
-- [ ] Le village, suite : décorer sa maison et son jardin (B), trophées au choix, boîte aux lettres
-      et coffre de saison (C), positions en direct (D)
+- [x] **Le village, passe B : décorer** (26/12/2026) — chez soi et sur son terrain, tout se pose, se
+      glisse où l'on veut (au quart de case, au huitième de tour dehors), se tourne, se retire et
+      s'annule ; la maison aussi se déplace et se tourne. Gestes purs dans `domain/edit.ts`,
+      enregistrés tout seuls (`village_home`, le serveur refuse une maison qui casse les règles).
+      Déco de Noël (1er décembre → 1er janvier) et d'Halloween (1er octobre → 2 novembre) dedans,
+      dehors, dans les rues et à l'Agora : elle se range seule et revient à sa place l'année d'après
+      (`domain/seasonal.ts`). Objets à gagner à la borne et avec les badges (`domain/prizes.ts`).
+- [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console
       (ASCII), bannière du 4 mai, et deux écussons secrets liés au lanceur de dés (20 et 1

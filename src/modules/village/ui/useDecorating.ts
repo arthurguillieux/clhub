@@ -1,0 +1,153 @@
+"use client";
+
+import { useEffect, useEffectEvent, useState, type RefObject } from "react";
+import { toast } from "@/core/ui/components/Toaster";
+import { addRoom, moveHouse, movePiece, nameOfPiece, removePiece, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
+import { FINE, type House } from "../domain/house";
+import { gateOf, lots } from "../domain/lots";
+import type { VillageHome } from "../types";
+import { changeHouse, saveHouseNow, villageNow, type loadEngine } from "./store";
+
+type Engine = Awaited<ReturnType<typeof loadEngine>>;
+type Cell = [number, number];
+const NO_ROOM = "Pas la place ici.";
+
+/** « yard:3 », « it:5 », « room:1 »: its number. */
+export const numberOf = (tag: string | null) => Number(tag?.split(":")[1] ?? -1);
+const isPiece = (tag: string | null): tag is string => !!tag && /^(yard|it):/.test(tag);
+
+export interface Decorating {
+  where: Where | null;
+  sel: string | null;
+  /** One is choosing where to add a room. */
+  growing: boolean;
+  grow: (yes: boolean) => void;
+  /** Something can be undone. */
+  undoable: boolean;
+  gate: Cell;
+  start: (where: Where) => void;
+  stop: () => void;
+  select: (tag: string | null) => void;
+  /** Shows a change, keeps it, and remembers what was there before. False when there was none. */
+  apply: (make: (house: House) => Change | null, why?: string) => Change | null;
+  undo: () => void;
+  turn: (way?: 1 | -1) => void;
+  remove: () => void;
+  /** For the engine: ui/Stage.tsx. */
+  listeners: { onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void };
+}
+
+/** Decorating my home, inside and outside: what is chosen, each gesture, and the way back. */
+export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHome | null): Decorating {
+  const [where, setWhere] = useState<Where | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const [growing, setGrowing] = useState(false);
+  const [past, setPast] = useState<House[]>([]);
+  const plot = mine?.plot ?? 0;
+  const gate = gateOf(lots(plot + 1)[plot]!);
+  const id = mine?.id;
+  // Two arrows can be pressed before the page is drawn again: always the house as it is now.
+  const house = () => villageNow()?.homes.find((h) => h.id === id)?.house;
+
+  const grow = (yes: boolean) => {
+    if (yes) select(null);
+    setGrowing(yes);
+    engine.current?.setGrowing(yes);
+  };
+  const select = (tag: string | null) => {
+    setSel(tag);
+    engine.current?.select(tag);
+  };
+  const apply: Decorating["apply"] = (make, why = NO_ROOM) => {
+    const before = house();
+    const change = before && id ? make(before) : null;
+    if (!change || !id) {
+      toast(why);
+      engine.current?.putBack();
+      return null;
+    }
+    setPast((p) => [...p.slice(-59), before!]);
+    changeHouse(id, change.house);
+    if (change.note) toast(change.note);
+    return change;
+  };
+  const undo = () => {
+    const last = past.at(-1);
+    if (!last || !id) return;
+    setPast(past.slice(0, -1));
+    changeHouse(id, last);
+    // The numbers may stand for something else now.
+    if (sel !== "house") select(null);
+  };
+  const turn = (way: 1 | -1 = 1) => {
+    if (sel === "house") apply((h) => turnHouse(h, gate), "La maison n'a pas la place de tourner ici.");
+    else if (where && isPiece(sel)) apply((h) => turnPiece(h, where, numberOf(sel), gate, way), "Pas la place de tourner.");
+  };
+  const remove = () => {
+    if (!where || !isPiece(sel)) return;
+    const n = numberOf(sel);
+    const o = house()?.[where === "in" ? "items" : "yard"][n];
+    select(null);
+    if (o && apply((h) => removePiece(h, where, n))) toast(`${nameOfPiece(where, o.k)} : retiré. « Annuler » le remet.`);
+  };
+  const start = (w: Where) => {
+    engine.current?.setEdit(w);
+    setWhere(w);
+    setSel(null);
+    setGrowing(false);
+  };
+  const stop = () => {
+    if (where) engine.current?.setEdit(null);
+    setWhere(null);
+    setSel(null);
+    setGrowing(false);
+    setPast([]);
+    void saveHouseNow();
+  };
+
+  const move = (tag: string, to: Cell) => apply((h) => (tag === "house" ? moveHouse(h, to, gate) : movePiece(h, where!, numberOf(tag), to, gate)));
+  const listeners: Decorating["listeners"] = {
+    onSelect: setSel,
+    onDrop: (tag, x, y) => move(tag, [x, y]),
+    onNudge: (dx, dy) => {
+      const h = house();
+      if (!h || !sel || !where) return;
+      if (sel === "house") return void move(sel, [h.hx + dx, h.hy + dy]);
+      const o = h[where === "in" ? "items" : "yard"][numberOf(sel)];
+      const step = where === "in" ? 1 : FINE;
+      if (o) move(sel, [o.x + dx * step, o.y + dy * step]);
+    },
+    onRoom: (x, y) => {
+      const done = apply((h) => addRoom(h, x, y, gate), "La maison ne tiendrait plus sur le terrain.");
+      if (!done) return;
+      grow(false);
+      select("room:" + done.at);
+    },
+  };
+
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest?.("input, textarea, select, dialog")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      return undo();
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape") return growing ? grow(false) : sel && sel !== "house" ? select(null) : stop();
+    if (e.key.toLowerCase() === "r") return turn(e.shiftKey ? -1 : 1);
+    if (e.key === "Delete" || e.key === "Backspace") return remove();
+  });
+  useEffect(() => {
+    if (!where) return;
+    const key = (e: KeyboardEvent) => onKey(e);
+    const away = () => document.hidden && void saveHouseNow();
+    addEventListener("keydown", key);
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      removeEventListener("keydown", key);
+      document.removeEventListener("visibilitychange", away);
+      void saveHouseNow();
+    };
+  }, [where]);
+
+  return { where, sel, growing, grow, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
+}

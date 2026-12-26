@@ -33,10 +33,15 @@ export async function saveVillageMode(mode: VillageMode): Promise<void> {
 const OPENING =
   "Le village du CLHUB est ouvert ! Chacun y a sa maison, l'Agora est au milieu, et on voit qui est là. Le bouton « Nouveauté » t'attend sur l'accueil ; ensuite, tu peux y créer ton avatar.";
 
-/** The line in the Nouveautés, written the day the village opens to everyone rather than by a migration: until then it's a surprise. Once only. */
+/**
+ * The day the village opens to everyone, once only: the line in the Nouveautés (not by a migration: until then it's a
+ * surprise), and the admins who tried it get the « Nouveauté » button like the others.
+ */
 export async function announceOpening(): Promise<void> {
   const [there] = await db.select({ id: changelogEntry.id }).from(changelogEntry).where(eq(changelogEntry.summary, OPENING));
-  if (!there) await db.insert(changelogEntry).values({ entryDate: String(today()), summary: OPENING });
+  if (there) return;
+  await db.insert(changelogEntry).values({ entryDate: String(today()), summary: OPENING });
+  await db.update(villageMember).set({ discoveredAt: null });
 }
 
 export async function mayVisit(member: Pick<Member, "role">): Promise<boolean> {
@@ -44,9 +49,9 @@ export async function mayVisit(member: Pick<Member, "role">): Promise<boolean> {
   return mode === "open" || (mode === "admins" && member.role === "admin" && !(await isViewingAsMember()));
 }
 
-/** What the home page shows a member: nothing, « Nouveauté », or the band. */
-export async function villageOnHome(member: Pick<Member, "id" | "role">): Promise<"none" | "new" | "band"> {
-  if (!(await mayVisit(member))) return "none";
+/** What the home page shows a member: nothing, « Nouveauté », or the band. While it's being tried, nothing for anyone: the admins go in from Admin › Le village. */
+export async function villageOnHome(member: Pick<Member, "id">): Promise<"none" | "new" | "band"> {
+  if ((await villageMode()) !== "open") return "none";
   const [row] = await db.select({ at: villageMember.discoveredAt }).from(villageMember).where(eq(villageMember.memberId, member.id));
   return row?.at ? "band" : "new";
 }

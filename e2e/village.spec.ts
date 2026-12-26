@@ -16,6 +16,7 @@ const setRole = (role: "admin" | "member") => sql(`update member set role = $1 w
 async function reset() {
   await setRole("member");
   await sql(`delete from village_member where member_id = ${ME}`);
+  await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql("delete from changelog_entry where summary like 'Le village du CLHUB est ouvert%'");
 }
 test.beforeEach(reset);
@@ -43,10 +44,13 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
   };
 
   try {
-    // Between admins: a member sees nothing of it, anywhere.
+    // Between admins: nothing on the home page, theirs included; they try the button from the admin page. A member sees nothing of it, anywhere.
     await choose(/Entre admins/);
-    await page.goto("/");
     await expect(news(page)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Entrer au village" })).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(news(page)).toHaveCount(0);
     await setRole("member");
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -84,6 +88,42 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await setRole("admin");
     await choose(/Entre admins/);
   }
+});
+
+/** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
+test("the village: decorating my home", async ({ page }) => {
+  test.setTimeout(240_000);
+  await setRole("admin");
+  await page.goto("/village");
+  const start = page.getByRole("button", { name: /Décorer (mon terrain|chez moi)/ });
+  await start.click({ timeout: 120_000 });
+  const panel = page.getByRole("complementary").filter({ has: page.getByRole("button", { name: "Terminer" }) });
+  const tap = (name: string | RegExp) => panel.getByRole("button", { name, exact: typeof name === "string" }).click();
+  await tap("Dehors");
+
+  await tap("Banc");
+  await expect(panel.getByRole("heading", { name: "Banc" })).toBeVisible();
+  await tap("Tourner ↻");
+  await tap("Retirer");
+  await expect(panel.getByRole("heading", { name: "Banc" })).toHaveCount(0);
+  await tap("Annuler");
+  await panel.getByRole("tab", { name: "Maison" }).click();
+  await tap("Tourner la maison");
+
+  await panel.getByRole("tab", { name: "Jardin" }).click();
+  await tap(/Objets à gagner/);
+  await expect(panel.getByText("Trône doré")).toBeVisible();
+  await tap("‹ Retour");
+
+  await tap("Dedans");
+  await tap("Piano");
+  await expect(panel.getByRole("heading", { name: "Piano" })).toBeVisible();
+  await tap("Terminer");
+  await expect(start).toBeVisible();
+
+  const kept = async () => (await sql(`select house from village_home where house is not null and (member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME}))`))[0]?.house;
+  await expect.poll(async () => (await kept())?.items.some((o: { k: string }) => o.k === "piano")).toBe(true);
+  expect((await kept()).yard.some((o: { k: string; r: number }) => o.k === "banc" && o.r === 0.5)).toBe(true);
 });
 
 /** No 3D here: said plainly, and the houses in plain words. */

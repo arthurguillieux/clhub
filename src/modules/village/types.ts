@@ -1,3 +1,4 @@
+import type { Festivity } from "./domain/catalog";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
 
@@ -19,7 +20,11 @@ export interface VillageHome {
   /** The household's id, or the member's. */
   id: string;
   members: string[];
+  /** Which plot it stands on (domain/lots.ts). */
+  plot: number;
   house: House;
+  /** How many times the house was saved: sent back with the next change. */
+  rev: number;
   kids: VillageKid[];
 }
 
@@ -39,6 +44,8 @@ export interface VillageData {
   /** I live with someone, and whether I took a house of my own. */
   household: string[];
   ownHouse: boolean;
+  /** The feast of the moment, whose decorations can be put out. */
+  festivity: Festivity | null;
 }
 
 /** What the engine is given (engine/village.js › update). */
