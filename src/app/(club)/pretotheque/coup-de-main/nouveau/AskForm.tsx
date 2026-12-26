@@ -73,7 +73,7 @@ export function AskForm({ today }: { today: string }) {
           {state.message}
         </p>
       )}
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Envoi…" : "Prévenir tout le club"}
       </Button>
     </form>

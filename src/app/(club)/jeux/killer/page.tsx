@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
@@ -37,10 +38,10 @@ export default async function KillerHomePage() {
       <div className="mt-2">
         <PageTitle section="jeux">Killer</PageTitle>
       </div>
-      <p className="mt-2 text-sm text-muted">
-        Tu prépares la liste des agents et leurs missions, tu affiches l&apos;écran sur la TV, chacun scanne le QR code et
-        prend sa photo. Ensuite tu valides les éliminations depuis ton téléphone.
-      </p>
+      <Intro className="mt-2" more={<>Tu prépares la liste des agents et leurs missions, tu affiches l&apos;écran sur la TV, chacun scanne le QR code et
+        prend sa photo. Ensuite tu valides les éliminations depuis ton téléphone.</>}>
+Des agents, des missions secrètes, un écran sur la TV.
+</Intro>
 
       <Card className="mt-6 p-5">
         <CreateGameForm />

@@ -44,7 +44,7 @@ export default async function BuzzerPage() {
           ))}
         </ol>
         <form action={createGameAction} className="mt-5">
-          <Button type="submit" variant="accent">
+          <Button type="submit">
             Lancer une nouvelle partie
           </Button>
         </form>

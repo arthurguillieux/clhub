@@ -49,7 +49,7 @@ export function ShopScanner() {
     <div className="mt-6 flex flex-col gap-4">
       {!answer && (
         <>
-          <Button type="button" variant="accent" onClick={() => setScanning(true)} disabled={pending} className="min-h-14 text-base">
+          <Button type="button" onClick={() => setScanning(true)} disabled={pending} className="min-h-14 text-base">
             {pending ? "Je cherche…" : "📷 Scanner un livre"}
           </Button>
           <form
@@ -141,7 +141,7 @@ export function ShopScanner() {
             )}
             <Button
               type="button"
-              variant="accent"
+             
               onClick={() => {
                 setAnswer(null);
                 setTyped("");

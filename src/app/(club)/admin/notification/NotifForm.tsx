@@ -83,13 +83,13 @@ export function NotifForm({ members }: { members: { id: string; name: string }[]
             {pending && !confirming ? "Envoi…" : "M'envoyer un essai"}
           </Button>
           {!confirming ? (
-            <Button type="button" variant="accent" disabled={pending || count === 0 || !text.trim() || state.status === "started"} onClick={() => setConfirming(true)}>
+            <Button type="button" disabled={pending || count === 0 || !text.trim() || state.status === "started"} onClick={() => setConfirming(true)}>
               {count === 1 ? "Notifier 1 membre" : `Notifier ${count} membres`}
             </Button>
           ) : (
             <span role="group" aria-label="Confirmer l'envoi" className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-muted">Notifier {count} membre{count > 1 ? "s" : ""} ? On ne pourra pas le rattraper.</span>
-              <Button type="submit" name="mode" value="all" variant="accent" disabled={pending}>
+              <Button type="submit" name="mode" value="all" disabled={pending}>
                 {pending ? "Envoi en cours…" : "Envoyer la notification"}
               </Button>
               <Button type="button" variant="ghost" autoFocus disabled={pending} onClick={() => setConfirming(false)}>

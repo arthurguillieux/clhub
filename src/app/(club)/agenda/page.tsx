@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getSession } from "@/core/auth/session";
@@ -36,13 +37,13 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
     <Container size="lg">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle section="agenda">L&apos;agenda en commun</PageTitle>
-        <LinkButton href="/agenda/new" variant="accent">
+        <LinkButton href="/agenda/new">
           + Ajouter un évènement
         </LinkButton>
       </div>
-      <p className="mt-2 text-justify text-sm text-muted">
-        Coche les agendas que tu veux voir ensemble. On n&apos;affiche que les heures où chacun n&apos;est pas libre, jamais ce qu&apos;il y a dedans.
-      </p>
+      <Intro className="mt-2" more={<>Coche les agendas que tu veux voir ensemble. On n&apos;affiche que les heures où chacun n&apos;est pas libre, jamais ce qu&apos;il y a dedans.</>}>
+Coche les agendas que tu veux voir ensemble.
+</Intro>
       {!session.member.personalCalendarUrl && (
         <p className="mt-2 text-sm text-muted">
           Le tien n&apos;y est pas encore :{" "}

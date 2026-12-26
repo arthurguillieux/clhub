@@ -76,7 +76,7 @@ export function NewRecipeForm() {
 
       <GlutenFreeFields />
 
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Envoi..." : "Ajouter au carnet"}
       </Button>
       {state.status === "error" && (

@@ -411,7 +411,7 @@ export function NewRecoForm({ initialShelf, known, mode = "reco", today }: { ini
             </p>
           )}
           <div className="flex flex-wrap items-center gap-3">
-            <Button type="submit" variant="accent" disabled={pending}>
+            <Button type="submit" disabled={pending}>
               {pending ? "Ajout…" : biblio ? "Ajouter à ma bibliothèque" : "Ajouter aux recos"}
             </Button>
             <Link href={biblio ? "/bibliotheque" : "/recos"} className="text-sm font-medium text-muted hover:text-ink">

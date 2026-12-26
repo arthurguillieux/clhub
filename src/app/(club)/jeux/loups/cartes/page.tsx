@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Container } from "@/core/ui/components/Container";
@@ -22,10 +23,10 @@ export default async function CardsPage() {
       <div className="mt-2">
         <PageTitle section="jeux">Tes cartes</PageTitle>
       </div>
-      <p className="mt-3 text-muted max-w-prose text-sm">
-        Photographie ou scanne tes propres cartes : le dos une fois, puis la face de chaque carte que tu joues. Elles apparaissent quand une carte se retourne (sur ton téléphone, ceux des joueurs et
-        l&apos;écran de la salle). Elles restent sur le NAS du CLHUB, visibles seulement par tes parties. Une carte sans image garde le dessin du CLHUB.
-      </p>
+      <Intro className="mt-3" more={<>Photographie ou scanne tes propres cartes : le dos une fois, puis la face de chaque carte que tu joues. Elles apparaissent quand une carte se retourne (sur ton téléphone, ceux des joueurs et
+        l&apos;écran de la salle). Elles restent sur le NAS du CLHUB, visibles seulement par tes parties. Une carte sans image garde le dessin du CLHUB.</>}>
+Tes propres cartes, à la place des dessins du CLHUB.
+</Intro>
       <CardUploads art={art} faces={[{ id: "verso", name: "Le dos des cartes" }, ...ROLES.map((r) => ({ id: r.id, name: r.name }))]} />
     </Container>
   );

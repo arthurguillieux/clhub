@@ -113,7 +113,7 @@ export function QuestionForm({ quizId, question, onAdded }: { quizId: string; qu
       {state.status === "error" && <p className="text-sm text-red-600">{state.message}</p>}
       {state.status === "saved" && <p className="text-sm text-green-700 dark:text-green-400">{state.message}</p>}
       <div>
-        <Button type="submit" variant={question ? "ghost" : "accent"} disabled={pending}>
+        <Button type="submit" variant={question ? "ghost" : "primary"} disabled={pending}>
           {pending ? "Enregistrement…" : question ? "Enregistrer cette question" : "Ajouter la question"}
         </Button>
       </div>

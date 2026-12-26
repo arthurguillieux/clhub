@@ -20,7 +20,7 @@ export function CreateSantaForm() {
           {state.message}
         </p>
       )}
-      <Button type="submit" variant="accent" className="self-start" disabled={pending}>
+      <Button type="submit" className="self-start" disabled={pending}>
         {pending ? "Création…" : "Organiser un Secret Santa"}
       </Button>
     </form>

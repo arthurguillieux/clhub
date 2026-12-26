@@ -31,7 +31,7 @@ export function NewClubEventForm({ day }: { day?: string }) {
         l&apos;agenda du club.
       </p>
 
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Envoi..." : "Ajouter à l'agenda"}
       </Button>
       {state.status === "error" && (

@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
@@ -20,9 +21,9 @@ export default async function ClubGamesPage() {
       </Link>
       <div className="mt-4">
         <PageTitle section="jeux">Organiser une soirée jeux</PageTitle>
-        <p className="mt-1 text-sm text-muted [text-align:justify]">
-          Coche les jeux de société qui te tentent : la soirée va dans l&apos;agenda, et ceux qui les ont chez eux sont prévenus. Pour ajouter les tiens, ou voir qui prête quoi : ta <Link href="/bibliotheque" className="font-semibold text-cat-bricolage hover:underline">Bibliothèque</Link> et la <Link href="/pretotheque" className="font-semibold text-cat-bricolage hover:underline">Prêtothèque</Link>, dans Partager.
-        </p>
+        <Intro className="mt-1" more={<>Coche les jeux de société qui te tentent : la soirée va dans l&apos;agenda, et ceux qui les ont chez eux sont prévenus. Pour ajouter les tiens, ou voir qui prête quoi : ta <Link href="/bibliotheque" className="font-semibold text-cat-bricolage hover:underline">Bibliothèque</Link> et la <Link href="/pretotheque" className="font-semibold text-cat-bricolage hover:underline">Prêtothèque</Link>, dans Partager.</>}>
+Coche les jeux de société qui te tentent.
+</Intro>
       </div>
       {games.length === 0 ? (
         <p className="mt-6 text-sm text-muted">

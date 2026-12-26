@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/core/ui/components/Container";
@@ -14,9 +15,9 @@ export default function ImportPage() {
       </Link>
       <div className="mt-4">
         <PageTitle section="bibliotheque">Importer de Babelio</PageTitle>
-        <p className="mt-2 text-sm text-muted [text-align:justify] hyphens-auto">
-          Sur Babelio, exporte ta bibliothèque : tu obtiens un fichier .csv. Choisis-le ici. Tes livres arrivent avec leur statut (lu, en cours, à lire, pense-bête), tes étoiles et la date où tu les as ajoutés, qui devient le jour où tu les as finis.
-        </p>
+        <Intro className="mt-2" more={<>Sur Babelio, exporte ta bibliothèque : tu obtiens un fichier .csv. Choisis-le ici. Tes livres arrivent avec leur statut (lu, en cours, à lire, pense-bête), tes étoiles et la date où tu les as ajoutés, qui devient le jour où tu les as finis.</>}>
+Choisis le fichier .csv exporté de Babelio.
+</Intro>
       </div>
       <BabelioImport />
     </Container>

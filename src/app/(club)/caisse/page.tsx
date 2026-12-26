@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
 import { listExpenseEvents } from "@/modules/caisse/data/events";
@@ -20,14 +21,14 @@ export default async function CaissePage() {
     <Container>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle section="caisse">Caisse commune</PageTitle>
-        <LinkButton href="/caisse/new" variant="accent">
+        <LinkButton href="/caisse/new">
           + Nouvel évènement
         </LinkButton>
       </div>
-      <p className="mt-2 text-sm text-muted">
-        Chaque évènement (un weekend, un camping...) a ses propres dépenses — personne n&apos;avance
-        dans un pot commun, on calcule qui doit quoi à qui à la fin.
-      </p>
+      <Intro className="mt-2" more={<>Chaque évènement (un weekend, un camping...) a ses propres dépenses — personne n&apos;avance
+        dans un pot commun, on calcule qui doit quoi à qui à la fin.</>}>
+Qui doit quoi à qui, évènement par évènement.
+</Intro>
 
       <div className="mt-8">
         {events.length === 0 ? (

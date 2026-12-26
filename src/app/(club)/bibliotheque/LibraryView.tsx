@@ -114,7 +114,7 @@ export async function LibraryView({ de }: { de: string | null }) {
         </div>
         {mine && (
           <details className="relative shrink-0">
-            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink glow-box-accent [&::-webkit-details-marker]:hidden">+ Ajouter</summary>
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink glow-box-primary [&::-webkit-details-marker]:hidden">+ Ajouter</summary>
             <div className="absolute top-full right-0 z-30 mt-2 flex w-60 flex-col rounded-card border border-line bg-surface-raised p-1.5 shadow-[0_12px_30px_rgba(0,0,0,0.45)]">
               <Link href="/bibliotheque/ajouter" className="flex min-h-11 items-center rounded-md px-3 text-sm font-semibold text-ink hover:bg-surface">
                 Ajouter un livre, un film…

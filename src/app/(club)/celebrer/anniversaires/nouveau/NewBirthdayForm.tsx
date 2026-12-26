@@ -84,7 +84,7 @@ export function NewBirthdayForm({ members }: { members: { id: string; name: stri
           {state.message}
         </p>
       )}
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Création…" : "Préparer l'anniversaire"}
       </Button>
     </form>

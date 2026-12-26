@@ -220,7 +220,7 @@ export function DiceRoller() {
           </button>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="accent" onClick={roll} disabled={rolling || !tray} className="min-h-11 px-6">
+          <Button type="button" onClick={roll} disabled={rolling || !tray} className="min-h-11 px-6">
             {rolling ? "Les dés roulent…" : "🎲 Lancer"}
           </Button>
           <button

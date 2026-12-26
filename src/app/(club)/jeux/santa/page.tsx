@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
@@ -27,10 +28,10 @@ export default async function SantaHomePage() {
       <div className="mt-2">
         <PageTitle section="santa">Secret Santa</PageTitle>
       </div>
-      <p className="mt-2 text-sm text-muted">
-        Tu listes les participants, membres du club ou pas, tu ajoutes tes règles (« ces deux-là ne se tirent pas »), et le CLHUB fait le tirage et envoie à
-        chacun son lien perso. Personne ne voit le résultat, pas même toi.
-      </p>
+      <Intro className="mt-2" more={<>Tu listes les participants, membres du club ou pas, tu ajoutes tes règles (« ces deux-là ne se tirent pas »), et le CLHUB fait le tirage et envoie à
+        chacun son lien perso. Personne ne voit le résultat, pas même toi.</>}>
+Le tirage au sort des cadeaux, un lien perso pour chacun.
+</Intro>
 
       {participating.length > 0 && (
         <section className="mt-6">

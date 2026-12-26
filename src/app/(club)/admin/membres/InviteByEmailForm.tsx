@@ -19,7 +19,7 @@ export function InviteByEmailForm() {
         placeholder="ami@example.com"
         className="max-w-xs"
       />
-      <Button type="submit" disabled={pending} variant="accent">
+      <Button type="submit" disabled={pending}>
         {pending ? "Envoi..." : "Inviter"}
       </Button>
       {state.status === "success" && <p className="w-full text-sm text-primary">Invitation envoyée.</p>}

@@ -26,7 +26,7 @@ export function NewWantedPostForm() {
       <FormField label="Besoin avant le (optionnel)" htmlFor="neededBy">
         <Input id="neededBy" name="neededBy" type="date" />
       </FormField>
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Envoi..." : "Publier la recherche"}
       </Button>
       {state.status === "error" && (

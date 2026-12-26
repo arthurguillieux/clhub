@@ -103,7 +103,7 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
         ) : (
           <p className="text-sm text-muted">Ajoute des joueurs pour commencer.</p>
         )}
-        <Button type="button" variant="accent" onClick={() => setState((s) => addPlayer(s, crypto.randomUUID(), nextColorKey(s.players.map((p) => p.colorKey))))} disabled={players.length >= SCORE_MAX_PLAYERS}>
+        <Button type="button" onClick={() => setState((s) => addPlayer(s, crypto.randomUUID(), nextColorKey(s.players.map((p) => p.colorKey))))} disabled={players.length >= SCORE_MAX_PLAYERS}>
           + Joueur
         </Button>
       </div>
@@ -189,7 +189,7 @@ export function PointCounter({ games, suggestions }: { games: BookGame[]; sugges
 
       {players.length > 0 && (
         <div className="sticky bottom-24 z-10 md:bottom-2 flex flex-wrap items-center gap-2 rounded-2xl bg-surface/90 p-1.5 shadow-lg backdrop-blur">
-          <Button type="button" variant="accent" disabled={!anyPoints} onClick={() => setState(nextRound)}>
+          <Button type="button" disabled={!anyPoints} onClick={() => setState(nextRound)}>
             Nouvelle manche
           </Button>
           <SaveSheet

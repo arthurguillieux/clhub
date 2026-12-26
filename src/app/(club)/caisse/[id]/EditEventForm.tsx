@@ -18,7 +18,7 @@ export function EditEventForm({ eventId, name }: { eventId: string; name: string
       </FormField>
 
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={pending} variant="accent" className="self-start">
+        <Button type="submit" disabled={pending} className="self-start">
           {pending ? "Enregistrement..." : "Enregistrer"}
         </Button>
         {state.status === "error" && (

@@ -26,7 +26,7 @@ export default async function DonsPage({ searchParams }: { searchParams: Promise
           <PageTitle section="dons">Cabanes à dons</PageTitle>
           <p className="mt-1 text-sm text-muted">Dons, troc et petites ventes entre membres.</p>
         </div>
-        <LinkButton href="/dons/new" variant="accent">
+        <LinkButton href="/dons/new">
           + Proposer un objet
         </LinkButton>
       </div>

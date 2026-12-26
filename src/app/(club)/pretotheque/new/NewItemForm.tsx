@@ -191,7 +191,7 @@ export function NewItemForm() {
         </div>
       </details>
 
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Création..." : "Ajouter au catalogue"}
       </Button>
 

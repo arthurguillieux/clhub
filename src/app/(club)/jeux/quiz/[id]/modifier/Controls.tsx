@@ -62,7 +62,7 @@ export function PublishBar({ quizId, published, locked }: { quizId: string; publ
         ) : (
           <Button
             type="button"
-            variant="accent"
+           
             disabled={pending}
             onClick={() =>
               start(async () => {

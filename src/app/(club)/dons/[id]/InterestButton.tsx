@@ -26,7 +26,7 @@ export function InterestButton({ listingId, isInterested }: { listingId: string;
   return (
     <Button
       type="button"
-      variant="accent"
+     
       disabled={pending}
       onClick={() => startTransition(() => expressInterestAction(listingId))}
     >

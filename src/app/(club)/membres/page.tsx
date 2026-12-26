@@ -3,7 +3,6 @@ import { getSession } from "@/core/auth/session";
 import { listMembers } from "@/modules/members/data/members";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
-import { Card } from "@/core/ui/components/Card";
 import { MemberList } from "./MemberList";
 import type { Metadata } from "next";
 
@@ -27,17 +26,15 @@ export default async function MembresPage() {
 
       <MemberList members={members} />
 
-      {/* The year in review: a card that says what it is, not a lone heading. */}
-      <Link href="/wrapped" className="mt-8 block">
-        <Card className="flex items-center justify-between gap-4 p-5 transition-colors hover:border-primary">
-          <div>
-            <p className="glow-text-primary font-display text-2xl font-extrabold tracking-tight text-primary">CLHUB Wrapped</p>
-            <p className="mt-1 text-sm text-muted">L&apos;année du club en un coup d&apos;œil : ce qu&apos;on a partagé, cuisiné, joué et fêté ensemble.</p>
-          </div>
-          <span aria-hidden="true" className="text-2xl text-muted">
-            →
-          </span>
-        </Card>
+      {/* The year in review: a line that says what it is. */}
+      <Link href="/wrapped" className="group mt-8 flex items-center justify-between gap-4 py-2">
+        <span>
+          <span className="glow-text-primary block font-display text-xl font-extrabold tracking-tight text-primary group-hover:underline">CLHUB Wrapped</span>
+          <span className="block text-sm text-muted">L&apos;année du club en un coup d&apos;œil.</span>
+        </span>
+        <span aria-hidden="true" className="text-2xl text-muted">
+          →
+        </span>
       </Link>
     </Container>
   );

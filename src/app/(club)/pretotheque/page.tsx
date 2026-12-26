@@ -30,7 +30,7 @@ export default async function PretothequePage({ searchParams }: { searchParams: 
       {/* « Coup de main » has its tab just above; the « tour du garage » is offered on the page that adds an item. */}
       <div className="flex items-center justify-between gap-3">
         <PageTitle section="pretotheque">Prêtothèque</PageTitle>
-        <LinkButton href="/pretotheque/new" variant="accent" aria-label="Ajouter un objet">
+        <LinkButton href="/pretotheque/new" aria-label="Ajouter un objet">
           + Ajouter
         </LinkButton>
       </div>

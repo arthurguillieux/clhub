@@ -62,14 +62,14 @@ export function BookingWidget({
         <button
           type="button"
           onClick={() => setView("month")}
-          className={`rounded-full px-3 py-1 ${view === "month" ? "bg-accent text-accent-ink" : "text-muted hover:bg-surface"}`}
+          className={`rounded-full px-3 py-1 ${view === "month" ? "bg-ink text-ground" : "text-muted hover:bg-surface"}`}
         >
           Mois
         </button>
         <button
           type="button"
           onClick={() => setView("agenda")}
-          className={`rounded-full px-3 py-1 ${view === "agenda" ? "bg-accent text-accent-ink" : "text-muted hover:bg-surface"}`}
+          className={`rounded-full px-3 py-1 ${view === "agenda" ? "bg-ink text-ground" : "text-muted hover:bg-surface"}`}
         >
           Agenda
         </button>
@@ -105,7 +105,7 @@ export function BookingWidget({
           <FormField label="Message pour le propriétaire (optionnel)" htmlFor="message">
             <Textarea id="message" name="message" rows={2} placeholder="Pour refaire ma terrasse..." />
           </FormField>
-          <Button type="submit" disabled={pending} variant="accent" className="self-start">
+          <Button type="submit" disabled={pending} className="self-start">
             {pending ? "Envoi..." : "Demander à emprunter"}
           </Button>
           {state.status === "success" && (

@@ -22,7 +22,7 @@ export function NewCategoryForm() {
           <Input id="name" name="name" placeholder="Vêtements enfants" required />
         </FormField>
       </div>
-      <Button type="submit" disabled={pending} variant="accent">
+      <Button type="submit" disabled={pending}>
         {pending ? "Ajout..." : "Ajouter"}
       </Button>
       {state.status === "error" && (

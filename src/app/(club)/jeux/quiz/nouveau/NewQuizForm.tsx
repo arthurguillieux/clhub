@@ -19,7 +19,7 @@ export function NewQuizForm() {
       </FormField>
       {state.status === "error" && <p className="text-sm text-red-600">{state.message}</p>}
       <div>
-        <Button type="submit" variant="accent" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? "Création…" : "Créer le quiz et ajouter des questions"}
         </Button>
       </div>

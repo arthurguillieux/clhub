@@ -39,7 +39,7 @@ export function AddExpenseForm({
         <Input id="description" name="description" placeholder="Courses, essence, camping..." required />
       </FormField>
 
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Envoi..." : "Ajouter la dépense"}
       </Button>
       {state.status === "error" && (

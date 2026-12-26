@@ -84,7 +84,7 @@ export function Question({ q, result, busy, onSubmit }: { q: PlayerQuestion; res
           })}
         {q.kind === "qcm" && q.multi && (
           <div className="mt-2">
-            <Button type="button" variant="accent" disabled={locked || picked.length === 0} onClick={() => send(picked)}>
+            <Button type="button" disabled={locked || picked.length === 0} onClick={() => send(picked)}>
               Valider
             </Button>
           </div>
@@ -109,7 +109,7 @@ export function Question({ q, result, busy, onSubmit }: { q: PlayerQuestion; res
           >
             <Input value={text} onChange={(e) => setText(e.target.value)} disabled={locked} inputMode={q.kind === "estimate" ? "decimal" : "text"} autoComplete="off" placeholder={q.kind === "estimate" ? "Ton estimation" : "Ta réponse"} className="max-w-xs" aria-label="Ta réponse" />
             {q.kind === "estimate" && q.unit && <span className="text-sm text-muted">{q.unit}</span>}
-            <Button type="submit" variant="accent" disabled={locked || !text.trim()}>
+            <Button type="submit" disabled={locked || !text.trim()}>
               Valider
             </Button>
           </form>
@@ -130,7 +130,7 @@ export function Question({ q, result, busy, onSubmit }: { q: PlayerQuestion; res
               </div>
             ))}
             <div className="mt-2">
-              <Button type="button" variant="accent" disabled={locked} onClick={() => send(order)}>
+              <Button type="button" disabled={locked} onClick={() => send(order)}>
                 Valider cet ordre
               </Button>
             </div>

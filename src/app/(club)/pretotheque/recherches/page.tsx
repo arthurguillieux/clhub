@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
 import { listOpenWantedPosts } from "@/modules/pretotheque/data/wantedPosts";
@@ -19,11 +20,11 @@ export default async function RecherchesPage() {
   return (
     <Container>
       <PageTitle section="pretotheque">Recherches</PageTitle>
-      <p className="mt-2 text-sm text-muted">
-        Tu cherches un objet que personne n&apos;a encore mis au catalogue ? Poste une
+      <Intro className="mt-2" more={<>Tu cherches un objet que personne n&apos;a encore mis au catalogue ? Poste une
         recherche — si plusieurs membres sont intéressés, ça vaut peut-être le coup de
-        l&apos;acheter ensemble.
-      </p>
+        l&apos;acheter ensemble.</>}>
+Demande au club un objet que personne n&apos;a encore.
+</Intro>
 
       <section className="mt-8">
         <SectionTitle>Publier une recherche</SectionTitle>

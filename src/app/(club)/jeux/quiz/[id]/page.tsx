@@ -46,7 +46,7 @@ export default async function QuizPage({ params }: { params: Promise<{ id: strin
 
       <div className="mt-5 flex flex-wrap gap-3">
         {quiz.status === "published" && quiz.questions.length > 0 && (
-          <LinkButton href={`/jeux/quiz/${id}/jouer`} variant="accent">
+          <LinkButton href={`/jeux/quiz/${id}/jouer`}>
             {mine ? "Rejouer pour le plaisir" : "Jouer"}
           </LinkButton>
         )}

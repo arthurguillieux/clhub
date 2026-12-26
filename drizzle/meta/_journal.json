@@ -1541,6 +1541,13 @@
       "when": 1798272550623,
       "tag": "0219_lighter_pages_news",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1798275631872,
+      "tag": "0220_softer_pages_news",
+      "breakpoints": true
     }
   ]
 }

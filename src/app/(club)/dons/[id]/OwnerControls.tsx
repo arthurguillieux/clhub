@@ -31,7 +31,7 @@ export function OwnerControls({
         <div className="mt-3 flex items-center gap-3">
           <Button
             type="button"
-            variant="accent"
+           
             disabled={pending}
             onClick={() => startTransition(() => markCompletedAction(listingId))}
           >

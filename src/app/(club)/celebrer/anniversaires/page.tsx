@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
@@ -43,11 +44,13 @@ export default async function BirthdaysPage() {
       </Link>
       <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
         <PageTitle section="anniversaire">Anniversaires</PageTitle>
-        <LinkButton href="/celebrer/anniversaires/nouveau" variant="accent">
+        <LinkButton href="/celebrer/anniversaires/nouveau">
           Préparer un anniversaire
         </LinkButton>
       </div>
-      <p className="mt-2 text-sm text-muted">Le cadeau d&apos;un ami, préparé à plusieurs dans son dos. Seuls ceux qu&apos;on met dans la confidence voient l&apos;anniversaire.</p>
+      <Intro className="mt-2" more={<>Le cadeau d&apos;un ami, préparé à plusieurs dans son dos. Seuls ceux qu&apos;on met dans la confidence voient l&apos;anniversaire.</>}>
+Le cadeau d&apos;un ami, préparé dans son dos.
+</Intro>
 
       {all.length === 0 ? (
         <Card className="mt-6 p-5">

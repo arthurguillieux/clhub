@@ -20,7 +20,7 @@ export default async function RecosPage({ searchParams }: { searchParams: Promis
     <Container size="lg">
       <div className="flex items-center justify-between gap-3">
         <PageTitle section="recos">Les recos</PageTitle>
-        <LinkButton href={shelf ? `/recos/nouvelle?rayon=${shelf}` : "/recos/nouvelle"} variant="accent">
+        <LinkButton href={shelf ? `/recos/nouvelle?rayon=${shelf}` : "/recos/nouvelle"}>
           + Recommander
         </LinkButton>
       </div>

@@ -3,7 +3,6 @@
 import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import Link from "next/link";
 import { useState } from "react";
-import { Card } from "@/core/ui/components/Card";
 
 interface Member {
   id: string;
@@ -35,13 +34,12 @@ export function MemberList({ members }: { members: Member[] }) {
       {shown.length === 0 ? (
         <p className="text-sm text-muted">Personne ne s&apos;appelle comme ça au club.</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
           {shown.map((m) => {
             const name = m.name || "Membre";
             return (
-              <li key={m.id}>
-                <Link href={`/membres/${m.id}`} className="block h-full">
-                  <Card className="flex h-full items-center gap-3 p-4 transition-colors hover:border-primary">
+              <li key={m.id} className="border-b border-line-soft">
+                <Link href={`/membres/${m.id}`} className="group flex h-full items-center gap-3 py-3">
                     {m.image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- small avatar thumbnail
                       <img src={m.image} alt="" className="h-10 w-10 rounded-full object-cover" />
@@ -51,10 +49,9 @@ export function MemberList({ members }: { members: Member[] }) {
                       </span>
                     )}
                     <div>
-                      <p className="font-display text-base font-extrabold text-ink">{name}</p>
+                      <p className="font-display text-base font-extrabold text-ink group-hover:underline">{name}</p>
                       <p className="text-xs text-muted">Membre {m.memberNumber !== null ? `n°${m.memberNumber}` : ""}</p>
                     </div>
-                  </Card>
                 </Link>
               </li>
             );

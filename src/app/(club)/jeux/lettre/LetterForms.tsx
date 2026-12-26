@@ -25,7 +25,7 @@ export function CreateLetterForm({ year }: { year: number }) {
           {state.message}
         </p>
       )}
-      <Button type="submit" variant="accent" className="self-start" disabled={pending}>
+      <Button type="submit" className="self-start" disabled={pending}>
         {pending ? "Création…" : "Créer la lettre"}
       </Button>
     </form>

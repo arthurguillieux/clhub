@@ -1,5 +1,6 @@
 "use client";
 
+import { Disclosure } from "@/core/ui/components/Disclosure";
 import Link from "next/link";
 import { useState } from "react";
 import { parseAmount } from "@/modules/repas/domain/list";
@@ -219,6 +220,7 @@ function GuestIdentity({ guest: g, invitable, self, busy, act, onDone }: { guest
 }
 
 function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }) {
+  const [alone] = useState(view.guests.length <= 1);
   const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [kids, setKids] = useState<string[]>([]);
@@ -246,8 +248,8 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
   };
 
   return (
-    <div className="repas-card flex flex-col gap-3 p-4">
-      <p className="repas-title text-xl">Les invités</p>
+    <Disclosure label={`Les invités et le lien · ${view.guests.length}`} open={alone} className="repas-card px-4" summaryClassName="repas-title min-h-14 justify-between text-xl">
+      <div className="flex flex-col gap-3 pb-4">
       <ul className="flex flex-col">
         {view.guests.map((g) => (
           <li key={g.id} className="flex min-h-11 flex-wrap items-center gap-2 border-b border-[var(--r-line)] text-sm last:border-0">
@@ -371,7 +373,8 @@ function Guests({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
           </button>
         </div>
       </div>
-    </div>
+      </div>
+    </Disclosure>
   );
 }
 
@@ -382,8 +385,8 @@ function Around({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
   const [deleting, setDeleting] = useState(false);
   const idle = view.guests.filter((g) => g.member && g.claims === 0 && g.status !== "no" && g.id !== view.me?.id).length;
   return (
-    <div className="repas-card flex flex-col gap-3 p-4">
-      <p className="repas-title text-xl">Autour du potluck</p>
+    <Disclosure label="Relance, frais, refaire, supprimer" className="repas-card px-4" summaryClassName="repas-title min-h-14 justify-between text-xl">
+      <div className="flex flex-col gap-3 pb-4">
       <div className="flex flex-col gap-1">
         <button type="button" className="repas-ghost self-start" disabled={busy || idle === 0} onClick={() => void act({ type: "nudge" })}>
           🔔 Relancer ceux qui n&apos;ont rien choisi
@@ -446,7 +449,8 @@ function Around({ view, busy, act }: { view: MealView; busy: boolean; act: Act }
             Supprimer ce potluck
           </button>
         )}
-    </div>
+      </div>
+    </Disclosure>
   );
 }
 

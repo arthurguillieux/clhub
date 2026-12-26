@@ -54,7 +54,7 @@ export function Player({ quizId, title, play, mix }: { quizId: string; title: st
         <p className="text-sm text-muted">sur {final.maxScore} points</p>
         <p className="mt-4 text-sm text-ink">{mix ? "Un mélange de questions des autres quiz : il ne compte pas au classement." : final.first ? "C'est ta première partie : ce score compte au classement." : "Une partie pour le plaisir : ton score du classement reste celui de ta première partie."}</p>
         <div className="mt-6 flex justify-center">
-          <Link href={mix ? "/jeux/quiz" : `/jeux/quiz/${quizId}`} className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink">
+          <Link href={mix ? "/jeux/quiz" : `/jeux/quiz/${quizId}`} className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink">
             {mix ? "Retour aux quiz" : "Voir le classement"}
           </Link>
         </div>
@@ -84,7 +84,7 @@ export function Player({ quizId, title, play, mix }: { quizId: string; title: st
           </p>
           {!result.correct && <p className="mt-1 text-sm text-ink">Réponse : {result.expected}</p>}
           <div className="mt-4">
-            <Button type="button" variant="accent" onClick={next}>
+            <Button type="button" onClick={next}>
               {index + 1 >= play.remaining.length ? "Voir mon score" : "Question suivante"}
             </Button>
           </div>

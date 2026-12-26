@@ -45,7 +45,7 @@ export function MaintenanceForm({
       <form ref={formRef} action={resolveFormAction} className="mt-4 flex flex-col gap-2">
         <Textarea name="note" rows={2} placeholder="Ce qui a été fait pour réparer..." required />
         <div className="flex items-center gap-3">
-          <Button type="submit" disabled={resolvePending} variant="accent" className="self-start">
+          <Button type="submit" disabled={resolvePending} className="self-start">
             {resolvePending ? "Envoi..." : "Marquer comme réparé"}
           </Button>
           {resolveState.status === "error" && (

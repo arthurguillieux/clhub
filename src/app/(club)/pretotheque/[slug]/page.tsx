@@ -1,3 +1,4 @@
+import { Disclosure } from "@/core/ui/components/Disclosure";
 import { notFound } from "next/navigation";
 import { getSession } from "@/core/auth/session";
 import { isAdminModeActive } from "@/core/auth/admin";
@@ -225,8 +226,7 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
       {hasMore && (
         <section className="mt-8">
           <SectionTitle>Bon à savoir</SectionTitle>
-          <Card className="mt-3 p-5">
-            <dl className="divide-y divide-line-soft">
+          <dl className="mt-3 divide-y divide-line-soft">
               {(item.brand || item.model) && <DetailRow label="Marque / modèle" value={[item.brand, item.model].filter(Boolean).join(" — ")} />}
               {item.productUrl && (
                 <DetailRow
@@ -244,17 +244,16 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
               )}
               {item.accessories && <DetailRow label="Accessoires fournis" value={item.accessories} />}
               {item.consumables && <DetailRow label="Consommables à prévoir" value={item.consumables} />}
-            </dl>
-          </Card>
+          </dl>
         </section>
       )}
 
-      <section className="mt-8">
-        <SectionTitle>Signalements et entretien</SectionTitle>
-        <Card className="mt-3 p-5">
-          {maintenanceLog.length === 0 ? (
-            <p className="text-sm text-muted">Aucun historique pour l&apos;instant.</p>
-          ) : (
+      {/* 5. What happened to it, and what's said about it: the forms wait to be asked for. */}
+      <section aria-label="Signalements et entretien" className="mt-8">
+        {maintenanceLog.length > 0 && (
+          <>
+            <SectionTitle>Signalements et entretien</SectionTitle>
+            <div className="mt-3">
             <ul className="flex flex-col gap-4">
               {maintenanceLog.map((entry) => (
                 <li key={entry.id} className="border-b border-line-soft pb-4 last:border-0 last:pb-0">
@@ -269,17 +268,25 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                 </li>
               ))}
             </ul>
-          )}
-          <MaintenanceForm itemId={item.id} itemSlug={item.slug} canManage={canManage} isBroken={!isAvailable} />
-        </Card>
+            </div>
+          </>
+        )}
+        {isAvailable ? (
+          <Disclosure label="Un problème à signaler ?" className="border-t border-line-soft">
+            <div className="pb-4 [&>form]:mt-0">
+              <MaintenanceForm itemId={item.id} itemSlug={item.slug} canManage={canManage} isBroken={false} />
+            </div>
+          </Disclosure>
+        ) : (
+          <MaintenanceForm itemId={item.id} itemSlug={item.slug} canManage={canManage} isBroken />
+        )}
       </section>
 
-      <section className="mt-8">
-        <SectionTitle>Commentaires et astuces</SectionTitle>
-        <Card className="mt-3 p-5">
-          {comments.length === 0 ? (
-            <p className="text-sm text-muted">Rien pour l&apos;instant — sois le premier à écrire.</p>
-          ) : (
+      <section aria-label="Commentaires et astuces" className="mt-2">
+        {comments.length > 0 && (
+          <>
+            <SectionTitle>Commentaires et astuces</SectionTitle>
+            <div className="mt-3">
             <ul className="flex flex-col gap-4">
               {comments.map((c) => (
                 <li key={c.id} className="border-b border-line-soft pb-4 last:border-0 last:pb-0">
@@ -293,9 +300,14 @@ export default async function ItemPage({ params }: { params: Promise<{ slug: str
                 </li>
               ))}
             </ul>
-          )}
-          <CommentForm itemId={item.id} itemSlug={item.slug} />
-        </Card>
+            </div>
+          </>
+        )}
+        <Disclosure label="Écrire un commentaire ou une astuce" className="border-t border-line-soft">
+          <div className="pb-4 [&>form]:mt-0">
+            <CommentForm itemId={item.id} itemSlug={item.slug} />
+          </div>
+        </Disclosure>
       </section>
     </Container>
   );

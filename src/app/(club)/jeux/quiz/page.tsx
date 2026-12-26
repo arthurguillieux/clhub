@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
@@ -51,11 +52,11 @@ export default async function QuizHubPage() {
       <div className="mt-2">
         <PageTitle section="jeux">Quiz et buzzer</PageTitle>
       </div>
-      <p className="mt-2 text-sm text-muted [text-align:justify]">
-        Des quiz écrits par les membres du club : joue seul chez toi, compare-toi aux autres, ou écris les tiens. Pour une soirée avec buzzers sur les téléphones, lance une partie de buzzer.
-      </p>
+      <Intro className="mt-2" more={<>Des quiz écrits par les membres du club : joue seul chez toi, compare-toi aux autres, ou écris les tiens. Pour une soirée avec buzzers sur les téléphones, lance une partie de buzzer.</>}>
+Les quiz écrits par les membres du club.
+</Intro>
       <div className="mt-4 flex flex-wrap gap-3">
-        <LinkButton href="/jeux/quiz/nouveau" variant="accent">
+        <LinkButton href="/jeux/quiz/nouveau">
           Écrire un quiz
         </LinkButton>
         <LinkButton href="/jeux/buzzer" variant="ghost">
@@ -77,7 +78,7 @@ export default async function QuizHubPage() {
               ))}
             </select>
           </label>
-          <Button type="submit" variant="accent">
+          <Button type="submit">
             Lancer le mélange
           </Button>
         </form>

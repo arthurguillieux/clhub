@@ -74,7 +74,7 @@ export function Children({ list, home }: { list: ChildItem[]; home: Person[] }) 
         <ChildForm child={null} home={home} onDone={() => setOpen(null)} />
       ) : (
         <div>
-          <Button type="button" variant="accent" onClick={() => setOpen("new")}>
+          <Button type="button" onClick={() => setOpen("new")}>
             Ajouter un enfant
           </Button>
         </div>
@@ -160,7 +160,7 @@ function ChildForm({ child, home, onDone }: { child: ChildItem | null; home: Per
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="accent" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? "Enregistrement…" : child ? "Enregistrer le profil" : "Créer le profil"}
         </Button>
         <Button type="button" variant="ghost" disabled={pending} onClick={onDone}>

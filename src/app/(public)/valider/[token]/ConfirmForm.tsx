@@ -22,7 +22,7 @@ export function ConfirmForm({ token, isApprove }: { token: string; isApprove: bo
 
   return (
     <form action={formAction} className="mt-4 flex flex-col gap-3">
-      <Button type="submit" disabled={pending} variant={isApprove ? "accent" : "ghost"}>
+      <Button type="submit" disabled={pending} variant={isApprove ? "primary" : "ghost"}>
         {pending ? "..." : isApprove ? "Confirmer l'acceptation" : "Confirmer le refus"}
       </Button>
       {state.status === "error" && (

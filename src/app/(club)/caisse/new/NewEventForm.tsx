@@ -56,7 +56,7 @@ export function NewEventForm({
         </div>
       </div>
 
-      <Button type="submit" disabled={pending} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Création..." : "Créer l'évènement"}
       </Button>
       {state.status === "error" && (

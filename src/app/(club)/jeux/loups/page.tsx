@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
@@ -41,10 +42,10 @@ export default async function LoupsHomePage() {
       <div className="mt-2">
         <PageTitle section="jeux">Loups-garous</PageTitle>
       </div>
-      <p className="mt-3 max-w-prose text-sm text-muted">
-        L&apos;aide du meneur : le deck proposé selon le nombre de joueurs, les cartes tirées au sort si personne n&apos;a de jeu, l&apos;ordre des appels de la nuit, la mémoire de tout ce qui
-        s&apos;est passé, et un écran pour la salle si l&apos;envie t&apos;en prend.
-      </p>
+      <Intro className="mt-3" more={<>L&apos;aide du meneur : le deck proposé selon le nombre de joueurs, les cartes tirées au sort si personne n&apos;a de jeu, l&apos;ordre des appels de la nuit, la mémoire de tout ce qui
+        s&apos;est passé, et un écran pour la salle si l&apos;envie t&apos;en prend.</>}>
+L&apos;aide du meneur de jeu.
+</Intro>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <form action={newGameAction}>
           <NewGameButton />

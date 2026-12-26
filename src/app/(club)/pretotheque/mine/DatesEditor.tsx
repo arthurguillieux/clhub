@@ -56,7 +56,7 @@ export function DatesEditor({ bookingId, start, end, mode, trigger }: { bookingI
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={pending} className="min-h-11 rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink hover:opacity-90 disabled:opacity-60">
+        <button type="submit" disabled={pending} className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink hover:opacity-90 disabled:opacity-60">
           {pending ? "Envoi…" : mode === "owner" ? "Enregistrer les dates" : "Envoyer la demande"}
         </button>
         <button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-md px-3 text-sm font-semibold text-muted hover:text-ink">
@@ -80,7 +80,7 @@ export function ProposalButtons({ bookingId }: { bookingId: string }) {
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex gap-2">
-        <button type="button" disabled={pending} onClick={() => answer(true)} className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-60">
+        <button type="button" disabled={pending} onClick={() => answer(true)} className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-ink hover:opacity-90 disabled:opacity-60">
           Accepter les nouvelles dates
         </button>
         <button type="button" disabled={pending} onClick={() => answer(false)} className="rounded-md border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface disabled:opacity-60">

@@ -1,3 +1,4 @@
+import { Disclosure } from "@/core/ui/components/Disclosure";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getSession } from "@/core/auth/session";
@@ -14,7 +15,6 @@ import { duelRecords } from "@/modules/duel/data/duels";
 import { RECORD_NAMES } from "@/modules/duel/domain/engine";
 import { GAMES, scoreLabel } from "@/modules/arcade/domain/games";
 import { GameIcon } from "../../jeux/arcade/GameIcon";
-import { Card } from "@/core/ui/components/Card";
 import { MemberCard } from "@/core/ui/components/MemberCard";
 import { AdminProfileEditor } from "./AdminProfileEditor";
 import { memberLife, statLabel } from "@/core/achievements/club";
@@ -59,6 +59,10 @@ export default async function MemberProfilePage({
     memberLife(profile.id),
   ]);
   const children = await childrenOf(profile.id);
+  const earned = catalog
+    ? catalog.filter((a) => a.unlocked).map((a) => ({ key: a.key, icon: a.icon, name: a.name, text: a.description }))
+    : badges.map((b) => ({ key: b.key, icon: b.icon, name: b.name, text: b.description }));
+  const toEarn = (catalog ?? []).filter((a) => !a.unlocked).map((a) => ({ key: a.key, icon: a.secret ? "❓" : a.icon, name: a.name, text: a.description ?? a.hint ?? "Écusson secret." }));
   const hasActivity = gaugeDays.lentDays > 0 || gaugeDays.borrowedDays > 0;
   // The lender / borrower balance belongs to « Partager », among the rest of the member's club life.
   const gauge = hasActivity ? gaugePosition(gaugeDays.lentDays, gaugeDays.borrowedDays) : null;
@@ -111,16 +115,14 @@ export default async function MemberProfilePage({
       <section className="mt-8">
         <SectionTitle>Au CLHUB</SectionTitle>
         {life.length === 0 ? (
-          <Card className="mt-3 p-5">
-            <p className="text-sm text-muted">Pas encore d&apos;activité au club : ça viendra !</p>
-          </Card>
+          <p className="mt-3 text-sm text-muted">Pas encore d&apos;activité au club : ça viendra !</p>
         ) : (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="mt-1 grid gap-x-8 sm:grid-cols-2">
             {POLES.map((pole) => {
               const p = life.find((x) => x.pole === pole.id);
               if (!p) return null;
               return (
-                <Card key={pole.id} className="flex gap-3 p-4">
+                <div key={pole.id} className="flex gap-3 border-b border-line-soft py-3">
                   <SectionTile id={pole.id} size={36} />
                   <div className="min-w-0">
                     <p className="font-display font-extrabold text-ink">{pole.name}</p>
@@ -137,7 +139,7 @@ export default async function MemberProfilePage({
                       )}
                     </ul>
                   </div>
-                </Card>
+                </div>
               );
             })}
           </div>
@@ -156,7 +158,7 @@ export default async function MemberProfilePage({
       {records.length > 0 && (
         <section className="mt-8">
           <SectionTitle>{self ? "Mes records d'arcade" : "Records d'arcade"}</SectionTitle>
-          <Card className="mt-3 p-5">
+          <div className="mt-3">
             <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               {GAMES.map((g) => ({ g, r: records.find((x) => x.gameId === g.id) }))
                 .filter((x) => x.r)
@@ -171,14 +173,14 @@ export default async function MemberProfilePage({
                 ))}
             </ul>
             {!self && <p className="mt-3 text-xs text-muted">De quoi le défier : bats-le sur la borne.</p>}
-          </Card>
+          </div>
         </section>
       )}
 
       {duels.length > 0 && (
         <section className="mt-8">
           <SectionTitle>{self ? "Mes duels" : "Duels"}</SectionTitle>
-          <Card className="mt-3 p-5">
+          <div className="mt-3">
             <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               {duels.map((d) => (
                 <li key={d.id} className="flex items-center justify-between gap-3">
@@ -196,42 +198,36 @@ export default async function MemberProfilePage({
                 </Link>
               </p>
             )}
-          </Card>
+          </div>
         </section>
       )}
 
       <section id="ecussons" className="mt-8 scroll-mt-20">
         <SectionTitle>{self ? "Mes écussons" : "Écussons"}</SectionTitle>
-        <Card className="mt-3 p-5">
-          {catalog ? (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {catalog.map((a) => (
-                <li key={a.key} className={`flex items-start gap-3 rounded-md border p-3 ${a.unlocked ? "border-line bg-surface" : "border-line-soft opacity-50"}`}>
-                  <span className="text-2xl">{a.unlocked ? a.icon : a.secret ? "❓" : a.icon}</span>
-                  <div>
-                    <p className="text-sm font-semibold text-ink">{a.name}</p>
-                    <p className="mt-0.5 text-xs text-muted">{a.description ?? a.hint ?? "Écusson secret."}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : badges.length > 0 ? (
-            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {badges.map((b) => (
-                <li key={b.key} className="flex items-start gap-3 rounded-md border border-line bg-surface p-3">
-                  <span className="text-2xl">{b.icon}</span>
-                  <div>
-                    <p className="text-sm font-semibold text-ink">{b.name}</p>
-                    <p className="mt-0.5 text-xs text-muted">{b.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">Aucun écusson débloqué pour l&apos;instant.</p>
-          )}
-        </Card>
+        {/* What's been earned; what's left waits behind its button. */}
+        {earned.length > 0 ? <Badges list={earned} /> : <p className="mt-3 text-sm text-muted">Aucun écusson débloqué pour l&apos;instant.</p>}
+        {toEarn.length > 0 && (
+          <Disclosure label={`Voir ceux qui restent (${toEarn.length})`} className="mt-2" summaryClassName="min-h-11 w-fit text-sm font-semibold text-primary">
+            <Badges list={toEarn} dim />
+          </Disclosure>
+        )}
       </section>
     </Container>
+  );
+}
+
+function Badges({ list, dim = false }: { list: { key: string; icon: string; name: string; text: string | null }[]; dim?: boolean }) {
+  return (
+    <ul className="mt-2 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
+      {list.map((b) => (
+        <li key={b.key} className={`flex items-start gap-3 py-2.5 ${dim ? "opacity-60" : ""}`}>
+          <span className="text-2xl">{b.icon}</span>
+          <div>
+            <p className="text-sm font-semibold text-ink">{b.name}</p>
+            <p className="mt-0.5 text-xs text-muted">{b.text}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

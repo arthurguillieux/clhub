@@ -34,7 +34,7 @@ export function CreateGameForm() {
           {state.message}
         </p>
       )}
-      <Button type="submit" variant="accent" className="self-start" disabled={pending}>
+      <Button type="submit" className="self-start" disabled={pending}>
         {pending ? "Création…" : "Préparer une nouvelle partie"}
       </Button>
     </form>

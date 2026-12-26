@@ -47,7 +47,7 @@ export default async function HelpListPage() {
           <PageTitle section="pretotheque">Un coup de main ?</PageTitle>
           <p className="mt-1 text-sm text-muted">Du matériel à emprunter ou des bras pour un jour J : tout le club est prévenu, chacun répond d&apos;un geste.</p>
         </div>
-        <LinkButton href="/pretotheque/coup-de-main/nouveau" variant="accent">
+        <LinkButton href="/pretotheque/coup-de-main/nouveau">
           Besoin d&apos;un coup de main ?
         </LinkButton>
       </div>

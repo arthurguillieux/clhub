@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
@@ -30,10 +31,10 @@ export default async function LetterHomePage() {
       <div className="mt-2">
         <PageTitle section="lettre">Ma lettre au Père Noël</PageTitle>
       </div>
-      <p className="mt-2 text-sm text-muted">
-        La liste de Noël d&apos;un enfant, pour toute la famille. En haut, sa photo et les quelques lignes qu&apos;il a écrites ; en dessous, ses cadeaux. Tu envoies un seul
-        lien : chacun réserve ce qu&apos;il offre, ou participe à une cagnotte pour un gros cadeau, et la liste se met à jour pour tout le monde.
-      </p>
+      <Intro className="mt-2" more={<>La liste de Noël d&apos;un enfant, pour toute la famille. En haut, sa photo et les quelques lignes qu&apos;il a écrites ; en dessous, ses cadeaux. Tu envoies un seul
+        lien : chacun réserve ce qu&apos;il offre, ou participe à une cagnotte pour un gros cadeau, et la liste se met à jour pour tout le monde.</>}>
+La liste de Noël d&apos;un enfant, pour toute la famille.
+</Intro>
 
       <Card className="mt-6 p-5">
         <CreateLetterForm year={year} />

@@ -93,7 +93,7 @@ export function GameNightPlanner({ games, today }: { games: ClubGame[]; today: s
           )}
           <Button
             type="button"
-            variant="accent"
+           
             disabled={pending || !date || !title.trim()}
             onClick={() =>
               start(async () => {

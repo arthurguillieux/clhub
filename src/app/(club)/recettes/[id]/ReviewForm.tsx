@@ -42,7 +42,7 @@ export function ReviewForm({
         <Textarea id="comment" name="comment" rows={3} defaultValue={myReview?.comment ?? ""} />
       </FormField>
 
-      <Button type="submit" disabled={pending || rating === 0} variant="accent" className="self-start">
+      <Button type="submit" disabled={pending || rating === 0} className="self-start">
         {pending ? "Envoi..." : myReview ? "Mettre à jour mon avis" : "Envoyer mon avis"}
       </Button>
       {state.status === "error" && (

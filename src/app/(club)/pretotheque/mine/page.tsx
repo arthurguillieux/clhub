@@ -49,16 +49,16 @@ function ActionButton({
   action: (bookingId: string) => Promise<void>;
   bookingId: string;
   label: string;
-  variant?: "accent" | "ghost";
+  variant?: "primary" | "ghost";
 }) {
   const bound = action.bind(null, bookingId);
   const style =
-    variant === "accent"
-      ? "bg-accent text-accent-ink hover:opacity-90"
+    variant === "primary"
+      ? "bg-primary text-primary-ink hover:opacity-90"
       : "border border-line text-ink hover:bg-surface";
   return (
     <form action={bound}>
-      <button type="submit" className={`rounded-md px-3 py-1.5 text-xs font-semibold ${style}`}>
+      <button type="submit" className={`rounded-full px-3 py-1.5 text-xs font-semibold ${style}`}>
         {label}
       </button>
     </form>
@@ -126,7 +126,7 @@ export default async function MyPretothequePage() {
                   {r.message && <p className="mt-1 text-xs text-ink italic">« {r.message} »</p>}
                 </div>
                 <div className="flex gap-2">
-                  <ActionButton action={approveRequest} bookingId={r.id} label="Accepter" variant="accent" />
+                  <ActionButton action={approveRequest} bookingId={r.id} label="Accepter" variant="primary" />
                   <ActionButton action={rejectRequest} bookingId={r.id} label="Refuser" />
                 </div>
               </div>
@@ -184,10 +184,10 @@ export default async function MyPretothequePage() {
                     <DatesEditor bookingId={b.id} start={b.startDate} end={b.endDate} mode="borrower" trigger={b.status === "active" ? "Prolonger" : "Changer les dates"} />
                   )}
                   {b.status === "approved" && (
-                    <ActionButton action={confirmPickup} bookingId={b.id} label="J'ai récupéré" variant="accent" />
+                    <ActionButton action={confirmPickup} bookingId={b.id} label="J'ai récupéré" variant="primary" />
                   )}
                   {b.status === "active" && (
-                    <ActionButton action={confirmReturn} bookingId={b.id} label="J'ai rendu" variant="accent" />
+                    <ActionButton action={confirmReturn} bookingId={b.id} label="J'ai rendu" variant="primary" />
                   )}
                   {(b.status === "pending" || b.status === "approved") && (
                     <ActionButton action={cancelMyBooking} bookingId={b.id} label="Annuler" />

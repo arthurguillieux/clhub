@@ -72,7 +72,7 @@ export function ExpenseRow({
             <Input id={`description-${expense.id}`} name="description" defaultValue={expense.description} required />
           </FormField>
           <div className="flex items-center gap-3">
-            <Button type="submit" disabled={pending} variant="accent" className="self-start">
+            <Button type="submit" disabled={pending} className="self-start">
               {pending ? "Enregistrement..." : "Enregistrer"}
             </Button>
             <button

@@ -11,7 +11,7 @@ const idle: FormState = { status: "idle" };
 function Submit({ label, busy }: { label: string; busy: string }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant="accent" disabled={pending}>
+    <Button type="submit" disabled={pending}>
       {pending ? busy : label}
     </Button>
   );

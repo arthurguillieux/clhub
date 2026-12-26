@@ -5,8 +5,8 @@ import { toast } from "@/core/ui/components/Toaster";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import { closeHelpAction, deleteHelpAction, offerHandsAction, offerThingAction, pickOfferAction, withdrawOfferAction, type HelpActionResult } from "../actions";
 
-const btn = "min-h-11 rounded-md px-4 text-sm font-semibold disabled:opacity-60";
-const primary = `${btn} bg-accent text-accent-ink hover:opacity-90`;
+const btn = "min-h-11 rounded-full px-4 text-sm font-semibold disabled:opacity-60";
+const primary = `${btn} bg-primary text-primary-ink hover:opacity-90`;
 const ghost = `${btn} border border-line text-ink hover:bg-surface`;
 const input = "min-h-11 w-full rounded-md border border-line bg-ground px-3 text-sm text-ink";
 
@@ -136,7 +136,7 @@ export function PickButton({ requestId, offerId, label }: { requestId: string; o
   const { pending, error, run } = useRun();
   return (
     <span className="flex flex-col items-start gap-1">
-      <button type="button" disabled={pending} onClick={() => run(() => pickOfferAction(requestId, offerId))} className="min-h-9 rounded-md bg-accent px-3 text-xs font-semibold text-accent-ink hover:opacity-90 disabled:opacity-60">
+      <button type="button" disabled={pending} onClick={() => run(() => pickOfferAction(requestId, offerId))} className="min-h-9 rounded-md bg-primary px-3 text-xs font-semibold text-primary-ink hover:opacity-90 disabled:opacity-60">
         {pending ? "…" : label}
       </button>
       <Err text={error} />

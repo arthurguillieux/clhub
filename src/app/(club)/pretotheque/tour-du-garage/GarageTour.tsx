@@ -44,7 +44,7 @@ export function GarageTour({ rooms }: { rooms: { room: string; things: { name: s
         )}
         <Button
           type="button"
-          variant="accent"
+         
           disabled={pending || ticked.length === 0}
           onClick={() =>
             start(async () => {

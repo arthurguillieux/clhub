@@ -162,7 +162,7 @@ export function VoicePanel({ recoId, mine, note, onlyVoice, first = false }: { r
   if (!open) {
     return (
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button type="button" variant={mine ? "ghost" : "accent"} onClick={() => setOpen(true)} className="min-h-11">
+        <Button type="button" variant={mine ? "ghost" : "primary"} onClick={() => setOpen(true)} className="min-h-11">
           {mine ? (note ? "Changer mon mot" : "Ajouter un mot") : first ? "Je le recommande" : "Moi aussi, je recommande"}
         </Button>
         {mine && (
@@ -189,7 +189,7 @@ export function VoicePanel({ recoId, mine, note, onlyVoice, first = false }: { r
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="accent" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? "Enregistrement…" : mine ? "Enregistrer mon mot" : first ? "Je le recommande" : "Je le recommande aussi"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>

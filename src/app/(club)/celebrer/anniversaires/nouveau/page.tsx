@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { getSession } from "@/core/auth/session";
@@ -20,7 +21,9 @@ export default async function NewBirthdayPage() {
       <div className="mt-2">
         <PageTitle section="anniversaire">Préparer un anniversaire</PageTitle>
       </div>
-      <p className="mt-2 text-sm text-muted">Le cadeau se choisit à plusieurs, dans le dos de la personne fêtée : chacun propose des idées, met des pouces, et le prix se partage à parts égales.</p>
+      <Intro className="mt-2" more={<>Le cadeau se choisit à plusieurs, dans le dos de la personne fêtée : chacun propose des idées, met des pouces, et le prix se partage à parts égales.</>}>
+Le cadeau se choisit à plusieurs, en secret.
+</Intro>
       <Card className="mt-6 p-5 sm:p-6">
         <NewBirthdayForm members={members} />
       </Card>

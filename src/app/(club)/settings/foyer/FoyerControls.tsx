@@ -30,7 +30,7 @@ export function InviteForm({ members }: { members: { id: string; name: string }[
         </p>
       )}
       <div>
-        <Button type="submit" variant="accent" disabled={pending || !chosen}>
+        <Button type="submit" disabled={pending || !chosen}>
           {pending ? "Envoi…" : name ? `Proposer à ${name}` : "Proposer"}
         </Button>
       </div>
@@ -42,7 +42,7 @@ export function AnswerButtons({ inviteId, from }: { inviteId: string; from: stri
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="accent" disabled={pending} onClick={() => start(() => acceptAction(inviteId))}>
+      <Button type="button" disabled={pending} onClick={() => start(() => acceptAction(inviteId))}>
         {pending ? "Un instant…" : `Oui, je vis avec ${from}`}
       </Button>
       <Button type="button" variant="ghost" disabled={pending} onClick={() => start(() => dropAction(inviteId))}>

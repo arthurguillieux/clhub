@@ -1,3 +1,4 @@
+import { Intro } from "@/core/ui/components/Intro";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { inArray } from "drizzle-orm";
@@ -24,9 +25,9 @@ export default async function GarageTourPage() {
       </Link>
       <div className="mt-4">
         <PageTitle section="pretotheque">Le tour du garage</PageTitle>
-        <p className="mt-1 text-sm text-muted [text-align:justify]">
-          Coche ce que tu as et que tu veux bien prêter : tout part dans la Prêtothèque d&apos;un coup, rangé et avec les consignes utiles. Les photos et les détails, plus tard — ou jamais.
-        </p>
+        <Intro className="mt-1" more={<>Coche ce que tu as et que tu veux bien prêter : tout part dans la Prêtothèque d&apos;un coup, rangé et avec les consignes utiles. Les photos et les détails, plus tard — ou jamais.</>}>
+Coche ce que tu veux bien prêter.
+</Intro>
       </div>
       <GarageTour rooms={GARAGE.map((r) => ({ room: r.room, things: r.things.map((t) => ({ name: t.name, have: mine.includes(fold(t.name)) })) }))} />
     </Container>

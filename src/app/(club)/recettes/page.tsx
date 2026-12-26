@@ -47,7 +47,7 @@ export default async function RecettesPage({
     <Container size="lg">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle section="recettes">Nos recettes</PageTitle>
-        <LinkButton href="/recettes/new" variant="accent">
+        <LinkButton href="/recettes/new">
           + Proposer une recette
         </LinkButton>
       </div>

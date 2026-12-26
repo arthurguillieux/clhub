@@ -38,7 +38,7 @@ export default async function EditQuizPage({ params }: { params: Promise<{ id: s
         <Card className="mt-6 p-5">
           <p className="text-sm text-ink [text-align:justify]">D&apos;autres membres ont déjà joué à ce quiz : on ne change plus ses questions, pour que les scores restent comparables. Tu peux en faire une copie, à modifier comme tu veux.</p>
           <form action={duplicateAction.bind(null, id)} className="mt-3">
-            <button type="submit" className="min-h-11 rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink">
+            <button type="submit" className="min-h-11 rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink">
               Faire ma version
             </button>
           </form>
