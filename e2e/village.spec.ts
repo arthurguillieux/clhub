@@ -48,6 +48,21 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     await choose(/Entre admins/);
     await expect(news(page)).toBeVisible();
     await expect(page.getByRole("link", { name: "Entrer au village" })).toBeVisible();
+
+    // A house from a file takes the place of theirs; any other file is refused.
+    const load = async (text: string) => {
+      await page.getByLabel("Le fichier du plan").setInputFiles({ name: "plan.json", mimeType: "application/json", buffer: Buffer.from(text) });
+      await page.getByRole("button", { name: "Remplacer ma maison par ce plan" }).click();
+    };
+    await load("[]");
+    await expect(page.getByText(/n'est pas un plan de maison/)).toBeVisible();
+    const { me, homes } = await (await page.request.get("/api/village")).json();
+    const { house } = homes.find((h: { members: string[] }) => h.members.includes(me));
+    await load(JSON.stringify({ ...house, wall: house.wall === 1 ? 2 : 1 }));
+    await page.waitForURL((u) => u.pathname === "/village", { timeout: 90_000 });
+    const mine = `member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`;
+    expect((await sql(`select house from village_home where ${mine}`)).map((r) => r.house?.wall)).toContain(house.wall === 1 ? 2 : 1);
+
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(news(page)).toHaveCount(0);
@@ -103,12 +118,16 @@ test("the village: decorating my home", async ({ page }) => {
 
   await tap("Banc");
   await expect(panel.getByRole("heading", { name: "Banc" })).toBeVisible();
+  await tap("Libre");
   await tap("Tourner ↻");
+  await tap("Le même en plus");
+  await tap("Vers la droite");
   await tap("Retirer");
   await expect(panel.getByRole("heading", { name: "Banc" })).toHaveCount(0);
   await tap("Annuler");
   await panel.getByRole("tab", { name: "Maison" }).click();
   await tap("Tourner la maison");
+  await tap("Vers la gauche");
 
   await panel.getByRole("tab", { name: "Jardin" }).click();
   await tap(/Objets à gagner/);

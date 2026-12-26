@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addPiece, addRoom, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
+import { addPiece, addRoom, copyPiece, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
 import { defaultHouse, houseShapes, openRooms, PLANS, settle, soundHouse, wayIn, welcome, yardFits, type House } from "./house";
 import { PLOT } from "./lots";
 import { readHouse, readSoundHouse } from "./read";
 import { overlaps, within } from "./shape";
 
 type Cell = [number, number];
-const NORTH: Cell = [6, 0];
-const SOUTH: Cell = [6, PLOT - 1];
+const NORTH: Cell = [8, 0];
+const SOUTH: Cell = [8, PLOT - 1];
 function made(id: string, gate: Cell, turn?: number): House {
   const h = defaultHouse(id, false, turn);
   settle(h, gate);
@@ -39,34 +39,49 @@ describe("shapes", () => {
 
 describe("a garden, freely", () => {
   it("puts a piece anywhere, to the quarter of a cell, or at the nearest free place", () => {
-    const h = { ...made("a", SOUTH, 8), yard: [{ k: "banc", x: 0, y: 11, c: 0, r: 0 }] };
-    for (let x = 0; x <= 11; x += 0.75)
-      for (let y = 0; y <= 11; y += 0.75) {
+    const h = { ...made("a", SOUTH, 8), yard: [{ k: "banc", x: 0, y: 15, c: 0, r: 0 }] };
+    for (let x = 0; x <= 15; x += 1.25)
+      for (let y = 0; y <= 15; y += 1.25) {
         const o = ok(movePiece(h, "out", 0, [x, y], SOUTH), SOUTH).house.yard[0]!;
         // Never sent back to where it was: at worst, a house away.
-        expect(Math.hypot(o.x - Math.min(x, 10), o.y - y), `${x},${y}`).toBeLessThan(5);
+        expect(Math.hypot(o.x - Math.min(x, 14), o.y - y), `${x},${y}`).toBeLessThan(5);
         if (yardFits({ ...h.yard[0]!, x, y }, { ...h, yard: [] }, SOUTH)) expect([o.x, o.y]).toEqual([x, y]);
       }
   });
   it("turns by eighths around its middle, all the way round", () => {
-    let h: House = { ...made("a", SOUTH, 8), yard: [{ k: "banc", x: 1, y: 9.5, c: 0, r: 0 }] };
+    let h: House = { ...made("a", SOUTH, 8), yard: [{ k: "banc", x: 1, y: 13.5, c: 0, r: 0 }] };
     const first = h.yard[0];
     for (let i = 0; i < 8; i++) h = ok(turnPiece(h, "out", 0, SOUTH), SOUTH).house;
     expect(h.yard[0]).toEqual(first);
     // In a corner it moves aside rather than refusing.
-    const corner = { ...h, yard: [{ k: "banc", x: 0, y: 11, c: 0, r: 0 }] };
+    const corner = { ...h, yard: [{ k: "banc", x: 0, y: 15, c: 0, r: 0 }] };
     expect(ok(turnPiece(corner, "out", 0, SOUTH), SOUTH).house.yard[0]!.r).toBe(0.5);
   });
   it("lets a bench stand on a terrace, not on a tree", () => {
-    const h: House = { ...made("a", SOUTH, 8), yard: [{ k: "terrasse", x: 0, y: 9, c: 0, r: 0 }, { k: "banc", x: 8, y: 9.5, c: 0, r: 0 }, { k: "arbre", x: 9, y: 1, c: 0, r: 0 }] };
-    expect(ok(movePiece(h, "out", 1, [0.5, 9.5], SOUTH), SOUTH).house.yard[1]).toMatchObject({ x: 0.5, y: 9.5 });
-    expect(ok(movePiece(h, "out", 1, [9, 1], SOUTH), SOUTH).house.yard[1]).not.toMatchObject({ x: 9, y: 1 });
+    const h: House = { ...made("a", SOUTH, 8), yard: [{ k: "terrasse", x: 0, y: 13, c: 0, r: 0 }, { k: "banc", x: 11, y: 13.5, c: 0, r: 0 }, { k: "arbre", x: 13, y: 1, c: 0, r: 0 }] };
+    expect(ok(movePiece(h, "out", 1, [0.5, 13.5], SOUTH), SOUTH).house.yard[1]).toMatchObject({ x: 0.5, y: 13.5 });
+    expect(ok(movePiece(h, "out", 1, [13, 1], SOUTH), SOUTH).house.yard[1]).not.toMatchObject({ x: 13, y: 1 });
+  });
+  it("follows the grid when asked to: whole cells, quarter turns", () => {
+    const h: House = { ...made("a", SOUTH, 8), yard: [{ k: "banc", x: 1.25, y: 13.5, c: 3, r: 0.5 }] };
+    expect(ok(movePiece(h, "out", 0, [2.4, 13.6], SOUTH, 1), SOUTH).house.yard[0]).toMatchObject({ x: 2, y: 14 });
+    const turned = ok(turnPiece(h, "out", 0, SOUTH, 1, 1), SOUTH).house;
+    expect(turned.yard[0]!.r).toBe(1);
+    expect(ok(turnPiece(turned, "out", 0, SOUTH, 1, 1), SOUTH).house.yard[0]!.r).toBe(2);
+    expect(ok(turnPiece(h, "out", 0, SOUTH, -1, 1), SOUTH).house.yard[0]!.r).toBe(0);
+  });
+  it("puts another one like it beside", () => {
+    const h: House = { ...made("a", SOUTH, 8), yard: [{ k: "banc", x: 1, y: 14, c: 3, r: 0 }] };
+    const two = ok(copyPiece(h, "out", 0, SOUTH, 1), SOUTH);
+    expect(two.house.yard[two.at!]).toMatchObject({ k: "banc", x: 3, y: 14, c: 3, r: 0 });
+    const board = made("a", SOUTH, 8);
+    expect(copyPiece(board, "in", board.items.findIndex((o) => o.k === "tableau"), SOUTH)).toBeNull();
   });
   it("adds near what one looks at, removes for good, and never shuts the way in", () => {
     let h: House = { ...made("a", SOUTH, 8), yard: [] };
     const roll = dice(5);
     for (let i = 0; i < 40; i++) {
-      const done = addPiece(h, "out", ["potager", "voiture", "bassin", "sapin"][i % 4]!, [roll() * 12, roll() * 12], SOUTH);
+      const done = addPiece(h, "out", ["potager", "voiture", "bassin", "sapin"][i % 4]!, [roll() * PLOT, roll() * PLOT], SOUTH);
       if (!done) break;
       h = ok(done, SOUTH).house;
       expect(wayIn(h, SOUTH)).toBe(true);
@@ -92,10 +107,34 @@ describe("the house on its plot", () => {
         expect(h.yard.length + h.ystore.length).toBe(pieces);
       }
   }, 30_000);
+  it("goes to any cell where it fits, a cell away from the fence", () => {
+    const h: House = { ...made("a", SOUTH, 8), hr: 0, yard: [] };
+    const long = ok(setRooms(h, PLANS[8]![1], SOUTH), SOUTH).house; // 8 cells by 4
+    let there = 0;
+    for (let x = 1; x + 8 < PLOT; x++)
+      for (let y = 1; y + 4 < PLOT; y++) {
+        const { hx, hy } = ok(moveHouse({ ...long, hr: 0 }, [x, y], SOUTH), SOUTH).house;
+        if (hx === x && hy === y) there++;
+      }
+    expect(there).toBe(7 * 11);
+    const edge = ok(moveHouse(long, [0, 0], SOUTH), SOUTH).house;
+    expect([edge.hx, edge.hy]).toEqual([1, 1]);
+  });
+  it("takes its terrace along, with what stands on it", () => {
+    const base = ok(setRooms({ ...made("a", SOUTH, 8), yard: [] }, [[0, 0], [1, 0]], SOUTH), SOUTH).house; // 4 cells by 2
+    const h: House = { ...base, hx: 2, hy: 2, hr: 0, yard: [{ k: "terrasse", x: 2, y: 4, c: 0, r: 0 }, { k: "banc", x: 2.5, y: 5, c: 0, r: 0 }, { k: "arbre", x: 13, y: 2, c: 0, r: 0 }] };
+    const moved = ok(moveHouse(h, [7, 6], SOUTH), SOUTH);
+    expect(moved.house.yard.map((o) => [o.x, o.y])).toEqual([[7, 8], [7.5, 9], [13, 2]]);
+    expect(moved.note).toBeUndefined();
+    // All the way round, back to the same place.
+    let turned = moved.house;
+    for (let i = 0; i < 4; i++) turned = ok(turnHouse(turned, SOUTH), SOUTH).house;
+    expect(turned.yard).toEqual(moved.house.yard);
+  });
   it("moves near what was asked, and says what it pushed", () => {
-    const h: House = { ...made("a", SOUTH, 8), hx: 3, hy: 1, hr: 0, yard: [{ k: "banc", x: 0.5, y: 5, c: 0, r: 0 }] };
+    const h: House = { ...made("a", SOUTH, 8), hx: 5, hy: 1, hr: 0, yard: [{ k: "banc", x: 1.5, y: 5, c: 0, r: 0 }] };
     const done = ok(moveHouse(h, [0.2, 3.8], SOUTH), SOUTH);
-    expect([done.house.hx, done.house.hy]).toEqual([0, 4]);
+    expect([done.house.hx, done.house.hy]).toEqual([1, 4]);
     expect(done.note).toBe("Un objet du jardin s'est décalé.");
     expect(done.house.yard).toHaveLength(1);
   });
@@ -175,9 +214,9 @@ it("a hundred gestures at random never break a house, and never change the one g
       const done = [
         () => movePiece(h, where, to(n), [roll() * 14 - 1, roll() * 14 - 1], gate),
         () => turnPiece(h, where, to(n), gate, to(2) ? 1 : -1),
-        () => addPiece(h, where, where === "in" ? "canape" : "voiture", [roll() * 12, roll() * 12], gate),
+        () => addPiece(h, where, where === "in" ? "canape" : "voiture", [roll() * PLOT, roll() * PLOT], gate),
         () => removePiece(h, where, to(n)),
-        () => moveHouse(h, [to(12), to(12)], gate),
+        () => moveHouse(h, [to(PLOT), to(PLOT)], gate),
         () => turnHouse(h, gate),
         () => (spots.length ? addRoom(h, ...spots[to(spots.length)]!, gate) : null),
         () => removeRoom(h, to(h.rooms.length), gate),

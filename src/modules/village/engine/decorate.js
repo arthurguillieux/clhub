@@ -1,7 +1,10 @@
 import * as T from "three";
-import { yardAt } from "../domain/edit";
+import { withHouse, yardAt } from "../domain/edit";
+import { PLOT } from "../domain/lots";
 import { FINE, ROOM, fits, houseFits, houseShapes, roomAt, shapeOf, sizeOf, yardFits } from "../domain/house";
+import { bas } from "./bricks";
 import { mine } from "./scenes";
+import { SEASONS } from "./seasons";
 import { space } from "./space";
 import { world } from "./state";
 
@@ -10,7 +13,7 @@ import { world } from "./state";
  * are in domain/edit.ts, and it is the page that applies them (ui/Decorate.tsx).
  */
 
-const tint = (color) => new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, toneMapped: false, fog: false });
+const tint = (color, more) => bas({ vertexColors: false, color, transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, toneMapped: false, fog: false, ...more });
 const YES = tint("#39ffb0");
 const NO = tint("#ff4f5e");
 const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -18,6 +21,37 @@ const marks = new T.Group();
 marks.renderOrder = 3;
 
 export const home = () => world.homes[mine()];
+/** The cells on the ground: seen under everything that stands there. */
+const ON_SNOW = tint("#1f4a86", { opacity: 0.42, depthTest: true });
+const ON_GRASS = tint("#ffffff", { opacity: 0.5, depthTest: true });
+const LINE = 0.05;
+let lines = null;
+export function layGrid() {
+  if (lines) {
+    space.remove(lines);
+    lines.geometry.dispose();
+    lines = null;
+  }
+  const h = home();
+  const out = world.edit == "out";
+  if (!world.edit || (out && !world.grid) || !h) return;
+  // Cut up, to follow the bend of the horizon.
+  const strips = [];
+  for (const a of out ? [{ x: 0, y: 0 }] : h.rooms) {
+    const n = out ? PLOT : ROOM;
+    for (let i = 0; i <= n; i++)
+      for (let j = 0; j < n; j++) strips.push([a.x * ROOM + j, a.y * ROOM + i - LINE / 2, 1, LINE], [a.x * ROOM + i - LINE / 2, a.y * ROOM + j, LINE, 1]);
+  }
+  const at = [];
+  for (const [x, y, w, d] of strips) at.push(x, 0, y, x, 0, y + d, x + w, 0, y, x + w, 0, y, x, 0, y + d, x + w, 0, y + d);
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(at, 3));
+  lines = new T.Mesh(g, SEASONS[world.season].snow || !out ? ON_SNOW : ON_GRASS);
+  const [ox, oy] = origin();
+  lines.position.set(ox, out ? 0.115 : 0.05, oy);
+  lines.renderOrder = 2;
+  space.add(lines);
+}
 const without = (list, j) => list.filter((_, i) => i != j);
 /** Where the cells are counted from. */
 const origin = () => (world.edit == "out" ? world.lots[mine()] : [0, 0]);
@@ -36,7 +70,7 @@ export function thing(tag) {
     if (!o) return null;
     const rest = { ...h, yard: without(h.yard, n) };
     const at = (x, y) => ({ ...o, x, y });
-    return { x: o.x, y: o.y, step: FINE, group: tag, shapes: (x, y) => [shapeOf(at(x, y))], ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
+    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, shapes: (x, y) => [shapeOf(at(x, y))], ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
   }
   if (tag.startsWith("it:")) {
     const o = h.items[n];
@@ -85,7 +119,14 @@ export function grab(tag, [gx, gy]) {
   const g = o?.step ? groupOf(o.group) : null;
   if (!g) return false;
   g.userData.z ??= g.position.y;
-  held = { tag, o, g, x: o.x, y: o.y, dx: gx - o.x, dy: gy - o.y };
+  // Its terraces come along.
+  const along = tag != "house" ? [] : withHouse(home()).flatMap((j) => {
+    const { x, y } = home().yard[j];
+    const deck = groupOf("yard:" + j);
+    if (deck) deck.userData.z ??= deck.position.y;
+    return deck ? [{ g: deck, x, y }] : [];
+  });
+  held = { tag, o, g, along, x: o.x, y: o.y, dx: gx - o.x, dy: gy - o.y };
   return true;
 }
 export function drag([gx, gy]) {
@@ -96,6 +137,7 @@ export function drag([gx, gy]) {
   if (x == held.x && y == held.y && held.moved) return;
   Object.assign(held, { x, y, moved: true });
   put(g, x, y, 0.22);
+  for (const a of held.along) put(a.g, a.x + x - o.x, a.y + y - o.y, 0.22);
   mark(x, y);
 }
 /** Lets go: where it is, for the page to find it a place; null when it hasn't moved. */

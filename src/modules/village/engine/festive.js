@@ -216,8 +216,8 @@ export const STREET_CELLS = [
 /** The streets, dressed: strings of lights over the roads, and the square of the Agora. */
 export function dressStreets(b, dec, roads, free) {
   const hall = dec == "hall";
-  for (const x of [14, 28]) for (const y of [6, 36]) overRoad(b, x, y, 0, hall);
-  for (const y of roads) for (const x of [3, 18, 24, 39]) if (free(x, y + 1)) overRoad(b, x, y + 1, 1, hall);
+  for (const x of [12, 30]) for (const y of [4, 38]) overRoad(b, x, y, 0, hall);
+  for (const y of roads) for (const x of [0, 18, 24, 42]) if (free(x, y + 1)) overRoad(b, x, y + 1, 1, hall);
   STREET_CELLS.forEach(([x, y], i) => {
     if (!hall) cane(b, x + 0.5, y + 0.5, 1.25);
     else if (i % 3 == 0) ghost(b, x + 0.5, y + 0.5, 1);

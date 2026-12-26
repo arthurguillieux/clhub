@@ -1,10 +1,10 @@
 import { furniture, garden, PIECE_COLORS } from "./catalog";
 import {
-  cellsOf, doorstep, fits, furnish, houseCells, houseFits, houseShapes, INSIDE_COLORS, MAX_ROOMS, nearestItem, nearestYard, openRooms, ROOM, roomAt, settle, sizeOf, spanOf, yardSizeOf,
+  cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, INSIDE_COLORS, MAX_ROOMS, nearestItem, nearestYard, openRooms, ROOM, roomAt, settle, shapeOf, sizeOf, spanOf, yardSizeOf,
   type Dog, type House, type Placed, type Room,
 } from "./house";
 import { PLOT } from "./lots";
-import type { Shape } from "./shape";
+import { holds, overlaps, type Shape } from "./shape";
 
 /**
  * Decorating, one gesture at a time: each takes a house and gives another one that follows the rules, with a word
@@ -21,7 +21,7 @@ type Cell = [number, number];
 
 export const GRID: Cell = [5, 3];
 export const MAX_ITEMS = 120;
-export const MAX_YARD = 40;
+export const MAX_YARD = 60;
 export const MAX_DOGS = 3;
 /** Put away rather than thrown out: the house would bring them back by itself. */
 const KEPT = ["tableau", "lit", "berceau", "panier"];
@@ -35,25 +35,27 @@ const many = (n: number, one: string, more: string) => (n === 1 ? one : more.rep
 const swap = (h: House, where: Where, j: number, q: Placed): Change => ({ house: { ...h, [listOf(where)]: h[listOf(where)].map((o, i) => (i === j ? q : o)) }, at: j });
 
 /** To the place asked for, or the nearest one that is free. */
-export function movePiece(h: House, where: Where, j: number, to: Cell, gate: Cell): Change | null {
+export function movePiece(h: House, where: Where, j: number, to: Cell, gate: Cell, step = FINE): Change | null {
   const o = h[listOf(where)][j];
   if (!o) return null;
-  const q = where === "in" ? nearestItem(o, h, to) : nearestYard(o, h, gate, to);
+  const q = where === "in" ? nearestItem(o, h, to) : nearestYard(o, h, gate, to, step);
   return q && swap(h, where, j, q);
 }
 
-/** Around its own centre: a quarter turn inside, an eighth in the garden. */
-export function turnPiece(h: House, where: Where, j: number, gate: Cell, way: 1 | -1 = 1): Change | null {
+/** Around its own centre: a quarter turn inside and on the grid, an eighth in a garden without it. */
+export function turnPiece(h: House, where: Where, j: number, gate: Cell, way: 1 | -1 = 1, step = FINE): Change | null {
   const o = h[listOf(where)][j];
   if (!o) return null;
-  const r = (o.r + way * (where === "in" ? 1 : 0.5) + 4) % 4;
+  const by = where === "in" || step === 1 ? 1 : 0.5;
+  // Back on the grid, something askew first straightens up.
+  const r = (((o.r % by ? (way > 0 ? Math.ceil(o.r) : Math.floor(o.r)) : o.r + way * by) % 4) + 4) % 4;
   const size = where === "in" ? sizeOf : yardSizeOf;
   const [w, d] = size(o);
   const [w2, d2] = size({ ...o, r });
   const at: Cell = [o.x + (w - w2) / 2, o.y + (d - d2) / 2];
   const turned = { ...o, r };
   if (where === "out") {
-    const q = nearestYard(turned, { ...h, yard: h.yard.filter((p) => p !== o) }, gate, at);
+    const q = nearestYard(turned, { ...h, yard: h.yard.filter((p) => p !== o) }, gate, at, step);
     return q && swap(h, where, j, q);
   }
   const rest = { ...h, items: h.items.filter((p) => p !== o) };
@@ -67,18 +69,26 @@ export function paintPiece(h: House, where: Where, j: number, c: number): Change
 }
 
 /** One more piece, as near as can be to `near` (its middle). `stored`: one that had been put away. */
-export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Cell, stored?: number): Change | null {
+export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Cell, stored?: number, step = FINE, like: Partial<Placed> = {}): Change | null {
   const list = listOf(where);
   if (h[list].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) return null;
   const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k) : stored;
   const kept = h[storeOf(where)][from];
   if (!kept && (!pieceOf(where, k)?.n || k === "tableau")) return null;
-  const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0 };
+  const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0, ...like };
   const [w, d] = where === "in" ? sizeOf(o) : yardSizeOf(o);
   const at: Cell = [near[0] - w / 2, near[1] - d / 2];
-  const q = where === "in" ? nearestItem(o, h, at) : nearestYard(o, h, gate, at);
+  const q = where === "in" ? nearestItem(o, h, at) : nearestYard(o, h, gate, at, step);
   if (!q) return null;
   return { house: { ...h, [list]: [...h[list], q], ...(kept ? { [storeOf(where)]: h[storeOf(where)].filter((_, i) => i !== from) } : {}) }, at: h[list].length };
+}
+
+/** Another one like this one, beside it: its colour, its turn. */
+export function copyPiece(h: House, where: Where, j: number, gate: Cell, step = FINE): Change | null {
+  const o = h[listOf(where)][j];
+  if (!o) return null;
+  const [w, d] = where === "in" ? sizeOf(o) : yardSizeOf(o);
+  return addPiece(h, where, o.k, [o.x + w * 1.5, o.y + d / 2], gate, -1, step, { c: o.c, r: o.r, ...(o.g ? { g: o.g } : {}) });
 }
 
 export function removePiece(h: House, where: Where, j: number): Change | null {
@@ -97,6 +107,39 @@ function aside(before: House, after: House): string | undefined {
   const n = after.yard.filter((o, i) => o.x !== before.yard[i]?.x || o.y !== before.yard[i]?.y).length;
   return n ? many(n, "Un objet du jardin s'est décalé.", "% objets du jardin se sont décalés.") : undefined;
 }
+/** What goes along with the house, at its index in the garden: the terraces against it, and what stands on them. */
+export function withHouse(h: House): number[] {
+  const wider = (s: Shape): Shape => ({ ...s, w: s.w + 0.5, d: s.d + 0.5 });
+  const touched = houseShapes(h).map(wider);
+  const decks: Placed[] = [];
+  for (let more = true; more; ) {
+    const next = h.yard.filter((o) => o.k === "terrasse" && !decks.includes(o) && touched.some((s) => overlaps(shapeOf(o), s)));
+    decks.push(...next);
+    touched.push(...next.map((o) => wider(shapeOf(o))));
+    more = next.length > 0;
+  }
+  const on = (o: Placed) => !garden(o.k)?.flat && decks.some((d) => holds(shapeOf(d), shapeOf(o).x, shapeOf(o).y));
+  return h.yard.flatMap((o, i) => (decks.includes(o) || on(o) ? [i] : []));
+}
+/** The garden once the house has gone from `h` to `to`: its terraces have followed, turned with it. */
+function followed(h: House, to: House): Placed[] {
+  const along = withHouse(h);
+  const middle = (a: House): Cell => {
+    const [w, d] = a.hr % 2 ? spanOf(a).reverse() : spanOf(a);
+    return [a.hx + w! / 2, a.hy + d! / 2];
+  };
+  const [from, there] = [middle(h), middle(to)];
+  const turns = (to.hr - h.hr + 4) % 4;
+  return h.yard.map((o, i) => {
+    if (!along.includes(i)) return o;
+    const s = shapeOf(o);
+    let [dx, dy] = [s.x - from[0], s.y - from[1]];
+    for (let n = 0; n < turns; n++) [dx, dy] = [-dy, dx];
+    const q = { ...o, r: (o.r + turns) % 4 };
+    const [w, d] = yardSizeOf(q);
+    return { ...q, x: there[0] + dx - w / 2, y: there[1] + dy - d / 2 };
+  });
+}
 /** The house near this place, turned that way, and the garden out of its way. */
 function stand(h: House, [x, y]: Cell, hr: number, gate: Cell): Change | null {
   let best: { d: number; at: Cell } | null = null;
@@ -106,9 +149,11 @@ function stand(h: House, [x, y]: Cell, hr: number, gate: Cell): Change | null {
     if ((!best || d < best.d) && houseFits({ ...h, hx: at[0], hy: at[1], hr }, gate)) best = { d, at };
   }
   if (!best) return null;
-  const house: House = { ...h, hx: best.at[0], hy: best.at[1], hr };
+  const stood: House = { ...h, hx: best.at[0], hy: best.at[1], hr };
+  stood.yard = followed(h, stood);
+  const house = { ...stood };
   settle(house, gate);
-  return { house, note: aside(h, house) };
+  return { house, note: aside(stood, house) };
 }
 export const moveHouse = (h: House, to: Cell, gate: Cell) => stand(h, [Math.round(to[0]), Math.round(to[1])], h.hr, gate);
 

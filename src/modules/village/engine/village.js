@@ -20,7 +20,7 @@ import {
   turnTo,
   walk,
 } from "./actors";
-import { drag, drop, grab, holding, letGo, mark, slide, touched } from "./decorate";
+import { drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
 import { SEASONS, nightOf } from "./seasons";
@@ -181,7 +181,7 @@ function light() {
   const m = SEASONS[world.season],
     bd = world.scene.t == "band",
     inn = world.scene.t != "village" && !bd,
-    c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : [21, 21];
+    c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
   daylight.color.set(inn ? (m.lit ? "#ffe9d2" : "#f4f4ff") : m.hs);
   daylight.groundColor.set(inn ? "#c99f86" : m.hg);
   daylight.intensity = inn ? (m.ny || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
@@ -192,7 +192,7 @@ function light() {
   sun.target.position.set(c[0], 0, c[1]);
   sun.target.updateMatrixWorld();
   const s = sun.shadow.camera,
-    q = bd ? world.stage.w * 0.56 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : 39;
+    q = bd ? world.stage.w * 0.56 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
   s.left = s.bottom = -q;
   s.right = s.top = q;
   s.near = 1;
@@ -261,7 +261,8 @@ function build() {
   const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : homeScene(i));
   prune(discard);
   stage.G.forEach((g) => space.add(g));
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? [21, 27] : [10, 14]);
+  layGrid();
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : [10, 14]);
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
     if (q.act) stage.acts.push(q.act);
@@ -307,6 +308,8 @@ const others = () => world.people.filter((q) => q != world.me && q.on);
 const kidsOut = (h) => h.kids.filter((k) => !k.baby);
 const awake = (h) => h.who.some(online);
 /** The cells in front of a house's door, in the village. */
+/** The way out of the Agora, onto the road. */
+const AGORA_DOOR = [21, 28];
 const doorOf = (i) => {
   const [x, y] = doorstep(world.homes[i])[0];
   return [world.lots[i][0] + x, world.lots[i][1] + y];
@@ -346,18 +349,18 @@ function go(scene, at) {
       if (door && h.dogs[0] && awake(h)) callDog(h.dogs[0], clamp(Math.round(door.x) + 2, 1, stage.w - 2), 9);
     });
   } else if (scene.t == "village") {
-    enter(me, ...(at ?? (mine() < 0 ? [21, 27] : doorOf(mine()))));
+    enter(me, ...(at ?? (mine() < 0 ? AGORA_DOOR : doorOf(mine()))));
     const spots = [
-      [13, 13],
-      [28, 18],
-      [21, 27],
-      [28, 32],
-      [14, 34],
-      [28, 6],
-      [6, 14],
-      [14, 22],
-      [28, 24],
-      [36, 28],
+      [12, 12],
+      [30, 18],
+      [21, 29],
+      [30, 34],
+      [12, 36],
+      [30, 4],
+      [4, 12],
+      [12, 22],
+      [30, 24],
+      [38, 30],
     ];
     others()
       .slice(0, coarse ? 7 : 12)
@@ -416,6 +419,7 @@ function stopEditing() {
   loose = world.growing = false;
   letGo();
   mark();
+  layGrid();
   labels.classList.remove("vg-editing");
 }
 /** « out »: my plot; « in »: my rooms; null: done. Goes there first. */
@@ -443,6 +447,12 @@ export function select(tag) {
   world.sel = tag;
   mark();
 }
+/** On the grid, or anywhere. */
+export function setGrid(yes) {
+  world.grid = yes;
+  layGrid();
+  mark();
+}
 function choose(tag) {
   if (tag == world.sel) return;
   select(tag);
@@ -460,7 +470,7 @@ export function spot() {
   return [view.x - x + Math.sin(view.a) * 4, view.y - y + Math.cos(view.a) * 4].map((v) => clamp(v, 1, PLOT - 1));
 }
 /** An arrow of the keyboard, seen from where the camera is: the nearest direction of the grid. */
-function nudge(k) {
+export function nudge(k) {
   const [kx, ky] = { r: [1, 0], l: [-1, 0], u: [0, 1], d: [0, -1] }[k],
     s = Math.sin(target.a),
     c = Math.cos(target.a),
@@ -477,7 +487,7 @@ function touch(t) {
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
   if (world.edit) return;
-  if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? [21, 27] : doorOf(world.scene.i));
+  if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   if (k == "agora") return go({ t: "agora" });
   if (k == "enter") return go({ t: "home", i: +a });
@@ -573,21 +583,21 @@ function stroll(t) {
   if (world.scene.t != "village") return walk(q, ...somewhere());
   if (q.kid) {
     const [x, y] = world.lots[q.home];
-    return walk(q, x + 2 + ((Math.random() * 8) | 0), y + 2 + ((Math.random() * 8) | 0));
+    return walk(q, x + 2 + ((Math.random() * (PLOT - 4)) | 0), y + 2 + ((Math.random() * (PLOT - 4)) | 0));
   }
   walk(
     q,
     ...pick([
-      [14, 6],
-      [6, 14],
-      [28, 14],
-      [14, 22],
-      [28, 24],
-      [21, 27],
-      [34, 28],
-      [28, 34],
-      [14, 36],
-      [21, 14],
+      [12, 4],
+      [4, 12],
+      [30, 12],
+      [12, 22],
+      [30, 24],
+      [21, 29],
+      [36, 30],
+      [30, 36],
+      [12, 38],
+      [21, 12],
     ]),
   );
 }
@@ -750,7 +760,7 @@ const ray = (X, V) => {
       const o = caster.ray.origin,
         d = caster.ray.direction,
         k = -(o.y - 0.1) / d.y;
-      if (!(k > 0) || k > 140) break;
+      if (!(k > 0) || k > 220) break;
       project(v3.copy(d).multiplyScalar(k).add(o));
       V2.x += tx - v3.x;
       V2.y += ty - v3.y;
@@ -811,8 +821,7 @@ canvas.addEventListener("pointermove", (e) => {
     dy = e.clientY - grip.y;
   if (!grip.moved && Math.hypot(dx, dy) < 7) return;
   if (world.edit && !grip.moved && !grip.turn && grip.on) {
-    // The house fills the picture: it only follows the finger once chosen. The rest does at once.
-    const from = (grip.on != "house" || world.sel == "house") && groundAt(grip.x, grip.y);
+    const from = groundAt(grip.x, grip.y);
     if (from && grab(grip.on, from)) choose(grip.on);
   }
   grip.moved = true;
@@ -1004,9 +1013,10 @@ export function update(data) {
     world.gates = all.map(gateOf);
     world.roads = roads(all);
     world.bounds = {
-      x0: Math.min(0, ...all.map((l) => l.x - 1)),
-      x1: Math.max(42, ...all.map((l) => l.x + PLOT + 1)),
-      y1: Math.max(42, ...all.map((l) => l.y + PLOT + 1)),
+      x0: Math.min(-6, ...all.map((l) => l.x - 1)),
+      y0: -6,
+      x1: Math.max(48, ...all.map((l) => l.x + PLOT + 1)),
+      y1: Math.max(48, ...all.map((l) => l.y + PLOT + 1)),
     };
     for (const k in grounds) {
       grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
@@ -1085,7 +1095,7 @@ export const whoIsHere = () => world.cast.filter((q) => q != world.me && !q.dog 
 export function reveal() {
   go({ t: "village" });
   if (still) return;
-  lookAt(21, 24, isPhone() ? 92 : 64);
+  lookAt(21, 24, isPhone() ? 112 : 78);
   target.p = 0.42;
   snap();
   Object.assign(view, { d: target.d * 1.7, a: target.a - 2.4, p: 1.05 });

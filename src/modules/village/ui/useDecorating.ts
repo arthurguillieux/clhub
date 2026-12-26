@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import { toast } from "@/core/ui/components/Toaster";
-import { addRoom, moveHouse, movePiece, nameOfPiece, removePiece, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
+import { addRoom, copyPiece, moveHouse, movePiece, nameOfPiece, removePiece, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
 import { FINE, type House } from "../domain/house";
 import { gateOf, lots } from "../domain/lots";
 import type { VillageHome } from "../types";
@@ -22,6 +22,14 @@ export interface Decorating {
   /** One is choosing where to add a room. */
   growing: boolean;
   grow: (yes: boolean) => void;
+  /** What is moved in the garden follows the cells of the grid; otherwise it goes anywhere. */
+  grid: boolean;
+  setGrid: (yes: boolean) => void;
+  /** How far a step goes in the garden. */
+  step: number;
+  /** One step, as seen on the picture. */
+  nudge: (way: "r" | "l" | "u" | "d") => void;
+  copy: () => void;
   /** Something can be undone. */
   undoable: boolean;
   gate: Cell;
@@ -42,6 +50,8 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   const [where, setWhere] = useState<Where | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [growing, setGrowing] = useState(false);
+  const [grid, setGrid] = useState(true);
+  const step = grid ? 1 : FINE;
   const [past, setPast] = useState<House[]>([]);
   const plot = mine?.plot ?? 0;
   const gate = gateOf(lots(plot + 1)[plot]!);
@@ -81,7 +91,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   };
   const turn = (way: 1 | -1 = 1) => {
     if (sel === "house") apply((h) => turnHouse(h, gate), "La maison n'a pas la place de tourner ici.");
-    else if (where && isPiece(sel)) apply((h) => turnPiece(h, where, numberOf(sel), gate, way), "Pas la place de tourner.");
+    else if (where && isPiece(sel)) apply((h) => turnPiece(h, where, numberOf(sel), gate, way, step), "Pas la place de tourner.");
   };
   const remove = () => {
     if (!where || !isPiece(sel)) return;
@@ -90,7 +100,13 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     select(null);
     if (o && apply((h) => removePiece(h, where, n))) toast(`${nameOfPiece(where, o.k)} : retiré. « Annuler » le remet.`);
   };
+  const copy = () => {
+    if (!where || !isPiece(sel)) return;
+    const done = apply((h) => copyPiece(h, where, numberOf(sel), gate, step), "Il n'y a plus de place pour un autre.");
+    if (done) select(`${where === "in" ? "it" : "yard"}:${done.at}`);
+  };
   const start = (w: Where) => {
+    engine.current?.setGrid(grid);
     engine.current?.setEdit(w);
     setWhere(w);
     setSel(null);
@@ -105,7 +121,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     void saveHouseNow();
   };
 
-  const move = (tag: string, to: Cell) => apply((h) => (tag === "house" ? moveHouse(h, to, gate) : movePiece(h, where!, numberOf(tag), to, gate)));
+  const move = (tag: string, to: Cell) => apply((h) => (tag === "house" ? moveHouse(h, to, gate) : movePiece(h, where!, numberOf(tag), to, gate, step)));
   const listeners: Decorating["listeners"] = {
     onSelect: setSel,
     onDrop: (tag, x, y) => move(tag, [x, y]),
@@ -114,8 +130,8 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
       if (!h || !sel || !where) return;
       if (sel === "house") return void move(sel, [h.hx + dx, h.hy + dy]);
       const o = h[where === "in" ? "items" : "yard"][numberOf(sel)];
-      const step = where === "in" ? 1 : FINE;
-      if (o) move(sel, [o.x + dx * step, o.y + dy * step]);
+      const by = where === "in" ? 1 : step;
+      if (o) move(sel, [o.x + dx * by, o.y + dy * by]);
     },
     onRoom: (x, y) => {
       const done = apply((h) => addRoom(h, x, y, gate), "La maison ne tiendrait plus sur le terrain.");
@@ -149,5 +165,11 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     };
   }, [where]);
 
-  return { where, sel, growing, grow, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
+  const chooseGrid = (yes: boolean) => {
+    setGrid(yes);
+    engine.current?.setGrid(yes);
+  };
+  const nudge: Decorating["nudge"] = (way) => engine.current?.nudge(way);
+
+  return { where, sel, growing, grow, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
 }

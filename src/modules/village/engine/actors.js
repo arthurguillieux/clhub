@@ -84,7 +84,7 @@ export const turnTo = (q, a, dt) => {
 
 export const free = (x, y) => {
   const s = world.stage;
-  return x >= (s.x0 || 0) && y >= 0 && x < s.w && y < s.h && s.ok(x, y) && !s.bl.has(x + "," + y);
+  return x >= (s.x0 || 0) && y >= (s.y0 || 0) && x < s.w && y < s.h && s.ok(x, y) && !s.bl.has(x + "," + y);
 };
 const cellUnder = (q) => [Math.floor(q.x + 0.5), Math.floor(q.y + 0.5)];
 
@@ -134,7 +134,7 @@ export const bringBack = (q) => {
   q.path = null;
   if (q.g) stand(q);
 };
-const inTheMiddle = ([x, y]) => x > 1 && x < 42 && y > 1 && y < 42;
+const inTheMiddle = ([x, y]) => x > -5 && x < 48 && y > -5 && y < 48;
 /** A free cell at random. */
 export const somewhere = () => {
   const { reach } = world.stage;

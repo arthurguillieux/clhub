@@ -13,13 +13,15 @@ export const world = {
   /** One plot per house, [x, y]; its gate, [x, y] within the plot; the roads; the whole ground. */
   lots: [],
   gates: [],
-  roads: [13, 27],
-  bounds: { x0: 0, x1: 42, y1: 42 },
+  roads: [],
+  bounds: { x0: -6, y0: -6, x1: 48, y1: 48 },
   /** By member: { icon, rank (1 to 3, none for a badge), label }. */
   trophies: {},
   /** Decorating my home: « out » (the plot), « in » (the rooms), or null; and what is chosen (engine/decorate.js). */
   edit: null,
   sel: null,
+  /** What is moved follows the cells of the ground; without it, it goes anywhere. */
+  grid: true,
   /** The places where a room can be added are shown. */
   growing: false,
   /** Size of the canvas on the page; what a panel covers of it, on the right and at the bottom. */

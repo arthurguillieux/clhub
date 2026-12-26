@@ -14,11 +14,11 @@ function built(id: string, members: string[], children: Dweller[], gate: [number
 
 describe("the house one starts with", () => {
   it("is always the same for the same home", () => {
-    expect(built("x", ["m1"], [], [6, 0])).toEqual(built("x", ["m1"], [], [6, 0]));
+    expect(built("x", ["m1"], [], [8, 0])).toEqual(built("x", ["m1"], [], [8, 0]));
   });
   it("follows the rules, on any plot, alone or with a family", () => {
     for (const id of homes)
-      for (const gate of [[6, 0], [6, PLOT - 1]] as [number, number][])
+      for (const gate of [[8, 0], [8, PLOT - 1]] as [number, number][])
         for (const children of [[], family]) {
           const h = built(id, ["m1", "m2"], children, gate);
           expect(soundHouse(h, gate), id).toBe(true);
@@ -32,14 +32,14 @@ describe("the house one starts with", () => {
 
 describe("welcome", () => {
   it("puts away the board of who left, and gives one to who comes", () => {
-    const h = built("y", ["m1", "m2"], [], [6, 0]);
+    const h = built("y", ["m1", "m2"], [], [8, 0]);
     const others = h.items.filter((i) => i.k !== "tableau").length;
     welcome(h, ["m2", "m3"]);
     expect(h.items.filter((i) => i.k === "tableau").map((i) => i.w).sort()).toEqual(["m2", "m3"]);
     expect(h.items.filter((i) => i.k !== "tableau").length).toBe(others);
   });
   it("changes nothing the second time", () => {
-    const h = built("z", ["m1"], family, [6, 0]);
+    const h = built("z", ["m1"], family, [8, 0]);
     const before = JSON.stringify(h);
     welcome(h, ["m1"], family);
     expect(JSON.stringify(h)).toBe(before);
@@ -70,14 +70,14 @@ describe("the rules", () => {
   });
   it("brings a house back on its plot, and never on the gate", () => {
     const lost = { ...h, hx: 40, hy: -9 };
-    expect(settle(lost, [6, 0])).toBe(true);
-    expect(houseFits(lost, [6, 0])).toBe(true);
+    expect(settle(lost, [8, 0])).toBe(true);
+    expect(houseFits(lost, [8, 0])).toBe(true);
   });
   it("refuses what isn't a house", () => {
-    expect(soundHouse({ ...h, rooms: [] }, [6, 0])).toBe(false);
-    expect(soundHouse({ ...h, items: [at("comptoir", 0, 0)] }, [6, 0])).toBe(false);
-    expect(soundHouse({ ...h, items: [at("constructor", 0, 0)] }, [6, 0])).toBe(false);
-    expect(soundHouse({ ...h, rooms: [h.rooms[0]!, { ...h.rooms[1]!, x: 3 }] }, [6, 0])).toBe(false);
+    expect(soundHouse({ ...h, rooms: [] }, [8, 0])).toBe(false);
+    expect(soundHouse({ ...h, items: [at("comptoir", 0, 0)] }, [8, 0])).toBe(false);
+    expect(soundHouse({ ...h, items: [at("constructor", 0, 0)] }, [8, 0])).toBe(false);
+    expect(soundHouse({ ...h, rooms: [h.rooms[0]!, { ...h.rooms[1]!, x: 3 }] }, [8, 0])).toBe(false);
   });
 });
 
@@ -85,7 +85,7 @@ describe("the plots", () => {
   it("never overlap, leave the Agora its place, and open onto a road", () => {
     const all = lots(30);
     expect(new Set(all.map((l) => `${l.x},${l.y}`)).size).toBe(30);
-    expect(all.some((l) => l.x === 15 && l.y === 15)).toBe(false);
+    expect(all.some((l) => l.x === 13 && l.y === 13)).toBe(false);
     for (const l of all) {
       const gate = l.y + gateOf(l)[1];
       expect(roads(all).some((r) => (opensNorth(l) ? gate - r === 2 : r - gate === 1)), `${l.x},${l.y}`).toBe(true);

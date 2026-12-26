@@ -19,7 +19,7 @@ import {
   yardCellsOf,
 } from "../domain/house";
 import { roomSpots } from "../domain/edit";
-import { PLOT } from "../domain/lots";
+import { PLOT, WAYS } from "../domain/lots";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, pieceColor, pieceModel } from "./furniture";
 import { STREET_CELLS, dressBand, dressStreets } from "./festive";
@@ -191,6 +191,14 @@ const soil = (b, x, y, c) => {
 
 export const grounds = {};
 
+/** The corners of the square around the Agora. */
+const SQUARE = [
+  [13, 13],
+  [28, 13],
+  [13, 28],
+  [28, 28],
+];
+
 function groundOf(k) {
   if (grounds[k]) return grounds[k];
   const m = SEASONS[k],
@@ -198,23 +206,23 @@ function groundOf(k) {
   world.seed = 11;
   soil(b, 21, 21, m.g);
   const far = Math.max(102, world.bounds.y1 + 60);
-  for (const a of [13, 27]) for (let q = -60; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
+  for (const a of WAYS) for (let q = -60; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
   for (const a of world.roads) for (let q = -60; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
   const near = (x, y, d) => world.lots.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
   const pond = [
-    [-15, 39],
-    [-34, 40],
+    [-17, 41],
+    [-36, 42],
   ].find(([x, y]) => !near(x, y, 8)) ?? [-40, 60];
   const LT0 = (x, y) => {
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) b.box(x + i * 3, y + j * 3, -0.1, 3, 3, 0.18, m.lot, "gr", 0);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) b.box(x + i * 4, y + j * 4, -0.1, 4, 4, 0.18, m.lot, "gr", 0);
   };
   world.lots.forEach(([x, y]) => LT0(x, y));
-  LT0(15, 15);
+  LT0(13, 13);
   for (let i = 0; i < (coarse || world.width <= 640 ? 150 : 270); i++) {
-    const x = -34 + rand() * 110,
-      y = -34 + rand() * 110,
-      v = (x > -1 && x < 43 && y > -1 && y < 43) || near(x, y, 1.6),
-      ro = [13, 27].some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
+    const x = -40 + rand() * 122,
+      y = -40 + rand() * 122,
+      v = (x > -7 && x < 49 && y > -7 && y < 49) || near(x, y, 1.6),
+      ro = WAYS.some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
     // Nothing tall between the camera and the houses, nor on the pond.
     if (v || ro || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
     const s = 0.9 + rand() * 1.1;
@@ -231,12 +239,12 @@ function groundOf(k) {
   }
   if (!m.snow && !m.dec)
     for (let i = 0; i < 260; i++) {
-      const x = -4 + rand() * 50,
-        y = -4 + rand() * 50;
+      const x = -10 + rand() * 62,
+        y = -10 + rand() * 62;
       if (
-        ((x < 0 || x > 42) && y > 14 && y < 28) ||
-        [13, 27].some((a) => (x > a - 0.4 && x < a + 2.4) || (y > a - 0.4 && y < a + 2.4)) ||
-        (x > 1 && x < 41 && y > 1 && y < 41 && !(x > 15 && x < 27 && y > 15 && y < 27 && Math.hypot(x - 21, y - 21) > 5.3))
+        ((x < -6 || x > 48) && y > 12 && y < 30) ||
+        WAYS.some((a) => (x > a - 0.4 && x < a + 2.4) || (y > a - 0.4 && y < a + 2.4)) ||
+        (x > -5 && x < 47 && y > -5 && y < 47 && !(x > 13 && x < 29 && y > 13 && y < 29 && Math.hypot(x - 21, y - 21) > 5.3))
       )
         continue;
       const c = ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0", "#ff9a4d"][i % 5];
@@ -256,26 +264,31 @@ function groundOf(k) {
     b.cyl(0, 0, -0.1, 7.4, 7.6, 0.16, shade(m.g, 1.06), "m", 40).cyl(0, 0, -0.05, 6.6, 6.6, 0.13, m.snow ? "#b8dcf0" : "#4f9fc4", "gl", 40),
   );
   for (const [x, y] of [
-    [12.4, 7],
-    [15.6, 20],
-    [12.4, 34],
-    [26.4, 7],
-    [29.6, 21],
-    [26.4, 34],
-    [6, 12.4],
-    [20, 15.4],
-    [35, 12.4],
-    [6, 26.4],
-    [35, 26.4],
-    [7, 15.6],
-    [34, 29.6],
-    [48.4, 29.6],
-    [-7.6, 29.6],
-    [-1.6, 15.6],
-    [42.6, 12.4],
+    [10.4, 5],
+    [13.6, 19],
+    [10.4, 36],
+    [28.4, 5],
+    [31.6, 21],
+    [28.4, 36],
+    [4, 10.4],
+    [18, 13.4],
+    [37, 10.4],
+    [4, 28.4],
+    [37, 28.4],
+    [5, 13.6],
+    [36, 31.6],
+    [54.4, 31.6],
+    [-9.6, 31.6],
+    [-7.6, 13.6],
+    [48.6, 10.4],
   ])
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
   b.at(21, 21, 0.06, 0, 1, () => buildAgora(b, m));
+  // The walk from the road to its door, and a tree in each corner of its square.
+  for (const y of [27.1, 28.1]) for (const x of [20.15, 21.15]) b.box(x, y, 0.05, 0.8, 0.8, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05);
+  for (const [x, y] of SQUARE)
+    if (m.snow) pine(b, x + 0.5, y + 0.5, 1.05, m.snow, 0, "#3f7a55");
+    else leafyTree(b, x + 0.5, y + 0.5, 1, m.leaf);
   if (m.dec)
     dressStreets(
       b,
@@ -449,6 +462,7 @@ export function villageScene() {
   for (let x = 15; x < 27; x++)
     for (let y = 15; y < 27; y++)
       if ((Math.hypot(x - 20.5, y - 20.5) < 5 && !((x == 20 || x == 21) && y > 25)) || (x < 17 && y > 24) || (x > 24 && y > 24)) bl.add(x + "," + y);
+  adB(SQUARE);
   if (m.dec) adB(STREET_CELLS);
   const ag = new T.Mesh(new T.CylinderGeometry(4.8, 5.3, 6.5, 16), new T.MeshBasicMaterial({ visible: false }));
   ag.position.set(21, 3.2, 21);
@@ -457,6 +471,7 @@ export function villageScene() {
   labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big" });
   return {
     x0: world.bounds.x0,
+    y0: world.bounds.y0,
     w: world.bounds.x1,
     h: world.bounds.y1,
     G,

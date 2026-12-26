@@ -1562,6 +1562,13 @@
       "when": 1798289472641,
       "tag": "0222_village_home",
       "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1798293053746,
+      "tag": "0223_village_larger_plots",
+      "breakpoints": true
     }
   ]
 }

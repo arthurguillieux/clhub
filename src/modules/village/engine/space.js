@@ -44,7 +44,7 @@ export const extent = () => {
     const [x, y] = world.lots[world.homes.findIndex((h) => h.who.includes(world.me.id))];
     return [x, y, x + PLOT, y + PLOT, 2.4];
   }
-  if (world.scene.t == "village") return [world.bounds.x0 + 1, 1, world.bounds.x1 - 1, world.bounds.y1 - 1, 1];
+  if (world.scene.t == "village") return [world.bounds.x0 + 1, world.bounds.y0 + 1, world.bounds.x1 - 1, world.bounds.y1 - 1, 1];
   const more = world.stage.big ?? [];
   const w = Math.max(world.stage.w, ...more.map((a) => (a[0] + 1) * ROOM)),
     h = Math.max(world.stage.h, ...more.map((a) => (a[1] + 1) * ROOM));
@@ -88,7 +88,7 @@ export function fit() {
   const [x0, y0, x1, y1] = extent(),
     d = wholeDistance(),
     { t } = world.scene,
-    most = t == "village" ? (isPhone() ? 52 : 118) : t == "agora" ? 36 : 27;
+    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 36 : 27;
   if (d <= most || world.edit || (!isPhone() && t != "village")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
   target.d = isPhone() ? most : 62;
   if (t == "agora") return void Object.assign(target, { x: 10, y: 8.7 });

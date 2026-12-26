@@ -7,6 +7,7 @@ import { PageTitle } from "@/core/ui/components/Heading";
 import { villageMode } from "@/modules/village/data/access";
 import { HomeVillage } from "@/modules/village/ui/HomeVillage";
 import { ModePicker } from "./ModePicker";
+import { PlanPicker } from "./PlanPicker";
 
 export const metadata: Metadata = { title: "Le village (admin)" };
 
@@ -31,6 +32,9 @@ export default async function VillageAdminPage() {
           </LinkButton>
           <p className="mt-6 text-sm text-muted">Ce que chacun trouvera en haut de son accueil le jour de l&apos;ouverture, toi compris. Touche-le pour voir la surprise, autant de fois que tu veux :</p>
           <HomeVillage state="new" trying />
+          <h2 className="mt-8 font-display text-lg font-extrabold">Charger un plan</h2>
+          <p className="mt-1 text-sm text-muted">Une maison préparée dans un fichier prend la place de la tienne, jardin et meubles compris. Tu peux ensuite la décorer comme d&apos;habitude.</p>
+          <PlanPicker />
         </section>
       )}
     </Container>

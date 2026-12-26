@@ -188,5 +188,25 @@ export async function saveHouse(memberId: string, homeId: string, raw: unknown, 
   return done?.rev ?? "stale";
 }
 
+/**
+ * A whole house from a file (Admin › Le village), instead of mine. A trophy board says « 1 » or « 2 » for the first
+ * or second of those who live there: a file knows nobody. False when it isn't a house, or doesn't fit the plot.
+ */
+export async function loadPlan(memberId: string, raw: unknown): Promise<boolean> {
+  const plan = readHouse(raw);
+  if (!plan) return false;
+  const { homes, festivity } = await loadVillage(memberId);
+  const home = homes.find((h) => h.members.includes(memberId));
+  if (!home) return false;
+  plan.items = plan.items.flatMap((o) => {
+    if (o.k !== "tableau") return [o];
+    const w = home.members[Number(o.w) - 1];
+    return w ? [{ ...o, w }] : [];
+  });
+  const gate = gateOf(lots(home.plot + 1)[home.plot]!);
+  if (!settle(plan, gate)) return false;
+  return typeof (await saveHouse(memberId, home.id, firstSeason(plan, festivity, gate), home.rev)) === "number";
+}
+
 export const saveChildLook = (childId: string, look: Look) =>
   db.insert(villageChild).values({ childId, look }).onConflictDoUpdate({ target: villageChild.childId, set: { look, updatedAt: new Date() } });

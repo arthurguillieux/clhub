@@ -26,6 +26,9 @@ export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;
 export function setEdit(mode: "in" | "out" | null): void;
 export function setGrowing(yes: boolean): void;
+export function setGrid(yes: boolean): void;
+/** An arrow of the panel, as those of the keyboard: right, left, up, down as one sees it. */
+export function nudge(way: "r" | "l" | "u" | "d"): void;
 export function select(tag: string | null): void;
 export function putBack(): void;
 export function spot(): [number, number];

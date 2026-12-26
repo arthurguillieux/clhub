@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { prizesAction } from "../actions";
 import { COAT_NAMES, COATS, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, type Festivity, type Piece } from "../domain/catalog";
@@ -108,14 +108,25 @@ export function Decorate({ decor, mine, portraits, festivity, spot }: Props) {
               <Button variant="ghost" onClick={() => decor.turn(1)}>
                 Tourner ↻
               </Button>
+              {piece.k !== "tableau" && (
+                <Button variant="ghost" onClick={decor.copy}>
+                  Le même en plus
+                </Button>
+              )}
               <Button variant="ghost" onClick={decor.remove}>
                 Retirer
               </Button>
             </div>
+            <Pad decor={decor} />
+            {where === "out" && (
+              <div className="mt-3">
+                <GridChoice decor={decor} />
+              </div>
+            )}
             {(where === "in" ? furniture(piece.k) : garden(piece.k))?.col && (
               <Dots title="Couleur" names={PIECE_COLOR_NAMES} colors={PIECE_COLORS} value={piece.c} onPick={(c) => decor.apply((h) => paintPiece(h, where, numberOf(sel), c))} />
             )}
-            <Hint where={where} />
+            <Hint />
           </section>
         ) : room ? (
           <RoomPanel key={sel} decor={decor} house={house} n={numberOf(sel)} />
@@ -141,10 +152,36 @@ const Top = ({ title, onClose }: { title: string; onClose: () => void }) => (
     </Button>
   </div>
 );
+const ARROWS = [
+  ["l", "Vers la gauche", "←"],
+  ["u", "Vers le haut", "↑"],
+  ["d", "Vers le bas", "↓"],
+  ["r", "Vers la droite", "→"],
+] as const;
+/** To put something right where one wants, a step at a time. */
+const Pad = ({ decor, children }: { decor: Decorating; children?: ReactNode }) => (
+  <div role="group" aria-label="Déplacer" className="mt-3 flex flex-wrap items-center gap-2">
+    {ARROWS.map(([way, name, sign]) => (
+      <Button key={way} variant="ghost" aria-label={name} className="min-w-12 px-0 text-lg" onClick={() => decor.nudge(way)}>
+        {sign}
+      </Button>
+    ))}
+    {children}
+  </div>
+);
+const GridChoice = ({ decor }: { decor: Decorating }) => (
+  <div role="group" aria-label="Placement" className="flex w-fit rounded-full bg-surface-raised p-0.5">
+    {([true, false] as const).map((yes) => (
+      <button key={String(yes)} type="button" aria-pressed={decor.grid === yes} onClick={() => decor.setGrid(yes)} className={`min-h-10 rounded-full px-3.5 text-sm font-semibold ${decor.grid === yes ? "bg-primary text-primary-ink" : "text-muted hover:text-ink"}`}>
+        {yes ? "Sur la grille" : "Libre"}
+      </button>
+    ))}
+  </div>
+);
 /** On a computer only: a phone has no keyboard. */
-const Hint = ({ where }: { where: Where }) => (
+const Hint = () => (
   <p className="mt-4 hidden text-xs text-muted md:block">
-    Au clavier : les flèches {where === "out" ? "déplacent tout doucement" : "déplacent"}, R tourne, Suppr retire, Ctrl + Z annule.
+    Au clavier : les flèches déplacent, R tourne, Suppr retire, Ctrl + Z annule.
   </p>
 );
 
@@ -257,7 +294,7 @@ function Prizes({ decor, where, portraits, progress, spot, onClose }: { decor: D
                         onClose();
                         // On the other side of the walls: there first, where it waits on its shelf.
                         if (w !== where) return decor.start(w);
-                        const placed = decor.apply((h) => addPiece(h, w, p.k, spot(), decor.gate));
+                        const placed = decor.apply((h) => addPiece(h, w, p.k, spot(), decor.gate, undefined, decor.step));
                         if (placed) decor.select(`${w === "in" ? "it" : "yard"}:${placed.at}`);
                       }}
                     >
@@ -289,7 +326,7 @@ function Catalogue({ decor, house, where, portraits, festivity, progress, spot, 
   const store = all.filter((o) => !asleep(o.dec, festivity));
   const resting = (Object.keys(FEASTS) as Festivity[]).map((f) => ({ f, n: all.filter((o) => o.dec === f && asleep(f, festivity)).length })).filter((r) => r.n);
   const add = (k: string, stored?: number) => {
-    const done = decor.apply((h) => addPiece(h, where, k, spot(), decor.gate, stored), where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.");
+    const done = decor.apply((h) => addPiece(h, where, k, spot(), decor.gate, stored, decor.step), where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.");
     if (done) decor.select(`${where === "in" ? "it" : "yard"}:${done.at}`);
   };
   if (decor.growing)
@@ -315,6 +352,7 @@ function Catalogue({ decor, house, where, portraits, festivity, progress, spot, 
         <Button variant="ghost" onClick={onPrizes}>
           Objets à gagner{progress ? ` : ${won.length} sur ${PRIZES.length}` : ""}
         </Button>
+        {where === "out" && <GridChoice decor={decor} />}
       </div>
       {resting.map(({ f, n }) => (
         <p key={f} className="mt-3 text-sm text-muted">
@@ -402,10 +440,10 @@ function Outside({ decor, house, tab, portraits }: { decor: Decorating; house: H
     );
   return (
     <>
-      <p className="text-sm text-muted">Fais glisser la maison pour la déplacer sur le terrain.</p>
-      <Button className="mt-3" onClick={() => decor.turn()}>
-        Tourner la maison
-      </Button>
+      <p className="text-sm text-muted">Attrape la maison et pose-la où tu veux sur la grille. Les flèches la déplacent d&apos;une case, et le jardin lui fait de la place.</p>
+      <Pad decor={decor}>
+        <Button onClick={() => decor.turn()}>Tourner la maison</Button>
+      </Pad>
       <Words title="Niveaux" names={["Plain-pied", "Avec un étage"]} value={house.lv - 1} onPick={(v) => set({ lv: v + 1 })} />
       <Words title="Clôture" names={FENCES} value={house.fence} onPick={(fence) => set({ fence })} />
       <fieldset className="mt-4">

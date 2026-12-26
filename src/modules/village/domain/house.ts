@@ -258,7 +258,7 @@ export function doorstep(h: House): [Cell, Cell] {
   const a = doorRoom(h);
   return [onPlot(h, a.x * OUTSIDE, (a.y + 1) * OUTSIDE), onPlot(h, a.x * OUTSIDE + 1, (a.y + 1) * OUTSIDE)];
 }
-const inPlot = ([x, y]: Cell) => x >= 0 && y >= 0 && x < PLOT && y < PLOT;
+const inPlot = ([x, y]: Cell, off = 0) => x >= off && y >= off && x < PLOT - off && y < PLOT - off;
 
 /** The cells of the plot one can't walk on, or that must stay free: the house, before the door and the gate, the garden. */
 export const takenOutside = (h: House, gate: Cell, but?: Placed) =>
@@ -321,13 +321,14 @@ export const FINE = 0.25;
 let fine: Cell[] | null = null;
 let whole: Cell[] | null = null;
 
-/** The same piece where it can stand, as near as can be to where it was wanted. `o` may already be in the garden, or not. */
-export function nearestYard(o: Placed, h: House, gate: Cell, at: Cell = [o.x, o.y]): Placed | null {
+/** The same piece where it can stand, as near as can be to where it was wanted, by steps of `step`. `o` may already be in the garden, or not. */
+export function nearestYard(o: Placed, h: House, gate: Cell, at: Cell = [o.x, o.y], step = FINE): Placed | null {
   fine ??= around(PLOT / FINE, FINE);
+  whole ??= around(5 * ROOM, 1);
   const rest = { ...h, yard: h.yard.filter((p) => p !== o) };
   const near = obstacles(o, rest, gate);
-  const from = at.map((v) => Math.round(Math.min(PLOT, Math.max(-2, v)) / FINE) * FINE) as Cell;
-  for (const [dx, dy] of fine) {
+  const from = at.map((v) => Math.round(Math.min(PLOT, Math.max(-2, v)) / step) * step) as Cell;
+  for (const [dx, dy] of step === 1 ? whole : fine) {
     const q = { ...o, x: from[0] + dx, y: from[1] + dy };
     if (clear(q, near) && leavesWay(q, rest, gate)) return q;
   }
@@ -345,7 +346,8 @@ export function nearestItem(o: Placed, h: House, at: Cell = [o.x, o.y]): Placed 
   return null;
 }
 
-export const houseFits = (h: House, gate: Cell) => [...houseCells(h), ...doorstep(h)].every(inPlot) && !houseCells(h).some((c) => key(c) === key(gate)) && wayIn({ ...h, yard: [] }, gate);
+/** Anywhere on the plot, a cell away from the fence: its roof reaches beyond its walls. */
+export const houseFits = (h: House, gate: Cell) => houseCells(h).every((c) => inPlot(c, 1)) && wayIn({ ...h, yard: [] }, gate);
 
 /**
  * Puts the house back on its plot, as near as can be, then what the garden holds around it (what finds no
@@ -396,6 +398,7 @@ interface Model {
   at: [number, number, number];
   yard: Garden;
 }
+/** Drawn on a plot of 12: see `outward`. */
 const MODELS: Model[] = [
   { plan: 4, rooms: "salon cuisine chambre jeux", look: [3, 9, 0, 1, 1, 1, 0, 1], at: [3, 3, 0], yard: [["potager", 9, 8], ["arbre", 10, 1], ["banc", 7, 8], ["sapin", 1, 9], ["buisson", 1, 1]] },
   { plan: 1, rooms: "salon cuisine bureau chambre", look: [4, 0, 2, 0, 2, 4, 2, 3], at: [2, 3, 0], yard: [["sapin", 9, 8], ["voiture", 8, 3, 2], ["banc", 1, 9], ["arbre", 10, 1], ["lanterne", 7, 9]] },
@@ -407,6 +410,8 @@ const MODELS: Model[] = [
   { plan: 5, rooms: "salon cuisine jeux chambre bain", look: [2, 9, 2, 1, 1, 2, 0, 1], at: [3, 3, 0], yard: [["balancoire", 1, 9], ["sapin", 10, 9], ["arbre", 0, 1], ["barbecue", 10, 2]] },
   { plan: 2, rooms: "salon cuisine chambre", look: [1, 6, 0, 0, 1, 0, 0, 1], at: [3, 4, 0], yard: [["sapin", 9, 8], ["banc", 1, 8]] },
 ];
+/** The house stays in the middle of a larger plot, the garden along its edges. */
+const outward = (v: number) => (v < 6 ? v : v + PLOT - 12);
 /** With children, a second bedroom takes the place of the study or the games room: only the houses that have one. */
 const SPARE = /jeux|bureau/;
 const FOR_A_FAMILY = MODELS.filter((m) => SPARE.test(m.rooms) || m.rooms.split("chambre").length > 2);
@@ -428,7 +433,7 @@ export function defaultHouse(id: string, family = false, turn = seedOf(id)): Hou
   const h: House = {
     rooms: PLANS[m.plan]![1].map(([x, y], j) => ({ x, y, t: kinds[j]!, w: (seed + j * 2) % INSIDE_COLORS.length, f: (seed + j) % 4 })),
     items: [],
-    yard: m.yard.map(([k, x, y, c = 0, r = 0]) => ({ k, x, y, c, r })),
+    yard: m.yard.map(([k, x, y, c = 0, r = 0]) => ({ k, x: outward(x), y: outward(y), c, r })),
     clad,
     wall: recolor ? dice(WALL_COLORS.length) : wall,
     fr,
@@ -437,8 +442,8 @@ export function defaultHouse(id: string, family = false, turn = seedOf(id)): Hou
     roof: recolor ? dice(ROOF_COLORS.length) : roof,
     sh,
     fence,
-    hx,
-    hy,
+    hx: hx + (PLOT - 12) / 2,
+    hy: hy + (PLOT - 12) / 2,
     hr,
     dogs: [],
     store: [],

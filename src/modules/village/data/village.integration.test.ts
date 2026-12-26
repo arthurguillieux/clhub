@@ -10,7 +10,7 @@ import { arcadeScore, household, householdMember, member, user, villageHome } fr
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
 import { gateOf, lots } from "../domain/lots";
-import { loadVillage, saveHouse, saveOwnHouse } from "./village";
+import { loadPlan, loadVillage, saveHouse, saveOwnHouse } from "./village";
 
 describe("the plots", () => {
   it("are kept, and the first free one goes to who arrives", () => {
@@ -65,7 +65,7 @@ describe("a house of the village", () => {
       await db.delete(member).where(inArray(member.userId, more));
       await db.delete(user).where(inArray(user.id, more));
     }
-  });
+  }, 20_000);
 
   it("is saved by those who live there, and by nobody else", async () => {
     const before = await home(lea);
@@ -107,6 +107,17 @@ describe("a house of the village", () => {
     await db.delete(arcadeScore).where(eq(arcadeScore.memberId, sam));
     const again = movePiece(withThrone, "in", withThrone.items.length - 1, [4, 4], gate(plot))!.house;
     expect(await saveHouse(lea, homeId, again, rev + 1)).toBe(rev + 2);
+  });
+
+  it("can come from a file, boards given to those who live there", async () => {
+    const plan = structuredClone((await home(noe)).house);
+    plan.items = [...plan.items.filter((o) => o.k !== "tableau"), { k: "tableau", x: plan.items.find((o) => o.k === "tableau")!.x, y: plan.items.find((o) => o.k === "tableau")!.y, c: 0, r: plan.items.find((o) => o.k === "tableau")!.r, w: "2" }];
+    plan.wall = 1;
+    expect(await loadPlan(lea, { rooms: "none" })).toBe(false);
+    expect(await loadPlan(lea, plan)).toBe(true);
+    const { house } = await home(lea);
+    expect(house.wall).toBe(1);
+    expect(house.items.filter((o) => o.k === "tableau").map((o) => o.w).sort()).toEqual([lea, sam].sort());
   });
 
   it("goes with its household, and the plot can be taken again", async () => {

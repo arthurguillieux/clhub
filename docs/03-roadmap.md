@@ -259,6 +259,10 @@ effectuée pour de vrai au moins une fois.
       Déco de Noël (1er décembre → 1er janvier) et d'Halloween (1er octobre → 2 novembre) dedans,
       dehors, dans les rues et à l'Agora : elle se range seule et revient à sa place l'année d'après
       (`domain/seasonal.ts`). Objets à gagner à la borne et avec les badges (`domain/prizes.ts`).
+- [x] **Le village : terrains agrandis et grille** (26/12/2026) — 16 cases de côté au lieu de 12 (migration
+      0223 : chacun garde sa maison au milieu), maison à prendre et à poser n'importe où, à une case de la
+      clôture, sa terrasse la suit ; grille au sol ou placement libre, flèches, « Le même en plus » ;
+      une maison préparée dans un fichier se charge dans Admin › Le village
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console
