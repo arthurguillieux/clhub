@@ -32,7 +32,7 @@ export function dress(q) {
   const look = JSON.stringify(q.o);
   if (!q.g || q.worn != look) {
     if (q.g) undress(q);
-    q.g = q.dog ? dogModel(q.o.coat) : villager(q.o);
+    q.g = q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(q.o));
     q.g.traverse((m) => (m.castShadow = false));
     q.g.add(shadow.clone());
     q.worn = look;
@@ -99,7 +99,7 @@ const onDeck = ({ x, y }) => {
 };
 export const stand = (q) => {
   // What they stand on: a terrace, the hill.
-  q.base = world.scene.t == "village" ? onDeck(q) + rise(q.x + 0.5, q.y + 0.5) : 0;
+  q.base = world.scene.t == "village" ? onDeck(q) + rise(q.x + 0.5, q.y + 0.5) : (world.stage.lift?.(q.x, q.y) ?? 0);
   q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 : 0.02) + q.base + (q.up || 0), q.y + 0.5);
   q.g.rotation.y = q.a;
 };

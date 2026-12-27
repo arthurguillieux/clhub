@@ -603,8 +603,14 @@ export function villageScene() {
   if (!world.edit) labs.push({ x: GATE.x, y: GATE.y, z: 7.4, n: SITES.bois.n, t: "walk:" + AT_GATE, c: "far" });
   acts.push({ x: gx, y: gy, rd: 3, ...(opensTo("bois", world.builder) ? { t: "bois", n: SITES.bois.open ? "Entrer dans les Bois perdus" : "Passer derrière le panneau" } : { t: "site:bois", n: "Lire le panneau" }) });
   const { x0, y0, x1, y1 } = world.bounds;
+  // The road to the south: at the end of the avenue, the professor stops everyone but the admins.
+  if (!world.edit) labs.push({ x: WAYS[0] + 1, y: y1 + 0.5, z: 2.7, n: SITES.sud.n, t: "walk:" + [WAYS[0], y1 - 2], c: "far" });
+  if (opensTo("sud", world.builder)) {
+    const call = { t: "saule", n: "Appeler le professeur" };
+    acts.push({ x: WAYS[0], y: y1 - 1, rd: 2.6, t: "sud", n: "Prendre la route du sud", all: world.builder ? [{ t: "sud", n: "Prendre la route du sud" }, call] : undefined });
+  }
   return {
-    doors: opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : [],
+    doors: opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }, { x: WAYS[0] + 0.5, y: y1 - 1, side: "s", t: "sud", wide: 1.6 }] : [],
     x0: Math.min(x0, WILD.x0, EDGE.x0),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),
@@ -1258,13 +1264,16 @@ export function agoraScene() {
   if (word) labs.push({ x: CORNERS.affiche[2], y: CORNERS.affiche[3], z: 3.5, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
   const ways = [];
   for (const o of wings()) {
-    const t = o.open ? o.id : o.hers ? "porte:-2" : "aile:" + o.id,
-      n = o.open ? "Entrer au musée" : o.hers ? "Entrer dans le temple" : "Regarder le chantier",
+    const read = "aile:" + o.id,
+      // Where its door leads, for whoever it lets through.
+      to = o.open ? "vernissage" : o.hers ? "hers:-2" : o.may ? "temple:" + o.seat : null,
+      t = o.open ? o.id : o.hers ? "porte:-2" : o.may ? "portail:" + o.seat : read,
+      n = o.open ? "Entrer au musée" : o.hers ? "Entrer dans le temple" : o.may ? "Passer derrière le panneau" : "Lire le panneau",
       { x, y, a } = WALLS[o.side],
       [u, v] = [Math.sin(a), Math.cos(a)];
     labs.push({ x: x + u * 0.4, y: y + v * 0.4, z: o.open ? 6.45 : 5.35, n: o.name, t, c: "zn", col: o.glow });
-    if (o.open || o.hers) ways.push({ x: x + u * 0.7 - 0.5, y: y + v * 0.7 - 0.5, side: [-u, -v], t: o.open ? "vernissage" : "hers:-2" });
-    acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: o.open ? "vernissage" : o.hers ? "hers:-2" : t, n, rd: o.open ? 1.3 : 1.8, k: -0.6 });
+    if (to) ways.push({ x: x + u * 0.7 - 0.5, y: y + v * 0.7 - 0.5, side: [-u, -v], t: to });
+    acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: to ?? read, n, ...(to?.startsWith("temple") && { all: [{ t: to, n }, { t: read, n: "Lire le panneau" }] }), rd: o.open ? 1.3 : 1.8, k: -0.6 });
   }
   acts.push(
     { x: 17, y: 16.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },

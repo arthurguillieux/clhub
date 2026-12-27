@@ -316,6 +316,39 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   await expect(page.getByRole("button", { name: "Voir les lumières" })).toHaveCount(0, { timeout: 30_000 });
 });
 
+/** The road to the south: a professor stops whoever takes it and shows them round the Agora; who leads the works goes on. */
+test("the village: the professor of the southern road", async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  let builder = false;
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch({ timeout: 60_000 });
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], builder } });
+  });
+  const road = page.locator(".vg-lb", { hasText: "La route du sud" });
+  const saule = page.getByRole("region", { name: "Le professeur Saule" });
+  await page.goto("/village");
+  await road.dispatchEvent("click", undefined, { timeout: 120_000 });
+  await expect(saule).toContainText("Halte", { timeout: 90_000 });
+  await expect(page.getByRole("button", { name: "Prendre la route du sud" })).toHaveCount(0);
+  await saule.getByRole("button", { name: "Suite" }).click();
+  await saule.getByRole("button", { name: "Suite" }).click();
+  await saule.getByRole("button", { name: "Suivre le professeur" }).click();
+  // Up the avenue, into the Agora, and round it: one may stop listening at any time.
+  await saule.getByRole("button", { name: "D'accord" }).click({ timeout: 120_000 });
+  await expect(saule).toContainText("l'espace fête", { timeout: 60_000 });
+  await saule.getByRole("button", { name: "Passer la visite" }).click();
+  await expect(saule).toHaveCount(0);
+
+  builder = true;
+  await page.goto("/village");
+  await road.dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Prendre la route du sud" }).click({ timeout: 90_000 });
+  await page.getByRole("button", { name: "Lire la pancarte" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "La route du sud" })).toBeVisible();
+  await expect(saule).toHaveCount(0);
+});
+
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
 test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   test.setTimeout(300_000);
@@ -325,18 +358,22 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 0, 'totem', 5, 'motto', null)) from member where id = ${ME}`);
   await page.route("**/api/village", async (r) => {
     const res = await r.fetch();
-    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], builder: false } });
   });
   await page.goto("/village");
   await page.getByRole("button", { name: "Personnaliser" }).waitFor({ timeout: 120_000 });
   await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
-  // On the way: a wing that is still being built, its empty room behind a rope. It bears the totem of its founder.
-  await page.locator(".vg-lb", { hasText: "L'aile du Renard" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  // On the way: a wing that is still being built; for the others, only its sign.
+  await page.locator(".vg-lb", { hasText: "L'aile verte" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.locator(".vg-sign")).toContainText("En construction");
-  await expect(page.getByText(/C'est ton aile/)).toBeVisible();
   await page.getByRole("button", { name: "Fermer le panneau" }).click();
-  await expect(page.locator(".vg-lb", { hasText: "L'aile verte" })).toHaveCount(1);
+  // Its founder walks past it, into an empty temple.
+  await page.locator(".vg-lb", { hasText: "L'aile du Renard" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.locator(".vg-lb", { hasText: "Les plans" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await expect(page.getByText(/C'est ton aile/)).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Fermer le panneau" }).click();
+  await page.locator(".vg-lb", { hasText: "Retour à l'Agora" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator(".vg-lb", { hasText: "Le musée" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator(".vg-lb.vg-plate").dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.locator(".vg-ancestor canvas")).toBeVisible({ timeout: 30_000 });

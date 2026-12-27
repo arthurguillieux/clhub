@@ -50,6 +50,12 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/village/deco", { label: "en train de décorer sa maison", emoji: "🛋️", href: "/village" }],
   ["/village/maison", { label: "à la maison", emoji: "🏠", href: "/village" }],
   ["/village/agora", { label: "dans l'Agora", emoji: "🏛️", href: "/village" }],
+  ["/village/musee", { label: "au musée", emoji: "🖼️", href: "/village" }],
+  ["/village/sekhmet", { label: "dans le temple de Sekhmet", emoji: "🔥", href: "/village" }],
+  // Where only the admins go for now: the others read it, and can't follow.
+  ["/village/bois", { label: "quelque part dans les Bois perdus", emoji: "🌲", href: "/village" }],
+  ["/village/sud", { label: "sur la route du sud", emoji: "🧭", href: "/village" }],
+  ["/village/chantier", { label: "derrière un panneau « en construction »", emoji: "🚧", href: "/village" }],
   ["/village", { label: "au village", emoji: "🏡", href: "/village" }],
   ["/membres", { label: "chez les membres", emoji: "👋", href: "/membres" }],
   ["/wrapped", { label: "dans le Wrapped", emoji: "🎉", href: "/wrapped" }],

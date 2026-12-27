@@ -1,6 +1,6 @@
 import { choicesOf, furniture, garden, PIECE_COLORS } from "./catalog";
 import {
-  acrossOf, cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, innerLines, FIRST_INSIDE, lineKey, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, readLine, ROOM, roomAt, settle, shapeOf,
+  acrossOf, cellsOf, FINE, fits, furnish, houseFits, houseShapes, innerLines, FIRST_INSIDE, lineKey, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, readLine, ROOM, roomAt, settle, shapeOf,
   shutCells, sidesOf, sizeOf, spanOf, walledFirst, walling, yardSizeOf,
   type Dog, type House, type Line, type Placed, type Room,
 } from "./house";
@@ -498,4 +498,3 @@ export const yardAt = (h: House, x: number, y: number): number => {
   });
   return best;
 };
-export const onHouse = (h: House, x: number, y: number) => [...houseCells(h), ...doorstep(h)].some((c) => c[0] === Math.floor(x) && c[1] === Math.floor(y));

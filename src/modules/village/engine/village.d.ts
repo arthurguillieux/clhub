@@ -3,6 +3,7 @@ import type { Room } from "../domain/museum";
 import type { Spot } from "../domain/spot";
 import type { Face } from "../domain/paint";
 import type { Opened, Scene, VillageWorld } from "../types";
+import type { Words } from "../ui/Talk";
 
 /** What can be done here, the first one being Enter's. */
 export type Near = { t: string; n: string }[] | null;
@@ -13,7 +14,7 @@ export interface Listeners {
   onOpen?(what: Opened): void;
   /** Touched elsewhere: what is open can close. Comes before what the touch itself opens. */
   onAway?(): void;
-  onScene?(scene: { t: Scene; home: string | null }): void;
+  onScene?(scene: { t: Scene; home: string | null; part: string | null }): void;
   /** The band was touched: on someone's doorstep, their home. */
   onEnter?(home: string | null): void;
   /** While decorating: chosen (« yard:3 », « it:5 », « house », « room:1 » or nothing); dropped there, in cells; an arrow; « + », a room here. */
@@ -37,6 +38,8 @@ export interface Listeners {
   onWater?(home: string, plant: string): void;
   /** I have moved: for the others to see me there. */
   onSpot?(spot: Spot): void;
+  /** Someone of the village speaks to me, until I answer (`answer`); null: they are done. */
+  onTalk?(words: Words | null): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -62,6 +65,7 @@ export function portraitOf(id: string): HTMLCanvasElement | null;
 /** Goes in front of that frame; false: it hangs no more. */
 export function showWork(id: string): boolean;
 export function act(choice?: string): void;
+export function answer(choice: string): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;

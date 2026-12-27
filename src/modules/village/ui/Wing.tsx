@@ -3,8 +3,8 @@
 import { WINGS, hintOf, wingName } from "../domain/wings";
 import type { VillageData } from "../types";
 
-/** The sign in front of a wing that is still being built. */
-export function WingBody({ id, data }: { id: string; data: VillageData }) {
+/** The sign in front of a wing that is still being built; `inside`: I am behind it, in front of the plans. */
+export function WingBody({ id, inside = false, data }: { id: string; inside?: boolean; data: VillageData }) {
   const wing = WINGS.find((w) => w.id === id);
   if (!wing) return null;
   const founder = data.founders.find((f) => f.seat === wing.seat);
@@ -14,8 +14,8 @@ export function WingBody({ id, data }: { id: string; data: VillageData }) {
   return (
     <div className="vg-sign">
       <h2>{wingName(wing, totem)}</h2>
-      <strong>En construction</strong>
-      <p>{hintOf(wing, day, totem)}</p>
+      <strong>{inside ? "Les plans" : "En construction"}</strong>
+      <p>{inside ? "Ils sont encore blancs. Un socle sans statue, des vitraux sans dessin, deux salles de côté : tout est là, tout attend une idée. Fais le tour, imagine." : hintOf(wing, day, totem)}</p>
       {who && (
         <p>
           {who.id === data.me ? "C'est ton aile : tu choisis ce qu'on y trouvera." : `C'est l'aile de ${who.name}, et c'est ${who.name} qui choisira ce qu'on y trouvera.`}

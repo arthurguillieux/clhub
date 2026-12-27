@@ -478,8 +478,46 @@ export function villager(o0) {
   G.add(I);
   const q = [0.9, 1, 1.09][o.ta];
   I.scale.set(q > 1 ? 1 : q, q, q > 1 ? 1 : q);
-  G.userData = { I, L, A, head };
+  G.userData = { I, L, A, C, head };
   return G;
+}
+
+/** The professor of the southern road: a white coat down to his knees, round glasses, and hair no comb ever saw. */
+const PROFESSOR = { es: 0, sk: 1, hc: 7, hs: 10, ye: 3, ex: 3, ba: 1, gl: 1, to: 2, co: 9, k2: 1, bc: 8, sc: 8, ta: 2, si: 0, ac: 2 };
+export function professor() {
+  const g = villager(PROFESSOR),
+    { C, I } = g.userData,
+    coat = new Batch(),
+    hair = new Batch(),
+    white = CLOTH_COLORS[9];
+  // Its tails, open in front.
+  for (let i = 0; i < 9; i++) {
+    const a = 0.62 + (i / 8) * (Math.PI * 2 - 1.24);
+    coat.mat(new T.Matrix4().makeRotationY(a).multiply(new T.Matrix4().makeRotationX(-0.13)), () => coat.box(-0.105, 0.225, 0.2, 0.21, 0.035, 0.4, shade(white, i % 2 ? 0.97 : 1), "m", 0.012));
+  }
+  // A pocket and its pens.
+  coat.box(-0.2, 0.225, 0.78, 0.11, 0.03, 0.1, shade(white, 0.9), "m", 0.01).box(-0.18, 0.235, 0.84, 0.02, 0.02, 0.09, "#e8404d", "m", 0.004).box(-0.145, 0.235, 0.84, 0.02, 0.02, 0.08, "#3f7fe0", "m", 0.004);
+  C.add(coat.group());
+  hair.at(0, 0, HZ, 0, HK, () => {
+    const lock = (u, v, long, thick) => {
+      // Around the head, but for the face.
+      const n = new T.Vector3(Math.sin(u) * Math.cos(v), Math.sin(v), Math.cos(u) * Math.cos(v)),
+        turn = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), n.clone().add(new T.Vector3(0, 0.35, 0)).normalize());
+      const at = new T.Vector3(0, 1.45, 0).addScaledVector(n, 0.24);
+      hair.mat(new T.Matrix4().compose(at, turn, new T.Vector3(1, 1, 1)), () => hair.cyl(0, 0, 0, 0.004, thick, long, i++ % 3 ? "#f1f1f6" : "#d9dbe4", "m", 6));
+    };
+    let i = 0;
+    for (const [v, count, long] of [[-0.25, 9, 0.2], [0.15, 11, 0.24], [0.55, 11, 0.25], [0.95, 8, 0.24], [1.35, 4, 0.22]])
+      for (let k = 0; k < count; k++) {
+        const u = (k / count) * Math.PI * 2 + v,
+          front = Math.cos(u) * Math.cos(v);
+        if (front > (v < 0.3 ? 0.15 : 0.62)) continue;
+        lock(u, v, long * (0.8 + ((i * 7) % 5) * 0.13), 0.085);
+      }
+    hair.cap(0, -0.02, 1.45, 0.3, "#e9e9f0", 0.42, -0.5);
+  });
+  I.add(hair.group());
+  return g;
 }
 
 /* the dog: head and muzzle of a border collie, longer legs; main colour, highlights, dark parts */

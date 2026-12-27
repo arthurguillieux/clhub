@@ -1,0 +1,133 @@
+import type { Point } from "./wild";
+
+/**
+ * South of the village: the road, its tall grass and its banks, then a second town of three buildings, where nobody
+ * lives yet. While it is being built, a professor stops whoever goes there, and shows them round the Agora instead.
+ *
+ * One character a cell, north at the top. « # » trees, « = » the path, « . » grass, « , » tall grass, « L » a bank one
+ * hops down towards the south, « f » a fence, « s » a sign, « w » water, « ~ » a flower bed; a building by its letter.
+ */
+export const MAP = [
+  "##########==##########",
+  "#########.==.#########",
+  "######....==....######",
+  "#####....s==.....#####",
+  "####......==......####",
+  "###..,,,,.==......####",
+  "###..,,,,.=====....###",
+  "###..,,,,.....=....###",
+  "####.,,,,.....=....###",
+  "####LLLLLLLLff=ff#####",
+  "####..........=...####",
+  "###...,,,,,...=....###",
+  "###...,,,,,,..=....###",
+  "###..,,,,,,,..=....###",
+  "###..,,,,,,...=....###",
+  "####....=======....###",
+  "####....=.........####",
+  "######ff=ffLLLLLLL####",
+  "####....=.........####",
+  "###.....=...wwww...###",
+  "###.....=..wwwwww..###",
+  "###.....=..wwwwww..###",
+  "###.....=...wwww...###",
+  "####....=..........###",
+  "####....=====......###",
+  "####LLLLLLff=ff#######",
+  "####........=......###",
+  "###...,,,,,.=.,,,..###",
+  "###...,,,,,.=.,,,..###",
+  "###..,,,,,,.=.,,,,.###",
+  "###...,,,,,.=.,,,..###",
+  "####........=.....####",
+  "#####....s===....#####",
+  "######....==....######",
+  "####......==......####",
+  "##........==........##",
+  "#...AAAA..==..BBBBB..#",
+  "#...AAAA..==..BBBBB..#",
+  "#...AAAA..==..BBBBB..#",
+  "#...AAAA..==..BBBBB..#",
+  "#....==...==....=....#",
+  "#....============....#",
+  "#.........==.........#",
+  "#.~~~.....==###~~###.#",
+  "#.~~~.....==#CCCCCC#.#",
+  "#.........==.CCCCCC..#",
+  "#.~~~.....==.CCCCCC..#",
+  "#.~~~.....==.CCCCCC..#",
+  "#.........==...==....#",
+  "#.........=======....#",
+  "##..................##",
+  "###................###",
+  "######################",
+] as const;
+export const WIDE = MAP[0].length;
+export const LONG = MAP.length;
+export const signOf = (x: number, y: number): string => MAP[y]?.[x] ?? "#";
+/** Where one arrives, two steps from the village. */
+export const FROM_VILLAGE: Point = [10, 2];
+
+const SHUT = /[^=.,L]/;
+export const walkable = (x: number, y: number) => !SHUT.test(signOf(x, y));
+/** A bank is hopped down, never climbed back up: one goes round it. */
+export const steps = (from: Point, to: Point) => {
+  const [a, b] = [signOf(...from), signOf(...to)];
+  if (b === "L" && from[1] !== to[1] - 1) return false;
+  return a !== "L" || to[1] === from[1] + 1;
+};
+/** How high one is off the ground, in the middle of that hop. */
+export const hop = (x: number, y: number) => {
+  // From its edge above to a little further than the one below.
+  const row = [Math.round(y), Math.floor(y)].find((r) => signOf(Math.round(x), r) === "L");
+  if (row === undefined) return 0;
+  const u = (y - row + 0.5) / 1.1;
+  return u > 0 && u < 1 ? 0.75 * 4 * u * (1 - u) : 0;
+};
+export const inGrass = (x: number, y: number) => signOf(Math.round(x), Math.round(y)) === ",";
+
+/** What can be read down there. `at`: where one stands to read it. */
+export interface Plate {
+  n: string;
+  /** On the button. */
+  act: string;
+  text: string;
+  at: Point;
+}
+export const PLATES = {
+  route: { n: "La route du sud", act: "Lire la pancarte", at: [9, 4], text: "Au nord, le village. Au sud, la suite. Ce qui bouge dans les hautes herbes ne mord pas : c'est juste très timide." },
+  ville: { n: "Ville n° 2", act: "Lire la pancarte", at: [9, 33], text: "Nom : à trouver. Habitants : aucun. Projets : plein." },
+  labo: { n: "Le laboratoire", act: "Lire le mot sur la porte", at: [5, 40], text: "« Je reviens dans cinq minutes. » Le papier est tout jauni." },
+  gare: { n: "La gare", act: "Lire les horaires", at: [16, 40], text: "Prochain train : bientôt. C'est écrit à la craie, et repassé plusieurs fois." },
+  hotel: { n: "Le grand hôtel", act: "Lire l'écriteau", at: [15, 48], text: "Complet. Pourtant, une seule fenêtre est allumée." },
+} as const satisfies Record<string, Plate>;
+export type PlateKey = keyof typeof PLATES;
+
+// ───────── The professor ─────────
+
+export const PROFESSOR = "Le professeur Saule";
+/** Where he stops people: the end of the two roads that run south, `south` being the last cell of the village. */
+export const atSouthGate = (x: number, y: number, south: number) => y > south - 2.4 && [11, 29].some((a) => x > a - 1.2 && x < a + 2.2);
+
+export const HALT = [
+  "Halte ! Pas un pas de plus !",
+  "Professeur Saule, spécialiste de ce qui bouge dans l'herbe. Au sud, c'est plein de monstres. Enfin, j'en ai vu un. De dos. Il faisait nuit.",
+  "On ne part pas sur cette route sans préparation. Allez, je te ramène à l'Agora, et j'en profite pour te faire visiter.",
+];
+/** To whoever has had the visit already. */
+export const AGAIN = "Encore toi ! Mes monstres sont toujours là, et la route est toujours fermée. On fait quoi ?";
+export const HELLO = "Nous y voilà. Suis-moi, ce sera rapide. J'ai dit ça aussi au dernier visiteur.";
+/** The visit: from one corner of the Agora to the next (engine/scenes.js › CORNERS), then its doors. */
+export const VISIT: { at: string; text: string }[] = [
+  { at: "fete", text: "Au milieu, l'espace fête : anniversaires, Nouvel An, potlucks. Quand quelqu'un prépare quelque chose, c'est ici que ça commence." },
+  { at: "table", text: "La table de jeux, pour jouer ensemble. Tout commence par « une petite partie et on y va ». J'ai des notes là-dessus, elles font peur." },
+  { at: "media", text: "La médiathèque : les livres, les recos, les recettes. J'y ai appris que les champignons ne mordent pas." },
+  { at: "salon", text: "Le salon, avec les cartes et le sudoku. Le chat est là pour surveiller. Il triche." },
+  { at: "pret", text: "La Prêtothèque : on y emprunte ce que les autres prêtent. Si tu croises mon échelle, préviens-moi." },
+  { at: "affiche", text: "Le panneau : les petits mots du club et les dates à retenir. Laisses-en un, ça fait toujours plaisir." },
+  { at: "arene", text: "L'arène : les duels, les quiz et la borne d'arcade. Un dindon m'a battu. N'en parlons plus." },
+  { at: "musee", text: "Tout au fond, le musée. Dans le couloir, les portraits te suivent du regard. J'ai vérifié trois fois, puis je suis parti en courant." },
+  { at: "ailes", text: "Et derrière les autres arches, les ailes des fondateurs. Certaines sont encore en travaux : on regarde, on ne touche pas." },
+];
+export const BYE = "Voilà, tu sais tout ! Et pas un mot sur les monstres, je veux les étudier avant tout le monde.";
+export const HURRY = "Bon, bon, je n'insiste pas. Mais pas au sud, hein ?";

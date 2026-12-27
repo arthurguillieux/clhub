@@ -3,6 +3,7 @@ import { HALLS, roomOfHall } from "../domain/museum";
 import { facing, statue } from "./blocks";
 import { Batch, shade } from "./bricks";
 import { turkey } from "./creatures";
+import { emptyRoomAt } from "./shells";
 import { world } from "./state";
 import { barrier, emptyRoom } from "./worksite";
 import { armour, candles, DARK, doorway, GOLD, manor, SILL, WOOD } from "./manor";
@@ -15,12 +16,12 @@ const [W, H] = [33.6, 8];
 /** Each doorway: this far from the one before, this wide, this high. */
 const [FIRST, STEP, WIDE, TALL] = [4.5, 4.9, 3, 3.6];
 const spot = (n) => FIRST + n * STEP;
-/** Those that wait for an idea. */
-const TO_COME = ["#c9563c", "#3c8f86"];
+/** Those that wait for an idea: the colour of their walls. */
+export const TO_COME = ["#c9563c", "#3c8f86"];
 /** Where one stands coming from the founders' wing; or from a hall, in front of its door. */
 export const HALLWAY_ENTRY = [1, SILL - 0.5];
-export const hallwayFrom = (room) => {
-  const n = HALLS.findIndex((h) => h.id == world.rooms[room]?.hall);
+export const hallwayFrom = (room, empty = null) => {
+  const n = empty != null ? HALLS.length + empty : HALLS.findIndex((h) => h.id == world.rooms[room]?.hall);
   return n < 0 ? HALLWAY_ENTRY : [Math.round(spot(n) - 0.5), 2];
 };
 
@@ -123,15 +124,24 @@ export function hallwayScene() {
   });
   TO_COME.forEach((tone, k) => {
     const n = HALLS.length + k;
-    G.push(gateway(n, "En construction", "chantier:" + k, { tone, n: k + 5, w: 6.4, h: 4.8, d: 6.5 }, (q) => barrier(q, WIDE - 0.3, tone)));
-    plate(n, "En construction", "chantier:" + k, "Regarder le chantier");
-    acts.push({ x: spot(n) - 0.5, y: 1.4, t: "chantier:" + k, n: "Regarder le chantier", rd: 1.7 });
-    for (let x = -2; x < 2; x++) bl.add(Math.floor(spot(n) + x) + ",0");
+    // The sign lets the admins through.
+    const t = (world.builder ? "salle:" + emptyRoomAt(k) : "chantier:" + k),
+      go = "vers:" + emptyRoomAt(k),
+      read = { t: "chantier:" + k, n: "Lire le panneau" };
+    G.push(gateway(n, "En construction", t, { tone, n: k + 5, w: 6.4, h: 4.8, d: 6.5 }, (q) => barrier(q, WIDE - 0.3, tone)));
+    plate(n, "En construction", t, world.builder ? "Passer derrière le panneau" : "Lire le panneau");
+    if (world.builder) {
+      acts.push({ x: spot(n) - 0.5, y: 0.6, t: go, n: "Passer derrière le panneau", all: [{ t: go, n: "Passer derrière le panneau" }, read], rd: 1.7, k: -0.4 });
+      doors.push({ x: spot(n) - 0.5, y: 0, side: "n", t: go, wide: WIDE / 2 });
+    } else {
+      acts.push({ x: spot(n) - 0.5, y: 1.4, ...read, rd: 1.7 });
+      for (let x = -2; x < 2; x++) bl.add(Math.floor(spot(n) + x) + ",0");
+    }
     b.pool(spot(n) - 1.6, 0.2, 0.05, 3.2, 2.6, "#ffcf8a");
   });
   for (let n = 0; n <= gaps.length; n++) candles(b, spot(n) - STEP / 2);
   // Back to the founders, whose portraits one sees from here.
-  G.push(world.founders.length ? doorway(0, SILL, true, "GALLERY", "dehors", { tone: "#1b4a36", w: 7, h: 3.2, d: 3.2, pics: glimpse() }) : doorway(0, SILL, true, "HALL", "dehors"));
+  G.push(world.founders.length ? doorway(0, SILL, true, "GALLERY", "dehors", { tone: "#1b4a36", w: 3.1, h: 5, d: 18, along: -1, pics: glimpse() }) : doorway(0, SILL, true, "HALL", "dehors"));
   // At the very end, the one nobody dares to laugh at, between two knights.
   const bird = turkey(),
     [x, y] = [W - 1.6, SILL];

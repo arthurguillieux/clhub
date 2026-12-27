@@ -8,7 +8,7 @@ export interface Spot {
   pose: string | null;
 }
 /** A house by its home, a room of the museum by its name: every page must mean the same one. */
-const SCENE = /^(village|agora|bois|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
+const SCENE = /^(village|agora|bois|sud|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
 const POSES = ["sit", "hands", "warm", "read", "look"];
 const within = (v: unknown, most: number): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
 

@@ -1,10 +1,9 @@
 import * as T from "three";
 import { CLEARINGS, HEART, SWORD, pathsOf } from "../domain/woods";
-import { turnTo } from "./actors";
-import { Batch, PUFF, bend, blank, clamp, now, rand, shade, still } from "./bricks";
+import { Batch, PUFF, bend, blank, clamp, rand, shade, still } from "./bricks";
 import { burst, dots, gone } from "./dust";
+import { leaveSword, takeSword, takingLife, takingSword } from "./fencing";
 import { playWoods } from "./sound";
-import { target } from "./space";
 import { world } from "./state";
 import { PLANTED, rock, sword } from "./sword";
 import { shout } from "./wildlife";
@@ -296,20 +295,60 @@ function cabinet(lit) {
   return G;
 }
 /** An old tree, and the door of whoever sleeps in it. */
-function littleDoor(open) {
+function littleDoor() {
   const b = new Batch();
   bough(b, [[0, 0, 0], [0.05, 0, 1.4], [-0.1, 0, 3], [0.1, 0, 4.4]], 1.05, 0.7, "#5f4a3a");
   for (const [x, y] of [[-1.7, 0.6], [1.6, 0.7], [-1.2, -1.3], [1.3, -1.2]]) bough(b, [[x * 0.4, y * 0.4, 0.5], [x, y, 0]], 0.4, 0.14, "#5f4a3a");
   for (const [x, y, z, r] of [[0, 0, 5, 1.7], [1.2, 0.3, 4.6, 1.2], [-1.3, 0.2, 4.7, 1.25], [0, -1.1, 4.8, 1.2]]) b.sph(x, y, z, r, shade(LEAF[1], 0.9 + r * 0.1), "m", 1, 1, 0.72, 11);
-  b.cyl(0, 0.96, 0, 0.36, 0.36, 0.06, "#8d95a0", "m", 12);
-  const arch = (r, y) => Array.from({ length: 13 }, (_, i) => [-Math.cos((i / 12) * Math.PI) * r, y, 0.42 + Math.sin((i / 12) * Math.PI) * r]);
-  b.poly([[-0.36, 1.05, 0.05], ...arch(0.36, 1.05), [0.36, 1.05, 0.05]], "#8d95a0");
-  b.poly([[-0.28, 1.07, 0.06], ...arch(0.28, 1.07), [0.28, 1.07, 0.06]], open ? "#ffcf7a" : "#b5483a", open ? "on" : "m");
-  if (open) b.halo(0, 1.2, 0.4, 1.8, "#9a6420").pool(-0.9, 1, 0.05, 1.8, 1.6, "#c98a3a");
-  else b.sph(0.16, 1.09, 0.38, 0.035, "#e8b84a", "me").box(-0.012, 1.075, 0.47, 0.024, 0.01, 0.18, "#7a2a22", "m", 0);
+  // Its door, on its step; behind it a room no bigger than a drawer, where somebody sleeps.
+  const [w, z0, z1] = [0.46, 0.1, 0.82],
+    arch = (r, y) => Array.from({ length: 13 }, (_, i) => [-Math.cos((i / 12) * Math.PI) * r, y, z1 + Math.sin((i / 12) * Math.PI) * r]);
+  b.cyl(0, 0.98, 0, 0.62, 0.62, 0.1, "#8d95a0", "m", 14);
+  b.poly([[-w - 0.1, 1.06, z0], ...arch(w + 0.1, 1.06), [w + 0.1, 1.06, z0]], "#8d95a0");
+  b.poly([[-w, 1.08, z0], ...arch(w, 1.08), [w, 1.08, z0]], "#ffcf7a", "on").poly([[-w, 1.085, z0], [-w, 1.085, z0 + 0.12], [w, 1.085, z0 + 0.12], [w, 1.085, z0]], "#a8642c", "on");
+  b.box(-w + 0.04, 1.08, z0 + 0.1, 2 * w - 0.08, 0.16, 0.1, "#8a5a35", "wv", 0.02).box(-w + 0.04, 1.08, z0 + 0.2, 0.06, 0.16, 0.3, "#8a5a35", "wv", 0.02);
+  b.box(-w + 0.32, 1.09, z0 + 0.19, 2 * w - 0.38, 0.17, 0.14, "#7a4fb0", "pl", 0.05).box(-w + 0.32, 1.1, z0 + 0.3, 0.1, 0.17, 0.04, "#fff6e2", "pl", 0.02);
+  b.cyl(0.3, 1.13, z0 + 0.62, 0.02, 0.02, 0.09, "#fff6e2", "m", 6).sph(0.3, 1.13, z0 + 0.75, 0.025, "#fff0b0", "on", 0.8, 0.8, 1.7).box(0.22, 1.08, z0 + 0.59, 0.16, 0.1, 0.03, "#8a5a35", "wv", 0.01);
   // The lantern and the tiny window.
   b.cyl(-0.5, 1.05, 0.72, 0.05, 0.05, 0.12, "#ffd27a", "on", 8).halo(-0.5, 1.1, 0.78, 0.9, "#a8641c").sph(0.32, 0.98, 1.5, 0.15, "#ffd27a", "on", 1, 0.3, 1, 12);
-  return b.group();
+  const g = b.group(),
+    [leaf, who, eyes] = [new Batch(), new Batch(), new Batch()];
+  leaf.poly([[0, 0, z0], ...arch(w, 0).map(([x, y, z]) => [x + w, y, z]), [2 * w, 0, z0]], "#b5483a", "wv").poly([[2 * w, -0.03, z0], ...arch(w, -0.03).map(([x, y, z]) => [x + w, y, z]).reverse(), [0, -0.03, z0]], "#98392d", "wv");
+  for (const z of [0.3, 0.86]) leaf.box(0.03, 0, z, 0.5, 0.02, 0.06, "#3a3340", "me", 0.01);
+  leaf.sph(2 * w - 0.14, 0.03, 0.62, 0.045, "#e8b84a", "me").cyl(2 * w - 0.14, 0.02, 0.46, 0.03, 0.03, 0.05, "#1d141b", "m", 8);
+  // A round head in its nightcap.
+  who.sph(0, 0, 0, 0.13, "#e8d2ae", "m", 1, 0.9, 0.95).sph(0.1, 0.09, -0.02, 0.035, "#d98a72", "m").sph(-0.1, 0.09, -0.02, 0.035, "#d98a72", "m").tor(0, 0, 0.06, 0.12, 0.03, "#fff6e2", 0, "pl").cyl(0, 0, 0.06, 0.02, 0.12, 0.2, "#4a6fb0", "pl", 12).rod([0, 0, 0.25], [0.12, 0.04, 0.2], 0.022, "#4a6fb0", "pl").sph(0.13, 0.05, 0.18, 0.04, "#fff6e2", "pl");
+  for (const s of [-1, 1]) who.rod([s * 0.05 - 0.022, 0.118, 0.01], [s * 0.05 + 0.022, 0.118, 0.01], 0.007, "#3a2a20", "m", 5);
+  for (const s of [-1, 1]) eyes.sph(s * 0.05, 0.112, 0.015, 0.026, "#fffdf4", "on", 1, 0.5, 1).sph(s * 0.05, 0.126, 0.015, 0.013, "#1d141b", "m", 1, 0.5, 1);
+  const nook = { leaf: leaf.group(), who: who.group(), eyes: eyes.group(), at: null };
+  nook.leaf.position.set(-w, 0, 1.27);
+  nook.who.add(nook.eyes);
+  nook.eyes.visible = false;
+  nook.who.position.set(-0.24, 0.46, 1.2);
+  g.add(nook.leaf, nook.who);
+  g.userData.nook = nook;
+  return g;
+}
+/** The old key turns: the door opens, whoever sleeps there sits up, says what they think of it, and it shuts again. */
+const NIGHT = [[1300, "💤"], [2900, "« Chut ! On dort. »"], [5600, "« Et referme derrière toi. »"]];
+function nookLife(t) {
+  const { nook, last = 0 } = world.stage;
+  if (nook.at == null) return;
+  if (nook.at < 0) nook.at = t;
+  const k = t - nook.at,
+    ease = (a, b) => ((u) => u * u * (3 - 2 * u))(Math.min(1, Math.max(0, (k - a) / (b - a))));
+  nook.leaf.rotation.y = -2 * (ease(500, 1300) - ease(8000, 8500));
+  const up = ease(2500, 2800) - ease(7200, 7700);
+  nook.who.position.y = 0.46 + up * 0.16 + (up ? 0 : Math.sin(t * 0.003) * 0.008);
+  nook.who.rotation.x = up * 0.08;
+  nook.eyes.visible = up > 0.5;
+  const due = (at) => k >= at && last < at && (world.stage.last = at);
+  for (const [at, text] of NIGHT) if (due(at)) shout({ x: 9, y: 5.9, up: 1.5 }, text, 2500);
+  if (due(8400)) playWoods("clac");
+  if (k > 9000) {
+    nook.at = null;
+    world.stage.last = 0;
+  }
 }
 
 // ───────── The clearings ─────────
@@ -411,7 +450,7 @@ export function lostScene({ n, dead }) {
       acts.push({ x: 9, y: 8, rd: 2.6, t: "vieille", n: has ? "Mettre le jeton" : "Regarder la vieille borne" });
     } else {
       const has = world.found.has("cle");
-      place(littleDoor(has), 9.5, 5.2, "aller:chut");
+      stage.nook = place(littleDoor(), 9.5, 5.2, "aller:chut").userData.nook;
       LT.push([9, 7, 1.2, "#ffb45e"]);
       for (const c of [[8, 5], [9, 5], [10, 5], [8, 4], [9, 4], [10, 4]]) bl.add(c + "");
       acts.push({ x: 9, y: 7, rd: 2.6, t: "chut", n: has ? "Essayer la vieille clé" : "Frapper à la petite porte" });
@@ -463,14 +502,12 @@ let flies = null;
 /** Put away with the clearing they flew in. */
 export function clearWoods() {
   flies = gone(flies);
-  taking = null;
-  legend(null);
-  sheathe();
+  leaveSword();
 }
 /** The end of the path I have reached. */
 export function atEnd() {
   const { me, scene } = world;
-  if (scene.t != "bois" || taking) return null;
+  if (scene.t != "bois" || takingSword()) return null;
   return pathsOf(scene).find((s) => (me.x + 0.5 - 9.5) * toward[s][0] + (me.y + 0.5 - 9.5) * toward[s][1] > 8.4) ?? null;
 }
 export function woodsLife(t) {
@@ -486,10 +523,11 @@ export function woodsLife(t) {
     });
     p.needsUpdate = s.needsUpdate = true;
   }
+  if (stage.nook) nookLife(t);
   if (stage.mousse) stage.mousse.position.y = stage.mousse.userData.z + (still ? 0 : Math.abs(Math.sin(t * 0.003)) * 0.05);
   if (stage.ray && !still) stage.ray.material.opacity = 0.12 + Math.sin(t * 0.0012) * 0.03;
   if (stage.planted?.visible && !still && Math.floor(t / 1400) != Math.floor((t - 17) / 1400)) burst(t, 9.5, 8, 1.4, { n: 4, colors: ["#fff3c0", "#ffffff"], from: 0.1, wide: 0.5, up: 0.5, fall: 0.3, life: 1.6, size: 0.1 });
-  if (taking) takeIt(t);
+  takingLife(t);
 }
 
 const SAYS = ["Tu suis les lucioles ? Elles savent où elles vont, elles.", "Perdu, moi ? Mais non. J'habite ici.", "Deux chemins sur trois ramènent au début. Je n'ai jamais compris pourquoi."];
@@ -507,132 +545,17 @@ export function meetWoods(k) {
       over(9.5, 6.4, 1.7, route().join(" "), 8000);
     } else over(9.5, 6.4, 1.7, "Il lui faudrait un jeton. Elle attend depuis 1986.", 4200);
   } else if (k == "chut") {
-    playWoods("toc");
-    over(9.5, 6.2, 1.1, world.found.has("cle") ? "« Chut ! On dort. Et referme derrière toi. »" : "Personne. Ou quelqu'un qui n'ouvre qu'avec une clé.", 4200);
-  } else if (k == SWORD && !taking) begin();
+    if (stage.nook.at != null) return true;
+    if (world.found.has("cle")) {
+      playWoods("cle");
+      // From the next picture on.
+      stage.nook.at = -1;
+    } else {
+      playWoods("toc");
+      over(9.5, 6.2, 1.1, "Personne. Ou quelqu'un qui n'ouvre qu'avec une clé.", 4200);
+    }
+  } else if (k == SWORD && !takingSword()) takeSword();
   else return false;
   me.path = null;
   return true;
-}
-
-// ───────── The sword ─────────
-
-let taking = null;
-export const takingSword = () => !!taking;
-export const armed = () => world.scene.t == "bois" && world.found.has(SWORD) && !taking;
-let box = null;
-/** The words, as in an old game: white on black. */
-function legend(text) {
-  box?.remove();
-  box = null;
-  if (!text) return;
-  box = document.createElement("p");
-  box.className = "vg-legend";
-  box.lang = "en";
-  box.setAttribute("role", "status");
-  box.textContent = text;
-  world.me.e.parentElement.append(box);
-}
-const T_OUT = 2300,
-  T_UP = 2900,
-  T_END = 6200;
-function begin() {
-  const { me } = world;
-  me.path = null;
-  taking = { t0: now(), at: 0, was: { d: target.d, p: target.p } };
-  sheathe();
-  if (world.stage.planted) world.stage.planted.visible = true;
-  Object.assign(target, { d: 11, p: 0.42, follow: true });
-  legend("It's dangerous to go alone! Take this.");
-}
-function takeIt(t) {
-  const { me, stage } = world,
-    s = t - taking.t0;
-  if (s > T_OUT && !taking.at) {
-    taking.at = 1;
-    playWoods("epee");
-  }
-  if (stage.planted) stage.planted.position.y = PLANTED + 0.1 + clamp((s - T_OUT) / (T_UP - T_OUT), 0, 1) ** 2 * 1.3;
-  if (s > T_UP && taking.at == 1) {
-    taking.at = 2;
-    if (stage.planted) stage.planted.visible = false;
-    draw(me);
-    burst(t, me.x + 0.5, me.y + 0.5, 2.1, { n: 70, colors: ["#fff3c0", "#ffe26a", "#ffffff", "#8ff0c8"], from: 0.1, wide: 1.7, up: 2.4, fall: 2.6, life: 2.4, size: 0.17 });
-    taking.found = true;
-  }
-  if (s > T_END) {
-    Object.assign(target, taking.was);
-    legend(null);
-    taking = null;
-  }
-}
-/** Mine from now on: told once. */
-export const justTaken = () => {
-  if (!taking?.found) return false;
-  taking.found = false;
-  return true;
-};
-function draw(q) {
-  const arm = q.g?.userData.A[1];
-  if (!arm || arm.userData.sword) return;
-  const g = sword();
-  g.position.set(0, -0.44, 0.02);
-  arm.add((arm.userData.sword = g));
-}
-/** Back in the bag. */
-function sheathe() {
-  const arm = world.me?.g?.userData.A?.[1],
-    g = arm?.userData.sword;
-  if (!g) return;
-  arm.remove(g);
-  arm.rotation.z = 0.13;
-  g.traverse((m) => m.geometry?.dispose());
-  delete arm.userData.sword;
-}
-let swung = 0;
-const SWING = 300;
-/** A stroke in front of me: the tall grass flies. */
-export function swing() {
-  const t = now();
-  if (!armed() || t - swung < SWING + 40) return;
-  swung = t;
-  playWoods("coup");
-  const { me, stage } = world;
-  for (const c of stage.tufts) {
-    const dx = c.x - me.x,
-      dy = c.y - me.y,
-      d = Math.hypot(dx, dy);
-    if (!c.g.visible || d > 1.75 || (d > 0.7 && dx * Math.sin(me.a) + dy * Math.cos(me.a) < d * 0.2)) continue;
-    c.g.visible = false;
-    burst(t, c.x + 0.5, c.y + 0.5, 0.35, { n: 16, colors: ["#6fc070", "#8fdc80", "#4f9a54"], from: 0.15, wide: 1.1, up: 2.2, fall: 5, life: 0.9, size: 0.14 });
-  }
-}
-/** My right arm, after the rest of the body has moved. */
-export function swordArm(q, walking, t, dt) {
-  const arm = q.g.userData.A[1];
-  if (taking) {
-    turnTo(q, target.a, dt);
-    if (taking.at == 2) {
-      arm.rotation.x = -3.05;
-      arm.userData.sword.rotation.x = Math.PI;
-      q.g.userData.A[0].rotation.x = -0.35;
-    } else if (taking.at == 1) arm.rotation.x = -1.3;
-    return;
-  }
-  if (!armed()) return;
-  draw(q);
-  const g = arm.userData.sword,
-    u = (t - swung) / SWING;
-  if (u < 1) {
-    // From one side to the other, the blade in line with the arm.
-    arm.rotation.x = -1.5;
-    arm.rotation.z = 0.13 + 1.25 - u * u * (3 - 2 * u) * 2.5;
-    g.rotation.x = Math.PI;
-    q.g.userData.I.rotation.y = 0.5 - u;
-  } else {
-    arm.rotation.z = 0.13;
-    arm.rotation.x = arm.rotation.x * 0.4 - 0.35;
-    g.rotation.x = 1.25;
-  }
-  if (walking) q.g.userData.A[0].rotation.x *= 0.8;
 }

@@ -5,6 +5,7 @@ import type { Chest } from "./domain/chests";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
 import type { SiteKey } from "./domain/sites";
+import type { PlateKey } from "./domain/south";
 
 export type Season = "noel" | "nye" | "hall" | "janv" | "ete";
 /** Who may see the village: nobody, the admins (to try it), or the whole club. */
@@ -141,7 +142,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois";
+export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =
@@ -154,6 +155,8 @@ export type Opened =
   | { kind: "raise" }
   /** The sign of what is being built (domain/sites.ts). */
   | { kind: "site"; site: SiteKey }
+  /** What is written on a sign or a door of the southern road (domain/south.ts). */
+  | { kind: "plate"; plate: PlateKey }
   /** A frame of the museum; or an empty one, for something more in that place; the little sign of a hall. */
   | { kind: "work"; work: string }
   | { kind: "hang"; place?: string }
@@ -169,6 +172,6 @@ export type Opened =
   /** The rooms of the museum still being built. */
   | { kind: "works" }
   /** A wing of the Agora that is still being built. */
-  | { kind: "wing"; wing: string }
+  | { kind: "wing"; wing: string; inside?: boolean }
   /** Another villager; `wave`: say hello at once. */
   | { kind: "person"; who: string; wave?: boolean };

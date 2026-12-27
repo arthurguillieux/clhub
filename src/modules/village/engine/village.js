@@ -3,11 +3,15 @@ import { chestSpot } from "../domain/chests";
 import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
-import { gateOf, lots, PLOT, roads } from "../domain/lots";
+import { gateOf, lots, PLOT, roads, WAYS } from "../domain/lots";
+import { opensTo } from "../domain/sites";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
-import { armed, arriveBy, atEnd, CENTRE, clearWoods, justTaken, lostScene, meetWoods, stepIn, swing, swordArm, takingSword, woodsLife } from "./lostwoods";
+import { answerProfessor, callProfessor, dismissProfessor, hearProfessor, led, metAtGate, professorLife } from "./professor";
+import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
+import { armed, justTaken, swing, swordArm, takingSword } from "./fencing";
+import { arriveBy, atEnd, CENTRE, clearWoods, lostScene, meetWoods, stepIn, woodsLife } from "./lostwoods";
 import {
   animate,
   bringBack,
@@ -63,7 +67,9 @@ import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, par
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
 import { punished } from "./wrath";
 import { atTheWater, burnPaper, CORRIDOR, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, settle as takePose, SPRING, TEMPLE } from "./hers";
-import { HALLWAY, HALLWAY_ENTRY, hallwayFrom, hallwayScene } from "./halls";
+import { washAway } from "./fresco";
+import { HALLWAY, HALLWAY_ENTRY, hallwayFrom, hallwayScene, TO_COME } from "./halls";
+import { EMPTY_ENTRY, emptyRoomScene, inEmptyRoom, inShell, SHELL_ENTRY, shellOf, shellScene, shellWayOut } from "./shells";
 import { MUSEUM_ENTRY, museumScene } from "./museum";
 import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { online, world } from "./state";
@@ -173,14 +179,16 @@ let smoke = null;
 let flakes = null;
 let signs = [];
 
-/** The museum's scenes: the founders' wing (-1), her rooms (-2 to -5), the corridor of the halls (-6), then every room of the halls. */
-const museumAt = (i) => (i == HALLWAY ? hallwayScene() : i <= TEMPLE ? herScene(i) : i < 0 ? wingScene() : museumScene(i));
-const museumIn = (i) => (i == HALLWAY ? HALLWAY_ENTRY : i <= TEMPLE ? herEntry(i) : i < 0 ? WING_ENTRY : MUSEUM_ENTRY);
+/** The museum's scenes: the founders' wing (-1), her rooms (-2 to -5), the corridor of the halls (-6), what waits for an idea (shells.js), then every room of the halls. */
+const museumAt = (i) => (inShell(i) != null ? shellScene(i) : inEmptyRoom(i) != null ? emptyRoomScene(TO_COME[inEmptyRoom(i)]) : i == HALLWAY ? hallwayScene() : i <= TEMPLE ? herScene(i) : i < 0 ? wingScene() : museumScene(i));
+const museumIn = (i) => (inShell(i) != null ? SHELL_ENTRY : inEmptyRoom(i) != null ? EMPTY_ENTRY : i == HALLWAY ? HALLWAY_ENTRY : i <= TEMPLE ? herEntry(i) : i < 0 ? WING_ENTRY : MUSEUM_ENTRY);
 function light() {
   const m = air(),
     bd = world.scene.t == "band",
-    inn = world.scene.t != "village" && !bd,
-    c = inn || bd ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : away ? [20, -27] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
+    // Out of doors, the season's own light.
+    south = world.scene.t == "sud",
+    inn = world.scene.t != "village" && !bd && !south,
+    c = inn || bd || south ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : away ? [20, -27] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
   daylight.color.set(inn ? (m.lit ? "#ffe9d2" : "#f4f4ff") : m.hs);
   daylight.groundColor.set(inn ? "#c99f86" : m.hg);
   daylight.intensity = inn ? (m.night || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
@@ -213,7 +221,7 @@ function light() {
   sun.target.position.set(c[0], 0, c[1]);
   sun.target.updateMatrixWorld();
   const s = sun.shadow.camera,
-    q = bd ? world.stage.w * 0.56 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : away ? 40 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
+    q = bd ? world.stage.w * 0.56 : south ? 32 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : away ? 40 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
   s.left = s.bottom = -q;
   s.right = s.top = q;
   s.near = 1;
@@ -290,9 +298,10 @@ function strike() {
 /** Where the way out of here leads, said at its door and by the button in front of it. */
 function wayBack() {
   const { t, i } = world.scene;
+  if (t == "sud") return ["Le village", "Retourner au village"];
   if (t == "agora" || t == "home") return ["Sortir au village", "Sortir au village"];
   if (isHers()) return i == TEMPLE ? ["Retour à l'Agora", "Retourner à l'Agora"] : i == CORRIDOR ? ["Retour à la Fureur", "Retourner dans la Fureur"] : ["Retour au temple", "Retourner au temple"];
-  if (i >= 0) return ["Retour au couloir", "Retourner dans le couloir des salles"];
+  if (i >= 0 || inEmptyRoom() != null) return ["Retour au couloir", "Retourner dans le couloir des salles"];
   return i == HALLWAY && world.founders.length ? ["L'aile des fondateurs", "Retourner dans l'aile des fondateurs"] : ["Retour à l'Agora", "Retourner à l'Agora"];
 }
 function signOut(stage) {
@@ -313,12 +322,12 @@ function build() {
       delete grounds[k];
     }
   const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : homeScene(i));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : homeScene(i));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : HALL_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band" && !isLed(q)) bringBack(q);
@@ -382,9 +391,9 @@ const inside = (q) => q != world.me && q.on && !!cornerOf(q) && cornerOf(q) != A
 const housed = (q) => q != world.me && q.on && cornerOf(q) == AT_HOME;
 const belongs = (q) => {
   const { t, i } = world.scene;
-  if (q == world.me || q.kid || q.dog || shaking()) return true;
+  if (q == world.me || q.npc || q.kid || q.dog || shaking()) return true;
   if (isLed(q) && q.on && t != "band" && !partying()) return isHere(q);
-  if (t == "musee" || t == "bois") return false;
+  if (t == "musee" || t == "bois" || t == "sud") return false;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
   if (housed(q)) return t == "home" && world.homes[i].who.includes(q.id);
@@ -431,6 +440,9 @@ const doorOf = (i) => {
   return [world.lots[i][0] + x, world.lots[i][1] + y];
 };
 
+/** Which part of the museum, for the page to say where I am. */
+const partOf = () => (world.scene.t != "musee" ? null : isHers() ? "sekhmet" : inShell() != null || inEmptyRoom() != null ? "chantier" : "musee");
+
 export function go(scene, at, evening = false) {
   if (scene.t == "home" && !world.homes[scene.i]?.up) scene = { t: "village" };
   obey();
@@ -439,6 +451,7 @@ export function go(scene, at, evening = false) {
   leaveParty();
   clearIce();
   clearWoods();
+  dismissProfessor();
   before = null;
   sky.material.color.setScalar(1);
   sweepDust();
@@ -514,8 +527,8 @@ export function go(scene, at, evening = false) {
   } else if (scene.t == "musee") {
     enter(me, ...(at ?? museumIn(scene.i)));
     others().filter(belongs).slice(0, 12).forEach(appear);
-  } else if (scene.t == "bois") {
-    enter(me, ...(at ?? arriveBy(cameBy(scene))));
+  } else if (scene.t == "bois" || scene.t == "sud") {
+    enter(me, ...(at ?? (scene.t == "sud" ? SOUTH_ENTRY : arriveBy(cameBy(scene)))));
     others().filter(belongs).slice(0, 12).forEach(appear);
   } else if (scene.t == "agora") {
     enter(me, ...(at ?? HALL_ENTRY));
@@ -546,7 +559,7 @@ export function go(scene, at, evening = false) {
   near = null;
   if (scene.t == "village" && !evening) turnOver();
   on.onNear?.(null);
-  on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null });
+  on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null, part: partOf() });
 }
 
 // ───────── Decorating my home ─────────
@@ -694,8 +707,11 @@ function touch(t) {
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword() || punished()) return;
+  if (world.edit || shaking() || takingSword() || punished() || led()) return;
   if (k == "bois") return cross();
+  if (k == "sud") return go({ t: "sud" });
+  if (k == "saule") return callProfessor();
+  if (k == "lire") return on.onOpen?.({ kind: "plate", plate: a });
   if (k == "aller") return walkThrough(a);
   if (k == "coup") return swing();
   if (world.scene.t == "bois" && meetWoods(k)) return;
@@ -732,6 +748,11 @@ function touch(t) {
     const from = world.scene.i;
     return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
   }
+  if (k == "portail") return walkThrough("temple:" + a);
+  if (k == "temple") return go({ t: "musee", i: shellOf(+a) });
+  if (k == "plans") return on.onOpen?.({ kind: "wing", wing: a, inside: true });
+  if (k == "ville" && inShell() != null) return go(...shellWayOut(inShell()));
+  if (k == "ville" && inEmptyRoom() != null) return go({ t: "musee", i: HALLWAY }, hallwayFrom(null, inEmptyRoom()));
   // Her wing: from room to room, and what is done there.
   if (k == "porte") return walkThrough("hers:" + a);
   if (k == "hers") return go({ t: "musee", i: +a }, herEntry(+a, world.scene.t == "musee" ? world.scene.i : null));
@@ -754,6 +775,7 @@ function touch(t) {
   if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
   if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
+  if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0], world.bounds.y1 - 3]);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
@@ -828,6 +850,19 @@ function found(k) {
   world.found.add(k);
   on.onFind?.(k);
 }
+hearProfessor({
+  talk: (words) => on.onTalk?.(words),
+  go: (scene) => go(scene),
+  fit: () => fit(),
+  // Where he stands, where I stand, what we look at.
+  place(at) {
+    if (at == "musee") // On a phone, from under the great chandelier.
+    return { x: MID, y: 3, d: isPhone() ? 11 : 17, p: 0.8, him: [11, 4], me: [14, 5] };
+    if (at == "ailes") return { x: 3.5, y: MID, d: 18, him: [5, 11], me: [6, 14] };
+    const [, , x, y] = CORNERS[at];
+    return { x, y, d: 16, him: [Math.round(x) - 2, Math.round(y) + 1], me: [Math.round(x) + 1, Math.round(y) + 2] };
+  },
+});
 hearWonders({ found, build: (step) => on.onBuild?.(step) });
 hearWatering((home, plant) => on.onWater?.(home, plant));
 
@@ -939,7 +974,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword() || punished()) return false;
+  if (world.edit || takingSword() || punished() || led()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -985,9 +1020,9 @@ function pop(t) {
 
 /** Every so often, one of the others goes for a stroll. */
 function stroll(t) {
-  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois") return;
+  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois" || world.scene.t == "sud") return;
   nextLife = t + 2600;
-  const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.off && !(q.tag > t));
+  const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.npc && !q.off && !(q.tag > t));
   const q = those[turn++ % those.length];
   if (!q) return;
   // One arrives, and stays there a moment.
@@ -1319,6 +1354,7 @@ let called = null;
 const onStage = (q) => world.cast.includes(q);
 /** A neighbour tells what they are doing, a child is greeted, a dog waits for what I choose. */
 function touchPerson(q) {
+  if (q.npc) return;
   if (q.kid) return hello(q);
   if (!q.dog) return touch("who:" + q.id);
   wait(q);
@@ -1381,7 +1417,7 @@ function lookAround() {
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   // With the sword in hand, it is always there to be used.
   if (armed() && !popping) best = best ? { t: best.t, n: best.n + "⚔", all: [...(best.all ?? [{ t: best.t, n: best.n }]), { t: "coup", n: "Donner un coup d'épée" }] } : { t: "coup", n: "Donner un coup d'épée" };
-  if (takingSword() || punished()) best = null;
+  if (takingSword() || punished() || led()) best = null;
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
   lightUp();
@@ -1432,7 +1468,7 @@ function frame() {
     }
     else {
       const { t: scene } = world.scene;
-      const lives = scene == "home" || (scene == "agora" && q != world.me);
+      const lives = scene == "home" || (scene == "agora" && q != world.me && !q.npc);
       if (lives && !led) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
       if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
@@ -1471,6 +1507,8 @@ function frame() {
   labels.style.opacity = round ? clamp(1 - round * 12, 0, 1) : "";
   wateringLife(t);
   woodsLife(t);
+  southLife(t, dt, !!world.me?.path || byHand);
+  professorLife();
   if (justTaken()) found(SWORD);
   if (wondersLife(t, dt)) shadowsDue = true;
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
@@ -1494,6 +1532,7 @@ function frame() {
     lookAround();
     doorway();
     throughDoor();
+    if (!led() && !world.edit && !popping && !partying() && !opensTo("sud", world.builder) && metAtGate()) callProfessor();
     const end = atEnd();
     if (end) cross(end);
   }
@@ -1747,7 +1786,7 @@ function release(e) {
   }
   if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
-  if (moved || e.type == "pointercancel" || popping || takingSword() || punished()) return;
+  if (moved || e.type == "pointercancel" || popping || takingSword() || punished() || led()) return;
   if (aloft()) return descend();
   // What was open closes, unless what is touched opens something else.
   on.onAway?.();
@@ -1886,6 +1925,7 @@ export function unmount(element) {
   if (host != element) return;
   endShake(true);
   endParty();
+  dismissProfessor();
   sweepDust();
   stopped = true;
   watcher.disconnect();
@@ -1901,6 +1941,7 @@ let resting = 0;
 function rest() {
   strike();
   leaveHers();
+  washAway();
   prune(discard);
   dismissWild();
   dismissWonders();
@@ -2046,6 +2087,7 @@ export function update(data) {
 function comeAndGo() {
   const { t } = world.scene;
   for (const q of [...world.cast]) {
+    if (q.npc) continue;
     // Their own page says where they are now: no need to see them off.
     if (isLed(q) && !belongs(q)) {
       vanish(q);
@@ -2085,6 +2127,7 @@ export function walkTo(scene, homeId, enters = true) {
   bound = null;
   if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
   if (isHers()) go(...herWayOut(TEMPLE));
+  if (inShell() != null) go(...shellWayOut(inShell()));
   if (world.scene.t == "musee") {
     go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
     if (scene == "agora") return;
@@ -2117,9 +2160,9 @@ export function exhibit(rooms) {
     here = world.rooms[i]?.id;
   world.rooms = rooms;
   if (same || stopped || world.scene.t != "musee") return;
-  // Her wing and the founders' hang nothing of the club.
-  if (isHers() || i == -1) return;
   if (i == HALLWAY) return build();
+  // In the other wings nothing hangs of the club.
+  if (i < 0) return;
   // Another hall may have one room more, or one less: mine isn't at the same place any more.
   const now = rooms.findIndex((r) => r.id == here);
   if (now < 0) return go({ t: "musee", i: HALLWAY });
@@ -2149,6 +2192,8 @@ export function goTo(scene, homeId) {
 export function act(t) {
   if (near) touch(t ?? near.t);
 }
+/** What I answer to who is speaking to me (onTalk). */
+export const answer = answerProfessor;
 export const zoom = (k) => pull(target.d * k);
 /** Where all four walls stand, and step aside for whoever looks from behind them. */
 const turnsFree = () => world.scene.t == "village" || world.scene.t == "agora" || !!world.stage.eye;
@@ -2213,7 +2258,7 @@ export function party(night) {
   }
   startParty(night, { most: coarse || level > 1 ? 20 : 40, rich: level < 2 && !coarse });
   go({ t: "agora" });
-  on.onScene?.({ t: "agora", home: null });
+  on.onScene?.({ t: "agora", home: null, part: null });
 }
 export { partySound } from "./party";
 /** Someone threw confetti from their own phone. */

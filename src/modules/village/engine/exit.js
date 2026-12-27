@@ -28,7 +28,7 @@ function path(b, w, m, far) {
 const posts = (b, w, high, c, k, foot) => {
   for (const s of [-1, 1]) b.box((s * w) / 2 - 0.13 + s * 0.13, -0.1, 0, 0.26, 0.26, high, c, k, 0.03).box((s * w) / 2 - 0.2 + s * 0.13, -0.17, 0, 0.4, 0.4, 0.2, foot, "m", 0.03);
 };
-const obelisks = (b, stone, foot, carpet, light) => {
+export const obelisks = (b, stone, foot, carpet, light) => {
   const w = 3.1,
     gold = "#e2aa38";
   for (const s of [-1, 1]) {

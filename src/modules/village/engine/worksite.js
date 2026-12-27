@@ -1,5 +1,5 @@
 import * as T from "three";
-import { shade } from "./bricks";
+import { clamp, shade } from "./bricks";
 import { ogive, strip } from "./greathall";
 
 /** A room that is still being built, seen from its doorway: bare boards, a wall half painted, a ladder. Nothing of it stands: the picture is worked out for each eye, so that it turns as one walks by. */
@@ -63,17 +63,21 @@ function left() {
 
 const spot = new T.Vector3();
 /** The opening itself: `outline` as [x, height] pairs; the room behind is `w` wide, `h` high, `d` deep, its walls being painted in `tone`. `n` changes where the painter stopped. */
-export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", n = 0, temple = false, look = temple ? "TEMPLE" : null, out = null, pics = null, salon = false, guest = null } = {}) {
+export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", n = 0, temple = false, look = temple ? "TEMPLE" : null, out = null, pics = null, salon = false, along = 0, guest = null } = {}) {
   const m = new T.ShaderMaterial({
     uniforms: { eye: { value: new T.Vector3() }, size: { value: new T.Vector3(w, h, d) }, tone: { value: new T.Color(tone) }, n: { value: n }, tools: { value: left() }, ...(pics && { pics: { value: pics.map }, hung: { value: pics.n } }), ...(guest && { guest: { value: guest } }), ...(out && { sky: { value: new T.Color(out.sky) }, dusk: { value: new T.Color(out.far) }, ground: { value: new T.Color(out.ground) }, road: { value: new T.Color(out.road) } }) },
-    defines: { ...(look && { [look]: 1 }), ...(salon && { SALON: 1 }), ...(guest && { GUEST: 1 }) },
+    defines: { ...(look && { [look]: 1 }), ...(salon && { SALON: 1 }), ...(along && { ALONG: along + "." }), ...(guest && { GUEST: 1 }) },
     side: T.DoubleSide,
     toneMapped: false,
     vertexShader: "varying vec3 q;void main(){q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `
       uniform vec3 eye,size,tone;uniform float n;uniform sampler2D tools;varying vec3 q;uniform vec3 sky,dusk,ground,road;uniform sampler2D pics;uniform float hung;uniform sampler2D guest;
       // The founders' portraits stand upright, what hangs in a room of the museum lies.
-      #ifdef SALON
+      #ifdef ALONG
+        // Upright on the wall one walks along, as large as they are.
+        #define wide (size.z/(hung+1.))
+        const vec2 h=vec2(1.05,1.40);const float level=2.55;const float odd=2.;const float bright=1.2;
+      #elif defined(SALON)
         const float wide=1.72;const vec2 h=vec2(.62,.47);const float level=1.74;const float odd=1.5;const float bright=.8;
       #else
         const float wide=1.36;const vec2 h=vec2(.45,.60);const float level=1.78;const float odd=2.;const float bright=1.35;
@@ -120,13 +124,15 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
           }
           gl_FragColor=vec4(clamp(col,0.,1.),1.);
         #elif defined(GALLERY)
-          // The founders' corridor as it is: their portraits side by side on the wall in front, the red carpet along it, the candles between them.
+          // The founders' corridor as it is: their portraits side by side, the red carpet, the candles between them. ALONG: one looks down it from one end, the portraits on the left (1) or on the right (-1).
           vec3 gold=vec3(.80,.56,.20);
           if(t==k.y&&v.y<0.){
             float b=floor(p.z*3.6);
             col=vec3(.42,.24,.13)*(.82+.30*r1(b+4.+floor(p.x*.8+r1(b)*3.)*7.))*(1.-.45*step(.94,fract(p.z*3.6)));
             float c=abs(p.z+size.z*.52);
-            #ifdef SALON
+            #ifdef ALONG
+            c=abs(p.x);
+            #elif defined(SALON)
             c=max(c,abs(p.x)-1.3);
             #endif
             col=mix(col,vec3(.60,.08,.15),step(c,.62));
@@ -139,8 +145,18 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
             col=tone*(1.+.35*smoothstep(.20,.12,length(d*vec2(1.5,1.))));
             col=mix(col,vec3(.27,.15,.09)*(1.-.35*step(.92,fract(u*2.2))),step(p.y,.74));
             col=mix(col,vec3(.36,.20,.12),step(abs(p.y-.77),.04));
+            #ifdef ALONG
+            // At the other end, a tall doorway and the light of the halls.
+            if(t==k.z){
+              float m=max(abs(p.x)-.85,p.y-3.1);
+              col=m<0.?vec3(1.35,1.02,.62)*(.75+.25*p.y/3.1):m<.16?gold*1.2:col;
+            }
+            if(t==k.x&&p.x*ALONG<0.){
+              float n=hung,x=(ALONG>0.?-p.z:size.z+p.z)-wide*.5,i=clamp(floor(x/wide),0.,n-1.);
+            #else
             if(t==k.z){
               float n=hung,x=p.x+wide*n*.5,i=clamp(floor(x/wide),0.,n-1.);
+            #endif
               vec2 f=vec2(x-(i+.5)*wide,p.y-level);
               float m=max(abs(f.x)-h.x,abs(f.y)-h.y);
               if(m<0.)col=texture2D(pics,vec2((i+f.x/(2.*h.x)+.5)/n,f.y/(2.*h.y)+.5)).rgb*bright;
@@ -151,7 +167,11 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
           float lum=.52;
           vec3 warm=vec3(0.);
           for(int i=0;i<5;i++){
+            #ifdef ALONG
+            vec3 c=vec3(-ALONG*(size.x*.5-.2),2.9,-size.z*(float(i)+.5)*.2),to=c-p;
+            #else
             vec3 c=vec3((float(i)-odd)*wide,1.85,-size.z+.16),to=c-p;
+            #endif
             lum+=.42/(1.+dot(to,to)*1.1);
             float near=dot(c-q,v);
             if(near>0.){vec3 o=q+v*near-c;warm+=vec3(1.,.62,.24)*(.012/(.008+dot(o,o)*3.));}
@@ -271,7 +291,11 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
       }`,
   });
   const o = new T.Mesh(new T.ShapeGeometry(new T.Shape(outline.map(([x, z]) => new T.Vector2(x, z)))), m);
-  o.onBeforeRender = (_, __, camera) => m.uniforms.eye.value.copy(o.worldToLocal(spot.setFromMatrixPosition(camera.matrixWorld)));
+  o.onBeforeRender = (_, __, camera) => {
+    const eye = m.uniforms.eye.value.copy(o.worldToLocal(spot.setFromMatrixPosition(camera.matrixWorld)));
+    // A long corridor is seen as whoever is about to walk into it sees it: from up there, one would only see its carpet.
+    if (along) eye.set(clamp(eye.x * 0.12, -0.7, 0.7) + along * 0.5, 2.1 + clamp(eye.y * 0.03, 0, 0.5), clamp(eye.z * 0.25, 2.6, 4.5));
+  };
   return o;
 }
 

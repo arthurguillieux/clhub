@@ -109,7 +109,6 @@ export const isDay = (s: unknown): s is string => typeof s === "string" && /^\d{
 export const openShows = (today: string) => EXHIBITIONS.filter((e) => today >= e.from);
 /** Where a work hangs: a hall, or an exhibition already open; otherwise among the souvenirs. */
 export const placeFor = (place: string, today: string) => (hallOf(place) || openShows(today).some((e) => e.id === place) ? place : SOUVENIRS);
-export const placeName = (place: string) => (hallOf(place) ?? EXHIBITIONS.find((e) => e.id === place))?.name ?? place;
 
 /** Every room, hall after hall, the oldest works first; the exhibitions come after the souvenirs. Each place always has a room, even empty. */
 export function roomsOf(works: Work[], today: string): Room[] {

@@ -4,6 +4,7 @@ import { WINGS, wingName } from "../domain/wings";
 import { Batch, bend, blank, clamp, shade } from "./bricks";
 import { ogive, WALLS } from "./greathall";
 import { portrait } from "./portraits";
+import { mayPass } from "./shells";
 import { world } from "./state";
 import { sekhmetBanner } from "./glyphs";
 import { blaze, brazier, statue } from "./temple";
@@ -16,7 +17,7 @@ export const wings = () =>
     const f = w.seat == null ? null : world.founders.find((q) => q.seat == w.seat),
       totem = f?.totem ?? null;
     // Hers is finished: one goes in.
-    return { ...w, open: w.seat == null, hers: totem == SEKHMET, totem, name: wingName(w, totem) };
+    return { ...w, open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), totem, name: wingName(w, totem) };
   });
 
 const inks = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -208,7 +209,7 @@ export function portal(o) {
   const g = b.group();
   {
     // The museum opens on the founders' corridor, or straight on its first room.
-    const room = emptyRoom(out, o.open ? { look: "GALLERY", tone: "#1b4a36", w: 7, h: 3.2, d: 3.2, pics: glimpse() } : o.hers ? { temple: true, w: 6, h: 5.2, d: 9 } : { tone: o.field, n: o.seat });
+    const room = emptyRoom(out, o.open ? { look: "GALLERY", tone: "#1b4a36", w: 3.1, h: 5, d: 18, along: 1, pics: glimpse() } : o.hers ? { temple: true, w: 6, h: 5.2, d: 9 } : { tone: o.field, n: o.seat });
     // In front of the rail that runs along the walls.
     room.position.z = o.open ? 0.155 : 0.19;
     g.add(room);

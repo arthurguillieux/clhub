@@ -246,6 +246,9 @@ export function playWoods(k) {
     hz = (n) => 440 * 2 ** (n / 12);
   if (k == "coup") return noise(out, { at, last: 0.2, gain: 0.09, f: 1200, f2: 5200, q: 1.1, attack: 0.04 });
   if (k == "toc") for (const d of [0, 0.16, 0.42]) note(out, { f: 330, f2: 190, at: at + d, last: 0.09, gain: 0.2, type: "triangle" });
+  // A key in an old lock, and the door that shuts.
+  if (k == "cle") for (const [d, f] of [[0, 2600], [0.14, 1900], [0.4, 900]]) noise(out, { at: at + d, last: 0.05, gain: 0.09, f, q: 5, attack: 0.004 });
+  if (k == "clac") note(out, { f: 210, f2: 90, at, last: 0.14, gain: 0.24, type: "triangle" });
   if (k == "jeton") for (const [n, d] of [[14, 0], [21, 0.08], [9, 0.5], [12, 0.6], [16, 0.7], [21, 0.8]]) note(out, { type: "square", f: hz(n), at: at + d, last: 0.16, gain: 0.05 });
   if (k == "flute") {
     // A little round of its own, that comes back to where it started, like the paths.

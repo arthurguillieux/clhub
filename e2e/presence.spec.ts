@@ -80,9 +80,8 @@ test("« Qui est là ? »: the others and their place, never a secret, and not b
     await expect(line.getByText("dans le CLHUB")).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15_000 });
   await expect(line.getByRole("link", { name: /Y aller aussi/ })).toHaveCount(0);
-  await box.getByRole("button", { name: "Fermer" }).click();
 
-  // Nour would rather not be shown: gone for the others, and still so after a reload.
+  // Nour would rather not be shown: gone for the others, whose window is still open, and still so after a reload.
   await nour.goto("/");
   await nour.getByRole("button", { name: /en même temps que toi|Qui est là/ }).click();
   const hers = nour.getByRole("dialog", { name: "Qui est là ?" });
@@ -92,11 +91,12 @@ test("« Qui est là ? »: the others and their place, never a secret, and not b
   await nour.reload();
   await nour.getByRole("button", { name: /en même temps que toi|Qui est là/ }).click();
   await expect(box2).not.toBeChecked({ timeout: 10_000 });
-  await page.getByRole("button", { name: /en ligne : voir où$/ }).click();
   await expect(box.getByRole("checkbox")).toBeVisible();
   await expect(async () => {
     await refresh(page);
     await expect(line).toHaveCount(0, { timeout: 1500 });
   }).toPass({ timeout: 15_000 });
+  await box.getByRole("button", { name: "Fermer" }).click();
+  await expect(box).toBeHidden();
   await nour.context().close();
 });

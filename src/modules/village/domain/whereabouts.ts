@@ -27,6 +27,6 @@ const CORNER_OF: [href: string, corner: string][] = [
 ];
 
 /** The places of the village itself all lead to its page: told apart by their picture. */
-const IN_VILLAGE: Record<string, string> = { "🛋️": AT_HOME, "🏠": AT_HOME, "🏛️": "table" };
+const IN_VILLAGE: Record<string, string> = { "🛋️": AT_HOME, "🏠": AT_HOME, "🏛️": "table", "🖼️": "table", "🔥": "table" };
 export const cornerOf = (place: Place | null | undefined): string | null =>
   (place?.href === "/village" ? IN_VILLAGE[place.emoji] : CORNER_OF.find(([href]) => href === place?.href)?.[1]) ?? null;

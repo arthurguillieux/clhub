@@ -288,7 +288,11 @@ export const PUFF = new T.ShaderMaterial({
 
 const GEO = {};
 
-export const base = (k, f) => GEO[k] || (GEO[k] = f().toNonIndexed());
+export const base = (k, f) => {
+  if (GEO[k]) return GEO[k];
+  const g = f();
+  return (GEO[k] = g.index ? g.toNonIndexed() : g);
+};
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 

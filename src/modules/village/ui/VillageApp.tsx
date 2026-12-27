@@ -37,6 +37,8 @@ import { iAm, onTold } from "@/core/presence/link";
 import type { Spot } from "../domain/spot";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
+import { PLATES } from "../domain/south";
+import { Talk, type Words } from "./Talk";
 import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
 import { roomsOf, type Work } from "../domain/museum";
@@ -58,7 +60,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const [flat, setFlat] = useState(false);
   const [shown, setShown] = useState(false);
   const [near, setNear] = useState<Near>(null);
-  const [scene, setScene] = useState<{ t: Scene; home: string | null }>({ t: "village", home: null });
+  const [talk, setTalk] = useState<Words | null>(null);
+  const [scene, setScene] = useState<{ t: Scene; home: string | null; part: string | null }>({ t: "village", home: null, part: null });
   const [panel, setPanel] = useState<Panel>(null);
   const [revealing, setRevealing] = useState(!discovered && !night);
   const [portraits, setPortraits] = useState<Portraits | null>(null);
@@ -75,7 +78,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const editing = !!decor.where;
 
   // The others see me where I am: at home, decorating it, or in the Agora; not strolling in the streets meanwhile.
-  const spot = editing ? "/village/deco" : scene.t === "home" && scene.home === mine?.id ? "/village/maison" : scene.t === "agora" || scene.t === "musee" ? "/village/agora" : null;
+  const spot = editing ? "/village/deco" : scene.t === "home" && scene.home === mine?.id ? "/village/maison" : scene.t === "bois" || scene.t === "sud" || scene.t === "agora" ? `/village/${scene.t}` : scene.part ? `/village/${scene.part}` : null;
   useEffect(() => {
     beThere(spot);
     if (!spot) void beatNow();
@@ -324,7 +327,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     engine.current?.walkTo(t, home, enters);
   };
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -370,6 +373,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onBuild={build}
           onWater={water}
           onSpot={(spot) => !trying && !tv && iAm(spot)}
+          onTalk={setTalk}
           onAway={leave}
           onScene={(s) => {
             setScene(s);
@@ -476,7 +480,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               )}
               {!panel && !editing && !casting && (
                 <div className="vg-hud pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                  {untold && <p className="rounded-full bg-[#0c0c14]/85 px-4 py-2 text-sm font-semibold text-white">Glisse ton doigt pour te promener</p>}
+                  {untold && !talk && <p className="rounded-full bg-[#0c0c14]/85 px-4 py-2 text-sm font-semibold text-white">Glisse ton doigt pour te promener</p>}
                   {near && (
                     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
                       {near.map((c) => (
@@ -491,6 +495,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             </>
           )}
 
+          {talk && !panel && !editing && !lost && <Talk words={talk} onAnswer={(c) => engine.current?.answer(c)} />}
           {editing && mine && !lost && <Decorate festivity={data?.festivity ?? null} granted={data?.granted ?? []} decor={decor} engine={engine} mine={mine} portraits={portraits} tray={side} />}
           {panel && !editing && !lost && data && world && (
             <aside
@@ -560,7 +565,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -654,6 +659,13 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
         <h2>{SITES[panel.site].n}</h2>
         <strong>En construction</strong>
         <p>{SITES[panel.site].text}</p>
+      </div>
+    );
+  if (panel.kind === "plate")
+    return (
+      <div className="vg-sign vg-plate">
+        <h2>{PLATES[panel.plate].n}</h2>
+        <p>{PLATES[panel.plate].text}</p>
       </div>
     );
   if (panel.kind === "bag")
@@ -784,7 +796,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
       </>
     );
   }
-  if (panel.kind === "wing") return <WingBody id={panel.wing} data={data} />;
+  if (panel.kind === "wing") return <WingBody id={panel.wing} inside={panel.inside} data={data} />;
   if (panel.kind === "works") return <WorksBody />;
   if (panel.kind === "picture") return <PictureBody key={panel.picture} id={panel.picture} />;
   if (panel.kind === "grimoire") return <GrimoireBody may={data.woman} engine={engine} onClose={onClose} />;
