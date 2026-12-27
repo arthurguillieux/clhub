@@ -60,8 +60,12 @@ jobs:
   # Full browser parcours against a real running instance — see e2e/global-setup.ts for how that
   # instance and its own database are provisioned. Runs alongside `test` rather than after it, in
   # Playwright's own image (the browser and its system libraries are already there: installing
-  # them took three minutes a run), split in four on four machines.
+  # them took three minutes a run). The village is drawn without a graphics card there, so its
+  # scenarios are by far the longest: they are shared out by what each takes, five machines for
+  # them (their tag, in e2e/village.spec.ts) and five for the rest of the club. The last of the
+  # village's takes every scenario without a tag, so that a new one is never left out.
   e2e:
+    name: e2e (${{ matrix.name }})
     runs-on: ubuntu-latest
     container:
       # Keep in step with @playwright/test in package.json.
@@ -69,7 +73,17 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - { name: club 1, part: club, only: "--shard=1/5" }
+          - { name: club 2, part: club, only: "--shard=2/5" }
+          - { name: club 3, part: club, only: "--shard=3/5" }
+          - { name: club 4, part: club, only: "--shard=4/5" }
+          - { name: club 5, part: club, only: "--shard=5/5" }
+          - { name: village 1, part: village, only: "--grep=@v1" }
+          - { name: village 2, part: village, only: "--grep=@v2" }
+          - { name: village 3, part: village, only: "--grep=@v3" }
+          - { name: village 4, part: village, only: "--grep=@v4" }
+          - { name: village 5, part: village, only: "--grep-invert=@v[1-4]" }
     services:
       postgres:
         image: postgres:16-alpine
@@ -85,6 +99,7 @@ jobs:
     env:
       # Inside a job container, the database answers by its service name, not localhost.
       E2E_DATABASE_URL: postgresql://clhub:clhub@postgres:5432/clhub_e2e
+      E2E_PART: ${{ matrix.part }}
       HOME: /root
     steps:
       - uses: actions/checkout@v4
@@ -103,12 +118,12 @@ jobs:
           DATABASE_URL: postgresql://clhub:clhub@postgres:5432/clhub_e2e
         run: pnpm db:migrate
 
-      - run: pnpm test:e2e --shard=${{ matrix.shard }}/4
+      - run: pnpm test:e2e "${{ matrix.only }}"
 
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.name }}
           path: |
             playwright-report/
             test-results/

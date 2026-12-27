@@ -42,7 +42,9 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], storageState: "e2e/.auth-state.json" },
       dependencies: ["setup"],
-      testMatch: /.*\.spec\.ts/,
+      // On the build machines the village, by far the longest, is shared out apart from the rest (ci.yml).
+      testMatch: process.env.E2E_PART === "village" ? /village\.spec\.ts/ : /.*\.spec\.ts/,
+      testIgnore: process.env.E2E_PART === "club" ? /village\.spec\.ts/ : undefined,
     },
   ],
 });
