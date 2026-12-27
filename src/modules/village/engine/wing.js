@@ -4,7 +4,7 @@ import { archway } from "./museum";
 import { closeSitting, paint } from "./oil";
 import { world } from "./state";
 
-/** The founders' wing: the corridor of an old manor, by which one enters the museum. Their portraits are painted from their villagers as they are today (oil.js). */
+/** The founders' wing: the corridor of an old manor, by which one enters the museum. Their portraits are painted from their villagers as they are today, as their totem (oil.js). */
 
 export const WING = { w: 18, h: 8 };
 /** Where one stands coming from the Agora, and from the rooms. */
@@ -25,11 +25,46 @@ export function painting(look, j, shut = false) {
   const k = keyOf(look, j, shut);
   if (!dry.has(k)) {
     if (dry.size > 24) dry.delete(dry.keys().next().value);
-    dry.set(k, paint(shut ? { ...look, asleep: 1 } : look, j));
+    dry.set(k, look ? paint(shut ? { ...look, asleep: 1 } : look, j) : veiled(j));
   }
   return dry.get(k);
 }
 
+/** A portrait that waits for its founder: a dark ground, a shape one guesses, a question mark. */
+function veiled(j) {
+  const c = document.createElement("canvas");
+  c.width = 480;
+  c.height = 640;
+  const g = c.getContext("2d"),
+    q = g.createRadialGradient(240, 270, 30, 240, 300, 430);
+  const deep = ["#23406f", "#1f4d3a", "#6b4a14", "#5f1f2c"][j % 4];
+  q.addColorStop(0, deep);
+  q.addColorStop(1, "#0d0a0f");
+  g.fillStyle = q;
+  g.fillRect(0, 0, 480, 640);
+  for (let i = 0; i < 1500; i++) {
+    g.strokeStyle = `rgba(${i % 2 ? "255,235,200" : "0,0,0"},${Math.random() * 0.05})`;
+    g.lineWidth = 1 + Math.random() * 5;
+    const [x, y, a] = [Math.random() * 480, Math.random() * 640, Math.random() * 7];
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + Math.cos(a) * 34, y + Math.sin(a) * 34);
+    g.stroke();
+  }
+  g.fillStyle = "rgba(8,6,10,.78)";
+  g.beginPath();
+  g.ellipse(240, 268, 108, 122, 0, 0, 7);
+  g.fill();
+  g.beginPath();
+  g.ellipse(240, 640, 218, 250, 0, 0, 7);
+  g.fill();
+  g.fillStyle = "#e6b84a";
+  g.font = "800 190px " + (getComputedStyle(document.documentElement).getPropertyValue("--font-bricolage") || "Georgia") + ", Georgia, serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("?", 240, 282);
+  return c;
+}
 let hung = [];
 let next = 0;
 let blink = null;
@@ -37,7 +72,7 @@ let rested = false;
 /** Every moment, in the wing: the next portrait gets painted; and once they all are… */
 export function wingLife(t) {
   if (world.scene.t != "musee" || world.scene.i >= 0 || t < next) return;
-  const todo = hung.find((h) => !h.map) ?? (still ? null : hung.find((h) => !h.shut));
+  const todo = hung.find((h) => !h.map) ?? (still ? null : hung.find((h) => h.look && !h.shut));
   if (todo) {
     rested = false;
     const map = new T.CanvasTexture(painting(todo.look, todo.j, !!todo.map));
@@ -63,7 +98,9 @@ export function wingLife(t) {
     next = t + 5000 + Math.random() * 9000;
     return;
   }
-  blink = hung[(Math.random() * hung.length) | 0];
+  const awake = hung.filter((h) => h.shut);
+  if (!awake.length) return void (next = t + 60_000);
+  blink = awake[(Math.random() * awake.length) | 0];
   blink.m.map = blink.shut;
   next = t + 170;
 }
@@ -72,7 +109,7 @@ export function wingLife(t) {
 export function portraitOf(id) {
   const j = world.founders.findIndex((f) => f.id == id);
   if (j < 0) return null;
-  const from = painting(world.founders[j].look, j),
+  const from = painting(world.founders[j].look, world.founders[j].seat),
     to = document.createElement("canvas");
   to.width = from.width;
   to.height = from.height;
@@ -210,7 +247,7 @@ export function wingScene() {
 
   those.forEach((f, j) => {
     const x = placeOf(j, those.length),
-      g = grandFrame(f, j);
+      g = grandFrame(f, f.seat);
     g.position.set(x, 0, 0.02);
     G.push(g);
     labs.push({ x, y: 0.1, z: 0.62, n: f.n, t: "founder:" + f.id, c: "plate", al: `Regarder le portrait : ${f.n}` });

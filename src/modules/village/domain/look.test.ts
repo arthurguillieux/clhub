@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultChildLook, defaultLook, LOOK_PARTS, PLAIN_LOOK, readLook } from "./look";
+import { defaultChildLook, defaultLook, LOOK_PARTS, mayBe, PLAIN_LOOK, readLook, SEKHMET, SPECIES } from "./look";
 
 describe("a look", () => {
   it("is always the same for the same person, and always drawable", () => {
@@ -9,6 +9,15 @@ describe("a look", () => {
       expect(readLook(look)).toEqual(look);
       expect(readLook(defaultChildLook(`enfant-${i}`)).ta).toBe(0);
     }
+  });
+  it("is never Sekhmet by chance: she is one founder's totem", () => {
+    for (let i = 0; i < 400; i++) expect(defaultLook(`m${i}`).es).not.toBe(SEKHMET);
+    expect(SPECIES.every((_, es) => mayBe(es, null) === (es !== SEKHMET))).toBe(true);
+    expect(mayBe(SEKHMET, SEKHMET)).toBe(true);
+    expect(mayBe(SEKHMET, 1)).toBe(false);
+  });
+  it("stays the one it was before there was more to choose", () => {
+    expect(defaultLook("membre-1")).toMatchObject({ es: 11, fu: 11, hc: 1, co: 2, gl: 3, to: 3, k2: 8, bc: 10, sc: 0 });
   });
   it("varies from one person to the next", () => {
     expect(new Set(Array.from({ length: 60 }, (_, i) => defaultLook(`m${i}`).es)).size).toBeGreaterThan(6);

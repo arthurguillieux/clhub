@@ -6,6 +6,7 @@ import { announceOpening, parseVillageMode, saveVillageMode } from "@/modules/vi
 import { sendChest, updateChest, withdrawChest } from "@/modules/village/data/chests";
 import { hangFounders } from "@/modules/village/data/founders";
 import { loadPlan, planOf } from "@/modules/village/data/village";
+import { saveWomen } from "@/modules/village/data/women";
 
 export async function setVillageModeAction(mode: string): Promise<void> {
   await requireAdmin();
@@ -15,10 +16,17 @@ export async function setVillageModeAction(mode: string): Promise<void> {
   revalidatePath("/", "layout");
 }
 
-/** Whose portraits hang in the founders' wing of the museum, from left to right. */
-export async function hangFoundersAction(ids: string[]): Promise<void> {
+/** Whose portraits hang in the founders' wing of the museum, from left to right, and their totems. */
+export async function hangFoundersAction(chosen: { id: string; seat: number; totem: number | null }[]): Promise<void> {
   await requireAdmin();
-  await hangFounders(Array.isArray(ids) ? ids.map(String) : []);
+  await hangFounders(Array.isArray(chosen) ? chosen : []);
+  revalidatePath("/admin/village");
+}
+
+/** The women of the club, who alone write in the grimoire of the wing of Sekhmet. */
+export async function saveWomenAction(ids: string[]): Promise<void> {
+  await requireAdmin();
+  await saveWomen(ids);
   revalidatePath("/admin/village");
 }
 

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import {
-  ACCESSORIES, BEARDS, BOTTOMS, BUILDS, CLOTH_COLOR_NAMES, CLOTH_COLORS, EXPRESSIONS, EYE_NAMES, EYES, FUR_NAMES, FURS, GLASSES, HAIR_COLOR_NAMES, HAIR_COLORS, HAIRCUTS, HATS, HEIGHTS, MARKINGS, NATURAL_FUR, PATTERNS,
+  ACCESSORIES, BEARDS, BLOND_NAMES, BLONDS, BOTTOMS, BUILDS, DISCS, HANDS, OUTFITS, SEKHMET, TRESSES, mayBe, CLOTH_COLOR_NAMES, CLOTH_COLORS, EXPRESSIONS, EYE_NAMES, EYES, FUR_NAMES, FURS, GLASSES, HAIR_COLOR_NAMES, HAIR_COLORS, HAIRCUTS, HATS, HEIGHTS, MARKINGS, NATURAL_FUR, PATTERNS,
   randomLook, SKINS, SPECIES, TOPS, type Look, type LookPart,
 } from "../domain/look";
 import { saveChildLookAction, saveLookAction, useLookAsPhotoAction as photoAction } from "../actions";
@@ -22,7 +22,7 @@ interface Row {
   when?: (l: Look) => boolean;
 }
 const human = (l: Look) => l.es === 0;
-const animal = (l: Look) => l.es > 0;
+const animal = (l: Look) => l.es > 0 && l.es !== SEKHMET;
 const SKIN_NAMES = SKINS.map((_, i) => `Peau ${i + 1}`);
 
 const TABS: { name: string; rows: Row[] }[] = [
@@ -70,6 +70,27 @@ const TABS: { name: string; rows: Row[] }[] = [
   },
 ];
 
+const WHO: Row = TABS[0]!.rows[0]!;
+/** She has clothes, hair and things to hold of her own. */
+const HERS: typeof TABS = [
+  { name: "Qui", rows: [WHO, { part: "ta", title: "Taille", names: HEIGHTS }] },
+  {
+    name: "Tenue",
+    rows: [
+      { part: "sd", title: "Tenue", names: OUTFITS, pictures: "body" },
+      { part: "so", title: "Disque solaire", names: DISCS, pictures: "head" },
+      { part: "sm", title: "Dans les mains", names: HANDS, pictures: "body" },
+    ],
+  },
+  {
+    name: "Cheveux",
+    rows: [
+      { part: "sh", title: "Coiffure", names: TRESSES, pictures: "body" },
+      { part: "sb", title: "Blond", names: BLOND_NAMES, colors: BLONDS },
+    ],
+  },
+];
+
 /** The portrait as a photo: the villager's head before a soft sky. */
 async function photoOf(portraits: Portraits, look: Look): Promise<string> {
   const size = 512;
@@ -90,7 +111,7 @@ async function photoOf(portraits: Portraits, look: Look): Promise<string> {
 interface Props {
   portraits: Portraits;
   /** Me, or one of my children. */
-  who: { id: string; name: string; look: Look; child: boolean };
+  who: { id: string; name: string; look: Look; child: boolean; totem?: number | null };
   onDone: () => void;
 }
 
@@ -100,6 +121,8 @@ export function LookEditor({ portraits, who, onDone }: Props) {
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const { portrait } = portraits;
+  const tabs = look.es === SEKHMET ? HERS : TABS;
+  const open = tabs[tab] ?? tabs[0]!;
 
   const set = (part: LookPart, v: number) =>
     setLook((l) => ({
@@ -171,20 +194,21 @@ export function LookEditor({ portraits, who, onDone }: Props) {
         </div>
       </div>
       <div role="tablist" aria-label="Parties de l'avatar" className="flex shrink-0 border-b border-line-soft px-3">
-        {TABS.map((t, i) => (
-          <button key={t.name} type="button" role="tab" aria-selected={tab === i} onClick={() => setTab(i)} className={`min-h-11 flex-1 border-b-2 text-sm font-semibold ${tab === i ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+        {tabs.map((t, i) => (
+          <button key={t.name} type="button" role="tab" aria-selected={open === t} onClick={() => setTab(i)} className={`min-h-11 flex-1 border-b-2 text-sm font-semibold ${open === t ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}>
             {t.name}
           </button>
         ))}
       </div>
-      <div role="tabpanel" aria-label={TABS[tab]!.name} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
-        {TABS[tab]!.rows
+      <div role="tabpanel" aria-label={open.name} className="min-h-0 flex-1 overflow-y-auto px-5 pb-6">
+        {open.rows
           .filter((r) => r.when?.(look) ?? true)
           .map((r) => (
             <fieldset key={r.part} className="mt-4">
               <legend className="mb-2 text-sm font-semibold">{r.title}</legend>
               <div className={r.pictures ? "grid grid-cols-4 gap-2" : "flex flex-wrap gap-2"}>
                 {r.names.map((name, v) => {
+                  if (r.part === "es" && !mayBe(v, who.totem)) return null;
                   const on = look[r.part] === v;
                   const ring = on ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50";
                   const tried = r.part === "es" ? { ...look, es: v, fu: v ? NATURAL_FUR[v]! : look.fu, ht: 0, gl: 0 } : { ...look, [r.part]: v };

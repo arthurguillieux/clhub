@@ -7,7 +7,7 @@ import { getSession } from "@/core/auth/session";
 import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
-import { writeMotto } from "./data/founders";
+import { founders, writeMotto } from "./data/founders";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
@@ -15,7 +15,7 @@ import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { waveTo, type Waved } from "./data/waves";
 import { markDiscovered, openChest, raiseHouse, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
-import { readLook, type Look } from "./domain/look";
+import { mayBe, readLook, type Look } from "./domain/look";
 import type { Progress } from "./domain/prizes";
 import type { Note } from "./types";
 
@@ -44,13 +44,18 @@ export async function waveAction(to: string, reply = false, portrait: string | n
 }
 
 export async function saveLookAction(look: Look): Promise<void> {
-  await saveLook((await villager()).member.id, readLook(look));
+  const me = (await villager()).member.id;
+  const wanted = readLook(look);
+  if (!mayBe(wanted.es, (await founders()).find((f) => f.id === me)?.totem)) throw new Error("Cet avatar est celui d'un membre fondateur.");
+  await saveLook(me, wanted);
 }
 
 export async function saveChildLookAction(childId: string, look: Look): Promise<void> {
   const { member } = await villager();
   if (!(await isParent(childId, member.id))) throw new Error("Seuls ses parents peuvent l'habiller.");
-  await saveChildLook(childId, readLook(look));
+  const wanted = readLook(look);
+  if (!mayBe(wanted.es, null)) throw new Error("Cet avatar est celui d'un membre fondateur.");
+  await saveChildLook(childId, wanted);
 }
 
 /** A house to oneself, or back under the household's roof. */

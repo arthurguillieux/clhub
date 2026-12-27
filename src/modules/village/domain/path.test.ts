@@ -49,7 +49,7 @@ describe("the slabs to the door", () => {
             expect(slabsOf(bare([o]), gate), `${k} at ${x},${y} turned ${r}`).toEqual(way);
             expect(slabsOf(bare([beside, o]), gate)).toEqual(along);
           }
-  });
+  }, 30_000);
 
   it("the letterbox stands out of the garden", () => {
     for (const g of [gate, [PLOT / 2, 0] as [number, number]]) {

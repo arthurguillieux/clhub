@@ -69,6 +69,8 @@ export interface VillageData {
   snowman: string[];
   /** Whose portraits hang in the founders' wing of the museum, in order. */
   founders: Founder[];
+  /** I am one of the women of the club: her grimoire lets me write (data/women.ts). */
+  woman: boolean;
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: boolean;
   /** Whose birthday it is today. */
@@ -156,5 +158,12 @@ export type Opened =
   | { kind: "work"; work: string }
   | { kind: "hang" }
   | { kind: "founder"; who: string }
+  /** A picture of the wing of Sekhmet; her grimoire. */
+  | { kind: "picture"; picture: string }
+  | { kind: "grimoire" }
+  /** The rooms of the museum still being built. */
+  | { kind: "works" }
+  /** A wing of the Agora that is still being built. */
+  | { kind: "wing"; wing: string }
   /** Another villager; `wave`: say hello at once. */
   | { kind: "person"; who: string; wave?: boolean };

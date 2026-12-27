@@ -28,6 +28,8 @@ import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
 import { FounderBody } from "./Founder";
 import { InventoryBody } from "./Inventory";
+import { WingBody, WorksBody } from "./Wing";
+import { GrimoireBody, PictureBody } from "./Hers";
 import { HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices } from "./Say";
 import { SITES } from "../domain/sites";
@@ -504,7 +506,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" ? "plank" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -567,7 +569,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
   if (panel.kind === "look") {
     const kid = panel.child ? data.homes.flatMap((h) => h.kids).find((k) => k.id === panel.child) : null;
     const me = data.people.find((p) => p.id === data.me)!;
-    const who = kid ? { id: kid.id, name: kid.name, look: kid.look, child: true } : { id: me.id, name: me.name, look: me.look, child: false };
+    const who = kid ? { id: kid.id, name: kid.name, look: kid.look, child: true } : { id: me.id, name: me.name, look: me.look, child: false, totem: data.founders.find((f) => f.id === data.me)?.totem };
     return (
       <>
         <Head>{kid ? `L'avatar : ${kid.name}` : "Ton avatar"}</Head>
@@ -712,6 +714,10 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
       </>
     );
   }
+  if (panel.kind === "wing") return <WingBody id={panel.wing} data={data} />;
+  if (panel.kind === "works") return <WorksBody />;
+  if (panel.kind === "picture") return <PictureBody key={panel.picture} id={panel.picture} />;
+  if (panel.kind === "grimoire") return <GrimoireBody may={data.woman} engine={engine} onClose={onClose} />;
   if (panel.kind === "founder") return <FounderBody key={panel.who} id={panel.who} data={data} engine={engine} />;
   if (panel.kind === "hang")
     return <HangBody onHung={onHung} />;

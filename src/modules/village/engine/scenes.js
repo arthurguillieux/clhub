@@ -1,3 +1,4 @@
+import { weld } from "./weld";
 import { heightOf } from "../domain/heights";
 import { floorAt, floorColor, wallAt } from "../domain/paint";
 import { PLANTS } from "../domain/plants";
@@ -41,7 +42,9 @@ import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
 import { lampPost, leafyTree, pine, pumpkin } from "./nature";
 import { villager } from "./people";
-import { archway } from "./museum";
+import { HALL, MID, within } from "../domain/hall";
+import { agoraTree, drop, greatHall, greens, hallFloor, prepareHall, WALLS } from "./greathall";
+import { wings } from "./portals";
 import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
 import { wildGround } from "./wild";
 import { woodsEdge } from "./woods";
@@ -1036,93 +1039,118 @@ export function homeScene(i) {
 
 /** The corners of the Agora: their name, colour and place. What they open is the page's business (ui/places.ts). */
 export const CORNERS = {
-  fete: ["L'espace fête", "#39ffb0", 10, 8.5],
-  salon: ["Le salon", "#ffcc29", 3, 3],
-  media: ["La médiathèque", "#ff9a5a", 10, 2],
-  pret: ["La Prêtothèque", "#ff9a5a", 17, 2.4],
-  table: ["La table de jeux", "#ffcc29", 3, 13],
-  arene: ["L'arène", "#ffcc29", 17, 12.5],
-  affiche: ["Le panneau", "#d58bff", 0.8, 8.4],
+  fete: ["L'espace fête", "#39ffb0", 13, 15.5],
+  salon: ["Le salon", "#ffcc29", 9.5, 4],
+  media: ["La médiathèque", "#ff9a5a", 6, 10],
+  pret: ["La Prêtothèque", "#ff9a5a", 17, 3.5],
+  table: ["La table de jeux", "#ffcc29", 7, 19],
+  arene: ["L'arène", "#ffcc29", 19, 18.5],
+  affiche: ["Le panneau", "#d58bff", 20.5, 9.5],
 };
 
-/** The door of the museum, in the back wall of the Agora. */
-export const MUSEUM_DOOR = [5.6, 0];
-export function agoraScene() {
-  const m = air(),
-    w = 20,
-    h = 16,
-    hall = world.season == "hall",
-    b = new Batch(),
-    G = [],
-    bl = new Set(),
-    soft = new Set(),
-    acts = [],
-    labs = [],
-    items = [];
-  surroundings(b, m, w, h);
-  b.box(0, 0, -0.35, w, h, 0.35, "#efe6d6", "mb", 0);
-  const Hh = 4.6,
-    wc = "#fbeedb";
-  const rug = (x, y, a, d, c) =>
-    b.box(x, y, 0.0, a, d, 0.03, c, "pl", 0.01).box(x + 0.18, y + 0.18, 0.01, a - 0.36, d - 0.36, 0.03, shade(c, 1.18), "pl", 0);
-  rug(0.3, 0.3, 6, 5.2, "#7fa680");
-  rug(7.1, 0.3, 5.8, 3.7, "#c9774a");
-  rug(13.7, 0.3, 6, 5.4, "#8d97ae");
-  rug(0.3, 10.6, 5.8, 5.1, "#b79ad0");
-  rug(13.9, 9.7, 5.8, 6, "#7d2c3c");
-  b.box(-0.25, -0.25, -0.35, w + 0.25, 0.25, Hh + 0.35, wc, "pl", 0.01)
-    .box(-0.25, 0, -0.35, 0.25, h, Hh + 0.35, shade(wc, 0.95), "pl", 0.01)
-    .box(-0.3, -0.3, Hh, w + 0.35, 0.4, 0.16, "#fffaf0")
-    .box(-0.3, -0.3, Hh, 0.4, h + 0.35, 0.16, "#fffaf0")
-    .box(0, 0, 0, w, 0.07, 0.3, "#a8703f", "wv")
-    .box(0, 0, 0, 0.07, h, 0.3, "#a8703f", "wv");
-  const wn = (x, y, r) =>
-    b.at(x, y, 0, r, 1, () => {
-      b.box(-0.85, -0.02, 1.35, 1.7, 0.1, 2.5, "#fffaf0", "m", 0.03)
-        .pane(-0.72, 0.1, 1.48, 0.68, 2.24, "on", windowSky())
-        .pane(0.04, 0.1, 1.48, 0.68, 2.24, "on", windowSky())
-        .box(-1, 0.02, 1.25, 2, 0.2, 0.1, "#fffaf0");
-    });
-  for (const x of [13.4, 16.6]) wn(x, 0, 0);
-  // Where there was a window: the way into the museum.
-  const way = new Batch();
-  archway(way, 1.4);
-  const museum = way.group();
-  museum.position.set(MUSEUM_DOOR[0], 0, 0);
-  museum.userData.t = "musee";
-  G.push(museum);
-  for (const y of [5.6, 11.2, 14.2]) wn(0, y, 3);
-  for (const x of [6.6, 13.3, 19.8]) b.cyl(x, 0.2, 0, 0.2, 0.24, Hh, "#fffaf0", "m", 16);
-  for (const y of [6.2, 10.4, 15.8]) b.cyl(0.2, y, 0, 0.2, 0.24, Hh, "#fffaf0", "m", 16);
-  const fc = hall ? "#4a2d6b" : m.ny ? "#23285f" : m.dec ? "#a52533" : "#2f8f78";
-  b.cyl(10, 8.7, 0, 3.5, 3.5, 0.05, "#ffcc4a", "me", 56)
-    .cyl(10, 8.7, 0.01, 3.35, 3.35, 0.05, fc, "pl", 56)
-    .cyl(10, 8.7, 0.02, 2.6, 2.6, 0.05, shade(fc, 1.25), "pl", 56)
-    .cyl(10, 8.7, 0.03, 2.45, 2.45, 0.05, fc, "pl", 56);
-  if (m.dec) {
-    const cs = hall ? ["#ff8a2a", "#a85be0"] : m.ny ? ["#ffe27a", "#ffffff"] : 0;
-    for (let i = 0; i < 54; i++) b.bulb((i * w) / 54, 0.2, 4.3 - Math.sin((i / 54) * Math.PI * 6) ** 2 * 0.35, i, 0.085, cs && cs[i % 2]);
-    for (let i = 1; i < 43; i++) b.bulb(0.2, (i * h) / 43, 4.3 - Math.sin((i / 43) * Math.PI * 5) ** 2 * 0.35, i, 0.085, cs && cs[i % 2]);
+/** What stands in the hall, and where. `s`: larger than anywhere else. */
+function furnished(m) {
+  const hall = world.season == "hall",
+    all = [],
+    a = (k, x, y, z, c = 0, r = 0, g) => all.push({ k, x, y, c, r, g, z: k == "borne" ? k : z, notes: k == "panneau" ? world.board.notes : undefined });
+  a("chem", 8, 1, "salon");
+  a("canape", 8, 5, "salon", 1, 2);
+  a("fauteuil", 10, 3, "salon", 4, 1);
+  a("table", 8, 3, "salon");
+  // At night it sleeps at someone's: only its cushion is left.
+  a(catIsOut() ? "pouf" : "chat", 10, 2, "salon", catIsOut() ? 1 : 0);
+  a("outils", 15, 1, "pret");
+  a("outils", 17, 1, "pret");
+  a("comptoir", 16, 4, "pret");
+  a("ecran", 4, 8, "media");
+  a("fauteuil", 4, 11, "media", 0, 2);
+  a("fauteuil", 6, 11, "media", 3, 2);
+  a("presentoir", 7, 8, "media");
+  a("panneau", 19, 8, "affiche", 0, 1);
+  a("biblio", 2, 16, "table", 0, 3);
+  a("manger", 6, 18, "table");
+  a("pouf", 6, 17, "table", 1);
+  a("pouf", 7, 17, "table", 4);
+  a("pouf", 4, 19, "table", 2);
+  a("duel", 18, 18, "arene");
+  a("gradin", 17, 15, "arene");
+  a("borne", 16, 16, "arene", 2, 3, "dindon");
+  a("borne", 16, 17, "arene", 3, 3, "pigeon");
+  /** Something of the feast, larger than anywhere else. */
+  const large = (k, x, y, s) => {
+    a(k, x, y, "fete");
+    all[all.length - 1].s = s;
+  };
+  if (hall) {
+    a("chaud", 13, 12, "fete");
     for (const [x, y] of [
-      [0, 0],
-      [w, 0],
-      [0, h],
-    ]) {
-      for (let i = 1; i < 26; i++) {
-        const t = i / 26;
-        b.bulb(x + (10 - x) * t, y + (8.7 - y) * t, 4.3 + t * 1.3 - Math.sin(t * Math.PI) * 1.1, i, 0.07, cs && cs[i % 2]);
-      }
-    }
+      [11, 11],
+      [15, 14],
+      [11, 14],
+    ])
+      a("citr", x, y, "fete");
+    a("fant", 15, 11, "fete");
+    a("squel", 9, 9, "salon");
+    a("toile", 19, 11, "pret");
+  } else if (m.dec) {
+    large("grand", 12, 12, 1.2);
+    a(m.ny ? "champ" : "bonh", 15, 12, "fete");
+    a(m.ny ? "champ" : "lutin", 10, 12, "fete");
+    a("train", 14, 14, "fete");
+    a("cadeaux", 11, 14, "fete");
+    if (m.ny) a("boule26", 13, 15, "fete");
+  } else {
+    // To sit down under the tree.
+    for (const [x, y, c] of [
+      [9, 14, 1],
+      [11, 16, 4],
+      [15, 15, 2],
+      [16, 11, 3],
+    ])
+      a("pouf", x, y, "fete", c);
+  }
+  return all;
+}
+function floorOf(m, items) {
+  const hall = world.season == "hall",
+    fc = hall ? "#4a2d6b" : m.ny ? "#23285f" : m.dec ? "#a52533" : "#2f8f78";
+  return hallFloor(m.lit, {
+    cloth: hall ? "#3d2158" : m.ny ? "#1f2553" : "#7d1f2e",
+    tree: m.dec ? fc : null,
+    rugs: [
+      [7.6, 3.1, 3.7, 3.6, "#2f5f48"],
+      [15.1, 2.6, 3.6, 3.2, "#34486f"],
+      [3.1, 8.2, 5.2, 4.6, "#7d2f2e"],
+      [4.6, 16.4, 5.4, 5, "#4b3a6c"],
+      [16.2, 16, 5.4, 5.4, "#5d1c30"],
+    ],
+    under: items.map((o) => [o.x, o.y, ...sizeOf(o)]),
+  });
+}
+/** The hall's furniture as it stands, from one visit to the next: { key, G, steps }. */
+let stood = null;
+function* install(m, all, G) {
+  const b = new Batch();
+  surroundings(b, m, HALL, HALL);
+  yield;
+  G.push(greens(b, m));
+  if (!m.dec) {
+    const t = new Batch();
+    agoraTree(t, new Set());
+    const g = t.group();
+    g.position.set(MID, 0, MID);
+    g.scale.setScalar(1.05);
+    G.push(g);
   }
   if (m.ny) {
-    b.sph(12.7, 6.1, 4.1, 0.6, "#aeb6cc", "me", 1, 1, 1, 20);
+    b.sph(17, 9, 4.1, 0.6, "#aeb6cc", "me", 1, 1, 1, 20);
     for (let i = 0; i < 60; i++) {
       const z = 1 - (2 * (i + 0.5)) / 60,
         q = Math.sqrt(1 - z * z),
         a = i * 2.4;
       b.box(
-        12.7 + Math.cos(a) * q * 0.58 - 0.06,
-        6.1 + Math.sin(a) * q * 0.58 - 0.06,
+        17 + Math.cos(a) * q * 0.58 - 0.06,
+        9 + Math.sin(a) * q * 0.58 - 0.06,
         4.1 + z * 0.58 - 0.06,
         0.12,
         0.12,
@@ -1132,74 +1160,82 @@ export function agoraScene() {
         0.02,
       );
     }
-    b.cyl(12.7, 6.1, 4.65, 0.015, 0.015, 3, "#c9ced8").halo(12.7, 6.1, 4.1, 5, "#6a5aa0");
+    b.cyl(17, 9, 4.65, 0.015, 0.015, 9, "#c9ced8").halo(17, 9, 4.1, 5, "#6a5aa0");
     for (let i = 0; i < 9; i++) {
       const a = i * 0.7 + 0.4;
-      b.pool(10 + Math.cos(a) * 4.6 - 0.7, 8.7 + Math.sin(a) * 3.8 - 0.7, 0.07, 1.4, 1.4, ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"][i % 4]);
+      b.pool(MID + Math.cos(a) * 4.6 - 0.7, MID + Math.sin(a) * 3.8 - 0.7, 0.07, 1.4, 1.4, ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"][i % 4]);
     }
   }
   G.push(b.group());
-  const a = (k, x, y, z, c = 0, r = 0, g) => {
-    const o = { k, x, y, c, r, g, z: k == "borne" ? k : z, notes: k == "panneau" ? world.board.notes : undefined },
-      q = pieceModel(o);
-    items.push(o);
+  yield;
+  for (const o of all) {
+    const { s, ...it } = o,
+      { k, x, y, z } = it,
+      q = pieceModel(it);
     q.position.set(x, 0, y);
+    if (s) {
+      const [u, v] = sizeOf({ k, x, y, r: 0 });
+      q.scale.setScalar(s);
+      q.position.set(x + u / 2 - (u / 2) * s, 0, y + v / 2 - (v / 2) * s);
+    }
     q.userData.t = k == "borne" ? "borne" : "z:" + z;
     G.push(q);
-    cellsOf(o).forEach((v) => (stopsOne("in", o.k) ? bl : soft).add(v + ""));
-  };
-  a("chem", 1, 0, "salon");
-  a("canape", 1, 4, "salon", 1, 2);
-  a("fauteuil", 4, 2, "salon", 4, 1);
-  a("table", 2, 2, "salon");
-  a("plante", 0, 0, "salon");
-  // At night it sleeps at someone's: only its cushion is left.
-  a(catIsOut() ? "pouf" : "chat", 4, 4, "salon", catIsOut() ? 1 : 0);
-  a("biblio", 3, 0, "salon");
-  a("ecran", 8, 0, "media");
-  a("biblio", 7, 1, "media", 0, 3);
-  a("presentoir", 12, 1, "media");
-  a("presentoir", 12, 3, "media");
-  a("fauteuil", 9, 3, "media", 0, 2);
-  a("fauteuil", 10, 3, "media", 3, 2);
-  a("outils", 14, 0, "pret");
-  a("outils", 16, 0, "pret");
-  a("outils", 18, 0, "pret");
-  a("comptoir", 15, 3, "pret");
-  a("panneau", 0, 7, "affiche");
-  a("biblio", 0, 11, "table", 0, 3);
-  a("manger", 2, 13, "table");
-  a("pouf", 2, 12, "table", 1);
-  a("pouf", 3, 12, "table", 4);
-  a("pouf", 0, 14, "table", 2);
-  a("plante", 5, 11, "table");
-  a("duel", 16, 12, "arene");
-  a("gradin", 15, 9, "arene");
-  a("plante", 19, 15, "arene");
-  a("borne", 14, 10, "arene", 2, 3, "dindon");
-  a("borne", 14, 11, "arene", 3, 3, "pigeon");
-  if (hall) {
-    a("chaud", 10, 8, "fete");
-    for (const [x, y] of [
-      [8, 7],
-      [12, 10],
-      [8, 10],
-    ])
-      a("citr", x, y, "fete");
-    a("fant", 12, 7, "fete");
-    a("squel", 5, 6, "salon");
-    a("toile", 19, 7, "pret");
-  } else if (m.dec) {
-    a("grand", 9, 7, "fete");
-    a(m.ny ? "champ" : "bonh", 12, 8, "fete");
-    a(m.ny ? "champ" : "lutin", 7, 8, "fete");
-    a("train", 11, 9, "fete");
-    a("cadeaux", 8, 9, "fete");
-    if (m.ny) a("boule26", 10, 10, "fete");
-  } else {
-    a("plante", 10, 8, "fete");
-    a("plante", 9, 8, "fete");
+    yield;
   }
+  G.push(weld(G, 6000));
+  for (const g of G) g.userData.kept = true;
+}
+/** Starts again only when something has changed: the hour, the season, a note on the board. */
+function settled(m, all) {
+  const key = airKey() + JSON.stringify(all);
+  if (stood?.key != key) {
+    stood?.G.forEach(drop);
+    const G = [];
+    stood = { key, G, steps: install(m, all, G) };
+  }
+  return stood;
+}
+/** One more step towards the hall, while nobody moves: its walls, then its floor. The materials to make ready once all is there. */
+export function prepareAgora(seen) {
+  const m = air(),
+    walls = prepareHall(m);
+  if (!walls || walls == seen) return null;
+  const all = furnished(m);
+  if (!settled(m, all).steps.next().done) return null;
+  const floor = floorOf(m, all);
+  if (!floor) return null;
+  return { walls, all: [floor.material, ...[walls.round, ...walls.flatMap((w) => w.parts), ...stood.G].flatMap(stuffOf)] };
+}
+const stuffOf = (g) => {
+  const all = [];
+  g.traverseVisible((o) => o.isMesh && all.push(o.material));
+  return all;
+};
+export function agoraScene() {
+  const m = air(),
+    w = HALL,
+    h = HALL,
+    hall = world.season == "hall",
+    G = [],
+    bl = new Set(),
+    soft = new Set(),
+    acts = [],
+    labs = [],
+    items = [];
+  const walls = greatHall(m, G);
+  for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) if (!within(x + 0.5, y + 0.5) && !(x > 10 && x < 15)) bl.add(x + "," + y);
+  if (!m.dec) agoraTree(new Batch(), bl);
+  const all = furnished(m),
+    rest = settled(m, all);
+  while (!rest.steps.next().done);
+  G.push(...rest.G);
+  for (const o of all) {
+    items.push(o);
+    cellsOf(o).forEach((v) => (stopsOne("in", o.k) ? bl : soft).add(v + ""));
+  }
+  let floor;
+  while (!(floor = floorOf(m, items)));
+  G.push(floor);
   for (const k in CORNERS) {
     const z = CORNERS[k];
     labs.push({
@@ -1217,10 +1253,16 @@ export function agoraScene() {
   // The last word for everyone, readable from afar.
   const { word } = world.board;
   if (word) labs.push({ x: CORNERS.affiche[2], y: CORNERS.affiche[3], z: 3.5, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
-  labs.push({ x: MUSEUM_DOOR[0], y: 0.1, z: 3.5, n: "Le musée", t: "musee", c: "zn", col: "#ffe2a0" });
+  for (const o of wings()) {
+    const t = o.open ? o.id : o.hers ? "porte:-2" : "aile:" + o.id,
+      n = o.open ? "Entrer au musée" : o.hers ? "Entrer dans le temple" : "Regarder le chantier",
+      { x, y, a } = WALLS[o.side],
+      [u, v] = [Math.sin(a), Math.cos(a)];
+    labs.push({ x: x + u * 0.4, y: y + v * 0.4, z: o.open ? 6.45 : 5.35, n: o.name, t, c: "zn", col: o.glow });
+    acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: o.open ? "vernissage" : o.hers ? "hers:-2" : t, n, rd: o.open ? 1.3 : 1.8, k: -0.6 });
+  }
   acts.push(
-    { x: MUSEUM_DOOR[0] - 0.5, y: 0.4, t: "vernissage", n: "Entrer au musée", rd: 1.2, k: -0.6 },
-    { x: 14, y: 10.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
+    { x: 17, y: 16.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
   );
   return {
     w,
@@ -1232,13 +1274,14 @@ export function agoraScene() {
     labs,
     items,
     LT: [
-      [2, 1.2, 0.8, "#ff8a3a"],
-      [10, 8.7, 3.2, hall ? "#9aff6a" : "#ffd08a"],
-      [17, 3, 3, "#ffd9a8"],
-      [16, 12, 3, "#ffb0a0"],
+      [9, 2, 0.8, "#ff8a3a"],
+      [MID, 3.2, 4, "#ffcf8e"],
+      [7, 18, 4.6, hall ? "#9aff6a" : "#ffb870"],
+      [19, 18, 4.6, hall ? "#9aff6a" : "#ffb870"],
     ],
     name: "L'Agora",
-    exit: [10, 15],
+    exit: [13, 25],
+    walls,
     ok: () => true,
     pass: () => true,
   };

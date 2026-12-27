@@ -7,12 +7,14 @@ import { PageTitle } from "@/core/ui/components/Heading";
 import { villageMode } from "@/modules/village/data/access";
 import { chestsForAdmin, giftsLeft } from "@/modules/village/data/chests";
 import { loadVillage } from "@/modules/village/data/village";
+import { women } from "@/modules/village/data/women";
 import { householdLabel } from "@/modules/village/domain/homes";
 import { isBare } from "@/modules/village/domain/house";
 import { HomeVillage } from "@/modules/village/ui/HomeVillage";
 import { Chests } from "./Chests";
 import { FoundersPicker } from "./FoundersPicker";
 import { ModePicker } from "./ModePicker";
+import { WomenPicker } from "./WomenPicker";
 import { PlanPicker } from "./PlanPicker";
 
 /** What only comes now and then: engine/village.js › surprise. */
@@ -30,9 +32,10 @@ export const metadata: Metadata = { title: "Le village (admin)" };
 
 export default async function VillageAdminPage() {
   const session = await requireAdmin();
-  const [mode, chests] = await Promise.all([villageMode(), chestsForAdmin()]);
+  const [mode, chests, those] = await Promise.all([villageMode(), chestsForAdmin(), women()]);
   const { homes, people, founders } = mode === "closed" ? { homes: [], people: [], founders: [] } : await loadVillage(session.member.id);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "un membre";
+  const members = people.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return (
     <Container>
       <Link href="/admin" className="text-sm font-medium text-muted hover:text-ink">
@@ -72,8 +75,15 @@ export default async function VillageAdminPage() {
       {mode !== "closed" && (
         <section aria-label="L'aile des fondateurs" className="mt-8">
           <h2 className="font-display text-lg font-extrabold">L&apos;aile des fondateurs</h2>
-          <p className="mt-1 text-sm text-muted">Leur portrait à l&apos;huile, à l&apos;entrée du musée, d&apos;après leur avatar du moment. Chacun peut graver sa devise sous le sien. La première fois, une ligne l&apos;annonce dans les Nouveautés.</p>
-          <FoundersPicker members={people.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr"))} initial={founders.map((f) => f.id)} />
+          <p className="mt-1 text-sm text-muted">Chacun a son animal totem : c&apos;est son portrait à l&apos;huile, à l&apos;entrée du musée, et le blason de son aile dans l&apos;Agora. Tant qu&apos;il n&apos;est pas choisi, un point d&apos;interrogation tient la place. Chacun peut graver sa devise sous son portrait. La première fois, une ligne l&apos;annonce dans les Nouveautés.</p>
+          <FoundersPicker members={members} initial={founders.map(({ id, seat, totem }) => ({ id, seat, totem }))} />
+        </section>
+      )}
+      {mode !== "closed" && (
+        <section aria-label="Les femmes du club" className="mt-8">
+          <h2 className="font-display text-lg font-extrabold">Les femmes du club</h2>
+          <p className="mt-1 text-sm text-muted">Dans l&apos;aile de Sekhmet, elles seules peuvent écrire dans le grimoire. Tout le reste est ouvert à tous.</p>
+          <WomenPicker members={members} initial={those} />
         </section>
       )}
       {mode !== "closed" && (

@@ -3,11 +3,14 @@
  * the saved looks hold the numbers. The 3D engine draws from the same lists.
  */
 
-export const SPECIES = ["Humain", "Ours", "Chat", "Chien", "Lapin", "Renard", "Panda", "Koala", "Souris", "Écureuil", "Grenouille", "Canard", "Pingouin"];
+export const SPECIES = ["Humain", "Ours", "Chat", "Chien", "Lapin", "Renard", "Panda", "Koala", "Souris", "Écureuil", "Grenouille", "Canard", "Pingouin", "Sekhmet"];
+/** The goddess with the head of a lioness: only for the founder whose totem she is (data/village.ts). Nobody becomes her by chance. */
+export const SEKHMET = 13;
+const BY_CHANCE = SEKHMET;
 export const FURS = ["#9a6440", "#c08a55", "#ecbb6a", "#e8843c", "#f3e2c4", "#faf7f0", "#a3a9b8", "#45404c", "#86b8e6", "#f7adc0", "#86cf80", "#fad653"];
 export const FUR_NAMES = ["Brun", "Caramel", "Miel", "Roux", "Crème", "Blanc", "Gris", "Noir", "Bleu", "Rose", "Vert", "Jaune"];
 /** The fur each species comes with. */
-export const NATURAL_FUR = [0, 0, 2, 1, 4, 3, 5, 6, 6, 3, 10, 11, 7];
+export const NATURAL_FUR = [0, 0, 2, 1, 4, 3, 5, 6, 6, 3, 10, 11, 7, 0];
 export const MARKINGS = ["Uni", "Masque clair", "Taches", "Rayures"];
 export const SKINS = ["#fbe3d0", "#f3cdb0", "#eab98f", "#d39b6b", "#b87a4e", "#8d5a3a", "#6a4029", "#472a1d"];
 export const HAIR_COLORS = ["#2b2220", "#5a3522", "#8a5a30", "#d9a441", "#efd68a", "#c4502e", "#8e939f", "#e9e9f0", "#e86aa8", "#4f7df0", "#3fae8a", "#8f57c9"];
@@ -25,6 +28,15 @@ export const BOTTOMS = ["Pantalon", "Short", "Jupe"];
 export const HATS = ["Rien", "Bonnet", "Bonnet de Noël", "Casquette", "Béret", "Chapeau", "Bois de renne", "Casque audio", "Couronne"];
 export const GLASSES = ["Aucune", "Rondes", "Carrées", "De soleil"];
 export const ACCESSORIES = ["Rien", "Écharpe", "Nœud papillon", "Sac à dos", "Appareil photo", "Collier"];
+/** What this member may be: everyone but her, unless she is their totem. */
+export const mayBe = (es: number, totem: number | null | undefined) => es !== SEKHMET || totem === SEKHMET;
+/** Hers alone: what she wears, her very long hair, what she holds. */
+export const OUTFITS = ["La guerrière", "La souveraine", "La gardienne"];
+export const TRESSES = ["Libres", "À demi attachés", "Une longue tresse"];
+export const BLONDS = ["#e2b04e", "#f3dc9a", "#c98f3f"];
+export const BLOND_NAMES = ["Doré", "Clair", "Miel"];
+export const HANDS = ["Sceptre et ankh", "Deux khépeshs", "La flamme", "Mains libres"];
+export const DISCS = ["Sans", "Avec"];
 export const HEIGHTS = ["Petite", "Moyenne", "Grande"];
 export const BUILDS = ["Fine", "Moyenne", "Ronde"];
 
@@ -57,13 +69,20 @@ const CHOICES = {
   bt: BOTTOMS.length,
   bc: CLOTH_COLORS.length,
   sc: CLOTH_COLORS.length,
+  /** Sekhmet: outfit, hair, its blond, hands, the disc of the sun */
+  sd: OUTFITS.length,
+  sh: TRESSES.length,
+  sb: BLONDS.length,
+  sm: HANDS.length,
+  so: DISCS.length,
 } as const;
 
 export type LookPart = keyof typeof CHOICES;
 export type Look = Record<LookPart, number>;
 export const LOOK_PARTS = Object.keys(CHOICES) as LookPart[];
+const HERS: LookPart[] = ["sd", "sh", "sb", "sm", "so"];
 
-export const PLAIN_LOOK: Look = { es: 0, fu: 0, mk: 0, sk: 2, hc: 0, co: 0, hs: 0, ht: 0, ac: 0, ta: 1, si: 1, ye: 0, ex: 0, ba: 0, gl: 0, hk: 0, to: 0, mo: 0, k2: 9, bt: 0, bc: 0, sc: 0 };
+export const PLAIN_LOOK: Look = { es: 0, fu: 0, mk: 0, sk: 2, hc: 0, co: 0, hs: 0, ht: 0, ac: 0, ta: 1, si: 1, ye: 0, ex: 0, ba: 0, gl: 0, hk: 0, to: 0, mo: 0, k2: 9, bt: 0, bc: 0, sc: 0, sd: 1, sh: 0, sb: 0, sm: 0, so: 0 };
 
 /** Whatever comes from outside, made a look: an unknown or missing part takes its plain value. */
 export function readLook(raw: unknown): Look {
@@ -91,8 +110,9 @@ export function diceOf(seed: number): (sides: number) => number {
 /** Dressed at random: an animal most of the time, in its own fur. */
 export function randomLook(dice: (sides: number) => number): Look {
   const look = { ...PLAIN_LOOK };
-  for (const part of LOOK_PARTS) look[part] = dice(CHOICES[part]);
-  look.es = dice(4) === 0 ? 0 : 1 + dice(SPECIES.length - 1);
+  // What came later stays plain: the same person keeps the same first look.
+  for (const part of LOOK_PARTS) if (!HERS.includes(part)) look[part] = dice(part === "es" ? BY_CHANCE : CHOICES[part]);
+  look.es = dice(4) === 0 ? 0 : 1 + dice(BY_CHANCE - 1);
   look.fu = NATURAL_FUR[look.es]!;
   look.mk = 0;
   look.hc = dice(8);

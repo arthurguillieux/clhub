@@ -8,7 +8,8 @@ import { hail } from "./friends";
 import { getUp } from "./life";
 import { DANCES, dogDance, upright } from "./shake";
 import { PARTY_BEAT, hushParty, playCount, playNewYear } from "./sound";
-import { isPhone, space, target, view } from "./space";
+import { isPhone, space, target, view, lens, fit, REST } from "./space";
+import { MID } from "../domain/hall";
 import { world } from "./state";
 
 /**
@@ -79,10 +80,9 @@ function props() {
     }
   }
   sign.add(before, after);
-  // In the corner of the two walls, turned towards who is looking.
+  // Over the door of the museum, right opposite who comes in.
   const half = (4 * wide - 0.55) / 2;
-  sign.rotation.y = Math.PI / 4;
-  sign.position.set(1.2 - half * 0.707, 6.5, 1.2 + half * 0.707);
+  sign.position.set(MID - half, 9.2, 1.3);
   G.add(sign);
   const b = new Batch();
   b.sph(0, 0, 0, 0.92, "#aeb6cc", "me", 1, 1, 1, 20);
@@ -94,7 +94,7 @@ function props() {
   }
   b.halo(0, 0, 0, 9, "#8a78d8");
   const ball = b.group();
-  ball.position.set(10, 13, 8.7);
+  ball.position.set(MID, 14.5, MID);
   G.add(ball);
   Object.assign(party, { G, ball, before, after });
   after.visible = false;
@@ -120,7 +120,7 @@ export function strikeParty() {
 /** Before the tree, the closest first, a step apart. */
 function places(n) {
   const all = [...(world.stage.reach ?? [])].map((c) => c.split(",").map(Number)).filter(([x, y]) => (x + y) % 2 == 0 && reached([x, y]));
-  const far = ([x, y]) => Math.hypot(x - 10.6, y - 12) + (x + y < 19 ? 4 : 0);
+  const far = ([x, y]) => Math.hypot(x - MID, y - 18) + (y < 14 ? 5 : 0);
   return all.sort((a, b) => far(a) - far(b)).slice(0, n);
 }
 function gather() {
@@ -136,7 +136,7 @@ function gather() {
     if (left() > 20_000 && !still) walk(q, x, y);
     else Object.assign(q, { x, y, path: null });
     if (q.dog) q.mode = "";
-    q.turn = 0.78 + ((i * 7) % 5) * 0.16 - 0.32;
+    q.turn = 0.32 + ((i * 7) % 5) * 0.16 - 0.32;
   });
   target.follow = false;
   layer.el.classList.add("vg-fete");
@@ -212,22 +212,22 @@ const STANDING = [8, 0, 4, 9, 5, 3, 8, 6, 4, 7];
 // ───────── The camera ─────────
 
 const SHOTS = [
-  { a: 0.78, p: 0.2, w: 28, u: 4.1, dx: 1, spin: 0.006 },
-  { a: 0.55, p: 0.16, w: 13, u: 0.9, dx: 1.7, spin: 0.03 },
-  { a: 1.05, p: 0.34, w: 18, u: 1.2, dx: 1.5, spin: -0.03 },
-  { a: 0.78, p: 0.1, w: 30, u: 6, dx: 1, spin: 0 },
+  { a: 0, p: 0.17, w: 30, u: 5, dy: 1, spin: 0.006 },
+  { a: -0.3, p: 0.16, w: 14, u: 0.9, dy: 4, spin: 0.03 },
+  { a: 0.35, p: 0.34, w: 19, u: 1.2, dy: 3, spin: -0.03 },
+  { a: 0, p: 0.08, w: 32, u: 7.5, dy: 1, spin: 0 },
 ];
 const WANDER = [
-  { x: 10, y: 9, w: 24, p: 0.5 },
-  { x: 3, y: 3.5, w: 11, p: 0.42 },
-  { x: 10, y: 3.5, w: 12, p: 0.42 },
-  { x: 15.5, y: 10, w: 12, p: 0.42 },
-  { x: 10, y: 9, w: 19, p: 0.28 },
-  { x: 4, y: 12, w: 11, p: 0.45 },
-  { x: 16, y: 3.5, w: 12, p: 0.42 },
+  { x: 13, y: 12, w: 30, p: 0.36, u: 3 },
+  { x: 9, y: 5, w: 12, p: 0.3, u: 1.4 },
+  { x: 6, y: 10, w: 12, p: 0.42 },
+  { x: 19, y: 18, w: 13, p: 0.42 },
+  { x: 13, y: 12, w: 24, p: 0.1, u: 5.5 },
+  { x: 7, y: 19, w: 12, p: 0.45 },
+  { x: 17, y: 5, w: 13, p: 0.3, u: 1.4 },
 ];
 /** How far to stand for so many cells to fit across. */
-const farFor = (w) => Math.min(isPhone() ? 46 : 60, w / (2 * Math.tan((28 * Math.PI) / 360) * Math.min(2, world.width / world.height)));
+const farFor = (w) => Math.min(isPhone() ? 46 : 60, w / (2 * Math.tan((lens.fov * Math.PI) / 360) * Math.min(2, world.width / world.height)));
 function film(t, ms) {
   if (still) return;
   if (!party.crowd) {
@@ -236,7 +236,7 @@ function film(t, ms) {
     const n = Math.floor(t / 14_000) % WANDER.length,
       s = WANDER[n],
       u = (t % 14_000) / 14_000;
-    Object.assign(target, { x: s.x, y: s.y, d: farFor(s.w) * (1.06 - u * 0.12), a: 0.62 + u * 0.32, p: s.p, u: 0.4, follow: false });
+    Object.assign(target, { x: s.x, y: s.y, d: farFor(s.w) * (1.06 - u * 0.12), a: -0.16 + u * 0.32, p: s.p, u: s.u ?? 0.4, follow: false });
     if (party.shot != n) {
       party.shot = n;
       Object.assign(view, target);
@@ -247,13 +247,13 @@ function film(t, ms) {
     // Slowly closer, the ball and the year in the picture.
     const k = 1 - Math.min(1, ms / 60_000);
     const w = isPhone() ? 12 : 31 - k * 3;
-    return void Object.assign(target, { x: 10.5, y: 10.5, d: farFor(w), a: 0.78 + Math.sin(t * 0.00012) * 0.06, p: 0.28 - k * 0.08, u: 3.4 + k * 0.7 + (isPhone() ? 1.4 : 0) });
+    return void Object.assign(target, { x: MID, y: 14, d: farFor(w), a: Math.sin(t * 0.00012) * 0.06, p: 0.24 - k * 0.07, u: 4.4 + k * 0.7 + (isPhone() ? 1.4 : 0) });
   }
   // A phone keeps one point of view; the television changes every eight bars, never on a flash.
   const n = isPhone() ? 0 : Math.floor(-ms / 1000 / PARTY_BEAT / 32) % SHOTS.length,
     s = SHOTS[n],
     e = (-ms / 1000) % (32 * PARTY_BEAT);
-  Object.assign(target, { x: 9.5 + s.dx, y: 9.5 + s.dx, d: farFor(isPhone() ? 12 : s.w), a: s.a + (isPhone() ? Math.sin(t * 0.00015) * 0.05 : e * s.spin), p: s.p, u: s.u });
+  Object.assign(target, { x: MID, y: MID + s.dy, d: farFor(isPhone() ? 12 : s.w), a: s.a + (isPhone() ? Math.sin(t * 0.00015) * 0.05 : e * s.spin), p: s.p, u: s.u });
   if (party.shot != n) {
     party.shot = n;
     if (ms < -2000) Object.assign(view, target);
@@ -274,7 +274,8 @@ function shoot(t, ms) {
   const along = (Math.random() - 0.5) * 26,
     behind = village ? 21 : -7 - Math.random() * 7,
     dice = Math.random();
-  launch(t, behind + along * 0.707, behind - along * 0.707, 9 + Math.random() * 7, {
+  const at = village ? [behind + along * 0.707, behind - along * 0.707] : [MID + along, behind];
+  launch(t, ...at, (village ? 9 : 13) + Math.random() * 7, {
     shape: dice < 0.1 ? "heart" : dice < 0.24 ? "ring" : "ball",
     willow: dice > 0.8,
     n: party.rich ? 140 : 70,
@@ -282,7 +283,7 @@ function shoot(t, ms) {
   });
 }
 const PAPER = ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff", "#ffffff", "#c78bff"];
-const throwPaper = (t, x = 10, y = 10, n = 120) => burst(t, x, y, 4.5, { n: party.rich ? n : n / 2, colors: PAPER, from: 4, wide: 1.4, up: 3.4, fall: 1.5, life: 4.4, size: 0.17 });
+const throwPaper = (t, x = MID, y = 15, n = 120) => burst(t, x, y, 4.5, { n: party.rich ? n : n / 2, colors: PAPER, from: 4, wide: 1.4, up: 3.4, fall: 1.5, life: 4.4, size: 0.17 });
 
 // ───────── One moment of it ─────────
 
@@ -300,7 +301,10 @@ export function partyLife(t, dt, lights) {
     lights.light();
     lights.sky.setScalar(0.7);
     for (const q of world.cast) q.rest = t + Math.random() * 5000;
-    if (!party.tv) Object.assign(target, { u: 0, a: 0.78, p: 0.5, x: 10, y: 9 });
+    if (!party.tv) {
+      Object.assign(target, REST());
+      fit();
+    }
   }
   if (party.sound && ms < 10_400 && ms > 0 && !party.counting) {
     party.counting = true;

@@ -306,6 +306,12 @@ effectuée pour de vrai au moins une fois.
       Murs intérieurs à la main (`House.walls`/`gaps`, domain/edit.ts › `setWalls`). La maison s'enregistre par une adresse fixe
       (`/api/village/maison`), avec un brouillon sur l'appareil et la réunion des changements de deux personnes (`mergeHouses`)
       Sols et murs peints à la main (`domain/paint.ts`) : une pièce jusqu'à ses murs, un mur, ou case par case
+- [x] **La grande Agora** (27/12/2026) — un octogone de 26 cases façon cathédrale (`engine/greathall.js`, `domain/hall.ts`) :
+      coupole, vitraux, verdure ; on lève les yeux en entrant ; le musée pile en face de la porte, par l'aile des fondateurs.
+      Deux ailes à gauche, deux à droite, une par fondateur (`domain/wings.ts`, `engine/portals.js`), « en construction » : on
+      regarde par la serrure (`ui/Wing.tsx`). L'animal totem de chaque fondateur (`club_setting` `village.founders`, choisi dans
+      Admin › Le village) fait son portrait et le blason de son aile ; sans totem, un point d'interrogation.
+- [ ] Les quatre ailes : chaque fondateur décide de ce qu'on y trouve ; créer les animaux totems demandés
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

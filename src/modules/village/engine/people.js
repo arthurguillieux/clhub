@@ -1,7 +1,8 @@
 import * as T from "three";
 import { COATS } from "../domain/catalog";
-import { CLOTH_COLORS, EYES, FURS, HAIR_COLORS, PLAIN_LOOK, SKINS } from "../domain/look";
+import { CLOTH_COLORS, EYES, FURS, HAIR_COLORS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
 import { Batch, shade } from "./bricks";
+import { sekhmet } from "./sekhmet";
 
 const lightFur = (o) => (o.fu == 5 || o.fu == 4 ? "#ffffff" : "#fff1da");
 
@@ -448,6 +449,7 @@ export const buildVillager = (b, o0) => {
 };
 
 export function villager(o0) {
+  if (o0.es == SEKHMET) return sekhmet(o0);
   const o = whole(o0),
     G = new T.Group(),
     I = new T.Group(),
@@ -590,3 +592,5 @@ export function dogModel(coat = 0) {
   G.userData = { I, L, A: [], C, Q };
   return G;
 }
+
+export { humanHead };

@@ -30,8 +30,10 @@ import {
 import { crown, drag, drawWall, drop, endWall, grab, holding, layGrid, letGo, mark, slide, startWall, touched } from "./decorate";
 import { drawPaint, endPaint, startPaint } from "./paint";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
-import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
-import { CORNERS, MUSEUM_DOOR, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
+import { DG, DM, MAT, PUFF, blank, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
+import { sitterOf } from "../domain/founders";
+import { HALL_ENTRY, MID, MUSEUM_DOOR } from "../domain/hall";
+import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prepareAgora, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
@@ -54,11 +56,11 @@ import {
   snap,
   space,
   target,
-  view,
-} from "./space";
+  view, REST } from "./space";
 import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
-import { MUSEUM_ENTRY, museumScene } from "./museum";
+import { burnPaper, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, settle as takePose, TEMPLE } from "./hers";
+import { MUSEUM_ENTRY, museumScene, WORKS_ENTRY, worksScene } from "./museum";
 import { WING_DOOR, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
@@ -127,8 +129,6 @@ function setLevel(q) {
   level = q;
   const d = devicePixelRatio || 1;
   renderer.setPixelRatio([Math.min(d, coarse ? 1.6 : 2), Math.min(d, 1), 0.8, 0.65, SOFT ? 0.35 : 0.5][q]);
-  sun.castShadow = q < 3;
-  renderer.shadowMap.needsUpdate = true;
   renderer.setSize(world.width, world.height, false);
   settlePace(700);
   try {
@@ -169,6 +169,9 @@ let smoke = null;
 let flakes = null;
 let signs = [];
 
+/** The museum's scenes: her rooms, the founders' wing (-1), the rooms, then those being built. */
+const museumAt = (i) => (i <= TEMPLE ? herScene(i) : i < 0 ? wingScene() : world.rooms[i] || !world.rooms.length ? museumScene(i) : worksScene(i));
+const museumIn = (i) => (i <= TEMPLE ? herEntry(i) : i < 0 ? WING_ENTRY : world.rooms[i] || !world.rooms.length ? MUSEUM_ENTRY : WORKS_ENTRY);
 function light() {
   const m = air(),
     bd = world.scene.t == "band",
@@ -179,6 +182,28 @@ function light() {
   daylight.intensity = inn ? (m.night || world.season == "hall" ? 0.36 : m.lit ? 0.46 : 0.66) : m.hi;
   sun.color.set(inn ? (m.lit ? "#ffd9b0" : "#fff1d8") : m.sc);
   sun.intensity = inn ? (m.night || world.season == "hall" ? 0.42 : m.lit ? 0.62 : 1.05) : m.si;
+  // The great hall keeps its shadows: less from everywhere, more from its fires.
+  const temple = isHers();
+  if (temple) {
+    daylight.color.set("#ffd0b0");
+    daylight.groundColor.set("#6b2a2a");
+    daylight.intensity = 0.4;
+    sun.color.set("#ffc08a");
+    sun.intensity = 0.46;
+  }
+  const hall = world.scene.t == "agora" || temple;
+  if (hall && m.lit) {
+    daylight.intensity *= 0.82;
+    sun.intensity *= 0.72;
+  }
+  const mood = world.stage.mood;
+  if (mood) {
+    daylight.color.set(mood.sky);
+    daylight.groundColor.set(mood.low);
+    daylight.intensity = mood.day;
+    sun.color.set(mood.sun);
+    sun.intensity = mood.shine;
+  }
   const o = inn ? [9, 26, 17] : m.sp;
   sun.position.set(c[0] + o[0], o[1], c[1] + o[2]);
   sun.target.position.set(c[0], 0, c[1]);
@@ -208,13 +233,17 @@ function light() {
   }
   g.setAttribute("color", new T.Float32BufferAttribute(k, 3));
   space.fog = new T.Fog(new T.Color(inn && m.lit ? nightOf(m) : m.hor), inn ? 48 : 78, inn ? 110 : 175);
+  if (mood) space.fog = new T.Fog(new T.Color(mood.fog), 40, 95);
   const L = (world.stage.LT || [])
     .slice()
     .sort((a, b) => (b[3] == "#ff8a3a") - (a[3] == "#ff8a3a"))
     .slice(0, 4);
   lamps.forEach((l, i) => {
     const q = L[i];
-    l.intensity = q ? (m.lit ? 1.9 : 0.5) : 0;
+    l.intensity = q ? (m.lit || temple ? (hall ? 2.6 : 1.9) : 0.5) : 0;
+    l.distance = mood ? mood.far : hall ? 13 : 9;
+    if (mood && q) l.intensity = mood.lamp;
+    if (q?.[4]) l.intensity *= q[4];
     if (q) {
       l.color.set(q[3]);
       l.position.set(q[0], q[2] + 0.25, q[1]);
@@ -250,11 +279,11 @@ function build() {
       delete grounds[k];
     }
   const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? (i < 0 ? wingScene() : museumScene(i)) : homeScene(i));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : homeScene(i));
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? (i < 0 ? WING_ENTRY : MUSEUM_ENTRY) : AGORA_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band") bringBack(q);
@@ -360,16 +389,16 @@ const kidsOut = (h) => h.kids.filter((k) => !k.baby);
 const awake = (h) => h.who.some(online);
 /** The way out of the Agora, onto the road; and the way in, seen from inside. */
 const AGORA_DOOR = [21, 28];
-const AGORA_ENTRY = [10, 14];
 /** The cells in front of a house's door, in the village. */
 const doorOf = (i) => {
   const [x, y] = doorstep(world.homes[i])[0];
   return [world.lots[i][0] + x, world.lots[i][1] + y];
 };
 
-function go(scene, at, evening = false) {
+export function go(scene, at, evening = false) {
   if (scene.t == "home" && !world.homes[scene.i]?.up) scene = { t: "village" };
   obey();
+  getUpAgain(false);
   endShake(true);
   leaveParty();
   clearIce();
@@ -380,16 +409,16 @@ function go(scene, at, evening = false) {
   world.evening = evening;
   world.scene = scene;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
-  lens.fov = scene.t == "band" ? 6 : 28;
+  lens.fov = scene.t == "band" ? 6 : scene.t == "agora" ? 38 : 28;
   measure();
   stopEditing();
   world.cast.forEach((q) => leaveStage(q));
   world.cast = [];
   keys.clear();
   build();
-  target.a = 0.78;
-  target.p = scene.t == "village" ? 0.52 : 0.66;
-  target.u = 0;
+  if (!isHers()) leaveHers();
+  // The Agora is entered from the south, the museum right opposite: one looks at it straight ahead.
+  Object.assign(target, scene.t == "agora" ? REST() : { a: 0.78, p: scene.t == "village" ? 0.52 : 0.66, u: 0, ...world.stage.look });
   const { me, stage, homes } = world;
   if (scene.t == "band") {
     // Those of my house and of the one beside it first: on a phone there is room for three.
@@ -443,9 +472,9 @@ function go(scene, at, evening = false) {
         .forEach((k, j) => enter(k, x + 2 + j, y));
     });
   } else if (scene.t == "musee") {
-    enter(me, ...(at ?? (scene.i < 0 ? WING_ENTRY : MUSEUM_ENTRY)));
+    enter(me, ...(at ?? museumIn(scene.i)));
   } else if (scene.t == "agora") {
-    enter(me, ...(at ?? AGORA_ENTRY));
+    enter(me, ...(at ?? HALL_ENTRY));
     others()
       .filter(belongs)
       .slice(0, partying() ? guestsMost() : 12)
@@ -467,6 +496,8 @@ function go(scene, at, evening = false) {
   if (scene.t != "band") me.a = scene.t == "village" ? 0.6 : Math.PI;
   fit();
   snap();
+  arrival = 0;
+  labels.classList.toggle("vg-arriving", !!arrival);
   near = null;
   if (scene.t == "village" && !evening) turnOver();
   on.onNear?.(null);
@@ -619,6 +650,8 @@ function touch(t) {
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
   if (world.edit || shaking()) return;
+  if (k != "pose") getUpAgain();
+  if (k == "stand") return;
   if (k == "walk") return walk(world.me, ...a.split(",").map(Number), true);
   if (k == "view") return admire(), found("panorama");
   if (k == "sky") return lookUp(a);
@@ -648,8 +681,17 @@ function touch(t) {
   if (k == "vernissage") return go({ t: "musee", i: world.founders.length ? -1 : world.entrance });
   if (k == "vers") {
     const from = world.scene.i;
-    return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
+    return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? (world.rooms[+a] ? [1, DOORS.before] : WORKS_ENTRY) : [DOORS.next, 1]);
   }
+  // Her wing: from room to room, and what is done there.
+  if (k == "porte") return walkThrough("hers:" + a);
+  if (k == "hers") return go({ t: "musee", i: +a }, herEntry(+a, world.scene.t == "musee" ? world.scene.i : null));
+  if (k == "pose") return takePose(a);
+  if (k == "tableau") return on.onOpen?.({ kind: "picture", picture: a });
+  if (k == "grimoire") return on.onOpen?.({ kind: "grimoire" });
+  if (k == "ville" && isHers()) return go(...herWayOut(world.scene.i));
+  if (k == "chantier") return on.onOpen?.({ kind: "works" });
+  if (k == "aile") return on.onOpen?.({ kind: "wing", wing: a });
   if (k == "founder") return on.onOpen?.({ kind: "founder", who: a });
   if (k == "work") return on.onOpen?.({ kind: "work", work: a });
   if (k == "hang") return on.onOpen?.({ kind: "hang" });
@@ -745,6 +787,36 @@ let shadowsDue = true;
 let turn = 0;
 let nextLife = 0;
 let near = null;
+/** Standing still in the village, one step at a time: the walls of the Agora are raised, then what draws them is made ready. */
+let stirred = 0;
+let warmed = null;
+let toWarm = null;
+let nextStep = 0;
+const warmUp = new T.Mesh(blank(new T.PlaneGeometry(1, 1)));
+warmUp.scale.setScalar(1e-4);
+warmUp.frustumCulled = false;
+function getReady(t) {
+  if (warmUp.parent) space.remove(warmUp);
+  if (world.scene.t != "village" || popping || world.edit || pointers.size || t - stirred < 600 || t < nextStep) return;
+  const begun = now();
+  if (!toWarm) {
+    // Several small steps, or a large one.
+    let ready = null;
+    while (!ready && now() < begun + 5) ready = prepareAgora(warmed);
+    // Then eight times as long for all the rest: nobody must feel it.
+    nextStep = begun + (now() - begun) * 9;
+    if (!ready) return;
+    warmed = ready.walls;
+    toWarm = [...new Set(ready.all)];
+    return;
+  }
+  const next = toWarm.pop();
+  if (!next) return void (toWarm = null);
+  nextStep = begun + 400;
+  warmUp.material = next;
+  warmUp.position.copy(target.x == null ? world.me.g.position : new T.Vector3(target.x, 0.5, target.y));
+  space.add(warmUp);
+}
 /** The sun moves on; at dusk and at dawn, the lamps and the windows change. */
 let sunDue = 0;
 function daylightPasses(t) {
@@ -1011,7 +1083,9 @@ function aim(t, dt) {
   }
   const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : 0.0065)),
     [ox, oy] = shift();
-  for (const k of ["x", "y", "d", "a", "p", "u"]) view[k] += (target[k] - view[k]) * e;
+  const rising = arrive();
+  for (const k of ["x", "y", "d", "a", "p", "u"]) if (rising == null) view[k] += (target[k] - view[k]) * e;
+    else view[k] = THRESHOLD[k] + (target[k] - THRESHOLD[k]) * rising;
   view.ox += (ox - view.ox) * e;
   view.oy += (oy - view.oy) * e;
   const scene = world.scene.t,
@@ -1021,6 +1095,13 @@ function aim(t, dt) {
   lens.lookAt(view.x, up, view.y);
   lens.setViewOffset(world.width, world.height, view.ox, view.oy, world.width, world.height);
   lens.updateMatrixWorld();
+  // A wall seen from behind lets one look inside.
+  const { walls } = world.stage;
+  for (const o of walls ?? []) {
+    const seen = (lens.position.x - o.x) * o.n[0] + (lens.position.z - o.y) * o.n[1] > 0;
+    if (o.parts[0].visible != seen) for (const g of o.parts) g.visible = seen;
+  }
+  walls?.round?.userData.only(walls.map((o) => o.parts[0].visible));
   uB.value.set(view.d + 2, scene == "village" ? 0.0058 : 0);
   sky.position.set(view.x, -6, view.y);
   const [a, b] = scene == "band" ? [16, 95] : scene == "village" ? [45, 150] : [40, 110];
@@ -1029,6 +1110,17 @@ function aim(t, dt) {
   uS.value = (world.height * renderer.getPixelRatio()) / 2 / Math.tan((lens.fov * Math.PI) / 360);
 }
 
+/** Coming into the Agora, one first looks up: from the threshold to the vault, then the whole hall. */
+const THRESHOLD = { x: MID, y: 18, d: 13.5, a: 0, p: 0.02, u: 5.4 };
+let arrival = 0;
+function arrive() {
+  if (!arrival) return null;
+  const k = (now() - arrival) / 3600;
+  if (k < 1 && world.scene.t == "agora") return clamp((k - 0.3) / 0.7, 0, 1) ** 2 * (3 - 2 * clamp((k - 0.3) / 0.7, 0, 1));
+  arrival = 0;
+  labels.classList.remove("vg-arriving");
+  return null;
+}
 /** Puts something of the page over a point of the space. */
 function pin(el, x, y, z, more = "") {
   project(v3.set(x, z, y));
@@ -1146,6 +1238,12 @@ function lookAround() {
     return on.onNear?.([near]);
   }
   const { me, scene, stage } = world;
+  if (inPose()) {
+    if (near?.t == "stand") return;
+    near = { t: "stand", n: "Me lever" };
+    lightUp();
+    return on.onNear?.([near]);
+  }
   if (!world.edit && !popping && (scene.t != "band" || me.moved))
     for (const a of stage.acts) {
       const d = Math.hypot(a.x - me.x, a.y - me.y) + (a.k || 0);
@@ -1200,16 +1298,21 @@ function frame() {
   wingLife(t);
   const fete = partyLife(t, dt, { sun, daylight, light, sky: sky.material.color });
   const iced = !dancing && !fete && skateLife(t, dt, wanted());
+  if (inPose() && asking()) getUpAgain();
+  const seated = herLife(t, dt);
   const byHand = !dancing && !fete && !iced && steer(dt);
   for (const q of [...world.cast]) {
     // The dancer first, then all of them: they only listen to the music.
     if (fete || (dancing && (q == world.me || dancing == 2 || !q.g?.visible))) continue;
-    const walking = follow(q, dt) || (q == world.me && byHand);
+    const sits = seated && q == world.me;
+    const walking = !sits && (follow(q, dt) || (q == world.me && byHand));
+    if (walking && q == world.me) stirred = t;
     const led = q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
     if (q.dog) heel(q, masterOf(q), t, dt);
     stand(q);
-    if (q == world.me && iced) gestures(q, false, t);
+    if (sits) gestures(q, false, t);
+    else if (q == world.me && iced) gestures(q, false, t);
     else if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
     else {
       const { t: scene } = world.scene;
@@ -1232,6 +1335,7 @@ function frame() {
     }
   }
   daylightPasses(t);
+  getReady(t);
   wildLife(t, dt);
   flying(t);
   if (popping) pop(t);
@@ -1331,6 +1435,8 @@ canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 /** With a mouse: a hand over what opens something, and its mark lights up. */
 let pointed = null;
 let looked = 0;
+/** Whoever touches the picture has seen enough of the vault. */
+canvas.addEventListener("pointerdown", () => (arrival = arrival && 1));
 canvas.addEventListener("pointermove", (e) => {
   if (e.pointerType != "mouse" || pointers.size || world.scene.t == "band" || world.edit || now() - looked < 90) return;
   looked = now();
@@ -1405,7 +1511,7 @@ canvas.addEventListener("pointermove", (e) => {
   if (!pointers.has(e.pointerId) || !grip) return;
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
   // Inside, two walls stand: the camera stays on the open side.
-  const side = (a) => (world.scene.t == "village" ? a : clamp(a, 0.1, 1.47));
+  const side = (a) => (turnsFree() ? a : clamp(a, 0.1, 1.47));
   if (world.scene.t != "band" && pointers.size > 1 && grip.pinch) {
     const [a, b] = [...pointers.values()];
     pull((grip.from.d * grip.pinch[0]) / Math.hypot(a[0] - b[0], a[1] - b[1]));
@@ -1529,6 +1635,7 @@ function release(e) {
   // Something of my garden: one walks to it, as to any place.
   if (g && !g.userData.t.startsWith("yard:") && touch(g.userData.t) !== false) return;
   const q = groundAt(e.clientX, e.clientY);
+  if (q) getUpAgain();
   if (q && !skateTo(q[0] - 0.5, q[1] - 0.5)) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
 }
 canvas.addEventListener("pointerup", release);
@@ -1665,6 +1772,7 @@ export function unmount(element) {
 let resting = 0;
 function rest() {
   strike();
+  leaveHers();
   prune(discard);
   dismissWild();
   dismissWonders();
@@ -1700,7 +1808,7 @@ export function update(data) {
   world.me = world.people.find((p) => p.id == data.me);
   world.season = data.season;
   world.sun = sunHeight(Date.now());
-  world.founders = data.founders.flatMap((f) => data.people.filter((p) => p.id == f.id).map((p) => ({ id: p.id, n: p.name, look: p.look })));
+  world.founders = data.founders.flatMap((f) => data.people.filter((p) => p.id == f.id).map((p) => ({ id: p.id, n: p.name, seat: f.seat, totem: f.totem, look: f.totem ? sitterOf(p.look, f.totem) : null })));
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.builder = data.builder;
@@ -1819,7 +1927,7 @@ function comeAndGo() {
     if (q.on && !still && !world.edit && t != "home") {
       getUp(q);
       const j = housed(q) && t == "village" ? world.homes.findIndex((h) => h.who.includes(q.id)) : -1;
-      walk(q, ...(t == "agora" ? AGORA_ENTRY : j < 0 ? AGORA_DOOR : doorOf(j)));
+      walk(q, ...(t == "agora" ? HALL_ENTRY : j < 0 ? AGORA_DOOR : doorOf(j)));
       q.off = true;
     } else {
       leaveStage(q);
@@ -1829,7 +1937,7 @@ function comeAndGo() {
   others()
     .filter((q) => belongs(q) && !world.cast.includes(q))
     .slice(0, 12)
-    .forEach((q) => (t == "agora" ? settleIn(q, cornerAt(q), AGORA_ENTRY) : enter(q, ...somewhere())));
+    .forEach((q) => (t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : enter(q, ...somewhere())));
 }
 
 /** The door one is walking to, to go through it. */
@@ -1843,6 +1951,7 @@ export function walkTo(scene, homeId, enters = true) {
   if (aloft()) descend();
   bound = null;
   if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
+  if (isHers()) go(...herWayOut(TEMPLE));
   if (world.scene.t == "musee") {
     while (world.scene.t == "musee") touch("ville");
     if (scene == "agora") return;
@@ -1873,7 +1982,9 @@ export function exhibit(rooms, entrance) {
   const same = JSON.stringify(rooms) == JSON.stringify(world.rooms);
   Object.assign(world, { rooms, entrance });
   if (same || stopped || world.scene.t != "musee") return;
-  if (world.scene.i >= rooms.length) return go({ t: "musee", i: rooms.length - 1 });
+  // Her wing hangs nothing of the club; the rooms being built come after the last one.
+  if (isHers()) return;
+  if (world.scene.i > rooms.length) return go({ t: "musee", i: rooms.length - 1 });
   build();
 }
 /** In front of that frame, wherever it hangs. */
@@ -1900,7 +2011,11 @@ export function act(t) {
   if (near) touch(t ?? near.t);
 }
 export const zoom = (k) => pull(target.d * k);
-export const turnView = (a) => (target.a = world.scene.t == "village" ? target.a + a : clamp(target.a + a, 0.1, 1.47));
+/** Where all four walls stand, and step aside for whoever looks from behind them. */
+const turnsFree = () => world.scene.t == "village" || world.scene.t == "agora" || !!world.stage.eye;
+export const turnView = (a) => (target.a = turnsFree() ? target.a + a : clamp(target.a + a, 0.1, 1.47));
+/** What was just written in the grimoire goes into the fire, and nowhere else. */
+export const burn = burnPaper;
 /** What a panel covers, in pixels from the right and from the bottom. */
 export function setInset(right, bottom) {
   const framed = world.me && !stopped && isFit();

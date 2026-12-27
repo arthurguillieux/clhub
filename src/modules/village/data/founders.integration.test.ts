@@ -33,12 +33,13 @@ afterAll(async () => {
 
 it("hangs those who are chosen, keeps their mottoes, and tells the club once", async () => {
   const [lea, sam] = ids as [string, string];
-  await hangFounders([lea, randomUUID(), lea]);
-  expect(await founders()).toEqual([{ id: lea, motto: null }]);
+  await hangFounders([{ id: lea, seat: 0, totem: 1 }, { id: randomUUID(), seat: 1, totem: null }, { id: lea, seat: 2, totem: 3 }]);
+  expect(await founders()).toEqual([{ id: lea, seat: 0, totem: 1, motto: null }]);
   expect(await writeMotto(sam, "Moi aussi")).toBe(false);
   expect(await writeMotto(lea, "  Toujours   gourmands ")).toBe(true);
-  await hangFounders([sam, lea]);
-  expect(await founders()).toEqual([{ id: sam, motto: null }, { id: lea, motto: "Toujours gourmands" }]);
+  await hangFounders([{ id: lea, seat: 3, totem: 99 }, { id: sam, seat: 1, totem: null }]);
+  // One keeps one's motto and may leave a place empty; an animal that doesn't exist is none.
+  expect(await founders()).toEqual([{ id: sam, seat: 1, totem: null, motto: null }, { id: lea, seat: 3, totem: null, motto: "Toujours gourmands" }]);
   expect(await news()).toHaveLength(1);
   expect(await writeMotto(lea, " ")).toBe(true);
   expect((await founders())[1]!.motto).toBeNull();

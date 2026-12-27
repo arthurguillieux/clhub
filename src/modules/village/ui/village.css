@@ -16,6 +16,7 @@
 .vg-stick > i { position: absolute; }
 .vg-stick > i::before { width: 46px; height: 46px; background: rgb(255 255 255 / 0.72); }
 .vg-lb { position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 16px/1.2 var(--font-display); color: #fff; text-shadow: 0 0 3px #14141d, 0 1px 2px #14141d, 0 2px 9px rgb(10 10 25 / 0.85); will-change: transform; }
+.vg-arriving .vg-lb { opacity: 0; }
 .vg-lb[hidden], .vg-lb.vg-nm:empty { display: none; }
 /* What can be touched sits on a dark pill, as every button of the village; what only tells something is bare words. */
 button.vg-lb { pointer-events: auto; cursor: pointer; padding: 5px 12px; border-radius: 99px; background: rgb(12 12 20 / 0.74); font-size: 14px; text-shadow: none; }
@@ -311,3 +312,10 @@ button.vg-lb.vg-plate:hover { background: #f7e3ac; }
 button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35240c; }
 .vg-ancestor { padding: 16px; }
 .vg-ancestor canvas { display: block; width: auto; height: min(50dvh, 480px); max-width: 100%; box-shadow: 0 0 0 3px rgb(60 35 8 / 0.7); }
+.vg-veil { display: block; width: min(420px, 100%); min-width: 240px; aspect-ratio: 4 / 3; background: repeating-linear-gradient(90deg, rgb(20 0 34 / 0.55) 0 6px, transparent 14px 24px, rgb(20 0 34 / 0.4) 34px), linear-gradient(#8a3fae, #54206c); box-shadow: inset 0 -10px 0 -4px #d9a43a; }
+/* The grimoire of the wing of Sekhmet: an old page, its ink the colour of rust. */
+.vg-panel[data-look="grimoire"] { --surface: #ead9b0; --surface-raised: #f3e6c4; --ink: #3a1712; --muted: #6b3b2a; --line: #8f1022; --primary: #8f1022; --primary-ink: #fff3dc; border: 6px solid #3a1420; border-radius: 6px; background-image: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgb(110 50 20 / 0.35)); }
+.vg-grimoire { display: grid; justify-items: start; gap: 14px; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; }
+.vg-grimoire h2 { padding-right: 34px; font: 800 1.6rem/1.15 Georgia, serif; }
+.vg-grimoire textarea { width: 100%; padding: 2px 8px; border: 0; resize: vertical; font: italic 1.2rem/2rem Georgia, serif; color: #4a1a16; background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), rgb(110 50 20 / 0.3) calc(2rem - 1px) 2rem) local; }
+.vg-grimoire p { font-size: 0.9rem; line-height: 1.45; color: var(--muted); }

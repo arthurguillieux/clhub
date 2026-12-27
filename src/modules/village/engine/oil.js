@@ -1,5 +1,5 @@
 import * as T from "three";
-import { FURS, PLAIN_LOOK, SKINS } from "../domain/look";
+import { FURS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
 import { Batch, DG, shade } from "./bricks";
 import { villager } from "./people";
 
@@ -97,6 +97,7 @@ const COSTUMES = [
 const HATS_KEPT = [4, 5, 6, 8];
 
 export function ancestor(look, n) {
+  if (look.es == SEKHMET) return villager({ ...look, sm: 3 });
   const o = { ...PLAIN_LOOK, ...look, ta: 1, si: 1, ac: 0, to: 0, mo: 0, bt: 0, ex: look.asleep ? 4 : 2 };
   if (!HATS_KEPT.includes(o.ht)) o.ht = n % 4 == 1 && (o.es || o.hs != 7) ? 8 : 0;
   const g = villager(o),
@@ -141,7 +142,7 @@ function sitting(look, n) {
   scene.add(g);
   // Long ears and tall crowns are painted whole: the painter steps back.
   const top = Math.max(2, new T.Box3().setFromObject(g.userData.head).max.y + 0.12),
-    low = 0.14;
+    low = look.es == SEKHMET ? 0.98 : 0.14;
   lens.position.set(0, (top + low) / 2 + 0.05, (top - low) / 2 / Math.tan((8 * Math.PI) / 180) + 0.3);
   lens.lookAt(0, (top + low) / 2, 0);
   r.render(scene, lens);
@@ -152,17 +153,17 @@ function sitting(look, n) {
 
 const DRAPES = ["#6b1a24", "#1d3a34", "#5a1f3c", "#7a4a1c"];
 /** What is behind them: umber, a glow around the head, a heavy curtain. */
-function backdrop(c, n) {
+function backdrop(c, n, her) {
   const g = c.createRadialGradient(W * 0.5, H * 0.38, 40, W * 0.5, H * 0.42, H * 0.72);
-  g.addColorStop(0, "#8a6a42");
-  g.addColorStop(0.45, "#4d3823");
-  g.addColorStop(1, "#1a110b");
+  g.addColorStop(0, her ? "#c9702c" : "#8a6a42");
+  g.addColorStop(0.45, her ? "#6b1f1c" : "#4d3823");
+  g.addColorStop(1, her ? "#16090c" : "#1a110b");
   c.fillStyle = g;
   c.fillRect(0, 0, W, H);
   // A heavy curtain, held back by its cord.
   const side = n % 2 ? 1 : -1,
     x = (v) => (side < 0 ? v : W - v),
-    d = DRAPES[n % 4];
+    d = her ? "#7d0f20" : DRAPES[n % 4];
   c.save();
   c.beginPath();
   c.moveTo(x(230), -5);
@@ -291,7 +292,7 @@ export function paint(look, n) {
   e.width = W;
   e.height = H;
   const c = e.getContext("2d", { willReadFrequently: true });
-  backdrop(c, n);
+  backdrop(c, n, look.es == SEKHMET);
   c.drawImage(sitting(look, n), 0, 0);
   brush(c);
   age(c, n);

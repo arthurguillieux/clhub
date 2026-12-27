@@ -50,9 +50,13 @@ export const extent = () => {
   const w = Math.max(world.stage.w, ...more.map((a) => (a[0] + 1) * ROOM)),
     h = Math.max(world.stage.h, ...more.map((a) => (a[1] + 1) * ROOM));
   const [x, y] = [0, 1].map((n) => Math.min(0, ...more.map((a) => a[n] * ROOM)));
-  return [x, y, w, h, world.scene.t == "agora" || world.scene.t == "musee" ? 4 : 2.6];
+  return [x, y, w, h, world.scene.t == "agora" ? 9 : world.scene.t == "musee" ? 4 : 2.6];
 };
+/** How the Agora is looked at: straight ahead from its door, high enough to see its vault. */
+export const REST = () => ({ a: 0, p: isPhone() ? 0.36 : 0.4, u: isPhone() ? 4.6 : 2.5 });
+const hallDistance = () => clamp((31 * 1.6 * world.height) / world.width, 29, 46);
 export const wholeDistance = () => {
+  if (world.scene.t == "agora") return hallDistance();
   const [x0, y0, x1, y1, z] = extent();
   const corners = [0, z].flatMap((h) => [
     [x0, y0, h],
@@ -86,13 +90,14 @@ export function fit() {
     target.p = 0.15;
     return;
   }
+  if (world.stage.eye) return void Object.assign(target, world.stage.eye(), { x: world.me.x + 0.5, y: world.me.y + 0.5, follow: true });
+  if (world.scene.t == "agora" && !isPhone()) return void Object.assign(target, { d: hallDistance(), x: 13, y: 10 });
   const [x0, y0, x1, y1] = extent(),
     d = wholeDistance(),
     { t } = world.scene,
-    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 36 : t == "musee" ? 46 : 27;
+    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 27 : t == "musee" ? 46 : 27;
   if (d <= most || world.edit || (!isPhone() && t != "village")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
   target.d = isPhone() ? most : 62;
-  if (t == "agora" && !isPhone()) return void Object.assign(target, { x: 10, y: 8.7 });
   target.x = world.me.x + 0.5;
   target.y = world.me.y + 0.5;
   target.follow = true;

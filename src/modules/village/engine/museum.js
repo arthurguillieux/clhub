@@ -3,6 +3,7 @@ import { DOORS, frameSize, HALL, HOLDS, HOOKS } from "../domain/museum";
 import { Batch, DG, shade } from "./bricks";
 import { turkey } from "./creatures";
 import { world } from "./state";
+import { barrier, emptyRoom } from "./worksite";
 
 /** The museum of the club: one room at a time, its frames on the two walls that stand, a door to the next and to the one before. */
 
@@ -102,6 +103,57 @@ export function archway(b, w = 1.6, high = 2.75) {
     .box(-w / 2 - 0.32, 0, high + 0.05, w + 0.64, 0.28, 0.26, "#e2c068", "me", 0.03);
 }
 
+const nameOf = (n) => world.rooms[n]?.name ?? "Les prochaines salles";
+export const WORKS_ENTRY = [2, 7];
+/** After the last room: a gallery of doorways, on rooms that are still empty. */
+export function worksScene(i) {
+  const [w, h] = [18, 10],
+    b = new Batch(),
+    G = [],
+    acts = [],
+    labs = [],
+    c = "#3d4a63";
+  b.cyl(w / 2, h / 2, -0.9, 90, 90, 0.5, "#1c1729", "m", 48);
+  b.box(0, 0, -0.35, w, h, 0.35, "#a87a4c", "pq", 0);
+  b.box(-0.25, -0.25, -0.35, w + 0.25, 0.25, HIGH + 0.35, c, "pl", 0.01)
+    .box(-0.25, 0, -0.35, 0.25, h, HIGH + 0.35, shade(c, 0.92), "pl", 0.01)
+    .box(-0.3, -0.3, HIGH, w + 0.35, 0.42, 0.18, "#fff6e2")
+    .box(-0.3, -0.3, HIGH, 0.42, h + 0.35, 0.18, "#fff6e2");
+  // What protects the floor, up to the doorways.
+  b.box(0.6, 3.1, 0, w - 1.4, 2.6, 0.02, "#d9cfba", "pl", 0.005);
+  for (let q = 0; q < 26; q++) b.cyl(1 + ((q * 7.3) % (w - 2.4)), 3.3 + ((q * 3.7) % 2.2), 0.02, 0.05 + (q % 3) * 0.02, 0.05, 0.006, ["#c9563c", "#3c8f86", "#d9a432"][q % 3], "m", 10);
+  const W = 2.9,
+    high = 3.7;
+  ["#c9563c", "#3c8f86", "#d9a432"].forEach((tone, n) => {
+    const x = 4.3 + n * 5,
+      q = new Batch(),
+      outline = [[-W / 2, 0], [W / 2, 0], [W / 2, high], [-W / 2, high]];
+    for (const s of [-1, 1]) q.box(s > 0 ? W / 2 - 0.04 : -W / 2 - 0.2, 0, 0, 0.24, 0.22, high + 0.1, "#f3e6c8", "m", 0.03);
+    q.box(-W / 2 - 0.32, 0, high + 0.05, W + 0.64, 0.28, 0.26, "#e2c068", "me", 0.03);
+    barrier(q, W - 0.3, tone);
+    const g = q.group(),
+      room = emptyRoom(outline, { tone, n: n + 5, w: 6.4, h: 4.8, d: 6.5 });
+    room.position.z = 0.04;
+    g.add(room);
+    g.userData.t = "chantier:" + n;
+    onWall(g, { x, y: 0 });
+    G.push(g);
+    b.pool(x - 1.6, 0.2, 0.05, 3.2, 2.6, "#ffcf8a");
+    acts.push({ x: x - 0.5, y: 1.4, t: "chantier:" + n, n: "Regarder le chantier", rd: 1.7 });
+  });
+  const back = new Batch();
+  archway(back);
+  const o = back.group();
+  onWall(o, { x: 0, y: 6.8, left: true });
+  o.userData.t = "salle:" + (i - 1);
+  G.push(o);
+  labs.push({ x: 0.1, y: 6.8, z: 3.5, n: nameOf(i - 1), t: "salle:" + (i - 1), c: "zn", col: "#ffe2a0", al: "Aller dans la salle « " + nameOf(i - 1) + " »" });
+  acts.push({ x: 0.5, y: 6.3, t: "vers:" + (i - 1), n: `Passer dans « ${nameOf(i - 1)} »`, rd: 1.1, k: -0.4 });
+  labs.push({ x: w / 2, y: 0.1, z: HIGH + 0.55, n: nameOf(i), c: "big" });
+  G.push(b.group());
+  return { w, h, G, bl: new Set(), acts, labs, items: [], LT: [[4.3, 2, 3.2, "#ffcf92"], [9.3, 2, 3.2, "#ffcf92"], [14.3, 2, 3.2, "#ffcf92"]], name: "Le musée", look: { a: 0.36, p: 0.34 }, exit: [8, 9], ok: () => true, pass: () => true };
+}
+
 export function museumScene(i) {
   const { w, h } = HALL,
     rooms = world.rooms,
@@ -170,10 +222,10 @@ export function museumScene(i) {
     onWall(o, { x, y, left });
     o.userData.t = "salle:" + n;
     G.push(o);
-    labs.push({ x: left ? 0.1 : x, y: left ? y : 0.1, z: 3.5, n: rooms[n].name, t: "salle:" + n, c: "zn", col: "#ffe2a0", al: "Aller dans la salle « " + rooms[n].name + " »" });
-    acts.push({ x: (left ? 1 : x) - 0.5, y: (left ? y : 1) - 0.5, t: "vers:" + n, n: `Passer dans « ${rooms[n].name} »`, rd: 1.1, k: -0.4 });
+    labs.push({ x: left ? 0.1 : x, y: left ? y : 0.1, z: 3.5, n: nameOf(n), t: "salle:" + n, c: "zn", col: "#ffe2a0", al: "Aller dans la salle « " + nameOf(n) + " »" });
+    acts.push({ x: (left ? 1 : x) - 0.5, y: (left ? y : 1) - 0.5, t: "vers:" + n, n: `Passer dans « ${nameOf(n)} »`, rd: 1.1, k: -0.4 });
   };
-  if (rooms[i + 1]) door(i + 1, DOORS.next + 0.4, 0, false);
+  if (rooms.length) door(i + 1, DOORS.next + 0.4, 0, false);
   if (rooms[i - 1]) door(i - 1, 0, DOORS.before, true);
   labs.push({ x: 6.3, y: 0.1, z: HIGH + 0.55, n: room.name, c: "big" });
   G.push(b.group());

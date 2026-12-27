@@ -153,19 +153,19 @@ function crowd(most) {
   return [...world.people, ...world.homes.flatMap((h) => [...h.kids.filter((k) => !k.baby), ...h.dogs])].filter((q) => !here.has(q)).slice(0, Math.max(0, most - world.cast.length));
 }
 /** The carpet in front of the tree: where one sees me. */
-const CENTRE = [10, 11];
+const CENTRE = [13, 18];
 export function startShake(most) {
   if (show || world.scene.t != "agora") return false;
   const { me } = world;
   me.path = me.there = null;
   if (me.job) getUp(me);
   me.sayT = 1;
-  const spot = [CENTRE, [9, 11], [11, 12], [10, 13], [9, 13]].find(reached) ?? [Math.round(me.x), Math.round(me.y)];
-  Object.assign(me, { x: spot[0], y: spot[1], a: 0.75, up: 0 });
+  const spot = [CENTRE, [12, 18], [14, 19], [13, 20], [12, 20]].find(reached) ?? [Math.round(me.x), Math.round(me.y)];
+  Object.assign(me, { x: spot[0], y: spot[1], a: 0, up: 0 });
   show = { t0: now() + 60, last: now(), u: 0, dropped: false, extras: [], waiting: crowd(most), was: { ...target }, cut: -1, spot };
   playShake();
   target.follow = false;
-  if (!still) Object.assign(target, { x: spot[0] + 0.5, y: spot[1] + 0.5, d: 15, a: 0.75, p: 0.4 });
+  if (!still) Object.assign(target, { x: spot[0] + 0.5, y: spot[1] + 0.5, d: 13, a: 0, p: 0.4, u: 0 });
   labels(true);
   return true;
 }
@@ -185,7 +185,7 @@ function drop(t) {
     // Where they were, to go back to it when nothing has happened.
     if (!show.extras.includes(q)) q.before = [q.x, q.y, q.a, q.up || 0];
     const [x, y] = at[i] ?? show.spot;
-    Object.assign(q, { x, y, up: 0, a: 0.75 + (i % 5) * 0.3 - 0.6 });
+    Object.assign(q, { x, y, up: 0, a: (i % 5) * 0.3 - 0.6 });
     q.g.visible = true;
   });
   const free = at[all.length] ?? [show.spot[0] + 2, show.spot[1]];
@@ -242,7 +242,7 @@ export function shakeLife(t, lights) {
   if (!still && cut != show.cut) {
     show.cut = cut;
     const [x, y] = show.spot;
-    Object.assign(target, { x: x + 0.5, y: y + 0.5, ...[{ d: 26, a: 0.78, p: 0.5 }, { d: 17, a: 0.35, p: 0.3 }, { d: 21, a: 1.2, p: 0.62 }, { d: 14, a: 0.78, p: 0.24 }][cut % 4] });
+    Object.assign(target, { x: x + 0.5, y: y + 0.5, ...[{ d: 22, a: 0, p: 0.4 }, { d: 14, a: -0.43, p: 0.26 }, { d: 18, a: 0.42, p: 0.55 }, { d: 12, a: 0, p: 0.2 }][cut % 4] });
     for (const k of ["x", "y", "d", "a", "p"]) view[k] = target[k];
   }
   if (!still) view.d = target.d - Math.max(0, Math.sin(show.u * 6.28)) * 0.5;

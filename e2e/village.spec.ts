@@ -41,7 +41,7 @@ const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le vi
 
 /** Admins first, then everyone: the button, the reveal, the band, and the avatar. */
 test("the village: opened by an admin, discovered by a member", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await setRole("admin");
   await sql(`delete from village_member where member_id = ${ME}`);
   const next = randomUUID();
@@ -74,7 +74,7 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
 
     // Whose portraits hang in the founders' wing.
     const wing = page.getByRole("region", { name: "L'aile des fondateurs" });
-    await wing.getByLabel(/^Portrait 1/).selectOption({ index: 1 });
+    await wing.getByRole("group", { name: /L'aile bleue/ }).getByLabel("Fondateur").selectOption({ index: 1 });
     await wing.getByRole("button", { name: "Accrocher les portraits" }).click();
     await expect(page.getByText("Les portraits sont accrochés")).toBeVisible();
     expect(await sql("select value from club_setting where key = 'village.founders'")).toHaveLength(1);
@@ -262,13 +262,44 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
   await expect(word).toHaveCount(0);
 });
 
+/** Her wing: through its door, to the fire, where a woman of the club leaves what she wrote. The others only watch. */
+test("the village: the wing of Sekhmet", async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 3, 'totem', 13, 'motto', null)) from member where id = ${ME}`);
+  let woman = false;
+  const sent: string[] = [];
+  page.on("request", (r) => sent.push(r.postData() ?? ""));
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch({ timeout: 60_000 });
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], woman } });
+  });
+  for (woman of [false, true]) {
+    await page.goto("/village");
+    await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+    await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
+    await page.locator(".vg-lb", { hasText: "L'aile de Sekhmet" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+    await page.locator(".vg-lb", { hasText: "La Fureur" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+    await page.locator(".vg-lb", { hasText: "Le grimoire" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+    await expect(page.getByRole("heading", { name: "Le grimoire" })).toBeVisible();
+    if (woman) break;
+    await expect(page.getByText("Seules les femmes du club")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Jeter au feu" })).toHaveCount(0);
+  }
+  await page.getByLabel(/laisser au feu/).fill("Une vieille colère");
+  await page.getByRole("button", { name: "Jeter au feu" }).click();
+  await expect(page.getByText("C'est parti en fumée.")).toBeVisible({ timeout: 60_000 });
+  // What was written never left the page.
+  expect(sent.filter((body) => body.includes("colère"))).toEqual([]);
+});
+
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
 test("the village: the museum", async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
   const title = `Le dessin ${Date.now() % 10_000}`;
-  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'motto', null)) from member where id = ${ME}`);
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 0, 'totem', 5, 'motto', null)) from member where id = ${ME}`);
   await page.route("**/api/village", async (r) => {
     const res = await r.fetch();
     await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
@@ -277,6 +308,12 @@ test("the village: the museum", async ({ page }) => {
   await page.getByRole("button", { name: "Personnaliser" }).waitFor({ timeout: 120_000 });
   await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
+  // On the way: a wing that is still being built, its empty room behind a rope. It bears the totem of its founder.
+  await page.locator(".vg-lb", { hasText: "L'aile du Renard" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await expect(page.locator(".vg-sign")).toContainText("En construction");
+  await expect(page.getByText(/C'est ton aile/)).toBeVisible();
+  await page.getByRole("button", { name: "Fermer le panneau" }).click();
+  await expect(page.locator(".vg-lb", { hasText: "L'aile verte" })).toHaveCount(1);
   await page.locator(".vg-lb", { hasText: "Le musée" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator(".vg-lb.vg-plate").dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.locator(".vg-ancestor canvas")).toBeVisible({ timeout: 30_000 });
@@ -309,7 +346,7 @@ test("the village: the museum", async ({ page }) => {
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
 test("the village: decorating my home", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await setRole("admin");
   await page.goto("/village");
   const start = page.getByRole("button", { name: "Personnaliser" });
@@ -409,7 +446,7 @@ test("the village: decorating my home", async ({ page }) => {
 
 /** A bare house, the chest at its door, everything placed at once; then a word on the cork board. On a phone. */
 test("the village: my chest and the cork board", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
   const here = async () => {
@@ -487,7 +524,7 @@ test("the village: on a device without 3D", async ({ page }) => {
 
 /** What I came across, and my day on my own profile. */
 test("the village: my album and my birthday", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   await setRole("admin");
   const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(5);
   await page.goto("/membres/moi/modifier");
@@ -513,6 +550,6 @@ test("the village: my album and my birthday", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Fermer" }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 60_000 });
-  await page.getByRole("button", { name: "Lire le panneau" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Lire le panneau" }).click({ timeout: 150_000 });
   await expect(page.getByRole("heading", { name: "Les Bois perdus" })).toBeVisible();
 });

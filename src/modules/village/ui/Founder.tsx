@@ -19,14 +19,15 @@ export function FounderBody({ id, data, engine }: { id: string; data: VillageDat
   const [writing, setWriting] = useState(false);
   const [pending, start] = useTransition();
   const look = who?.look;
+  const totem = founder?.totem;
   useEffect(() => {
     if (!look || !wall.current) return;
     const copy = engine.current?.portraitOf(id);
     if (!copy) return;
     copy.setAttribute("role", "img");
-    copy.setAttribute("aria-label", "Le portrait");
+    copy.setAttribute("aria-label", totem ? "Le portrait" : "Un portrait voilé, avec un point d'interrogation");
     wall.current.replaceChildren(copy);
-  }, [look, id, engine]);
+  }, [look, totem, id, engine]);
   if (!founder || !who) return <h2 className="shrink-0 px-5 pt-4 pr-14 pb-5 font-display text-xl font-extrabold">Ce portrait n&apos;est plus accroché</h2>;
   const mine = id === data.me;
   return (
@@ -35,6 +36,7 @@ export function FounderBody({ id, data, engine }: { id: string; data: VillageDat
       <div className="vg-cartel mx-auto mt-6">
         <h2 className="font-display text-xl font-extrabold break-words">{who.name}</h2>
         <p>L&apos;aile des fondateurs du CLHUB</p>
+        {!totem && <p className="mt-1">En attente de {mine ? "ton" : "son"} animal totem</p>}
         {founder.motto && <p className="mt-1 font-semibold italic break-words">« {founder.motto} »</p>}
       </div>
       {mine && !writing && (

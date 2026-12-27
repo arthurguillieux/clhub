@@ -141,6 +141,12 @@ export const bend = (m) => {
   return m;
 };
 
+/** White all over: a picture on this shape is then drawn exactly as bricks are, and nothing new has to be made ready for it. */
+export const blank = (g) => {
+  g.setAttribute("color", new T.BufferAttribute(new Uint16Array(g.attributes.position.count * 4).fill(65535), 4, true));
+  return g;
+};
+
 const std = (o = {}) => bend(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.9, ...o }));
 
 export const bas = (o = {}) => bend(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, ...o }));
@@ -531,6 +537,29 @@ export class Batch {
         [0, 1],
       ],
     );
+  }
+  /** A rod from one point to another, six sides; its ends stay open. */
+  rod(p, q, r, col, k = "m", n = 6) {
+    const a = new T.Vector3(p[0], p[2], p[1]),
+      d = new T.Vector3(q[0], q[2], q[1]).sub(a),
+      l = d.length() || 1e-3;
+    this.geo(
+      base("r" + n, () => new T.CylinderGeometry(1, 1, 1, n, 1, true)),
+      new T.Matrix4().compose(a.addScaledVector(d, 0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()), new T.Vector3(r, l * 1.04, r)),
+      col,
+      k,
+    );
+    return this;
+  }
+  /** A tuft of leaves: eight faces, for those one plants by the hundred. */
+  leaf(x, y, z, r, col, sx = 1, sy = 1, sz = 1) {
+    this.geo(
+      base("leaf", () => new T.OctahedronGeometry(1, 0)),
+      new T.Matrix4().compose(new T.Vector3(x, z, y), new T.Quaternion().setFromEuler(new T.Euler(x * 7, z * 5, y * 9)), new T.Vector3(r * sx, r * sz, r * sy)),
+      col,
+      "m",
+    );
+    return this;
   }
   halo(x, y, z, s, col) {
     const v = new T.Vector3(x, z, y).applyMatrix4(this.M),

@@ -1688,6 +1688,13 @@
       "when": 1798363909189,
       "tag": "0240_nouveautes_inventaire",
       "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1798367935294,
+      "tag": "0241_nouveautes_grande_agora",
+      "breakpoints": true
     }
   ]
 }

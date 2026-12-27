@@ -46,6 +46,8 @@ export function goTo(scene: Scene, homeId?: string | null): void;
 export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): void;
 /** What hangs in the museum, room by room, and the room its door opens on. */
 export function exhibit(rooms: Room[], entrance: number): void;
+/** What was written in the grimoire goes into the fire: it leaves this page for nowhere. Resolves once it is ashes. */
+export function burn(text: string): Promise<void>;
 /** In front of my plot, to make my house appear. */
 export function showPlot(): void;
 /** Sparks gather over my plot, then `show` is called: whatever it puts there comes out of the ground. Resolves once it stands. */
