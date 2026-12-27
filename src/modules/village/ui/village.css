@@ -20,6 +20,9 @@
 .vg-lb[hidden], .vg-lb.vg-nm:empty { display: none; }
 /* What can be touched sits on a dark pill, as every button of the village; what only tells something is bare words. */
 button.vg-lb { pointer-events: auto; cursor: pointer; padding: 5px 12px; border-radius: 99px; background: rgb(12 12 20 / 0.74); font-size: 14px; text-shadow: none; }
+/* The way out: like a road sign, and an arrow while it is out of sight. */
+button.vg-lb.vg-out { padding: 6px 14px; border-radius: 8px; background: rgb(20 60 44 / 0.92); box-shadow: 0 0 0 1.5px #ffe2a0, 0 3px 12px rgb(0 0 0 / 0.4); }
+.vg-out::after { content: attr(data-to); }
 button.vg-lb:not(.vg-use, .vg-plus, .vg-word)::before { content: ""; position: absolute; inset: -8px 0; }
 button.vg-lb:hover { background: #0c0c14; }
 button.vg-lb:focus-visible { outline: 3px solid #39ffb0; outline-offset: 2px; }
@@ -224,6 +227,11 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
 .vg-held { min-height: 4.6rem; margin-top: 14px; font-size: 0.9rem; line-height: 1.4; }
 .vg-held b { display: block; font: 800 1.02rem/1.3 var(--font-display); }
 
+/* In the Lost Woods: said as in the old games, white on black. */
+.vg-legend { position: absolute; left: 50%; bottom: max(96px, 16%); translate: -50% 0; width: max-content; max-width: min(88%, 560px); padding: 16px 22px; border: 3px solid #fff; border-radius: 6px; background: #000; color: #fff; font: 700 clamp(15px, 2.4vw, 20px)/1.5 ui-monospace, "Courier New", monospace; text-align: center; text-wrap: balance; box-shadow: 0 0 0 5px #000, 0 12px 40px rgb(0 0 0 / 0.6); animation: vg-legend 0.9s steps(12) both; }
+@keyframes vg-legend { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-8px); } }
+@media (prefers-reduced-motion: reduce) { .vg-legend { animation: none; } }
+
 /* The sign of what is being built: planks, and the striped tape. */
 .vg-panel[data-look="plank"] { --surface: #c99a5f; --ink: #33200f; --muted: #4f3417; --line: #7a4e2d; border: 6px solid #7a4e2d; border-radius: 10px; background-image: repeating-linear-gradient(0deg, rgb(80 44 14 / 0.4) 0 2px, transparent 2px 58px), repeating-linear-gradient(0.6deg, rgb(80 44 14 / 0.08) 0 3px, transparent 3px 11px); }
 .vg-sign { padding: 0 22px 24px; text-align: center; }
@@ -312,6 +320,8 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
 .vg-big-work img { width: 100%; height: 100%; object-fit: contain; }
 /* The plate under each frame, on the wall. */
 button.vg-lb.vg-plate { max-width: 132px; overflow: hidden; text-overflow: ellipsis; padding: 3px 9px; border-radius: 3px; background: #e9cc82; color: #35240c; font-size: 12px; }
+button.vg-lb.vg-plate.vg-motto { max-width: 168px; white-space: normal; text-align: center; text-wrap: balance; }
+.vg-motto small { display: block; font-weight: 500; font-style: italic; font-size: 11px; }
 button.vg-lb.vg-plate:hover { background: #f7e3ac; }
 button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35240c; }
 .vg-ancestor { padding: 16px; }

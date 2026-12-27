@@ -1,3 +1,6 @@
+import * as T from "three";
+import { blade, rock } from "./sword";
+
 /** What is won at the arcade and with badges (domain/prizes.ts). Each is drawn on its cells, from their corner. */
 const GOLD = "#f2c14a";
 const NIGHT = "#23233a";
@@ -9,7 +12,19 @@ const crownTop = (b, x, y, z, s) => {
   }
 };
 
+/** The sword of the Lost Woods, back in its rock. */
+const planted = (b) => {
+  b.at(0.5, 0.5, 0, 0, 0.62, () => rock(b));
+  // The blade goes down into it: the drawing is turned over.
+  const m = b.M;
+  b.M = m.clone().multiply(new T.Matrix4().makeTranslation(0.5, 0.86, 0.5)).multiply(new T.Matrix4().makeScale(0.75, 0.75, 0.75)).multiply(new T.Matrix4().makeRotationX(Math.PI));
+  blade(b);
+  b.M = m;
+  b.halo(0.5, 0.5, 0.8, 1.3, "#7a6420");
+};
+
 export const PRIZES_INSIDE = {
+  epee: planted,
   neon: (b) => {
     b.box(0.1, 0.05, 0, 0.12, 0.3, 0.06, NIGHT).box(1.78, 0.05, 0, 0.12, 0.3, 0.06, NIGHT).box(0.14, 0.16, 0, 0.04, 0.06, 0.8, "#6b7086", "me", 0.01).box(1.82, 0.16, 0, 0.04, 0.06, 0.8, "#6b7086", "me", 0.01);
     b.box(0.05, 0.12, 0.75, 1.9, 0.1, 0.85, NIGHT, "gl", 0.05);
@@ -69,6 +84,7 @@ export const PRIZES_INSIDE = {
   },
 };
 export const PRIZES_GARDEN = {
+  epee: planted,
   fontaine: (b) => {
     b.cyl(1, 1, 0, 0.92, 0.96, 0.32, "#cfc8bb", "st", 24).cyl(1, 1, 0.3, 0.8, 0.8, 0.04, "#6fc3e8", "gl", 24).cyl(1, 1, 0.2, 0.1, 0.16, 0.75, "#cfc8bb", "st", 12).cyl(1, 1, 0.9, 0.46, 0.16, 0.16, "#cfc8bb", "st", 18).cyl(1, 1, 1.05, 0.38, 0.38, 0.03, "#6fc3e8", "gl", 18).cyl(1, 1, 1.05, 0.05, 0.08, 0.3, "#cfc8bb", "st", 9).sph(1, 1, 1.42, 0.1, "#bfe9ff", "gl");
     for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {

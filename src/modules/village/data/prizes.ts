@@ -2,6 +2,7 @@ import { asc, count, eq, inArray } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { arcadeScore, householdMember, member, memberAchievement, villageMember } from "@/core/db/schema";
 import { GAMES } from "@/modules/arcade/domain/games";
+import { haveSword } from "./souvenirs";
 import { featsFrom, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 
 /** Who shares this member's home in the village, and its id. */
@@ -32,14 +33,15 @@ export async function membersOf(homeId: string): Promise<string[]> {
 
 export async function progressOf(members: string[]): Promise<Progress> {
   const low = new Set<string>(GAMES.filter((g) => g.better === "low").map((g) => g.id));
-  const [scores, badges] = await Promise.all([
+  const [scores, badges, swords] = await Promise.all([
     db.select({ game: arcadeScore.game, memberId: arcadeScore.memberId, score: arcadeScore.score }).from(arcadeScore).orderBy(asc(arcadeScore.createdAt)),
     db.select({ id: memberAchievement.memberId, n: count() }).from(memberAchievement).where(inArray(memberAchievement.memberId, members)).groupBy(memberAchievement.memberId),
+    haveSword(members),
   ]);
   const feats = featsFrom(
     scores.filter((s) => GAMES.some((g) => g.id === s.game)),
     (game) => low.has(game),
   );
-  const each = members.map((id) => ({ ...(feats.get(id) ?? { crowns: [], podiums: [], games: [] }), badges: badges.find((b) => b.id === id)?.n ?? 0 }));
+  const each = members.map((id) => ({ ...(feats.get(id) ?? { crowns: [], podiums: [], games: [] }), badges: badges.find((b) => b.id === id)?.n ?? 0, sword: swords.has(id) }));
   return Object.fromEntries(PRIZES.map((p) => [prizeKey(p.where, p.k), Math.min(p.of, Math.max(0, ...each.map((f) => p.done(f))))]));
 }

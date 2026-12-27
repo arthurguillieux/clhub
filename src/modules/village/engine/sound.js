@@ -238,3 +238,28 @@ export function hushParty() {
   p.gain.setTargetAtTime(0, audio.currentTime, 0.05);
   setTimeout(() => p.disconnect(), 400);
 }
+
+/** In the Lost Woods: Mousse's flute, a coin, a knock, a stroke of the sword; and the sword itself, raised at last. */
+export function playWoods(k) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.02,
+    hz = (n) => 440 * 2 ** (n / 12);
+  if (k == "coup") return noise(out, { at, last: 0.2, gain: 0.09, f: 1200, f2: 5200, q: 1.1, attack: 0.04 });
+  if (k == "toc") for (const d of [0, 0.16, 0.42]) note(out, { f: 330, f2: 190, at: at + d, last: 0.09, gain: 0.2, type: "triangle" });
+  if (k == "jeton") for (const [n, d] of [[14, 0], [21, 0.08], [9, 0.5], [12, 0.6], [16, 0.7], [21, 0.8]]) note(out, { type: "square", f: hz(n), at: at + d, last: 0.16, gain: 0.05 });
+  if (k == "flute") {
+    // A little round of its own, that comes back to where it started, like the paths.
+    [[-2, 0, 0.3], [3, 0.3, 0.3], [5, 0.6, 0.55], [2, 1.2, 0.25], [3, 1.45, 0.25], [-2, 1.7, 0.7], [0, 2.5, 0.25], [3, 2.75, 0.25], [7, 3, 0.4], [5, 3.45, 0.9]].forEach(([n, d, l]) => {
+      note(out, { f: hz(n + 12), at: at + d, last: l + 0.12, gain: 0.09, attack: 0.03 });
+      noise(out, { at: at + d, last: l, gain: 0.008, f: hz(n + 24), q: 4, attack: 0.02 });
+    });
+  }
+  if (k == "epee") {
+    noise(out, { at, last: 0.6, gain: 0.06, f: 2200, f2: 8200, q: 6, attack: 0.25 });
+    [[-5, 0.55, 0.16], [0, 0.72, 0.16], [4, 0.89, 0.16], [7, 1.06, 0.3], [5, 1.4, 0.16], [9, 1.57, 1.7]].forEach(([n, d, l]) => {
+      for (const [m, g] of [[0, 0.1], [-12, 0.06]]) note(out, { type: "sawtooth", f: hz(n + m), at: at + d, last: l + 0.1, gain: g, attack: 0.02 });
+      note(out, { type: "triangle", f: hz(n + 12), at: at + d, last: l + 0.3, gain: 0.07 });
+    });
+    for (const n of [-3, 0, 5]) note(out, { type: "sawtooth", f: hz(n), at: at + 1.57, last: 1.8, gain: 0.045, attack: 0.05 });
+  }
+}

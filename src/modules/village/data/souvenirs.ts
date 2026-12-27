@@ -1,17 +1,22 @@
-import { asc, eq, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { today } from "@/core/date";
 import { db } from "@/core/db/client";
 import { member, villageSnowman, villageSouvenir } from "@/core/db/schema";
 import { souvenir } from "../domain/souvenirs";
+import { SWORD } from "../domain/woods";
+import { mayEnter } from "./builder";
 
 /** One member's album, in the order they found things. */
 export async function albumOf(me: string): Promise<{ k: string; day: string }[]> {
   const rows = await db.select({ k: villageSouvenir.souvenir, at: villageSouvenir.foundAt }).from(villageSouvenir).where(eq(villageSouvenir.memberId, me)).orderBy(asc(villageSouvenir.foundAt));
   return rows.map(({ k, at }) => ({ k, day: at.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }) }));
 }
-/** False when no such thing can be found. */
+/** Did one of them bring back the sword of the Lost Woods? */
+export const haveSword = async (members: string[]): Promise<Set<string>> =>
+  new Set((await db.select({ id: villageSouvenir.memberId }).from(villageSouvenir).where(and(eq(villageSouvenir.souvenir, SWORD), inArray(villageSouvenir.memberId, members)))).map((r) => r.id));
+/** False when no such thing can be found, or not by them yet: the sword is in the Lost Woods. */
 export async function keepSouvenir(me: string, k: string): Promise<boolean> {
-  if (!souvenir(k)) return false;
+  if (k === SWORD ? !(await mayEnter("bois", me)) : !souvenir(k)) return false;
   await db.insert(villageSouvenir).values({ memberId: me, souvenir: k }).onConflictDoNothing();
   return true;
 }

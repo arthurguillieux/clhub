@@ -95,9 +95,9 @@ export function fit() {
   const [x0, y0, x1, y1] = extent(),
     d = wholeDistance(),
     { t } = world.scene,
-    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 27 : t == "musee" ? 46 : 27;
-  if (d <= most || world.edit || (!isPhone() && t != "village")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
-  target.d = isPhone() ? most : 62;
+    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 27 : t == "musee" ? 46 : t == "bois" ? (isPhone() ? 21 : 24) : 27;
+  if (d <= most || world.edit || (!isPhone() && t != "village" && t != "bois")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+  target.d = isPhone() || t == "bois" ? most : 62;
   target.x = world.me.x + 0.5;
   target.y = world.me.y + 0.5;
   target.follow = true;

@@ -1,14 +1,17 @@
 import * as T from "three";
 import { Batch, DG, shade, still } from "./bricks";
-import { archway } from "./museum";
+import { wayOut } from "./exit";
+import { doorway } from "./museum";
 import { closeSitting, paint } from "./oil";
 import { world } from "./state";
 
 /** The founders' wing: the corridor of an old manor, by which one enters the museum. Their portraits are painted from their villagers as they are today, as their totem (oil.js). */
 
 export const WING = { w: 18, h: 8 };
-/** Where one stands coming from the Agora, and from the rooms. */
-export const WING_ENTRY = [8, 6];
+/** Where one stands coming from the Agora; and from the rooms, at the other end. */
+export const WING_ENTRY = [1, 4];
+export const FROM_ROOMS = [16, 4];
+/** Its two doors, at its two ends: the Agora's in the wall, that of the rooms where the wall is cut away. */
 export const WING_DOOR = [0, 4.6];
 const HIGH = 5.6;
 const GOLD = "#d9a441";
@@ -65,6 +68,78 @@ function veiled(j) {
   g.fillText("?", 240, 282);
   return c;
 }
+/** All of them side by side, small: what one sees of the wing through its door. Those that aren't painted yet wait under their veil. */
+const strip = { key: "", n: 1, map: null, left: [] };
+export function glimpse() {
+  const key = JSON.stringify(world.founders.map((f) => [f.look, f.seat]));
+  if (strip.key != key) {
+    const those = world.founders.length ? world.founders : [{ seat: 0 }, { seat: 1 }, { seat: 2 }, { seat: 3 }],
+      c = strip.map?.image ?? document.createElement("canvas");
+    Object.assign(strip, { key, n: those.length, left: those.map((f, i) => ({ f, i })).filter(({ f }) => f.look) });
+    c.width = 192 * those.length;
+    c.height = 256;
+    those.forEach((f, i) => put(c, veiled(f.seat), i));
+    strip.map ??= new T.CanvasTexture(c);
+    strip.map.needsUpdate = true;
+    strip.map.generateMipmaps = false;
+    strip.map.minFilter = T.LinearFilter;
+  }
+  // Those painted since, in the wing itself.
+  strip.left = strip.left.filter(({ f, i }) => {
+    const done = dry.get(keyOf(f.look, f.seat, false));
+    if (done) {
+      put(strip.map.image, done, i);
+      strip.map.needsUpdate = true;
+    }
+    return !done;
+  });
+  return strip;
+}
+const put = (c, from, i) => c.getContext("2d").drawImage(from, i * 192, 0, 192, 256);
+/** One more of them, while nobody moves. False once they are all there. */
+export function paintAhead() {
+  const next = strip.left.shift();
+  if (!next) return false;
+  put(strip.map.image, painting(next.f.look, next.f.seat), next.i);
+  strip.map.needsUpdate = true;
+  if (!strip.left.length) closeSitting();
+  return true;
+}
+/** What a portrait is painted on: around the eyes, and a little in the whole face, the paint leans the way one walks. */
+function watching() {
+  const m = new T.MeshBasicMaterial({ color: "#2b1c12", toneMapped: false });
+  m.userData.look = { eyes: { value: [new T.Vector2(-9, -9), new T.Vector2(-9, -9)] }, gaze: { value: new T.Vector2() } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, m.userData.look);
+    s.fragmentShader = "uniform vec2 eyes[2];uniform vec2 gaze;\n" + s.fragmentShader.replace(
+      "#include <map_fragment>",
+      `#ifdef USE_MAP
+        vec2 at=vUv;
+        float wide=max(.03,abs(eyes[1].x-eyes[0].x));
+        vec2 mid=(eyes[0]+eyes[1])*.5+vec2(0.,-wide*.18);
+        vec2 f=(vUv-mid)*vec2(1.,1.333);
+        float face=smoothstep(wide*2.1,wide*.3,length(f));
+        for(int i=0;i<2;i++){vec2 e=(vUv-eyes[i])*vec2(1.,1.333);face+=smoothstep(wide*.42,wide*.12,length(e))*.95;}
+        at-=gaze*face*wide*vec2(1.,.75);
+        diffuseColor*=mapTexelToLinear(texture2D(map,at));
+      #endif`,
+    );
+  };
+  return m;
+}
+/** Every moment: their eyes on whoever walks in front of them, without haste. */
+export function gazes(dt) {
+  if (still || world.scene.t != "musee" || world.scene.i != -1 || !world.me) return;
+  hung.forEach((h, i) => {
+    if (!h.map) return;
+    const { gaze } = h.m.userData.look,
+      dx = world.me.x + 0.5 - placeOf(i, hung.length),
+      far = Math.hypot(dx, world.me.y + 1.5),
+      k = Math.min(1, dt * 0.005);
+    gaze.value.x += ((dx / far) * 0.15 - gaze.value.x) * k;
+    gaze.value.y += (-0.05 * (1 - Math.min(1, far / 9)) - gaze.value.y) * k;
+  });
+}
 let hung = [];
 let next = 0;
 let blink = null;
@@ -81,6 +156,7 @@ export function wingLife(t) {
     if (todo.map) todo.shut = map;
     else {
       todo.map = map;
+      map.image.eyes?.forEach(([x, y], n) => todo.m.userData.look.eyes.value[n].set(x, y));
       Object.assign(todo.m, { map, needsUpdate: true }).color.set("#ffffff");
     }
     next = t + 260;
@@ -143,12 +219,12 @@ function grandFrame(f, j) {
   b.box(-0.5, 0.12, z0 + t + 0.68, 1, 0.34, 0.09, GOLD, "me", 0.03).box(-0.44, 0.2, z0 + t + 0.655, 0.88, 0.22, 0.03, "#fff0c4", "on", 0).box(-0.03, 0.02, z0 + t + 0.55, 0.06, 0.12, 0.16, GOLD, "me", 0.01);
   b.box(-0.55, 0.02, z0 - 0.62, 1.1, 0.05, 0.24, "#e6c56c", "me", 0.02);
   const g = b.group(),
-    m = new T.Mesh(DG, new T.MeshBasicMaterial({ color: "#2b1c12", toneMapped: false }));
+    m = new T.Mesh(DG, watching());
   m.scale.set(w, t, 1);
   m.position.set(0, z0 + t / 2, 0.135);
   g.add(m);
   g.userData.t = "founder:" + f.id;
-  hung.push({ look: f.look, j, m: m.material });
+  hung.push({ look: f.look, j, m: m.material, id: f.id });
   return g;
 }
 const armour = (b, x, y) => {
@@ -250,7 +326,7 @@ export function wingScene() {
       g = grandFrame(f, f.seat);
     g.position.set(x, 0, 0.02);
     G.push(g);
-    labs.push({ x, y: 0.1, z: 0.62, n: f.n, t: "founder:" + f.id, c: "plate", al: `Regarder le portrait : ${f.n}` });
+    labs.push({ x, y: 0.1, z: 0.62, n: f.n, by: f.motto && `« ${f.motto} »`, t: "founder:" + f.id, c: f.motto ? "plate motto" : "plate", al: `Regarder le portrait : ${f.n}` });
     acts.push({ x: x - 0.5, y: 0.8, t: "founder:" + f.id, n: `Regarder le portrait : ${f.n}`, rd: 1.6 });
     b.pool(x - 1.4, 0.2, 0.05, 2.8, 2.6, "#ffcf8a");
     LT.push([x, 2.2, 4.2, "#ffcf92"]);
@@ -262,17 +338,14 @@ export function wingScene() {
       armour(b, x, 0.75);
     }
   }
-  const way = new Batch();
-  archway(way);
-  const rooms = way.group();
-  rooms.position.set(0, 0, WING_DOOR[1]);
-  rooms.rotation.y = Math.PI / 2;
-  rooms.userData.t = "salle:" + world.entrance;
-  G.push(rooms);
+  // At the top, the Agora one comes from; at the other end, the rooms.
+  G.push(doorway(0, WING_DOOR[1], true, "HALL", "dehors"));
+  G.push(wayOut("gallery", w, WING_DOOR[1], new Batch(), "e").group());
+  G[G.length - 1].userData.t = "salle:" + world.entrance;
   arms(b, 1.7);
-  labs.push({ x: 0.1, y: WING_DOOR[1], z: 3.5, n: "Les salles", t: "salle:" + world.entrance, c: "zn", col: "#ffe2a0" });
-  acts.push({ x: 0.5, y: WING_DOOR[1] - 0.5, t: "vers:" + world.entrance, n: "Entrer dans les salles", rd: 1.1, k: -0.4 });
+  labs.push({ x: w + 1.3, y: WING_DOOR[1], z: 0, n: "Vers les salles", t: "salle:" + world.entrance, c: "zn out", col: "#ffe2a0" });
+  acts.push({ x: w - 1, y: WING_DOOR[1] - 0.5, t: "vers:" + world.entrance, n: "Entrer dans les salles", rd: 1.3, k: -0.4 });
   labs.push({ x: w / 2, y: 0.1, z: HIGH + 0.5, n: "L'aile des fondateurs", c: "big" });
   G.push(b.group());
-  return { w, h, G, bl, acts, labs, items: [], LT: LT.slice(0, 4), name: "Le musée", exit: [8, 7], ok: () => true, pass: () => true };
+  return { w, h, G, bl, acts, labs, items: [], LT: LT.slice(0, 4), name: "Le musée", exit: [0, WING_DOOR[1] - 0.5], side: "w", doors: [{ x: w - 1, y: WING_DOOR[1] - 0.5, side: "e", t: "vers:" + world.entrance }], ok: () => true, pass: () => true };
 }

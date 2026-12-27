@@ -320,9 +320,13 @@ test("the village: the museum", async ({ page }) => {
   await page.getByRole("button", { name: "Écrire ma devise" }).click();
   await page.getByLabel("Ta devise").fill("Toujours gourmands");
   await page.getByRole("button", { name: "Graver sur la plaque" }).click();
-  await expect(page.getByText("« Toujours gourmands »")).toBeVisible();
+  await expect(page.getByLabel("Panneau du village").getByText("« Toujours gourmands »")).toBeVisible();
   await page.getByRole("button", { name: "Fermer le panneau" }).click();
-  await page.locator(".vg-lb", { hasText: "Les salles" }).dispatchEvent("click");
+  // On the plate under the painting too, there on the wall.
+  await expect(page.locator(".vg-lb.vg-plate")).toContainText("« Toujours gourmands »");
+  // The sign of each way out: back to the Agora by one end, to the rooms by the other.
+  await expect(page.locator(".vg-out", { hasText: "Retour à l'Agora" })).toHaveCount(1);
+  await page.locator(".vg-out", { hasText: "Vers les salles" }).dispatchEvent("click");
   await page.locator(".vg-lb", { hasText: "Accrocher un souvenir" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator('input[type="file"]').first().setInputFiles("public/icons/icon-192.png");
   await page.getByLabel("Titre").fill(title);

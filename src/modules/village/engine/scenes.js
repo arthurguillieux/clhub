@@ -34,7 +34,7 @@ import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
-import { SITES } from "../domain/sites";
+import { SITES, opensTo } from "../domain/sites";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
@@ -45,6 +45,7 @@ import { villager } from "./people";
 import { HALL, MID, within } from "../domain/hall";
 import { agoraTree, drop, greatHall, greens, hallFloor, prepareHall, WALLS } from "./greathall";
 import { wings } from "./portals";
+import { wayOut } from "./exit";
 import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
 import { wildGround } from "./wild";
 import { woodsEdge } from "./woods";
@@ -597,10 +598,10 @@ export function villageScene() {
   treeCells().forEach((c) => soft.add(c));
   if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: m.snow && p.n == "La mare" ? "La patinoire" : p.n, t: "walk:" + p.at, c: "far" });
   acts.push({ x: HILL.x + 0.6, y: HILL.y + 1, rd: 2.2, t: "view", n: "Regarder dans la longue-vue" });
-  // The Lost Woods: everyone comes up to the sign.
+  // The Lost Woods: everyone comes up to the sign, and whoever leads the works goes past it.
   const [gx, gy] = AT_GATE;
   if (!world.edit) labs.push({ x: GATE.x, y: GATE.y, z: 7.4, n: SITES.bois.n, t: "walk:" + AT_GATE, c: "far" });
-  acts.push({ x: gx, y: gy, rd: 3, t: "site:bois", n: "Lire le panneau" });
+  acts.push({ x: gx, y: gy, rd: 3, ...(opensTo("bois", world.builder) ? { t: "bois", n: SITES.bois.open ? "Entrer dans les Bois perdus" : "Passer derrière le panneau" } : { t: "site:bois", n: "Lire le panneau" }) });
   const { x0, y0, x1, y1 } = world.bounds;
   return {
     x0: Math.min(x0, WILD.x0, EDGE.x0),
@@ -906,7 +907,8 @@ export function homeScene(i) {
     }
     if (!n1) stretches((j) => wallColor(X + ROOM - 1, V + j, "e"), (j, n, c) => b.box(X + ROOM - 0.08, V + j, 0, 0.08, n, 0.2, shade(c, 0.94), "pl", 0));
   });
-  b.box(e[0] - 0.45, e[1] + 0.3, 0.01, 1.9, 0.62, 0.04, "#8a5a35", "pl", 0.01);
+  b.box(e[0] - 0.4, e[1] + 0.3, 0.01, 1.3, 0.56, 0.04, "#8a5a35", "pl", 0.01);
+  G.push(wayOut("home", e[0] + 0.25, e[1] + 1).group());
   // Between the rooms and wherever one was built; those in a row are drawn as one.
   const shut = walling(h),
     colors = (l) => sidesOf(l).map(([x, y], n) => wallColor(x, y, l[0] == "v" ? (n ? "w" : "e") : n ? "n" : "s")),
@@ -1253,12 +1255,14 @@ export function agoraScene() {
   // The last word for everyone, readable from afar.
   const { word } = world.board;
   if (word) labs.push({ x: CORNERS.affiche[2], y: CORNERS.affiche[3], z: 3.5, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
+  const ways = [];
   for (const o of wings()) {
     const t = o.open ? o.id : o.hers ? "porte:-2" : "aile:" + o.id,
       n = o.open ? "Entrer au musée" : o.hers ? "Entrer dans le temple" : "Regarder le chantier",
       { x, y, a } = WALLS[o.side],
       [u, v] = [Math.sin(a), Math.cos(a)];
     labs.push({ x: x + u * 0.4, y: y + v * 0.4, z: o.open ? 6.45 : 5.35, n: o.name, t, c: "zn", col: o.glow });
+    if (o.open || o.hers) ways.push({ x: x + u * 0.7 - 0.5, y: y + v * 0.7 - 0.5, side: [-u, -v], t: o.open ? "vernissage" : "hers:-2" });
     acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: o.open ? "vernissage" : o.hers ? "hers:-2" : t, n, rd: o.open ? 1.3 : 1.8, k: -0.6 });
   }
   acts.push(
@@ -1281,6 +1285,7 @@ export function agoraScene() {
     ],
     name: "L'Agora",
     exit: [13, 25],
+    doors: ways,
     walls,
     ok: () => true,
     pass: () => true,

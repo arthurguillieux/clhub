@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Batch } from "./bricks";
+import { sword } from "./sword";
 
 /** What one carries (domain/bag.ts), as it looks in the bag. */
 
@@ -46,6 +47,11 @@ const THINGS = {
   patins: () => together(put(skate(), -0.16, 0, 0.61, 0, 0.9), put(skate(), 0.16, 0.06, 0.61, 0, 0.75)),
   arrosoir: () => put(canModel(), 0, 0, 0, 0, 0.35),
   biscuits: () => together(put(biscuitModel(), -0.03, 0, 0.12, 0, 0.9, 1.5), put(biscuitModel(), 0.02, 0.1, 0.12, 0, -0.7, 1.5)),
+  epee: () => {
+    const g = put(sword(), 0, 0, 0.3);
+    g.rotation.z = -0.7;
+    return together(g);
+  },
   // The cover of the album, a photograph stuck on it.
   album: () => {
     const b = new Batch();

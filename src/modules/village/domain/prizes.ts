@@ -1,4 +1,5 @@
 import type { Where } from "./edit";
+import type { SiteKey } from "./sites";
 
 /** What a member has done, whenever it was: what is won stays won, even once the crown is lost. */
 export interface Feats {
@@ -7,6 +8,8 @@ export interface Feats {
   podiums: string[];
   games: string[];
   badges: number;
+  /** They brought back the sword of the Lost Woods. */
+  sword: boolean;
 }
 interface Prize {
   where: Where;
@@ -15,6 +18,8 @@ interface Prize {
   of: number;
   done: (f: Feats) => number;
   how: string;
+  /** Only shown once that place is open (domain/sites.ts), or to who leads the works. */
+  site?: SiteKey;
 }
 
 /** What the arcade and the badges bring for the house. To add one: here, in the catalogue (`prize`) and in engine/prizes.js. */
@@ -29,6 +34,8 @@ export const PRIZES: Prize[] = [
   { where: "out", k: "dindonor", of: 1, done: (f) => +f.podiums.includes("dindon"), how: "Monte sur le podium de la Course du Dindon" },
   { where: "out", k: "lampions", of: 5, done: (f) => f.badges, how: "Gagne 5 badges" },
   { where: "out", k: "fusee", of: 3, done: (f) => f.crowns.length, how: "Prends la couronne d'or de 3 jeux" },
+  { where: "in", k: "epee", of: 1, done: (f) => +f.sword, how: "Trouve l'épée des Bois perdus", site: "bois" },
+  { where: "out", k: "epee", of: 1, done: (f) => +f.sword, how: "Trouve l'épée des Bois perdus", site: "bois" },
 ];
 /** How far a home is on each prize (« in:trone »): what one of its people won is for the whole house. */
 export type Progress = Record<string, number>;
@@ -37,8 +44,8 @@ export const isWon = (p: Prize, progress: Progress | null) => (progress?.[prizeK
 export const prizeOf = (where: Where, k: string) => PRIZES.find((p) => p.where === where && p.k === k);
 
 /** Reads every score in the order they were made: who was first, who was on a podium, at that moment. `low`: the games where less is better. */
-export function featsFrom(scores: { game: string; memberId: string; score: number }[], low: (game: string) => boolean): Map<string, Omit<Feats, "badges">> {
-  const out = new Map<string, Omit<Feats, "badges">>();
+export function featsFrom(scores: { game: string; memberId: string; score: number }[], low: (game: string) => boolean): Map<string, Omit<Feats, "badges" | "sword">> {
+  const out = new Map<string, Omit<Feats, "badges" | "sword">>();
   const boards = new Map<string, Map<string, number>>();
   const add = (list: string[], game: string) => void (list.includes(game) || list.push(game));
   for (const { game, memberId, score } of scores) {

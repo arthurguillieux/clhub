@@ -3,7 +3,10 @@ import { Batch, DG, blank, shade, rand } from "./bricks";
 import { glass, paintFloor, shaftMaterial, stoneWall } from "./fresco";
 import { CUT, HALL, MID } from "../domain/hall";
 import { guardian, portal, wings } from "./portals";
+import { AGORA_SILL, outside, wayOut } from "./exit";
 import { airKey, windowSky } from "./sun";
+import { glimpse } from "./wing";
+import { emptyRoom } from "./worksite";
 import { world } from "./state";
 import { sculpt } from "./face";
 import { weldAround } from "./weld";
@@ -244,16 +247,19 @@ function* raise(m, walls) {
     g.position.set(x, 0, y);
     g.rotation.y = a;
     const more = new Batch();
+    let beyond = null;
     if (k == "n" || k == "s") rose(more, k == "n" ? 7.95 : 7.35, k == "n" ? 1.3 : 1.6, lit);
     if (k == "s") {
       // The way out: two high leaves, wide open.
       const o = ogive(2.6, 2.5, 4.5);
-      more.poly([...o].map((q) => [q[0], 0.25, q[1]]), "#ffdf9e", "on").poly([...o].reverse().map((q) => [q[0], 0.25, q[1]]), "#ffdf9e", "on");
+      beyond = emptyRoom(o, { look: "OUTSIDE", out: outside(), w: 200, h: 90, d: 60 });
+      beyond.position.z = 0.25;
       for (let i = 0; i + 1 < o.length; i++) more.rod([o[i][0] * 1.1, 0.14, o[i][1] * 1.04], [o[i + 1][0] * 1.1, 0.14, o[i + 1][1] * 1.04], 0.15, "#f1e6d0");
     }
     const parts = [g];
     if (k == "n" || k == "s") {
       const h = more.group();
+      if (beyond) h.add(beyond);
       h.position.copy(g.position);
       h.rotation.y = a;
       h.traverse((o) => (o.castShadow = false));
@@ -300,6 +306,8 @@ export function greatHall(m, G) {
   begin(m);
   while (!up.steps.next().done);
   const { walls } = up;
+  // Those who changed since.
+  glimpse();
   G.push(walls.round);
   for (const w of walls)
     for (const p of w.parts) {
@@ -308,9 +316,10 @@ export function greatHall(m, G) {
     }
   return walls;
 }
-/** Green, and what hangs in the air: with the furniture, whatever the wall one looks through. */
+/** Green, the way out, and what hangs in the air: with the furniture, whatever the wall one looks through. */
 export function greens(b, m) {
   const { lit } = m;
+  wayOut("agora", ...AGORA_SILL, b);
   // Green at the foot of the walls, baskets from the vault.
   for (const [x, y, w, d, f] of [[6.7, 1.6, 0.8, 0.8, "#ffd27a"], [18.5, 1.6, 0.8, 0.8, "#ffd27a"], [1.6, 6.8, 0.8, 0.8], [23.6, 6.8, 0.8, 0.8], [1.6, 18.2, 0.8, 0.8], [23.6, 18.2, 0.8, 0.8], [8.6, 24.4, 2.4, 0.6], [15, 24.4, 2.4, 0.6, "#ffd27a"]]) planter(b, x, y, w, d, 1.1, f);
   for (const [x, y, z, s] of [[8.2, 2.2, 6.9, 1.2], [17.8, 2.2, 6.9, 1.2], [2.4, 7.9, 6.5, 1.2], [23.6, 7.9, 6.5, 1.2]]) basket(b, x, y, z, s);

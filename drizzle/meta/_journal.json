@@ -1702,6 +1702,13 @@
       "when": 1798372777098,
       "tag": "0242_nouveautes_bulles",
       "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1798376494899,
+      "tag": "0243_nouveautes_portes_couloir",
+      "breakpoints": true
     }
   ]
 }

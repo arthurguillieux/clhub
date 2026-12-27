@@ -63,15 +63,15 @@ function left() {
 
 const spot = new T.Vector3();
 /** The opening itself: `outline` as [x, height] pairs; the room behind is `w` wide, `h` high, `d` deep, its walls being painted in `tone`. `n` changes where the painter stopped. */
-export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", n = 0, temple = false } = {}) {
+export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", n = 0, temple = false, look = temple ? "TEMPLE" : null, out = null, pics = null } = {}) {
   const m = new T.ShaderMaterial({
-    uniforms: { eye: { value: new T.Vector3() }, size: { value: new T.Vector3(w, h, d) }, tone: { value: new T.Color(tone) }, n: { value: n }, tools: { value: left() } },
-    defines: temple ? { TEMPLE: 1 } : {},
+    uniforms: { eye: { value: new T.Vector3() }, size: { value: new T.Vector3(w, h, d) }, tone: { value: new T.Color(tone) }, n: { value: n }, tools: { value: left() }, ...(pics && { pics: { value: pics.map }, hung: { value: pics.n } }), ...(out && { sky: { value: new T.Color(out.sky) }, dusk: { value: new T.Color(out.far) }, ground: { value: new T.Color(out.ground) }, road: { value: new T.Color(out.road) } }) },
+    defines: look ? { [look]: 1 } : {},
     side: T.DoubleSide,
     toneMapped: false,
     vertexShader: "varying vec3 q;void main(){q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `
-      uniform vec3 eye,size,tone;uniform float n;uniform sampler2D tools;varying vec3 q;
+      uniform vec3 eye,size,tone;uniform float n;uniform sampler2D tools;varying vec3 q;uniform vec3 sky,dusk,ground,road;uniform sampler2D pics;uniform float hung;
       float r1(float v){return fract(sin(v*127.1+n*3.7)*43758.55);}
       // The edge a roller leaves.
       float edge(float u){float i=floor(u*3.2);return mix(r1(i),r1(i+1.),smoothstep(.42,.58,fract(u*3.2)))*.55;}
@@ -111,6 +111,105 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
             vec3 f=vec3(i==0?-1.9:1.9,1.5,-size.z+1.1);
             float near=dot(f-q,v);vec3 o=q+v*near-f;
             col+=fire*(.10/(.05+dot(o,o)*2.4));
+          }
+          gl_FragColor=vec4(clamp(col,0.,1.),1.);
+        #elif defined(GALLERY)
+          // The founders' corridor as it is: their portraits side by side on the wall in front, the red carpet along it, the candles between them.
+          vec3 gold=vec3(.80,.56,.20);
+          if(t==k.y&&v.y<0.){
+            float b=floor(p.z*3.6);
+            col=vec3(.42,.24,.13)*(.82+.30*r1(b+4.+floor(p.x*.8+r1(b)*3.)*7.))*(1.-.45*step(.94,fract(p.z*3.6)));
+            float c=abs(p.z+size.z*.52);
+            col=mix(col,vec3(.60,.08,.15),step(c,.62));
+            col=mix(col,gold,step(abs(c-.56),.03));
+          }else if(t==k.y)col=vec3(.20,.12,.08);
+          else{
+            float u=t==k.z?p.x:p.z;
+            // Damask above, wood below.
+            vec2 d=vec2(fract(u*2.4+.5*step(.5,fract(p.y*1.2)))-.5,fract(p.y*2.4)-.5);
+            col=tone*(1.+.35*smoothstep(.20,.12,length(d*vec2(1.5,1.))));
+            col=mix(col,vec3(.27,.15,.09)*(1.-.35*step(.92,fract(u*2.2))),step(p.y,.74));
+            col=mix(col,vec3(.36,.20,.12),step(abs(p.y-.77),.04));
+            if(t==k.z){
+              float n=hung,wide=1.36,x=p.x+wide*n*.5,i=clamp(floor(x/wide),0.,n-1.);
+              vec2 f=vec2(x-(i+.5)*wide,p.y-1.78);
+              vec2 h=vec2(.45,.60);
+              float m=max(abs(f.x)-h.x,abs(f.y)-h.y);
+              if(m<0.)col=texture2D(pics,vec2((i+f.x/(2.*h.x)+.5)/n,f.y/(2.*h.y)+.5)).rgb*1.35;
+              else if(m<.13)col=gold*(m<.03?.45:.85+.5*smoothstep(.07,.0,abs(m-.075)));
+              else col*=.72+.28*smoothstep(.13,.42,m);
+            }
+          }
+          float lum=.52;
+          vec3 warm=vec3(0.);
+          for(int i=0;i<5;i++){
+            vec3 c=vec3((float(i)-2.)*1.36,1.85,-size.z+.16),to=c-p;
+            lum+=.42/(1.+dot(to,to)*1.1);
+            float near=dot(c-q,v);
+            if(near>0.){vec3 o=q+v*near-c;warm+=vec3(1.,.62,.24)*(.012/(.008+dot(o,o)*3.));}
+          }
+          col=col*lum*vec3(1.12,1.,.86)+min(warm,vec3(.9));
+          gl_FragColor=vec4(clamp(col,0.,1.),1.);
+        #elif defined(HALL)||defined(ROOM)
+          float u=t==k.z?p.x:p.z;
+          vec3 gold=vec3(.84,.62,.26);
+          #ifdef HALL
+          // The great hall: its chequered floor, the red carpet that leads there, a tall window full of colours.
+          if(t==k.y&&v.y<0.){
+            vec2 c=vec2(p.x+p.z,p.x-p.z)*.55;
+            col=mix(vec3(.90,.86,.78),vec3(.76,.66,.52),mod(floor(c.x)+floor(c.y),2.));
+            col=mix(col,vec3(.72,.12,.20),step(abs(p.x),.72));
+            col=mix(col,gold,step(abs(abs(p.x)-.66),.03));
+          }else{
+            col=vec3(.86,.79,.67)*(1.-.10*step(.95,fract(p.y*1.3))-.10*step(.97,fract(u*.7+step(.5,fract(p.y*.65))*.5)));
+            float x=abs(t==k.z?abs(p.x)-1.15:mod(u,2.2)-1.1),top=3.5-x*x*2.2;
+            if(x<.46&&p.y>.9&&p.y<top){
+              vec2 q2=vec2(u*5.+.5*step(.5,fract(p.y*2.5)),p.y*5.);
+              float r=r1(floor(q2.x)+floor(q2.y)*17.);
+              col=mix(vec3(.16,.38,.66),mix(vec3(.20,.60,.52),vec3(.96,.72,.28),step(.62,r)),step(.34,r))*1.25;
+              col*=1.-.6*step(.90,max(fract(q2.x),fract(q2.y)));
+            }else if(x<.56&&p.y>.8&&p.y<top+.12)col=vec3(.97,.93,.85);
+          }
+          float lum=.98;
+          #else
+          // Another room of the museum: parquet, a carpet, frames on a coloured wall.
+          if(t==k.y&&v.y<0.){
+            float b=floor(p.x*3.4);
+            col=vec3(.74,.52,.32)*(.86+.22*r1(b+floor(p.z*.7+r1(b)*3.)*7.))*(1.-.25*step(.95,fract(p.x*3.4)));
+            col=mix(col,vec3(.62,.20,.27),step(abs(p.x),1.5)*step(abs(p.z+size.z*.55),1.1));
+          }else{
+            col=tone*(1.04+.04*step(.5,fract(u*3.)));
+            col=mix(col,tone*.68,step(p.y,.62));
+            col=mix(col,gold,step(abs(p.y-.65),.035));
+            float i=floor(u/1.5+.5),x=u-i*1.5;
+            vec2 f=vec2(abs(x)/(.42+.10*r1(i)),abs(p.y-1.85)/(.40+.14*r1(i+3.)));
+            float m=max(f.x,f.y);
+            if(m<1.)col=m>.86?gold:mix(vec3(.93,.90,.82),mix(vec3(.35,.55,.72),vec3(.85,.52,.36),r1(i+8.)),smoothstep(-.3,.3,sin(x*7.+i)*.18+1.80-p.y+r1(i)*.2));
+          }
+          float lum=.80;
+          #endif
+          vec3 to=vec3(0.,size.y*.8,-size.z*.5)-p;
+          lum=lum*.62+.75/(1.+dot(to,to)*.16);
+          gl_FragColor=vec4(clamp(col*lum*vec3(1.06,.98,.88),0.,1.),1.);
+        #elif defined(OUTSIDE)
+          // The village: the road goes away between the trees.
+          if(v.y<0.&&k.y>0.){
+            vec3 g=q+v*k.y;
+            float away=smoothstep(4.,34.,-g.z),w=1.35+.12*sin(g.z*1.3);
+            col=mix(ground,road*(.92+.12*r1(floor(g.x*1.6)+floor(g.z*1.2)*7.)),smoothstep(w+.12,w-.12,abs(g.x)));
+            col=mix(col,dusk,away*.85);
+          }else{
+            col=mix(dusk,sky,smoothstep(.0,.55,v.y));
+          }
+          for(int i=2;i>=0;i--){
+            float z=-7.-float(i)*5.,s=(z-q.z)/v.z;
+            vec3 o=q+v*s;
+            float cell=floor(o.x/2.3),x=mod(o.x,2.3)-1.15,h=2.4+2.2*r1(cell+float(i)*13.),y=o.y/h;
+            if(abs(o.x)>2.2&&y>0.&&y<1.){
+              float r=(1.-y)*(.72+.28*fract(y*3.2)*-1.+.28);
+              vec3 c=mix(vec3(.10,.30,.24),ground,step(.62,fract(y*3.2))*.55);
+              col=mix(col,mix(c,dusk,.18+float(i)*.22),smoothstep(r*1.1+.03,r*1.1-.03,abs(x))*step(.10,y));
+            }
           }
           gl_FragColor=vec4(clamp(col,0.,1.),1.);
         #else

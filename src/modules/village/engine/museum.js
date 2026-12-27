@@ -3,6 +3,7 @@ import { DOORS, frameSize, HALL, HOLDS, HOOKS } from "../domain/museum";
 import { Batch, DG, shade } from "./bricks";
 import { turkey } from "./creatures";
 import { world } from "./state";
+import { wayOut } from "./exit";
 import { barrier, emptyRoom } from "./worksite";
 
 /** The museum of the club: one room at a time, its frames on the two walls that stand, a door to the next and to the one before. */
@@ -94,15 +95,24 @@ function empty(h) {
   g.userData.t = "hang";
   return onWall(g, h);
 }
-/** A door in the wall, a lit passage behind it. */
-export function archway(b, w = 1.6, high = 2.75) {
-  b.box(-w / 2, 0.01, 0, w, 0.05, high, "#241b2e", "m", 0)
-    .pane(-w / 2 + 0.12, 0.08, 0, w - 0.24, high - 0.14, "on", "#ffdf9e")
-    .box(-w / 2 - 0.2, 0, 0, 0.24, 0.22, high + 0.1, "#f3e6c8", "m", 0.03)
-    .box(w / 2 - 0.04, 0, 0, 0.24, 0.22, high + 0.1, "#f3e6c8", "m", 0.03)
-    .box(-w / 2 - 0.32, 0, high + 0.05, w + 0.64, 0.28, 0.26, "#e2c068", "me", 0.03);
+/** A door in the wall, through which one sees where it leads. `look`: how it is drawn (worksite.js). */
+export function doorway(x, y, left, look, t, more = {}, w = 1.8, high = 3) {
+  const b = new Batch(),
+    // In front of whatever runs along the foot of the wall.
+    o = 0.13;
+  b.box(-w / 2 - 0.2, 0, 0, 0.24, o + 0.16, high + 0.1, "#f3e6c8", "m", 0.03)
+    .box(w / 2 - 0.04, 0, 0, 0.24, o + 0.16, high + 0.1, "#f3e6c8", "m", 0.03)
+    .box(-w / 2 - 0.32, 0, high + 0.05, w + 0.64, o + 0.22, 0.26, "#e2c068", "me", 0.03)
+    .box(-w / 2, 0, 0, w, o + 0.12, 0.035, "#d9caa9", "m", 0.01);
+  const g = b.group(),
+    room = emptyRoom([[-w / 2, 0.03], [w / 2, 0.03], [w / 2, high + 0.08], [-w / 2, high + 0.08]], { look, w: 6, h: 4.4, d: 5, ...more });
+  room.position.z = o;
+  g.add(room);
+  g.userData.t = t;
+  return onWall(g, { x, y, left });
 }
 
+const toneOf = (n) => WALLS[n % WALLS.length];
 const nameOf = (n) => world.rooms[n]?.name ?? "Les prochaines salles";
 export const WORKS_ENTRY = [2, 7];
 /** After the last room: a gallery of doorways, on rooms that are still empty. */
@@ -141,17 +151,13 @@ export function worksScene(i) {
     b.pool(x - 1.6, 0.2, 0.05, 3.2, 2.6, "#ffcf8a");
     acts.push({ x: x - 0.5, y: 1.4, t: "chantier:" + n, n: "Regarder le chantier", rd: 1.7 });
   });
-  const back = new Batch();
-  archway(back);
-  const o = back.group();
-  onWall(o, { x: 0, y: 6.8, left: true });
-  o.userData.t = "salle:" + (i - 1);
-  G.push(o);
+  G.push(doorway(0, 6.8, true, "ROOM", "salle:" + (i - 1), { tone: toneOf(i - 1) }));
   labs.push({ x: 0.1, y: 6.8, z: 3.5, n: nameOf(i - 1), t: "salle:" + (i - 1), c: "zn", col: "#ffe2a0", al: "Aller dans la salle « " + nameOf(i - 1) + " »" });
   acts.push({ x: 0.5, y: 6.3, t: "vers:" + (i - 1), n: `Passer dans « ${nameOf(i - 1)} »`, rd: 1.1, k: -0.4 });
   labs.push({ x: w / 2, y: 0.1, z: HIGH + 0.55, n: nameOf(i), c: "big" });
   G.push(b.group());
-  return { w, h, G, bl: new Set(), acts, labs, items: [], LT: [[4.3, 2, 3.2, "#ffcf92"], [9.3, 2, 3.2, "#ffcf92"], [14.3, 2, 3.2, "#ffcf92"]], name: "Le musée", look: { a: 0.36, p: 0.34 }, exit: [8, 9], ok: () => true, pass: () => true };
+  G.push(wayOut("gallery", 8.5, h).group());
+  return { w, h, G, bl: new Set(), acts, labs, items: [], LT: [[4.3, 2, 3.2, "#ffcf92"], [9.3, 2, 3.2, "#ffcf92"], [14.3, 2, 3.2, "#ffcf92"]], name: "Le musée", look: { a: 0.36, p: 0.34 }, exit: [8, 9], doors: [{ x: 0, y: 6.3, side: "w", t: "vers:" + (i - 1) }], ok: () => true, pass: () => true };
 }
 
 export function museumScene(i) {
@@ -215,13 +221,10 @@ export function museumScene(i) {
     labs.push({ x: p.left ? 0.1 : p.x, y: p.left ? p.y : 0.1, z: 0.62, n: "Accrocher un souvenir", t: "hang", c: "plate more" });
     acts.push({ x: (p.left ? 1.2 : p.x) - 0.5, y: (p.left ? p.y : 1.2) - 0.5, t: "hang", n: "Accrocher un souvenir", rd: 1.4 });
   }
+  const ways = [];
   const door = (n, x, y, left) => {
-    const g = new Batch();
-    archway(g);
-    const o = g.group();
-    onWall(o, { x, y, left });
-    o.userData.t = "salle:" + n;
-    G.push(o);
+    ways.push({ x: left ? 0 : x - 0.5, y: left ? y - 0.5 : 0, side: left ? "w" : "n", t: "vers:" + n });
+    G.push(rooms[n] ? doorway(x, y, left, "ROOM", "salle:" + n, { tone: toneOf(n) }) : doorway(x, y, left, null, "salle:" + n, { tone: "#3d4a63", n: 6 }));
     labs.push({ x: left ? 0.1 : x, y: left ? y : 0.1, z: 3.5, n: nameOf(n), t: "salle:" + n, c: "zn", col: "#ffe2a0", al: "Aller dans la salle « " + nameOf(n) + " »" });
     acts.push({ x: (left ? 1 : x) - 0.5, y: (left ? y : 1) - 0.5, t: "vers:" + n, n: `Passer dans « ${nameOf(n)} »`, rd: 1.1, k: -0.4 });
   };
@@ -230,6 +233,7 @@ export function museumScene(i) {
   labs.push({ x: 6.3, y: 0.1, z: HIGH + 0.55, n: room.name, c: "big" });
   G.push(b.group());
   LT.push([5, 2, 3.4, "#ffdfae"], [2, 5, 3.4, "#ffdfae"], [11, 3, 3.4, "#ffdfae"], [12, 8, 3, "#ffe8c4"]);
-  return { w, h, G, bl, acts, labs, items: [], LT, name: "Le musée", exit: [8, 11], ok: () => true, pass: () => true };
+  G.push(wayOut("gallery", 8.5, h).group());
+  return { w, h, G, bl, acts, labs, items: [], LT, name: "Le musée", exit: [8, 11], doors: ways, ok: () => true, pass: () => true };
 }
 const GOLD = new T.MeshStandardMaterial({ color: "#f0b93a", metalness: 0.55, roughness: 0.32 });

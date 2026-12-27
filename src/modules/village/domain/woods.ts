@@ -78,6 +78,9 @@ export const CLEARINGS: Clearing[] = [
 /** Beyond the last clearing, where the sword is. */
 export const HEART = CLEARINGS.length;
 
+/** What waits there. Kept with the souvenirs, without being in the album (data/souvenirs.ts). */
+export const SWORD = "epee";
+
 /** Where one is: in the clearing `n`, or in the dead end beyond it. */
 export interface Lost {
   n: number;
@@ -88,7 +91,7 @@ export const cameBy = ({ n, dead }: Lost): Side => (dead ? facing[CLEARINGS[n]!.
 /** The paths that leave from there. */
 export const pathsOf = (at: Lost): Side[] => (at.dead || at.n === HEART ? [cameBy(at)] : SIDES);
 /** Where that path leads, and by which side one arrives; null: out of the woods. */
-export function follow(at: Lost, side: Side): (Lost & { by: Side; back: boolean }) | null {
+export function leadsTo(at: Lost, side: Side): (Lost & { by: Side; back: boolean }) | null {
   const arrive = (n: number, dead = false) => ({ n, dead, back: false });
   if (at.dead) return { ...arrive(at.n), by: CLEARINGS[at.n]!.dead! };
   if (side === cameBy(at)) return at.n === 0 ? null : { ...arrive(at.n - 1), by: CLEARINGS[at.n - 1]!.on };

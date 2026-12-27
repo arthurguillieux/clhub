@@ -6,6 +6,7 @@ import { corridorScene, LONG, spotOf } from "./corridor";
 import { dress, stand, turnTo } from "./actors";
 import { CAULDRON, furyScene, GRIMOIRE } from "./fury";
 import { WALLS } from "./greathall";
+import { wayOut } from "./exit";
 import { fireClock, fireHeat } from "./molten";
 import { NEST, POOL, springScene } from "./spring";
 import { space } from "./space";
@@ -111,6 +112,7 @@ const made = new Map();
 export function herScene(i) {
   if (!made.has(i)) {
     const s = ROOMS[i].make();
+    s.G.push(wayOut(i == SPRING ? "spring" : "temple", ROOMS[i].exit[0] + 0.5, s.h).group());
     for (const g of s.G) g.userData.kept = true;
     made.set(i, s);
   }

@@ -33,6 +33,7 @@ import { GrimoireBody, PictureBody } from "./Hers";
 import { HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
+import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
 import { entrance, roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
@@ -151,7 +152,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   }, [found]);
   const keep = (k: string) => {
     openWorkshop();
-    setFound(k);
+    if (k === SWORD) setTimeout(() => toast("L'épée est à toi. Son socle aussi : il t'attend dans Personnaliser, chez toi."), 4200);
+    else setFound(k);
     // Seen because an admin asked for it: it stays to be found.
     if (trying) return;
     const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -295,7 +297,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     engine.current?.walkTo(t, home, enters);
   };
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -621,7 +623,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
     return (
       <>
         <Head>Ton inventaire</Head>
-        <InventoryBody souvenirs={data.souvenirs.length} portraits={portraits} onAlbum={onAlbum} />
+        <InventoryBody souvenirs={data.souvenirs.filter((s) => s.k !== SWORD).length} sword={data.souvenirs.some((s) => s.k === SWORD)} portraits={portraits} onAlbum={onAlbum} />
       </>
     );
   if (panel.kind === "album")

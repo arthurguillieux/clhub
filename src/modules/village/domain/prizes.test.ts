@@ -22,3 +22,11 @@ it("has a piece for each prize, and a way to win each piece", () => {
   for (const p of PRIZES) expect((p.where === "in" ? furniture(p.k) : garden(p.k))?.prize, p.k).toBe(true);
   for (const [where, all] of [["in", FURNITURE], ["out", GARDEN]] as const) for (const [k, p] of Object.entries(all as Record<string, Piece>)) if (p.prize) expect(prizeOf(where, k), k).toBeDefined();
 });
+it("gives the pedestal of the Lost Woods, inside and out, to whoever brought the sword back, and to nobody else", () => {
+  const feats = (sword: boolean) => ({ crowns: [], podiums: [], games: [], badges: 0, sword });
+  for (const where of ["in", "out"] as const) {
+    const p = prizeOf(where, "epee")!;
+    expect(p.done(feats(false)), where).toBeLessThan(p.of);
+    expect(p.done(feats(true)), where).toBeGreaterThanOrEqual(p.of);
+  }
+});

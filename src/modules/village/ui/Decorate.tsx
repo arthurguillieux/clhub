@@ -14,8 +14,9 @@ import {
 import { allCells, facesOf, paintFloor, paintWalls } from "../domain/paint";
 import { isWon, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 import { asleep } from "../domain/seasonal";
+import { opensTo } from "../domain/sites";
 import type { VillageHome } from "../types";
-import { useSaveTrouble, type loadEngine } from "./store";
+import { useSaveTrouble, useVillageData, type loadEngine } from "./store";
 import { useDrawn } from "./useDrawn";
 import { numberOf, type Brush, type Decorating } from "./useDecorating";
 
@@ -625,11 +626,13 @@ function Store({ decor, where, portraits, store, drowsy, onAdd }: ShelfProps & {
 
 function Prizes({ where, portraits, progress, onAdd }: ShelfProps & { progress: Progress | null; onAdd: (k: string) => void }) {
   const drawn = useDrawn(PRIZES.length, !!portraits);
+  const builder = !!useVillageData()?.builder;
   return (
     <Strip label="Objets à gagner">
       {PRIZES.map((p, i) => {
         if (p.where !== where) return null;
         const won = isWon(p, progress);
+        if (p.site && !won && !opensTo(p.site, builder)) return null;
         const done = progress?.[prizeKey(p.where, p.k)] ?? 0;
         const name = nameOfPiece(where, p.k);
         return (

@@ -7,6 +7,7 @@ import { portrait } from "./portraits";
 import { world } from "./state";
 import { sekhmetBanner } from "./glyphs";
 import { blaze, brazier, statue } from "./temple";
+import { glimpse } from "./wing";
 import { emptyRoom, worksite } from "./worksite";
 
 /** The Agora's wings as they are today: each with the founder it goes to and their totem. */
@@ -176,8 +177,6 @@ export function portal(o) {
   for (const s of [-1, 1]) b.box(s * W * 0.6 - 0.24, 0, 0, 0.48, 0.42, 0.34, "#cbbb9d", "m", 0.04);
   b.box(-W * 0.72, 0.05, 0, W * 1.44, 0.75, 0.06, "#d9caa9", "m", 0.03);
   if (o.open) {
-    fill(out, 0.155, "#ffdf9e", "on");
-    fill(ogive(W * 0.62, 1.7, 2.7), 0.165, "#fff0c8", "on");
     // Its two leaves, pushed back.
     for (const s of [-1, 1]) {
       const x = s * W * 0.5;
@@ -207,10 +206,11 @@ export function portal(o) {
   } else worksite(b, W, 3.55, o.field);
   if (!o.open) b.cyl(0, 0.42, 7.3, 0.035, 0.035, 0.01, "#000").box(-0.9, 0.4, 7.28, 1.8, 0.07, 0.07, "#d9b25a", "me", 0.02).sph(-0.92, 0.43, 7.31, 0.08, "#d9b25a", "me").sph(0.92, 0.43, 7.31, 0.08, "#d9b25a", "me");
   const g = b.group();
-  if (!o.open) {
-    const room = emptyRoom(out, o.hers ? { temple: true, w: 6, h: 5.2, d: 9 } : { tone: o.field, n: o.seat });
+  {
+    // The museum opens on the founders' corridor, or straight on its first room.
+    const room = emptyRoom(out, o.open ? { look: "GALLERY", tone: "#1b4a36", w: 7, h: 3.2, d: 3.2, pics: glimpse() } : o.hers ? { temple: true, w: 6, h: 5.2, d: 9 } : { tone: o.field, n: o.seat });
     // In front of the rail that runs along the walls.
-    room.position.z = 0.19;
+    room.position.z = o.open ? 0.155 : 0.19;
     g.add(room);
   }
   // Over the museum's door there is the rose window.

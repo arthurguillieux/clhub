@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { BAG } from "../domain/bag";
+import { BAG, SWORD_CARRIED } from "../domain/bag";
 
 type Portraits = typeof import("../engine/portraits");
 
 /** The bag: the album in its own pocket, then what I carry; what is touched says what it is for. */
-export function InventoryBody({ souvenirs, portraits, onAlbum }: { souvenirs: number; portraits: Portraits | null; onAlbum: () => void }) {
-  const [held, setHeld] = useState(BAG[0]!.k);
-  const thing = BAG.find((c) => c.k === held)!;
+export function InventoryBody({ souvenirs, sword, portraits, onAlbum }: { souvenirs: number; sword: boolean; portraits: Portraits | null; onAlbum: () => void }) {
+  const bag = sword ? [SWORD_CARRIED, ...BAG] : BAG;
+  const [held, setHeld] = useState(bag[0]!.k);
+  const thing = bag.find((c) => c.k === held)!;
   // eslint-disable-next-line @next/next/no-img-element -- drawn here
   const picture = (k: string) => (portraits ? <img src={portraits.bagThumb(k)} alt="" /> : <span aria-hidden="true" />);
   return (
@@ -21,14 +22,14 @@ export function InventoryBody({ souvenirs, portraits, onAlbum }: { souvenirs: nu
         </span>
       </button>
       <ul className="vg-slots" aria-label="Ce que tu as sur toi">
-        {BAG.map((c) => (
+        {bag.map((c) => (
           <li key={c.k}>
             <button type="button" aria-label={c.n} aria-pressed={c.k === held} onClick={() => setHeld(c.k)}>
               {picture(c.k)}
             </button>
           </li>
         ))}
-        {Array.from({ length: 8 - BAG.length }, (_, i) => (
+        {Array.from({ length: 8 - bag.length }, (_, i) => (
           <li key={i} aria-hidden="true" />
         ))}
       </ul>
