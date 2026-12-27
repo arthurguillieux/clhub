@@ -987,7 +987,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
           <div className="mt-3 grid gap-2">
             <RowButton label="Mon avatar" onClick={() => onLook(null)} />
             <RowButton label="Le foyer" note={data.household.length ? "enfants, chiens, toit" : "enfants, chiens"} onClick={onHousehold} />
-            <RowButton label="Changer de terrain" note="la maison déménage" onClick={onMove} />
+            <RowButton label="Changer de terrain" note="pour déménager" onClick={onMove} />
             <RowButton label="Revoir la découverte" onClick={onReplay} />
           </div>
         </div>
