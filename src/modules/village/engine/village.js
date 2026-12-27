@@ -105,6 +105,8 @@ canvas.setAttribute("role", "img");
 canvas.setAttribute("aria-label", "Le village en trois dimensions");
 renderer.outputEncoding = T.sRGBEncoding;
 renderer.toneMapping = T.ACESFilmicToneMapping;
+// Reading what the graphics card has to say about each program makes it wait: only while building the village.
+renderer.debug.checkShaderErrors = process.env.NODE_ENV != "production";
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
@@ -319,6 +321,20 @@ function signOut(stage) {
   stage.labs.push({ x: inWall ? 0.2 : x + 0.5, y: inWall ? y + 0.5 : y + 2.4, z: inWall ? 3.7 : 0, n: short, t: "dehors", c: "zn out", col: "#fff2c8", al: n });
   if (!stage.acts.some((a) => a.t == "ville")) stage.acts.push({ x, y, t: "ville", n, rd: 1.6 });
 }
+/**
+ * A place just entered is drawn whole once, even what is behind one's back: the graphics card receives everything while one
+ * arrives, rather than bit by bit, with a jolt each time, as soon as one turns around.
+ */
+let unseen = true;
+function everything() {
+  const all = [];
+  space.traverse((o) => {
+    if (!o.geometry || !o.frustumCulled) return;
+    o.frustumCulled = false;
+    all.push(o);
+  });
+  return all;
+}
 function build() {
   settlePace(1300);
   strike();
@@ -471,7 +487,8 @@ export function go(scene, at, evening = false) {
   if (world.scene.t != scene.t) settleSnowman();
   world.evening = evening;
   world.scene = scene;
-  since = now();
+  since = stirred = now();
+  unseen = true;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
   lens.fov = scene.t == "band" ? 6 : scene.t == "agora" ? 38 : 28;
   measure();
@@ -1557,7 +1574,10 @@ function frame() {
     shadowsDue = !!popping;
   }
   farLife();
+  const all = unseen ? everything() : [];
+  unseen = false;
   renderer.render(space, lens);
+  for (const o of all) o.frustumCulled = true;
   pinAll();
   if (whenShown) {
     const f = whenShown;
@@ -1938,7 +1958,7 @@ addEventListener("blur", () => {
 canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
 canvas.addEventListener("webglcontextrestored", () => {
   strike();
-  prune(discard);
+  prune(discard, true);
   for (const k in grounds) delete grounds[k];
   if (world.me) build();
 });
@@ -1996,7 +2016,7 @@ function rest() {
   strike();
   leaveHers();
   washAway();
-  prune(discard);
+  prune(discard, true);
   dismissWild();
   dismissWonders();
   clearSky();

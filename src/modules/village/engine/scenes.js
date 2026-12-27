@@ -79,16 +79,20 @@ const keep = (make, ...on) => {
   if (!g) {
     g = make();
     g.userData.kept = true;
+    g.userData.from = world.scene.t;
     kept.set(key, g);
   }
   used.add(key);
   g.scale.y = 1;
   return g;
 };
-/** Once the stage is set: gives back what isn't on it any more. */
-export function prune(discard) {
+/**
+ * Once the stage is set: gives back what isn't on it any more. The houses and the gardens of the village wait for whoever
+ * went inside: one always comes back, and they are what takes longest to make. `all`: them too.
+ */
+export function prune(discard, all = false) {
   for (const [key, g] of kept)
-    if (!used.has(key)) {
+    if (!used.has(key) && (all || world.scene.t == "village" || g.userData.from != "village")) {
       discard(g);
       kept.delete(key);
     }
