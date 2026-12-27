@@ -36,6 +36,7 @@ import { glade, gladeBlocks, gladesOf } from "./glades";
 import { onSouthRoad } from "../domain/south";
 import { barred, farTower, farWoods, veil } from "./aura";
 import { farTown } from "./horizon";
+import { southFields } from "./southroad";
 import { threshold } from "./easttower";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
@@ -254,8 +255,8 @@ function groundOf(k) {
       ro = WAYS.some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
     // Nothing tall between the camera and the houses, nor on the pond.
     if (v || ro || inForest(x - 2, y) || (x < EDGE.x1 && y > EDGE.y0 - 2 && y < EDGE.y1 + 6) || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
-    // Between the two roads to the south, fewer of them: one sees the other town.
-    if (y > world.bounds.y1 && x > 2 && x < 40 && i % 4) continue;
+    // To the south, along the two roads, others are planted (southroad.js).
+    if (y > world.bounds.y1 && y < world.bounds.y1 + 66 && x > -8 && x < 50) continue;
     const s = 0.9 + rand() * 1.1;
     if (m.snow || rand() < 0.45)
       pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
@@ -333,7 +334,7 @@ function groundOf(k) {
   );
   const G = new T.Group();
   // Apart, so that one isn't drawn while only the other is seen.
-  G.add(b.group(), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
+  G.add(b.group(), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
   G.traverse((o) => {
     if (o.geometry) {
       o.geometry.computeBoundingSphere();
