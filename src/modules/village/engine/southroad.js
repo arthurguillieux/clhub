@@ -46,7 +46,7 @@ const door = (b, x, y, w, h, col) =>
   b.box(x - 0.08, y - 0.02, 0, w + 0.16, 0.1, h + 0.1, "#f3ead8", "m", 0.02).box(x, y + 0.04, 0.02, w, 0.07, h, col, "wv", 0.02).sph(x + w - 0.13, y + 0.13, h * 0.48, 0.045, "#ffd76a", "me", 1, 1, 1, 8);
 
 /** The laboratory: white, a dome on its roof, and a telescope that looks the wrong way. */
-function laboratory(b, x, y, m) {
+export function laboratory(b, x, y, m) {
   b.box(x, y, 0, 4, 4, 2.3, "#eef0ea", "pl").box(x - 0.08, y - 0.08, 0, 4.16, 4.16, 0.28, "#9aa6a2", "st").box(x - 0.12, y - 0.12, 2.3, 4.24, 4.24, 0.2, "#5f9a86");
   if (m.snow) b.box(x - 0.1, y - 0.1, 2.48, 4.2, 4.2, 0.08, "#ffffff", "sn");
   b.cyl(x + 1.3, y + 1.9, 2.5, 1.02, 1.02, 0.3, "#dfe4dc", "m", 28).cap(x + 1.3, y + 1.9, 2.8, 1, "#7fb8a6", 0.5, 0, "gl");
@@ -61,7 +61,7 @@ function laboratory(b, x, y, m) {
   for (const [i, c] of ["#7fe0a0", "#ff9ec6", "#ffcf5a"].entries()) b.sph(x + 3.08 + i * 0.22, y + 4.1, 0.92, 0.08, c, "gl", 1, 0.5, 1, 8);
 }
 /** The station: a clock that has stopped, a platform, and rails that go nowhere yet. */
-function station(b, x, y, m) {
+export function station(b, x, y, m) {
   b.box(x, y + 0.6, 0, 5, 3.4, 2, "#c9705a", "br").box(x - 0.08, y + 0.52, 0, 5.16, 3.56, 0.26, "#8d8a92", "st");
   roof(b, x, y + 0.6, 5, 3.4, 2, 1.05, "#4a5f8a", m, "#c9705a");
   b.box(x + 1.7, y + 3.4, 0, 1.6, 0.9, 2.9, "#d88670", "br");
@@ -72,7 +72,7 @@ function station(b, x, y, m) {
   for (const u of [0.4, 3.75]) glass(b, x + u, y + 4, 0.75, 0.85, 0.85);
 }
 /** The grand hotel: too large for this town, all its windows dark but one. */
-function hotel(b, x, y, m) {
+export function hotel(b, x, y, m) {
   b.box(x, y, 0, 6, 3.6, 3.5, "#ead9b4", "pl").box(x - 0.1, y - 0.1, 0, 6.2, 3.8, 0.34, "#8d7f74", "st").box(x - 0.08, y - 0.08, 1.72, 6.16, 3.76, 0.12, "#a5584a");
   roof(b, x, y, 6, 3.6, 3.5, 1.3, "#7a3f3a", m, "#ead9b4", 0.3);
   b.box(x + 4.6, y + 0.7, 3.6, 0.5, 0.5, 1.5, "#a5584a", "br");

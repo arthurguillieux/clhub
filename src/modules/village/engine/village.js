@@ -11,7 +11,8 @@ import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
 import { answerProfessor, callProfessor, dismissProfessor, hearProfessor, led, metAtGate, professorLife } from "./professor";
 import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
 import { AT_GATE as TOWER_GATE, FROM_VILLAGE } from "../domain/east";
-import { auraLife, barred, farLife, repel, repelled, towerAt } from "./aura";
+import { auraLife, barred, repel, repelled } from "./aura";
+import { farAt, farLife, towardsTown } from "./horizon";
 import { forest } from "./easttower";
 import { fightLife, foeAt, hurry, inTower, leaveTower, setFloor, towerEntry, towerScene, walkToDoor } from "./fight";
 import { readySound } from "./sound";
@@ -1698,7 +1699,7 @@ canvas.addEventListener("pointerdown", (e) => {
     grip.paint = !grip.turn && startPaint(caster.ray.origin, caster.ray.direction, at);
     grip.last = [e.clientX, e.clientY];
     shadowsDue = true;
-  } else if (grip) {
+  } else if (grip && pointers.size > 1) {
     // Two fingers: it is the view, not a wall nor a brush.
     endWall();
     endPaint();
@@ -1842,7 +1843,8 @@ function release(e) {
   // Something of my garden: one walks to it, as to any place.
   if (g && !g.userData.t.startsWith("yard:") && touch(g.userData.t) !== false) return;
   const box = canvas.getBoundingClientRect();
-  if (!g && towerAt(e.clientX - box.left, e.clientY - box.top)) return touch(barred() ? "aller:aura" : "aller:est");
+  const there = !g && farAt(e.clientX - box.left, e.clientY - box.top);
+  if (there) return touch(there == "town" ? towardsTown() : barred() ? "aller:aura" : "aller:est");
   const q = groundAt(e.clientX, e.clientY);
   if (q) getUpAgain();
   if (q && !skateTo(q[0] - 0.5, q[1] - 0.5)) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
