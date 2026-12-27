@@ -22,6 +22,9 @@ export interface Room {
   t: RoomKind;
   w: number;
   f: number;
+  /** Painted cell by cell (domain/paint.ts): a sign per cell for the floor, four per cell for the walls. None: all of it as above. */
+  fs?: string;
+  ws?: string;
 }
 
 /** Something placed: what, where, its colour, its quarter turns. In a garden, to the quarter of a cell and the eighth of a turn. */
@@ -86,8 +89,51 @@ export const FRAMES = ["#fbf7ee", "#232226", "#a5703f"];
 export const FRAME_NAMES = ["Blanc", "Noir", "Bois"];
 export const OPENINGS = ["Fenêtres", "Grandes fenêtres", "Baies vitrées au sud"];
 export const FENCES = ["Aucune", "Barrière blanche", "Bois noir", "Haie"];
-export const INSIDE_COLORS = ["#f3d9c0", "#bcd8c8", "#c9c3ea", "#f4c6cf", "#a9c9e6", "#f3e3a0", "#efebe2", "#7d8fb0", "#3d4a5c", "#d98f6a"];
-export const FLOOR_COLORS = ["#c0905e", "#8a5f3f", "#e0d2bb", "#7f8da3", "#4a3b34", "#9fb09a"];
+/** The first ten are those a house can start with; the others are only chosen. */
+export const INSIDE_COLORS = [
+  "#f3d9c0", "#bcd8c8", "#c9c3ea", "#f4c6cf", "#a9c9e6", "#f3e3a0", "#efebe2", "#7d8fb0", "#3d4a5c", "#d98f6a",
+  "#ffffff", "#c9c4bb", "#2a2829", "#8fa58a", "#2f5446", "#2f6f7d", "#26335a", "#6b4a78", "#b8405e", "#8e2f33", "#d9a13b", "#a98467",
+];
+export const FIRST_INSIDE = 10;
+export const INSIDE_NAMES = [
+  "Pêche", "Vert d'eau", "Lilas", "Rose", "Bleu", "Jaune", "Blanc cassé", "Bleu gris", "Ardoise", "Terracotta",
+  "Blanc", "Gris clair", "Noir", "Sauge", "Vert sapin", "Bleu canard", "Bleu nuit", "Prune", "Framboise", "Rouge brique", "Ocre", "Noisette",
+];
+export interface Floor {
+  n: string;
+  c: string;
+  of: "wood" | "tiles" | "carpet";
+  /** Every other tile. */
+  and?: string;
+}
+/** The first six are those a house can start with: wood, and tiles of the same colours, which follow them, in a bathroom. */
+export const FLOORS: Floor[] = [
+  { n: "Chêne", c: "#c0905e", of: "wood" },
+  { n: "Noyer", c: "#8a5f3f", of: "wood" },
+  { n: "Sable", c: "#e0d2bb", of: "wood" },
+  { n: "Gris bleu", c: "#7f8da3", of: "wood" },
+  { n: "Bois sombre", c: "#4a3b34", of: "wood" },
+  { n: "Vert gris", c: "#9fb09a", of: "wood" },
+  { n: "Miel", c: "#c0905e", of: "tiles" },
+  { n: "Brun", c: "#8a5f3f", of: "tiles" },
+  { n: "Sable", c: "#e0d2bb", of: "tiles" },
+  { n: "Gris bleu", c: "#7f8da3", of: "tiles" },
+  { n: "Chocolat", c: "#4a3b34", of: "tiles" },
+  { n: "Vert gris", c: "#9fb09a", of: "tiles" },
+  { n: "Bois blanc", c: "#f2ede4", of: "wood" },
+  { n: "Bois noir", c: "#2b2726", of: "wood" },
+  { n: "Blanc", c: "#f6f4ef", of: "tiles" },
+  { n: "Noir", c: "#2a292c", of: "tiles" },
+  { n: "Terre cuite", c: "#c46f4c", of: "tiles" },
+  { n: "Damier noir et blanc", c: "#f6f4ef", and: "#2a292c", of: "tiles" },
+  { n: "Damier vert et blanc", c: "#f6f4ef", and: "#7fa48c", of: "tiles" },
+  { n: "Crème", c: "#e8dcc6", of: "carpet" },
+  { n: "Gris", c: "#8d8f98", of: "carpet" },
+  { n: "Bleu nuit", c: "#33426d", of: "carpet" },
+  { n: "Vert forêt", c: "#3c6650", of: "carpet" },
+  { n: "Bordeaux", c: "#7f2f3f", of: "carpet" },
+  { n: "Rose", c: "#dfa3ae", of: "carpet" },
+];
 export const PLANS: [name: string, rooms: [number, number][]][] = [
   ["Compacte", [[0, 0], [1, 0]]],
   ["Carrée", [[0, 0], [1, 0], [0, 1], [1, 1]]],
@@ -107,7 +153,7 @@ const key = (c: Cell) => `${c[0]},${c[1]}`;
 
 export const roomAt = (h: Pick<House, "rooms">, x: number, y: number) => h.rooms.find((a) => a.x === x && a.y === y);
 /** The room a cell is in. */
-const roomOf = (h: Pick<House, "rooms">, [x, y]: Cell) => (x < 0 || y < 0 ? undefined : roomAt(h, Math.floor(x / ROOM), Math.floor(y / ROOM)));
+export const roomOf = (h: Pick<House, "rooms">, [x, y]: Cell) => (x < 0 || y < 0 ? undefined : roomAt(h, Math.floor(x / ROOM), Math.floor(y / ROOM)));
 const OPEN: RoomKind[] = ["salon", "cuisine", "coin", "entree"];
 /** The living rooms run into one another, without a wall. */
 export const flowsInto = (a: Room | undefined, b: Room | undefined) => a === b || (!!a && !!b && OPEN.includes(a.t) && OPEN.includes(b.t));
@@ -259,7 +305,7 @@ function reached(h: House, taken: Set<string>): Set<string> {
     }
   return seen;
 }
-const roomCells = (a: Room): Cell[] => Array.from({ length: ROOM * ROOM }, (_, n) => [a.x * ROOM + (n % ROOM), a.y * ROOM + Math.floor(n / ROOM)] as Cell);
+export const roomCells = (a: Pick<Room, "x" | "y">): Cell[] => Array.from({ length: ROOM * ROOM }, (_, n) => [a.x * ROOM + (n % ROOM), a.y * ROOM + Math.floor(n / ROOM)] as Cell);
 
 /** How many free cells can't be reached from the front door, with one more piece or not. */
 export function shutCells(h: House, more?: Placed): number {
@@ -520,7 +566,7 @@ export function defaultHouse(id: string, family = false, turn = seedOf(id)): Hou
   const [hx, hy, hr] = m.at;
   const recolor = family || again;
   const h: House = {
-    rooms: PLANS[m.plan]![1].map(([x, y], j) => ({ x, y, t: kinds[j]!, w: (seed + j * 2) % INSIDE_COLORS.length, f: (seed + j) % 4 })),
+    rooms: PLANS[m.plan]![1].map(([x, y], j) => ({ x, y, t: kinds[j]!, w: (seed + j * 2) % FIRST_INSIDE, f: (seed + j) % 4 })),
     items: [],
     yard: [],
     clad,

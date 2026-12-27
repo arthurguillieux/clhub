@@ -27,6 +27,7 @@ import {
   walk,
 } from "./actors";
 import { crown, drag, drawWall, drop, endWall, grab, holding, layGrid, letGo, mark, slide, startWall, touched } from "./decorate";
+import { drawPaint, endPaint, startPaint } from "./paint";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { CORNERS, MUSEUM_DOOR, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
@@ -478,7 +479,10 @@ let loose = false;
 function stopEditing() {
   world.edit = world.sel = null;
   loose = world.growing = world.walling = false;
+  world.paint = null;
+  canvas.style.cursor = "";
   endWall();
+  endPaint();
   letGo();
   mark();
   layGrid();
@@ -512,6 +516,12 @@ export function setWalling(yes) {
   endWall();
   if (world.edit != "in") return;
   build();
+}
+/** Painting inside: what the finger paints, or null. */
+export function setPaint(paint) {
+  world.paint = paint;
+  endPaint();
+  canvas.style.cursor = paint ? "crosshair" : "";
 }
 export function select(tag) {
   world.sel = tag;
@@ -1374,11 +1384,17 @@ canvas.addEventListener("pointerdown", (e) => {
     grip.on = null;
     grip.wall = !grip.turn && !!at && startWall(at);
     shadowsDue = true;
-  }
-  else if (grip) {
-    // Two fingers: it is the view, not a wall.
+  } else if (world.paint && pointers.size == 1) {
+    const at = groundAt(e.clientX, e.clientY);
+    grip.on = null;
+    grip.paint = !grip.turn && startPaint(caster.ray.origin, caster.ray.direction, at);
+    grip.last = [e.clientX, e.clientY];
+    shadowsDue = true;
+  } else if (grip) {
+    // Two fingers: it is the view, not a wall nor a brush.
     endWall();
-    grip.wall = false;
+    endPaint();
+    grip.wall = grip.paint = false;
     const [a, b] = [...pointers.values()];
     grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])], middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], turned: 0 };
   }
@@ -1407,6 +1423,17 @@ canvas.addEventListener("pointermove", (e) => {
   if (grip.wall) {
     const at = groundAt(e.clientX, e.clientY);
     if (at) drawWall(at);
+    return;
+  }
+  if (grip.paint) {
+    // A quick finger leaves no gap behind.
+    const [x, y] = grip.last,
+      n = Math.max(1, Math.ceil(Math.hypot(e.clientX - x, e.clientY - y) / 9));
+    for (let i = 1; i <= n; i++) {
+      const at = groundAt(x + ((e.clientX - x) * i) / n, y + ((e.clientY - y) * i) / n);
+      drawPaint(caster.ray.origin, caster.ray.direction, at);
+    }
+    grip.last = [e.clientX, e.clientY];
     return;
   }
   const dx = e.clientX - grip.x,
@@ -1468,7 +1495,7 @@ function release(e) {
   clearTimeout(pressing);
   letLead();
   if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
-  const { moved, on: found, wall } = grip;
+  const { moved, on: found, wall, paint } = grip;
   secret(moved ? swiped(e) : "ba");
   grip = null;
   if (holding()) {
@@ -1482,7 +1509,12 @@ function release(e) {
     if (w && e.type != "pointercancel") on.onWalls?.(w.lines, w.up);
     return;
   }
-  if (world.walling) return;
+  if (paint) {
+    const spots = endPaint();
+    if (spots?.length && e.type != "pointercancel") on.onPaint?.(spots);
+    return;
+  }
+  if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping) return;
   if (aloft()) return descend();

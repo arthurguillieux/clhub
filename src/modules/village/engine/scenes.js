@@ -1,8 +1,9 @@
 import { heightOf } from "../domain/heights";
+import { floorAt, floorColor, wallAt } from "../domain/paint";
 import { PLANTS } from "../domain/plants";
 import * as T from "three";
 import {
-  FLOOR_COLORS,
+  FLOORS,
   FRAMES,
   INSIDE_COLORS,
   OUTSIDE,
@@ -746,6 +747,8 @@ function useOf(o) {
   return o.w == world.me.id ? "Voir mes trophées" : "Voir les trophées " + deName(nameOf(o.w));
 }
 
+/** What each kind of floor is made of (bricks.js › MAT). */
+const GROUND = { wood: "pq", tiles: "mb", carpet: "sn" };
 export function homeScene(i) {
   const h = world.homes[i],
     m = air(),
@@ -780,33 +783,60 @@ export function homeScene(i) {
     dr = doorRoom(h),
     Hh = 2.9,
     xm = m.dec == "noel" && h.lights;
-  /** A low wall between two rooms: each side is the colour of the room it looks into. */
+  const wallColor = (x, y, side) => INSIDE_COLORS[wallAt(h, [x, y, side])];
+  /** Along a wall of a room, from the n-th cell on: each stretch of one colour, where it starts and how long it is. */
+  const stretches = (colorOf, f, from = 0) => {
+    for (let j = from, n; j < ROOM; j += n) {
+      const c = colorOf(j);
+      for (n = 1; j + n < ROOM && colorOf(j + n) == c; ) n++;
+      f(j, n, c);
+    }
+  };
+  /** A low wall inside: each side has its own colour. */
   const partition = (x, y, l, along, before, after) => {
     // While one builds, they are lower still: the lines behind them are within reach.
     const high = world.edit == "in" && world.walling ? 0.3 : 0.92;
-    const paint = (a) => INSIDE_COLORS[(a?.w ?? 0) % 10];
-    for (const [s, a] of [[-0.06, before ?? after], [0, after ?? before]])
-      b.box(x + (along ? s : 0), y + (along ? 0 : s), 0, along ? 0.06 : l, along ? l : 0.06, high, shade(paint(a), along ? 0.96 : 1), "pl", 0);
+    for (const [s, c] of [[-0.06, before], [0, after]])
+      b.box(x + (along ? s : 0), y + (along ? 0 : s), 0, along ? 0.06 : l, along ? l : 0.06, high, shade(c, along ? 0.96 : 1), "pl", 0);
     b.box(x - (along ? 0.075 : 0), y - (along ? 0 : 0.075), high, along ? 0.15 : l, along ? l : 0.15, 0.04, "#fbf7ee", "m", 0.01);
   };
   h.rooms.forEach((a) => {
     const X = a.x * ROOM,
-      V = a.y * ROOM,
-      c = INSIDE_COLORS[a.w % 10],
-      f = FLOOR_COLORS[a.f % 6],
-      bn = a.t == "bain";
-    b.box(X, V, -0.3, ROOM, ROOM, 0.3, f, bn ? "mb" : "pq", 0);
+      V = a.y * ROOM;
+    // The floor, in the largest rectangles of one colour, on its slab.
+    b.box(X, V, -0.3, ROOM, ROOM, 0.28, FLOORS[a.f].c, "m", 0);
+    const under = (x, y) => {
+        const f = FLOORS[floorAt(h, [x, y])];
+        return GROUND[f.of] + floorColor(f, [x, y]);
+      },
+      laid = new Set();
+    for (let y = V; y < V + ROOM; y++)
+      for (let x = X; x < X + ROOM; x++) {
+        const k = under(x, y),
+          free = (u, v) => u < X + ROOM && v < V + ROOM && !laid.has(u + "," + v) && under(u, v) == k;
+        if (!free(x, y)) continue;
+        let w = 1,
+          d = 1;
+        while (free(x + w, y)) w++;
+        while (Array.from({ length: w }, (_, i) => x + i).every((u) => free(u, y + d))) d++;
+        for (let u = x; u < x + w; u++) for (let v = y; v < y + d; v++) laid.add(u + "," + v);
+        b.box(x, y, -0.02, w, d, 0.02, k.slice(2), k.slice(0, 2), 0);
+      }
     const N = roomAt(h, a.x, a.y - 1),
       W = roomAt(h, a.x - 1, a.y);
     if (!N) {
       const z = a.y == mn ? Hh : 0.75;
-      b.box(X - 0.15, V - 0.15, -0.3, ROOM + 0.15, 0.15, z + 0.3, c, "pl", 0.01).box(X, V, 0, ROOM, 0.05, 0.16, "#fbf7ee", "m", 0.01);
+      // Round the corner, unless the wall goes on there.
+      const corner = W && !roomAt(h, a.x - 1, a.y - 1) ? 0 : 0.15;
+      stretches((j) => wallColor(X + j, V, "n"), (j, n, c) => b.box(X + j - (j ? 0 : corner), V - 0.15, -0.3, n + (j ? 0 : corner), 0.15, z + 0.3, c, "pl", 0));
+      b.box(X, V, 0, ROOM, 0.05, 0.16, "#fbf7ee", "m", 0.01);
       if (z > 1) {
         b.box(X - 0.15, V - 0.17, z, ROOM + 0.17, 0.2, 0.07, "#fbf7ee", "m", 0.01);
         const drawn = curtained(X, V, 0),
           k = drawn ?? [2, 3, 1, 4].find((x) => !tall.has(X + x + "," + V) && !tall.has(X + x + 1 + "," + V) && x < 5);
         if (k != null)
           b.at(X + k, V, 0, 0, 1, () => {
+            const c = wallColor(X + k, V, "n");
             b.box(0.05, -0.02, 1, 1.9, 0.07, 1.4, "#fbf7ee", "m", 0.02)
               .pane(0.15, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
               .pane(1.03, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
@@ -821,7 +851,8 @@ export function homeScene(i) {
     }
     if (!W) {
       const z = a.x == mx ? Hh : 0.75;
-      b.box(X - 0.15, V, -0.3, 0.15, ROOM, z + 0.3, shade(c, 0.94), "pl", 0.01).box(X, V, 0, 0.05, ROOM, 0.16, "#fbf7ee", "m", 0.01);
+      stretches((j) => wallColor(X, V + j, "w"), (j, n, c) => b.box(X - 0.15, V + j, -0.3, 0.15, n, z + 0.3, shade(c, 0.94), "pl", 0));
+      b.box(X, V, 0, 0.05, ROOM, 0.16, "#fbf7ee", "m", 0.01);
       if (z > 1) {
         b.box(X - 0.17, V - 0.02, z, 0.2, ROOM + 0.02, 0.07, "#fbf7ee", "m", 0.01);
         const k = curtained(X, V, 3) ?? [2, 3, 1, 4, 0].find((y) => !tall.has(X + "," + (V + y)) && !tall.has(X + "," + (V + y + 1)) && y < 5);
@@ -861,21 +892,23 @@ export function homeScene(i) {
           );
         }
         b.box(X, V + ROOM - 0.06, 2.32, ROOM, 0.07, 0.07, fc, "m", 0.01);
-      } else b.box(X + (a == dr ? 2 : 0), V + ROOM - 0.08, 0, ROOM - (a == dr ? 2 : 0), 0.08, 0.2, c, "pl", 0.01);
+      } else stretches((j) => wallColor(X + j, V + ROOM - 1, "s"), (j, n, c) => b.box(X + j, V + ROOM - 0.08, 0, n, 0.08, 0.2, c, "pl", 0), a == dr ? 2 : 0);
     }
-    if (!n1) b.box(X + ROOM - 0.08, V, 0, 0.08, ROOM, 0.2, shade(c, 0.94), "pl", 0.01);
+    if (!n1) stretches((j) => wallColor(X + ROOM - 1, V + j, "e"), (j, n, c) => b.box(X + ROOM - 0.08, V + j, 0, 0.08, n, 0.2, shade(c, 0.94), "pl", 0));
   });
   b.box(e[0] - 0.45, e[1] + 0.3, 0.01, 1.9, 0.62, 0.04, "#8a5a35", "pl", 0.01);
   // Between the rooms and wherever one was built; those in a row are drawn as one.
-  const on = ([u, v]) => roomAt(h, Math.floor(u / ROOM), Math.floor(v / ROOM)),
-    shut = walling(h),
-    done = new Set();
-  for (const line of innerLines(h)) {
+  const shut = walling(h),
+    colors = (l) => sidesOf(l).map(([x, y], n) => wallColor(x, y, l[0] == "v" ? (n ? "w" : "e") : n ? "n" : "s")),
+    done = new Set(),
+    lines = innerLines(h),
+    inside = new Set(lines.map(lineKey));
+  for (const line of lines) {
     const [o, x, y] = line;
     if (done.has(lineKey(line)) || !shut(line)) continue;
-    const [p, q] = sidesOf(line).map(on),
+    const [p, q] = colors(line),
       at = (n) => (o == "v" ? [o, x, y + n] : [o, x + n, y]),
-      same = (l) => shut(l) && sidesOf(l).map(on).every((r, n) => r && r == [p, q][n]);
+      same = (l) => inside.has(lineKey(l)) && shut(l) && colors(l).every((c, n) => c == [p, q][n]);
     let n = 1;
     while (same(at(n))) done.add(lineKey(at(n++)));
     partition(x, y, n, o == "v", p, q);

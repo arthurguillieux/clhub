@@ -7,16 +7,17 @@ import { toast } from "@/core/ui/components/Toaster";
 import { prizesAction } from "../actions";
 import { choicesOf, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, STYLE_NAMES, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
 import { pieceKey } from "../domain/chests";
-import { addPiece, dress, emptyStore, firstWalls, furnishRoom, installStore, nameOfPiece, paintPiece, paintRooms, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
+import { addPiece, dress, emptyStore, firstWalls, furnishRoom, installStore, nameOfPiece, paintPiece, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
 import {
-  CLADDINGS, FENCES, FLOOR_COLORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
+  CLADDINGS, FENCES, FLOORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, INSIDE_NAMES, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
 } from "../domain/house";
+import { allCells, facesOf, paintFloor, paintWalls } from "../domain/paint";
 import { isWon, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 import { asleep } from "../domain/seasonal";
 import type { VillageHome } from "../types";
 import { useSaveTrouble, type loadEngine } from "./store";
 import { useDrawn } from "./useDrawn";
-import { numberOf, type Decorating } from "./useDecorating";
+import { numberOf, type Brush, type Decorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
@@ -48,8 +49,6 @@ const FACADE = "Façade";
 const ROOF = "Toit";
 const PAINT = "Peinture";
 const WALLS = "Murs";
-const INSIDE_NAMES = ["Pêche", "Vert d'eau", "Lilas", "Rose", "Bleu", "Jaune", "Blanc", "Bleu gris", "Ardoise", "Terracotta"];
-const FLOOR_NAMES = ["Chêne", "Noyer", "Sable", "Gris bleu", "Bois sombre", "Vert gris"];
 
 interface Props {
   decor: Decorating;
@@ -101,7 +100,16 @@ export function Decorate({ decor, engine, mine, portraits, festivity, granted, t
         ) : piece && tool ? (
           <PieceTray key={sel! + tool} decor={decor} where={where} piece={piece} portraits={portraits} />
         ) : room ? (
-          <RoomTray key={sel} decor={decor} house={house} n={numberOf(sel)} />
+          <RoomTray
+            key={sel}
+            decor={decor}
+            house={house}
+            n={numberOf(sel)}
+            paint={() => {
+              decor.select(null);
+              setChosen(PAINT);
+            }}
+          />
         ) : (
           <Catalogue decor={decor} engine={engine} house={house} where={where} portraits={portraits} festivity={festivity} granted={granted} progress={progress} chosen={sel === "house" && ![HOUSE, FACADE, ROOF].includes(chosen ?? "") ? HOUSE : chosen} choose={setChosen} style={style} setStyle={setStyle} />
         )}
@@ -401,18 +409,18 @@ function PieceTray({ decor, where, piece, portraits }: { decor: Decorating; wher
   );
 }
 
-function RoomTray({ decor, house, n }: { decor: Decorating; house: House; n: number }) {
+function RoomTray({ decor, house, n, paint }: { decor: Decorating; house: House; n: number; paint: () => void }) {
   const room = house.rooms[n]!;
-  const set = (s: Parameters<typeof setRoom>[2]) => decor.apply((h) => setRoom(h, n, s, decor.gate));
   const kinds = Object.keys(ROOM_KINDS) as RoomKind[];
   return (
     <>
       <Back title={ROOM_KINDS[room.t]} onClose={() => decor.select(null)} />
       <Strip label="La pièce">
-        <Dots title="Murs" names={INSIDE_NAMES} colors={INSIDE_COLORS} value={room.w} onPick={(w) => set({ w })} />
-        <Dots title="Sol" names={FLOOR_NAMES} colors={FLOOR_COLORS} value={room.f} onPick={(f) => set({ f })} />
+        <Group title="Couleurs">
+          <Word onClick={paint}>Peindre le sol et les murs</Word>
+        </Group>
         <Words title="Tous ses meubles en" names={STYLE_NAMES} value={-1} onPick={(s) => decor.apply((h) => restyleRoom(h, n, s), "Rien à changer dans cette pièce.")} />
-        <Words title="C'est" names={kinds.map((k) => ROOM_KINDS[k])} value={kinds.indexOf(room.t)} onPick={(v) => set({ t: kinds[v]! })} />
+        <Words title="C'est" names={kinds.map((k) => ROOM_KINDS[k])} value={kinds.indexOf(room.t)} onPick={(v) => decor.apply((h) => setRoom(h, n, kinds[v]!, decor.gate))} />
       </Strip>
     </>
   );
@@ -499,7 +507,7 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
       ) : name === WALLS ? (
         <Walls decor={decor} house={house} />
       ) : where === "in" ? (
-        <Paint decor={decor} house={house} />
+        <Paint decor={decor} />
       ) : (
         <Outside key={name} {...props} tab={name} festivity={festivity} />
       )}
@@ -543,27 +551,56 @@ function Walls({ decor, house }: Pick<ShelfProps, "decor" | "house">) {
   );
 }
 
-/** The walls of every room, without having to find its floor under the furniture. */
-function Paint({ decor, house }: Pick<ShelfProps, "decor" | "house">) {
-  const { rooms } = house;
-  const name = (n: number) => {
-    const alike = rooms.flatMap((r, i) => (r.t === rooms[n]!.t ? [i] : []));
-    return ROOM_KINDS[rooms[n]!.t] + (alike.length > 1 ? ` ${alike.indexOf(n) + 1}` : "");
-  };
-  const [at, setAt] = useState(-1);
-  const room = rooms[at];
-  const same = rooms.every((r) => r.w === rooms[0]!.w) ? rooms[0]!.w : -1;
+const Choice = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (
+  <button type="button" aria-pressed={on} onClick={onClick} className={`min-h-10 shrink-0 rounded-full px-3 font-semibold ${on ? "bg-ink text-surface" : "text-muted hover:text-ink"}`}>
+    {children}
+  </button>
+);
+const Pot = ({ name, look, on, onClick }: { name: string; look: string; on: boolean; onClick: () => void }) => (
+  <button type="button" aria-pressed={on} aria-label={name} title={name} onClick={onClick} className={`h-11 w-11 shrink-0 rounded-full border-2 ${on ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: look }} />
+);
+const FLOOR_KINDS = { wood: "Bois", tiles: "Carrelage", carpet: "Moquette" } as const;
+
+/** While this shelf is open, a finger on the picture paints: a room up to its walls, as they stand now, or one cell after the other. */
+function Paint({ decor }: Pick<ShelfProps, "decor">) {
+  const [what, setWhat] = useState<Brush["what"]>("walls");
+  const [whole, setWhole] = useState(true);
+  const [colors, setColors] = useState({ floor: 0, walls: 4 });
+  const color = colors[what];
+  const pick = (v: number) => setColors({ ...colors, [what]: v });
+  const brush = useEffectEvent(decor.brush);
+  useEffect(() => brush({ what, whole, color }), [what, whole, color]);
+  useEffect(() => () => brush(null), []);
   return (
     <>
-      <div role="group" aria-label="Quels murs" className="vg-strip flex shrink-0 gap-1 overflow-x-auto px-3 text-sm">
-        {[-1, ...rooms.keys()].map((n) => (
-          <button key={n} type="button" aria-pressed={n === (room ? at : -1)} onClick={() => setAt(n)} className={`min-h-11 shrink-0 border-b-2 px-2 ${n === (room ? at : -1) ? "border-primary font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}>
-            {n < 0 ? "Toute la maison" : name(n)}
-          </button>
-        ))}
+      <div className="vg-strip flex shrink-0 items-center gap-2 overflow-x-auto px-3 pt-1 text-sm">
+        <div role="group" aria-label="Quoi" className="flex shrink-0 rounded-full border border-line p-0.5">
+          <Choice on={what === "walls"} onClick={() => setWhat("walls")}>Les murs</Choice>
+          <Choice on={what === "floor"} onClick={() => setWhat("floor")}>Le sol</Choice>
+        </div>
+        <div role="group" aria-label="Comment" className="flex shrink-0 rounded-full border border-line p-0.5">
+          <Choice on={whole} onClick={() => setWhole(true)}>Une pièce</Choice>
+          <Choice on={!whole} onClick={() => setWhole(false)}>{what === "walls" ? "Bout par bout" : "Case par case"}</Choice>
+        </div>
+        <Word onClick={() => decor.apply((h) => ({ house: what === "floor" ? paintFloor(h, allCells(h), color) : paintWalls(h, facesOf(allCells(h)), color) }))}>Peindre toute la maison</Word>
       </div>
+      <p className="shrink-0 px-4 pt-1.5 text-xs text-muted">
+        Choisis une couleur, puis {whole ? "touche une pièce : elle se remplit jusqu'à ses murs." : what === "walls" ? "touche un mur, ou glisse le long." : "touche une case, ou glisse sur le sol."}
+      </p>
       <Strip label={PAINT}>
-        <Dots title="Murs" names={INSIDE_NAMES} colors={INSIDE_COLORS} value={room ? room.w : same} onPick={(w) => decor.apply((h) => (room ? setRoom(h, at, { w }, decor.gate) : paintRooms(h, w)))} />
+        {what === "walls" ? (
+          <Group title="Couleur des murs">
+            {INSIDE_COLORS.map((c, v) => (
+              <Pot key={c} name={INSIDE_NAMES[v]!} look={c} on={v === color} onClick={() => pick(v)} />
+            ))}
+          </Group>
+        ) : (
+          (Object.keys(FLOOR_KINDS) as (keyof typeof FLOOR_KINDS)[]).map((of) => (
+            <Group key={of} title={FLOOR_KINDS[of]}>
+              {FLOORS.map((f, v) => f.of === of && <Pot key={v} name={`${FLOOR_KINDS[of]} : ${f.n}`} look={f.and ? `repeating-conic-gradient(${f.and} 0 25%, ${f.c} 0 50%) 50% / 16px 16px` : f.c} on={v === color} onClick={() => pick(v)} />)}
+            </Group>
+          ))
+        )}
       </Strip>
     </>
   );

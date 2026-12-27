@@ -1674,6 +1674,13 @@
       "when": 1798330518450,
       "tag": "0238_nouveautes_murs",
       "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1798359968083,
+      "tag": "0239_nouveautes_peinture",
+      "breakpoints": true
     }
   ]
 }

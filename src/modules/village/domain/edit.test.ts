@@ -222,8 +222,8 @@ describe("the rooms", () => {
   });
   it("change use: walls come up, the furniture follows", () => {
     const h = made("a", SOUTH, 2);
-    const done = ok(setRoom(h, 1, { t: "bureau", w: 3 }, SOUTH), SOUTH).house;
-    expect(done.rooms[1]).toMatchObject({ t: "bureau", w: 3 });
+    const done = ok(setRoom(h, 1, "bureau", SOUTH), SOUTH).house;
+    expect(done.rooms[1]).toMatchObject({ t: "bureau", w: h.rooms[1]!.w });
     expect(openRooms(done)).toBe(3);
   });
 });
@@ -318,7 +318,7 @@ it("a hundred gestures at random never break a house, and never change the one g
         () => turnHouse(h, gate),
         () => (spots.length ? addRoom(h, ...spots[to(spots.length)]!, gate) : null),
         () => removeRoom(h, to(h.rooms.length), gate),
-        () => setRoom(h, to(h.rooms.length), { t: to(2) ? "salon" : "chambre" }, gate),
+        () => setRoom(h, to(h.rooms.length), to(2) ? "salon" : "chambre", gate),
         () => setRooms(h, PLANS[to(PLANS.length)]![1], gate),
       ][to(10)]!();
       expect(JSON.stringify(h)).toBe(before);

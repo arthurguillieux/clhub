@@ -1,6 +1,6 @@
 import * as T from "three";
 import { FURNITURE } from "../domain/catalog";
-import { FLOOR_COLORS, INSIDE_COLORS, ROOM } from "../domain/house";
+import { FLOORS, INSIDE_COLORS, ROOM } from "../domain/house";
 import { Batch, DG, MAT, shade } from "./bricks";
 import { pieceModel } from "./furniture";
 import { houseModel } from "./houses";
@@ -80,7 +80,7 @@ export const insideThumb = (house) => {
       const G = new T.Group(),
         b = new Batch(),
         c = INSIDE_COLORS[a.w];
-      b.box(0, 0, -0.1, ROOM, ROOM, 0.1, FLOOR_COLORS[a.f], "pl", 0).box(-0.12, -0.12, -0.1, ROOM + 0.12, 0.12, 2.6, c, "pl", 0).box(-0.12, 0, -0.1, 0.12, ROOM, 2.6, shade(c, 0.9), "pl", 0);
+      b.box(0, 0, -0.1, ROOM, ROOM, 0.1, FLOORS[a.f].c, "pl", 0).box(-0.12, -0.12, -0.1, ROOM + 0.12, 0.12, 2.6, c, "pl", 0).box(-0.12, 0, -0.1, 0.12, ROOM, 2.6, shade(c, 0.9), "pl", 0);
       G.add(b.group());
       for (const o of here) {
         const g = pieceModel(o);

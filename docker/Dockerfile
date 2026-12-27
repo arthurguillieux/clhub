@@ -20,7 +20,8 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN pnpm build
+# The secret is only there during this step, and isn't in what it builds (docker/build.mjs).
+RUN --mount=type=secret,id=actions_key node docker/build.mjs
 
 # --- runner: minimal runtime image
 FROM base AS runner

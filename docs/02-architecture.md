@@ -496,6 +496,16 @@ donc lieu sur les exécuteurs GitHub, et le `compose.yaml` référence `image:` 
 `build:`. Effet de bord agréable : le déploiement devient un simple `docker compose pull`,
 sans transfert de sources.
 
+### ADR-014 — Une clé fixe pour les server actions, effacée de l'image
+Next nomme chaque server action avec une clé tirée au hasard à chaque construction : une page restée
+ouverte pendant une mise à jour ne pouvait plus rien enregistrer. La clé est maintenant fixe
+(secret GitHub `ACTIONS_KEY`, 32 octets en base64 sans « + » ni « / »), donc les noms aussi. Next
+l'écrit dans ce qu'il construit, et l'image est publique : `docker/build.mjs` la retire dans la même
+étape, et la construction échoue s'il en reste. Rien n'en a besoin ensuite, tant qu'aucune action
+n'est déclarée à l'intérieur d'un composant (`"use server"` toujours en tête de fichier). Sans le
+secret, tout marche comme avant. Le perdre n'est pas grave : on en crée un autre, et les pages
+ouvertes à ce moment-là doivent être rechargées.
+
 ### ADR-008 — Mono-club, pas de multi-locataire
 Un second cercle se règle par un second déploiement (dix minutes) plutôt que par un
 système de permissions multi-locataires qui coûterait des semaines et ne servirait

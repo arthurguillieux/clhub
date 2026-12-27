@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { COATS, furniture, PIECE_COLORS, STYLE_NAMES, WOODS } from "./catalog";
 import { GRID, MAX_DOGS, MAX_ITEMS, MAX_YARD, joined } from "./edit";
-import { CLADDINGS, FENCES, FLOOR_COLORS, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLORS, soundHouse, type House, type RoomKind } from "./house";
+import { CLADDINGS, FENCES, FLOORS, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, ROOF_COLORS, ROOF_SHAPES, ROOM, ROOM_KINDS, WALL_COLORS, soundHouse, type House, type RoomKind } from "./house";
 import { PLOT } from "./lots";
 
 /** A house as a browser or the database gives it (server side). */
@@ -11,8 +11,10 @@ const quarter = z.number().min(0).max(PLOT).multipleOf(0.25);
 const more = { k: z.string().max(20), c: upTo(PIECE_COLORS.length), w: z.string().max(40).optional(), g: z.string().max(30).optional(), t: upTo(PIECE_COLORS.length).optional(), b: upTo(WOODS.length).optional(), s: upTo(STYLE_NAMES.length).min(1).optional() };
 const item = z.object({ ...more, x: cell, y: cell, r: upTo(4) });
 const outdoor = z.object({ ...more, x: quarter, y: quarter, r: z.number().min(0).max(3.5).multipleOf(0.5) });
+/** Domain/paint.ts: so many signs per cell of a room, each the rank of a colour. */
+const painted = (per: number, of: number) => z.string().length(ROOM * ROOM * per).regex(/^[0-9a-z]+$/).refine((s) => [...s].every((c) => parseInt(c, 36) < of)).optional();
 const house = z.object({
-  rooms: z.array(z.object({ x: upTo(GRID[0]), y: upTo(GRID[1]), t: z.enum(Object.keys(ROOM_KINDS) as [RoomKind, ...RoomKind[]]), w: upTo(INSIDE_COLORS.length), f: upTo(FLOOR_COLORS.length) })).min(1).max(MAX_ROOMS),
+  rooms: z.array(z.object({ x: upTo(GRID[0]), y: upTo(GRID[1]), t: z.enum(Object.keys(ROOM_KINDS) as [RoomKind, ...RoomKind[]]), w: upTo(INSIDE_COLORS.length), f: upTo(FLOORS.length), fs: painted(1, FLOORS.length), ws: painted(4, INSIDE_COLORS.length) })).min(1).max(MAX_ROOMS),
   items: z.array(item).max(MAX_ITEMS),
   yard: z.array(outdoor).max(MAX_YARD),
   clad: upTo(CLADDINGS.length),

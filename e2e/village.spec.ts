@@ -335,8 +335,26 @@ test("the village: decorating my home", async ({ page }) => {
 
   await press("Dedans");
   await tray.getByRole("tab", { name: "Salon" }).click();
+  // The whole house at once, then a tiled room from the picture, and a wall one goes along.
   await shelf("Peinture");
-  await tray.getByRole("group", { name: "Murs", exact: true }).getByRole("button").nth(4).click(); // the whole house at once
+  await press("Bleu");
+  await press("Peindre toute la maison");
+  await press("Le sol");
+  await press("Carrelage : Damier noir et blanc");
+  await page.waitForTimeout(1500);
+  await page.mouse.click(640, 300);
+  await press("Les murs");
+  await press("Bout par bout");
+  await press("Framboise");
+  await page.mouse.move(560, 120);
+  await page.mouse.down();
+  await page.mouse.move(800, 230, { steps: 14 });
+  await page.mouse.up();
+  await page.screenshot({ path: "test-results/peinture.png" });
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: "test-results/peinture-tel.png" });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await tray.getByRole("tab", { name: "Salon" }).click();
   await press("Piano");
   await expect(bubble("Piano")).toBeVisible();
@@ -365,6 +383,8 @@ test("the village: decorating my home", async ({ page }) => {
   await expect.poll(async () => (await kept()).items.some((o: { k: string; s?: number }) => o.k === "canape" && o.s === 3)).toBe(true);
   expect((await kept()).lv).toBe(2);
   expect((await kept()).rooms.every((r: { w: number }) => r.w === 4)).toBe(true);
+  expect((await kept()).rooms.some((r: { f: number; fs?: string }) => r.f === 17 || r.fs?.includes("h"))).toBe(true);
+  expect((await kept()).rooms.some((r: { ws?: string }) => r.ws?.includes("i"))).toBe(true);
   expect((await kept()).yard.some((o: { k: string; r: number }) => o.k === "banc" && o.r === 0.5)).toBe(true);
   expect((await kept()).walls.length + (await kept()).gaps.length).toBeGreaterThan(0);
 

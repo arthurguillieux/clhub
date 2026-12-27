@@ -1,10 +1,11 @@
 import { choicesOf, furniture, garden, PIECE_COLORS } from "./catalog";
 import {
-  acrossOf, cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, innerLines, INSIDE_COLORS, lineKey, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, readLine, ROOM, roomAt, settle, shapeOf,
+  acrossOf, cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, innerLines, FIRST_INSIDE, lineKey, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, readLine, ROOM, roomAt, settle, shapeOf,
   shutCells, sidesOf, sizeOf, spanOf, walledFirst, walling, yardSizeOf,
   type Dog, type House, type Line, type Placed, type Room,
 } from "./house";
 import { PLOT } from "./lots";
+import { mergePaint } from "./paint";
 import { holds, overlaps, type Shape } from "./shape";
 
 /**
@@ -273,7 +274,7 @@ export function setRooms(before: House, cells: Cell[], gate: Cell, stood: Shape[
   const rooms = cells.map(([x, y], j): Room => {
     const same = roomAt(before, x, y);
     const a = same ?? spare.shift();
-    const room: Room = a ? { ...a, x, y } : { x, y, t: "chambre", w: (before.rooms[0]!.w + j * 3) % INSIDE_COLORS.length, f: before.rooms[0]!.f };
+    const room: Room = a ? { ...a, x, y } : { x, y, t: "chambre", w: (before.rooms[0]!.w + j * 3) % FIRST_INSIDE, f: before.rooms[0]!.f };
     if (a) from.set(room, [a.x, a.y]);
     return room;
   });
@@ -337,7 +338,7 @@ export function mergeHouses(base: House, mine: House, theirs: House, gate: Cell)
   if (base.hx !== mine.hx || base.hy !== mine.hy || base.hr !== mine.hr) Object.assign(h, { hx: mine.hx, hy: mine.hy, hr: mine.hr });
   h.rooms = theirs.rooms.map((a) => {
     const [was, is] = [roomAt(base, a.x, a.y), roomAt(mine, a.x, a.y)!];
-    return { ...a, t: is.t === was?.t ? a.t : is.t, w: is.w === was?.w ? a.w : is.w, f: is.f === was?.f ? a.f : is.f };
+    return mergePaint(was, is, { ...a, t: is.t === was?.t ? a.t : is.t });
   });
   for (const k of ["walls", "gaps"] as const) {
     const lines = (x: House) => (x[k] ?? []).map((c) => lineKey(readLine(c)));
@@ -415,10 +416,11 @@ export function joined(rooms: Pick<Room, "x" | "y">[]): boolean {
 }
 
 /** Another use, other colours. The living rooms run into one another, the others have walls: the furniture may have to move. */
-export function setRoom(before: House, n: number, set: Partial<Pick<Room, "t" | "w" | "f">>, gate: Cell): Change | null {
+/** What this room is. */
+export function setRoom(before: House, n: number, t: Room["t"], gate: Cell): Change | null {
   if (!before.rooms[n]) return null;
-  const h: House = { ...before, rooms: before.rooms.map((a, i) => (i === n ? { ...a, ...set } : a)) };
-  if (set.t === undefined || set.t === before.rooms[n].t) return { house: h, at: n };
+  const h: House = { ...before, rooms: before.rooms.map((a, i) => (i === n ? { ...a, t } : a)) };
+  if (t === before.rooms[n].t) return { house: h, at: n };
   const lost = reseat(h);
   if (!settle(h, gate)) return null;
   return { house: h, at: n, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
@@ -463,8 +465,6 @@ export function firstWalls(before: House): Change | null {
   const lost = reseat(h);
   return { house: h, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
 }
-/** The same walls in every room. */
-export const paintRooms = (h: House, w: number): Change => ({ house: { ...h, rooms: h.rooms.map((a) => ({ ...a, w })) } });
 /** Puts in the room what such a room usually holds, around what is there. */
 export function furnishRoom(before: House, n: number): Change | null {
   const h: House = { ...before, items: [...before.items] };

@@ -1,5 +1,6 @@
-import type { Line } from "../domain/house";
+import type { Cell, Line } from "../domain/house";
 import type { Room } from "../domain/museum";
+import type { Face } from "../domain/paint";
 import type { Opened, Scene, VillageWorld } from "../types";
 
 /** What can be done here, the first one being Enter's. */
@@ -23,6 +24,8 @@ export interface Listeners {
   onRoom?(x: number, y: number): void;
   /** Walls drawn, or gone over to be taken down. */
   onWalls?(lines: Line[], up: boolean): void;
+  /** Gone over with the brush: cells of the floor, or walls, as `setPaint` said. */
+  onPaint?(spots: Cell[] | Face[]): void;
   /** A finger leads my villager. */
   onLead?(): void;
   /** Something for the album (domain/souvenirs.ts). */
@@ -59,6 +62,8 @@ export function setEdit(mode: "in" | "out" | null): void;
 export function setGrowing(yes: boolean): void;
 export function setGrid(yes: boolean): void;
 export function setWalling(yes: boolean): void;
+/** What a finger paints inside, a whole room at a time or not, and the rank of the colour; null: nothing any more. */
+export function setPaint(paint: { what: "floor" | "walls"; whole: boolean; color: number } | null): void;
 /** An arrow of the panel, as those of the keyboard: right, left, up, down as one sees it. */
 export function nudge(way: "r" | "l" | "u" | "d"): void;
 export function select(tag: string | null): void;

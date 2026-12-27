@@ -32,6 +32,8 @@ export const world = {
   growing: false,
   /** Building walls inside: the lines are shown, a finger draws. */
   walling: false,
+  /** What the finger paints inside (engine/paint.js); null: nothing. */
+  paint: null,
   /** Size of the canvas on the page; what a panel covers of it, on the right and at the bottom. */
   width: 800,
   height: 220,

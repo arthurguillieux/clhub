@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { toast } from "@/core/ui/components/Toaster";
 import { addRoom, copyPiece, moveHouse, movePiece, nameOfPiece, removePiece, setWalls, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
 import { choicesOf, furniture } from "../domain/catalog";
 import { FINE, type House, type Line } from "../domain/house";
 import { gateOf, lots } from "../domain/lots";
+import { paintFloor, paintWalls, type Face } from "../domain/paint";
 import type { VillageHome } from "../types";
 import { changeHouse, onCrossed, saveHouseNow, villageNow, type loadEngine } from "./store";
 
@@ -16,6 +17,13 @@ const NO_ROOM = "Pas la place ici.";
 /** « yard:3 », « it:5 », « room:1 »: its number. */
 export const numberOf = (tag: string | null) => Number(tag?.split(":")[1] ?? -1);
 const isPiece = (tag: string | null): tag is string => !!tag && /^(yard|it):/.test(tag);
+
+/** What the finger paints inside: floors or walls, a whole room at a time or not, in which colour. */
+export interface Brush {
+  what: "floor" | "walls";
+  whole: boolean;
+  color: number;
+}
 
 /** What the tray shows of the chosen piece: its styles, its colours. */
 export type Tool = "style" | "color" | null;
@@ -30,6 +38,8 @@ export interface Decorating {
   grow: (yes: boolean) => void;
   /** Building walls inside: a finger draws them. */
   wall: (yes: boolean) => void;
+  /** Painting inside: a finger paints with this; null: no more. */
+  brush: (b: Brush | null) => void;
   /** What is moved in the garden follows the cells of the grid; otherwise it goes anywhere. */
   grid: boolean;
   setGrid: (yes: boolean) => void;
@@ -50,7 +60,7 @@ export interface Decorating {
   turn: (way?: 1 | -1) => void;
   remove: () => void;
   /** For the engine: ui/Stage.tsx. */
-  listeners: { onLift: (tag: string) => void; onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void; onWalls: (lines: Line[], up: boolean) => void };
+  listeners: { onLift: (tag: string) => void; onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void; onWalls: (lines: Line[], up: boolean) => void; onPaint: (spots: Cell[] | Face[]) => void };
 }
 
 /** Decorating my home, inside and outside: what is chosen, each gesture, and the way back. */
@@ -76,6 +86,12 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   const wall = (yes: boolean) => {
     if (yes) select(null);
     engine.current?.setWalling(yes);
+  };
+  const held = useRef<Brush | null>(null);
+  const brush = (b: Brush | null) => {
+    if (b && sel) select(null);
+    held.current = b;
+    engine.current?.setPaint(b);
   };
   const select = (tag: string | null) => {
     setSel(tag);
@@ -162,6 +178,11 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
       select("room:" + done.at);
     },
     onWalls: (lines, up) => void apply((h) => setWalls(h, lines, up)),
+    // Already that colour: nothing to do, and nothing to say.
+    onPaint: (spots) => {
+      const b = held.current;
+      if (b) apply((h) => ({ house: b.what === "floor" ? paintFloor(h, spots as Cell[], b.color) : paintWalls(h, spots as Face[], b.color) }));
+    },
   };
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -201,5 +222,5 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   };
   const nudge: Decorating["nudge"] = (way) => engine.current?.nudge(way);
 
-  return { where, sel, tool, setTool, growing, grow, wall, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
+  return { where, sel, tool, setTool, growing, grow, wall, brush, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
 }

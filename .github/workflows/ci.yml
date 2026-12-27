@@ -151,6 +151,9 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The names of the server actions stay the same from one version to the next (docker/build.mjs).
+          secrets: |
+            actions_key=${{ secrets.ACTIONS_KEY }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
