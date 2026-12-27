@@ -488,7 +488,7 @@ export function villager(o0) {
 const PROFESSOR = { es: 0, sk: 1, hc: 7, hs: 10, ye: 3, ex: 3, ba: 1, gl: 1, to: 2, co: 9, k2: 1, bc: 8, sc: 8, ta: 2, si: 0, ac: 2 };
 export function professor() {
   const g = villager(PROFESSOR),
-    { C, I } = g.userData,
+    { torso: C, I } = g.userData,
     coat = new Batch(),
     hair = new Batch(),
     white = CLOTH_COLORS[9];

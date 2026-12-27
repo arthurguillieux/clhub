@@ -308,3 +308,23 @@ export function playArmour(k) {
     noise(out, { at, last: 0.04, gain: 0.03, f: 3000, q: 2, attack: 0.002 });
   }
 }
+
+/** The old tree of the Lost Woods: a voice from deep in the wood for `last` seconds, or its laugh. */
+export function playTree(k, last = 1) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.02;
+  if (k == "parle")
+    for (let d = 0; d < last; d += 0.15 + Math.random() * 0.11) {
+      const f = 74 + Math.random() * 44;
+      note(out, { type: "triangle", f, f2: f * (0.8 + Math.random() * 0.35), at: at + d, last: 0.15, gain: 0.17, attack: 0.02 });
+      note(out, { type: "sawtooth", f: f * 2, f2: f * 1.8, at: at + d, last: 0.1, gain: 0.018, attack: 0.02 });
+    }
+  if (k == "rit") {
+    [0, 0.42, 0.84, 1.2].forEach((d, i) => {
+      const f = 138 - i * 12;
+      note(out, { type: "triangle", f, f2: f * 0.68, at: at + d, last: 0.32, gain: 0.26, attack: 0.03 });
+      note(out, { type: "sawtooth", f: f * 2, f2: f * 1.4, at: at + d, last: 0.24, gain: 0.03, attack: 0.03 });
+    });
+    noise(out, { at, last: 1.9, gain: 0.022, f: 3600, f2: 5200, q: 0.8, attack: 0.3 });
+  }
+}

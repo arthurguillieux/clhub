@@ -63,7 +63,7 @@ const hush = () => {
 export function shout(z, text, ms = 2000) {
   hush();
   const e = document.createElement("span");
-  e.className = "vg-lb vg-bub" + (text == "❤️" ? " vg-heart" : "");
+  e.className = "vg-lb vg-bub" + (text == "❤️" ? " vg-heart" : text.length > 60 ? " vg-tale" : "");
   e.textContent = text;
   layer.el.append(e);
   cry = { e, z, till: now() + ms };

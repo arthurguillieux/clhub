@@ -2,6 +2,8 @@ import * as T from "three";
 import { CLEARINGS, HEART, SWORD, pathsOf } from "../domain/woods";
 import { Batch, PUFF, bend, blank, clamp, rand, shade, still } from "./bricks";
 import { burst, dots, gone } from "./dust";
+import { bough } from "./nature";
+import { amongRoots, FOOT, listen, oldTree, TREE, TREE_NAME, treeLife } from "./oldtree";
 import { leaveSword, takeSword, takingLife, takingSword } from "./fencing";
 import { playWoods } from "./sound";
 import { world } from "./state";
@@ -26,28 +28,6 @@ const LEAF = ["#2b6440", "#357249", "#235642", "#447a45"];
 /** Square, its corners rounded; and the paths. */
 const grass = (x, y) => Math.max(Math.abs(x - 9.5), Math.abs(y - 9.5)) < 6.5 && Math.hypot(x - 9.5, y - 9.5) < 7.9;
 const onPath = (sides, x, y) => sides.some((s) => ((x - 9.5) * toward[s][0] + (y - 9.5) * toward[s][1] > 0) && Math.abs((x - 9.5) * toward[s][1] + (y - 9.5) * toward[s][0]) < 1.5);
-
-/** A trunk, a root, a branch: round, knotty, thinner towards its end. */
-function bough(b, pts, r0, r1, col) {
-  const curve = new T.CatmullRomCurve3(pts.map(([x, y, z]) => new T.Vector3(x, z, y))),
-    n = Math.max(3, Math.round(curve.getLength() / 0.42)),
-    g = new T.TubeGeometry(curve, n, 1, 7, false),
-    { position: p, normal: q } = g.attributes;
-  for (let i = 0; i <= n; i++) {
-    const r = r0 + (r1 - r0) * (i / n);
-    for (let j = 0; j <= 7; j++) {
-      const k = i * 8 + j,
-        // From the middle of the tube, whose radius is 1 for now, out to the bark.
-        w = r * (1 + Math.sin(i * 1.9 + (j % 7) * 2.6) * 0.09) - 1;
-      p.setXYZ(k, p.getX(k) + q.getX(k) * w, p.getY(k) + q.getY(k) * w, p.getZ(k) + q.getZ(k) * w);
-    }
-  }
-  const all = g.toNonIndexed();
-  all.computeVertexNormals();
-  b.geo(all, new T.Matrix4(), col, "m");
-  g.dispose();
-  all.dispose();
-}
 
 // ───────── The ground, painted ─────────
 
@@ -389,7 +369,7 @@ export function lostScene({ n, dead }) {
       apart = 1.75;
     let edge = 9;
     for (let a = 0; a < 6.28; a += 0.52) for (const d of [0.9, 1.9, 3]) if (d < edge && open(x + Math.cos(a) * d, y + Math.sin(a) * d)) edge = d;
-    if (open(x, y) || edge < 1 || (edge > 8 && x + y > 24) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < apart)) continue;
+    if ((heart && Math.hypot(x - FOOT[0], y - FOOT[1]) < 3.7) || open(x, y) || edge < 1 || (edge > 8 && x + y > 24) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < apart)) continue;
     grown.push([x, y]);
     const h = Math.min(roomAbove(x, y, open), 5.4 + rand() * 1.8);
     if (h > 2.4) bigTree(b, x, y, h, edge < 3);
@@ -411,7 +391,7 @@ export function lostScene({ n, dead }) {
   for (let i = 0; i < 60 && tufts.length < (heart ? 7 : 15); i++) {
     const x = 4 + Math.floor(rand() * 11),
       y = 4 + Math.floor(rand() * 11);
-    if (!grass(x + 0.5, y + 0.5) || Math.abs(x - 9) < 2 || Math.abs(y - 9) < 2 || bl.has(x + "," + y) || (dead && Math.hypot(x - 9, y - 7) < 3.4) || tufts.some((t) => t.x == x && t.y == y)) continue;
+    if ((heart && amongRoots(x, y, 1.6)) || !grass(x + 0.5, y + 0.5) || Math.abs(x - 9) < 2 || Math.abs(y - 9) < 2 || bl.has(x + "," + y) || (dead && Math.hypot(x - 9, y - 7) < 3.4) || tufts.some((t) => t.x == x && t.y == y)) continue;
     const g = new Batch();
     for (let j = 0; j < 11; j++) {
       const a = j * 2.4,
@@ -462,14 +442,15 @@ export function lostScene({ n, dead }) {
     b.pool(6.4, 4.9, 0.17, 6.2, 6.2, "#c9a850");
     for (let i = 0; i < 7; i++) {
       const a = 2.5 + i * 0.75;
-      if (Math.sin(a) > 0.75) continue;
+      // Open to the south, and to the old tree.
+      if (Math.sin(a) > 0.75 || Math.abs(a - 4) < 0.55) continue;
       b.at(9.5 + Math.cos(a) * 4.1, 8 + Math.sin(a) * 3.7, 0, -a, 1, () => b.box(-0.22, -0.32, -0.05, 0.44, 0.64, i % 3 ? 1.15 : 0.6, "#97a09f", "m", 0.1).sph(0, 0, i % 3 ? 1.1 : 0.55, 0.28, "#6fae62", "m", 1, 1.2, 0.35, 8));
     }
     for (let i = 0; i < 90; i++) {
       const a = rand() * 6.28,
         r = 2.3 + rand() * 4.6,
         [x, y] = [9.5 + Math.cos(a) * r, 9.2 + Math.sin(a) * r];
-      if (!grass(x, y) || Math.abs(x - 9.5) < 0.9) continue;
+      if (!grass(x, y) || Math.abs(x - 9.5) < 0.9 || amongRoots(x - 0.5, y - 0.5)) continue;
       const c = ["#fff6d8", "#ffe26a", "#ffb7d0", "#b9d4ff"][i % 4];
       b.cyl(x, y, 0, 0.012, 0.014, 0.16, "#4f9a54", "m", 4).sph(x, y, 0.19, 0.065, c, "m", 1, 1, 0.55, 6);
     }
@@ -488,6 +469,10 @@ export function lostScene({ n, dead }) {
     for (const c of [[9, 7], [8, 7], [10, 7]]) bl.add(c + "");
     LT.push([9.5, 8.6, 3, "#ffe2a0"]);
     acts.push({ x: 9, y: 9, rd: 2.4, t: SWORD, n: world.found.has(SWORD) ? "Lever l'épée" : "Prendre l'épée" });
+    G.push((stage.tree = oldTree()));
+    for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) if (amongRoots(x, y)) bl.add(x + "," + y);
+    LT.push([5.6, 5.6, 2.2, "#ffd9a0"]);
+    acts.push({ x: 6, y: 6, rd: 2.7, t: TREE, n: `Écouter ${TREE_NAME}` });
   } else LT.push([9.5, 9.5, 3.4, "#8fe0c8"]);
   // The fireflies: a few anywhere, most of them where it goes on.
   const [u, v] = dead || heart ? [0, 0] : toward[CLEARINGS[n].on];
@@ -524,6 +509,7 @@ export function woodsLife(t) {
     p.needsUpdate = s.needsUpdate = true;
   }
   if (stage.nook) nookLife(t);
+  if (stage.tree) treeLife(stage.tree, t);
   if (stage.mousse) stage.mousse.position.y = stage.mousse.userData.z + (still ? 0 : Math.abs(Math.sin(t * 0.003)) * 0.05);
   if (stage.ray && !still) stage.ray.material.opacity = 0.12 + Math.sin(t * 0.0012) * 0.03;
   if (stage.planted?.visible && !still && Math.floor(t / 1400) != Math.floor((t - 17) / 1400)) burst(t, 9.5, 8, 1.4, { n: 4, colors: ["#fff3c0", "#ffffff"], from: 0.1, wide: 0.5, up: 0.5, fall: 0.3, life: 1.6, size: 0.1 });
@@ -554,7 +540,8 @@ export function meetWoods(k) {
       playWoods("toc");
       over(9.5, 6.2, 1.1, "Personne. Ou quelqu'un qui n'ouvre qu'avec une clé.", 4200);
     }
-  } else if (k == SWORD && !takingSword()) takeSword();
+  } else if (k == TREE && stage.tree) listen(stage.tree);
+  else if (k == SWORD && !takingSword()) takeSword();
   else return false;
   me.path = null;
   return true;

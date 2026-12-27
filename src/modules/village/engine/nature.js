@@ -104,3 +104,25 @@ export const lampPost = (b, x, y, on) => {
     .cyl(x, y, 1.88, 0.13, 0.09, 0.3, on ? "#ffe6a3" : "#f4f0e0", on ? "on" : "gl", 6);
   if (on) b.halo(x, y, 2.02, 2.6, "#ffb65a").pool(x - 2, y - 2, 0.075, 4, 4, "#c98238");
 };
+
+/** A trunk, a root, a branch: round, knotty, thinner towards its end. */
+export function bough(b, pts, r0, r1, col, sides = 7) {
+  const curve = new T.CatmullRomCurve3(pts.map(([x, y, z]) => new T.Vector3(x, z, y))),
+    n = Math.max(3, Math.round(curve.getLength() / 0.42)),
+    g = new T.TubeGeometry(curve, n, 1, sides, false),
+    { position: p, normal: q } = g.attributes;
+  for (let i = 0; i <= n; i++) {
+    const r = r0 + (r1 - r0) * (i / n);
+    for (let j = 0; j <= sides; j++) {
+      const k = i * (sides + 1) + j,
+        // From the middle of the tube, whose radius is 1 for now, out to the bark.
+        w = r * (1 + Math.sin(i * 1.9 + (j % sides) * 2.6) * 0.09) - 1;
+      p.setXYZ(k, p.getX(k) + q.getX(k) * w, p.getY(k) + q.getY(k) * w, p.getZ(k) + q.getZ(k) * w);
+    }
+  }
+  const all = g.toNonIndexed();
+  all.computeVertexNormals();
+  b.geo(all, new T.Matrix4(), col, "m");
+  g.dispose();
+  all.dispose();
+}

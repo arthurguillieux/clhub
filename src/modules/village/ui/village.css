@@ -50,6 +50,8 @@ button.vg-lb.vg-use:hover { background: none; }
 /* What comes out of a chest. */
 /* From a dog's head, up. */
 .vg-lb.vg-bub.vg-voice { z-index: 3; width: max-content; max-width: 210px; padding: 8px 14px; border-radius: 18px; white-space: normal; text-align: center; text-wrap: balance; overflow-wrap: anywhere; font-size: 15px; }
+/* A few lines to read. */
+.vg-lb.vg-bub.vg-tale { z-index: 3; width: max-content; max-width: min(300px, 78vw); padding: 10px 16px; border-radius: 18px; white-space: normal; text-align: center; text-wrap: balance; font-size: 15px; }
 /* Between two members only: another colour, and for whom. */
 .vg-lb.vg-bub.vg-aside { background: #efe2ff; box-shadow: 0 0 0 2px #a65bff, 0 4px 14px rgb(60 20 110 / 0.4); }
 .vg-lb.vg-bub.vg-aside::after { border-top-color: #efe2ff; }
