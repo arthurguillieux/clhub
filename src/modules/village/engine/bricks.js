@@ -127,6 +127,10 @@ gn.xz+=gd*(ga*cos(gq)+gy*sin(gq)-ga);gn.y=gy*cos(gq)-ga*sin(gq);vNormal=normaliz
 #endif
 }`;
 
+const BENT = ROLL + "\nfloat bq=max(0.,-mvPosition.z-uB.x);mvPosition.y-=uB.y*bq*bq;gl_Position=projectionMatrix*mvPosition;";
+/** For a shader of one's own: the village bends under it too. It gives the picture's place in `v`. */
+export const bentVertex = BD + "varying vec2 v;void main(){v=uv;vec3 transformed=position;vec4 mvPosition=modelViewMatrix*vec4(position,1.);" + BENT + "}";
+
 export const bend = (m) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uB = uB;
@@ -135,7 +139,7 @@ export const bend = (m) => {
       BD +
       s.vertexShader.replace(
         "#include <project_vertex>",
-        "#include <project_vertex>" + ROLL + "\nfloat bq=max(0.,-mvPosition.z-uB.x);mvPosition.y-=uB.y*bq*bq;gl_Position=projectionMatrix*mvPosition;",
+        "#include <project_vertex>" + BENT,
       );
   };
   return m;

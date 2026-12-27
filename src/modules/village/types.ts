@@ -1,3 +1,4 @@
+import type { EastWay } from "./domain/east";
 import type { Founder } from "./domain/founders";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import type { Festivity } from "./domain/catalog";
@@ -75,8 +76,8 @@ export interface VillageData {
   woman: boolean;
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: boolean;
-  /** The way to the tower of the east; nothing for those who may not know of it yet (data/east.ts). */
-  east?: { plaque: string };
+  /** The tower of the east: how far I may go, and the stone by its gate (data/east.ts). */
+  east: { way: EastWay; plaque: string };
   /** Whose birthday it is today. */
   birthdays: string[];
   /** By home: the plants that would like some water today (domain/plants.ts). */
@@ -163,6 +164,8 @@ export type Opened =
   /** At the foot of the tower of the east: its gate, the stone beside it, one of the four statues. */
   | { kind: "tower" }
   | { kind: "stone" }
+  /** The aura has just pushed me back. */
+  | { kind: "aura" }
   | { kind: "hero"; hero: HeroKey }
   /** A frame of the museum; or an empty one, for something more in that place; the little sign of a hall. */
   | { kind: "work"; work: string }

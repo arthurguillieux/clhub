@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 async function climber(): Promise<string | null> {
   const session = await getSession();
-  return session && (await mayVisit(session.member)) && (await eastFor(session.member.id)) ? session.member.id : null;
+  return session && (await mayVisit(session.member)) && (await eastFor(session.member.id)).way !== "shut" ? session.member.id : null;
 }
 async function board(me: string) {
   const day = challengeDay();

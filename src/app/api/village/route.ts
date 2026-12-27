@@ -14,5 +14,5 @@ export async function GET() {
   if (!session || !(await mayVisit(session.member))) return new Response(null, { status: 404 });
   const me = session.member.id;
   const [village, builder, all, east] = await Promise.all([loadVillage(me), isBuilder(me), women(), eastFor(me)]);
-  return Response.json({ ...village, builder, woman: all.includes(me), ...(east && { east }) } satisfies VillageData, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...village, builder, woman: all.includes(me), east } satisfies VillageData, { headers: { "Cache-Control": "no-store" } });
 }

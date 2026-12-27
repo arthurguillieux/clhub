@@ -9,7 +9,7 @@ export function BecomeKeeper() {
   const [pending, start] = useTransition();
   return (
     <div className="mt-6">
-      <p className="text-sm">La tour n&apos;a pas encore de gardien. Le premier qui touche ce bouton le devient : lui seul la verra, et choisira quand la montrer, et à qui.</p>
+      <p className="text-sm">La tour n&apos;a pas encore de gardien. Le premier qui touche ce bouton le devient : lui seul écrit la plaque, et choisit à qui la tour s&apos;ouvre.</p>
       <Button className="mt-4" disabled={pending} onClick={() => start(() => keepEastAction())}>
         Devenir le gardien de la tour
       </Button>
@@ -31,7 +31,7 @@ export function Keeper({ initial, members }: { initial: { guests: string[]; open
         <textarea value={plaque} maxLength={280} rows={3} onChange={(e) => setPlaque(e.target.value)} className="mt-2 w-full rounded-card border border-line bg-surface p-3 text-base" />
       </label>
       <fieldset disabled={open} className={open ? "opacity-50" : ""}>
-        <legend className="text-sm font-semibold">Qui la voit, en plus de toi</legend>
+        <legend className="text-sm font-semibold">Qui peut y aller, en plus des admins</legend>
         <ul className="mt-1 grid gap-x-5 sm:grid-cols-2">
           {members.map((m) => (
             <li key={m.id}>
@@ -47,7 +47,7 @@ export function Keeper({ initial, members }: { initial: { guests: string[]; open
         <input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} className="h-5 w-5 accent-primary" />
         <span>
           <span className="block font-semibold">Ouverte à tout le club</span>
-          <span className="block text-muted">Rien n&apos;est envoyé : le chemin apparaît, à l&apos;est du village.</span>
+          <span className="block text-muted">Rien n&apos;est envoyé : l&apos;aura disparaît, et la route est libre.</span>
         </span>
       </label>
       <Button

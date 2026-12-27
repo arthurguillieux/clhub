@@ -168,3 +168,9 @@
   @keyframes tw-stay { from, 85% { opacity: 1; } to { opacity: 0; } }
   .tw-bar i { transition: none; }
 }
+
+/* What pushed me back, at the end of the eastern road. */
+.tw-aura { gap: 12px; }
+.tw-aura h2 { font-size: 22px; font-weight: 800; line-height: 1.15; color: #d9c4ff; }
+.tw-aura p { max-width: 38rem; }
+.tw-aura .tw-go { align-self: flex-start; }

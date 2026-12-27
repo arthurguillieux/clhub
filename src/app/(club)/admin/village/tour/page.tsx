@@ -24,7 +24,7 @@ export default async function TowerAdminPage() {
       </Link>
       <div className="mt-4">
         <PageTitle>La forêt de l&apos;est</PageTitle>
-        <p className="mt-1 text-sm text-muted">Une surprise : tant que tu n&apos;invites personne, toi seul vois le chemin qui y mène, sans panneau et sans rien qui l&apos;annonce. Les autres admins ne le voient pas non plus, et cette page n&apos;existe pas pour eux.</p>
+        <p className="mt-1 text-sm text-muted">Du village, tout le monde voit la tour au loin, et une aura violette barre la route. Les admins peuvent passer quand même, ainsi que les membres que tu coches ici. Cette page est à toi : les autres admins ne la voient pas.</p>
       </div>
       {now ? (
         <>

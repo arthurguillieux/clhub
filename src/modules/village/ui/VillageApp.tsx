@@ -39,6 +39,7 @@ import type { Spot } from "../domain/spot";
 import { paintsMe } from "./myFace";
 import { Strike } from "./Strike";
 import { SayBody, useVoices, type Voices } from "./Say";
+import { AURA } from "../domain/east";
 import { SITES } from "../domain/sites";
 import { PLATES } from "../domain/south";
 import { Talk, type Words } from "./Talk";
@@ -590,7 +591,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "tower" || p.kind === "hero" || p.kind === "stone" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -679,7 +680,19 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
     if (home && !home.up) return <WaitingBody home={home} data={data} onWave={onWave} />;
   }
   if (panel.kind === "tower" || panel.kind === "hero") return <TowerGate me={data.me} hero={panel.kind === "hero" ? panel.hero : null} onClimb={(run) => void engine.current?.climb(run)} />;
-  if (panel.kind === "stone") return <p className="tw-stone">{world.east?.plaque}</p>;
+  if (panel.kind === "aura")
+    return (
+      <div className="tw-gate tw-aura">
+        <h2>{AURA.n}</h2>
+        <p>{AURA.text}</p>
+        {world.east.way !== "shut" && (
+          <button type="button" className="tw-go" onClick={() => engine.current?.goTo("est")}>
+            Y aller quand même
+          </button>
+        )}
+      </div>
+    );
+  if (panel.kind === "stone") return <p className="tw-stone">{world.east.plaque}</p>;
   if (panel.kind === "site")
     return (
       <div className="vg-sign">

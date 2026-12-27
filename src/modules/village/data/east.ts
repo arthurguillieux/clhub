@@ -1,11 +1,13 @@
 import { eq, inArray } from "drizzle-orm";
-import { isViewingAsMember } from "@/core/auth/admin";
 import { db } from "@/core/db/client";
 import { clubSetting, member } from "@/core/db/schema";
+import type { EastWay } from "../domain/east";
+import { isBuilder } from "./builder";
 
 /**
- * Who sees the way to the tower of the east. It is a surprise: whoever opens its page first keeps it (app/(club)/admin/village/tour),
- * and for everybody else, admins included, nothing of it exists until the keeper lets them in, or opens it to the whole club.
+ * Who goes to the tower of the east. Everybody sees it from the village, and is stopped by its aura; the admins, and those
+ * its keeper invites, may go through all the same, until it opens to the whole club. Whoever opens its page first keeps it
+ * (app/(club)/admin/village/tour).
  */
 const KEY = "village.east";
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -50,10 +52,9 @@ export async function saveEast(me: string, wanted: { guests: unknown; open: unkn
     .where(eq(clubSetting.key, KEY));
   return true;
 }
-/** What this member may know of it: null, nothing at all. Seeing the club as a member, its keeper sees what the members see. */
-export async function eastFor(me: string): Promise<{ plaque: string } | null> {
+/** How far this member goes, and what the stone by the gate tells them. Seeing the club as a member, an admin is stopped like everyone. */
+export async function eastFor(me: string): Promise<{ way: EastWay; plaque: string }> {
   const e = await east();
-  if (!e) return null;
-  const sees = e.open || e.guests.includes(me) || (e.keeper === me && !(await isViewingAsMember()));
-  return sees ? { plaque: e.plaque } : null;
+  const way = e?.open ? "open" : e?.guests.includes(me) || (await isBuilder(me)) ? "dare" : "shut";
+  return { way, plaque: way === "shut" ? "" : (e?.plaque ?? "") };
 }

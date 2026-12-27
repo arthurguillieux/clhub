@@ -6,6 +6,13 @@ import type { Point } from "./wild";
  */
 export const WIDE = 36,
   LONG = 42;
+/** From the village: open to all, barred by the aura, or barred too, but one may go all the same. */
+export type EastWay = "open" | "dare" | "shut";
+/** What the aura does to whoever comes near. */
+export const AURA = {
+  n: "Une aura maléfique",
+  text: "Elle barre la route, violette, et elle ronronne presque. Tes pieds ont déjà fait demi-tour, et ils ont plutôt raison : ce qui dort dans la tour, là-bas, n'a pas encore envie de visite.",
+} as const;
 /** The middle of the tower, and how far its steps reach. */
 export const FOOT: Point = [18, 11];
 export const STEPS = 6.2;

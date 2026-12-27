@@ -11,6 +11,7 @@ import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
 import { answerProfessor, callProfessor, dismissProfessor, hearProfessor, led, metAtGate, professorLife } from "./professor";
 import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
 import { AT_GATE as TOWER_GATE, FROM_VILLAGE } from "../domain/east";
+import { auraLife, barred, farLife, repel, repelled, towerAt } from "./aura";
 import { forest } from "./easttower";
 import { fightLife, foeAt, hurry, inTower, leaveTower, setFloor, towerEntry, towerScene, walkToDoor } from "./fight";
 import { readySound } from "./sound";
@@ -718,10 +719,11 @@ function touch(t) {
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword() || suiting() || punished() || led()) return;
+  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled()) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
   if (k == "est") return go({ t: "est" });
+  if (k == "aura") return repel(() => on.onOpen?.({ kind: "aura" }));
   if (k == "tour" || k == "plaque") return on.onOpen?.({ kind: k == "tour" ? "tower" : "stone" });
   if (k == "heros") return on.onOpen?.({ kind: "hero", hero: a });
   if (k == "lire") return on.onOpen?.({ kind: "plate", plate: a });
@@ -989,7 +991,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword() || suiting() || punished() || led() || inTower()) return false;
+  if (world.edit || takingSword() || suiting() || punished() || led() || repelled() || inTower()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -1436,7 +1438,7 @@ function lookAround() {
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   // With the sword in hand, it is always there to be used.
   if (armed() && !popping) best = best ? { t: best.t, n: best.n + "⚔", all: [...(best.all ?? [{ t: best.t, n: best.n }]), { t: "coup", n: "Donner un coup d'épée" }] } : { t: "coup", n: "Donner un coup d'épée" };
-  if (takingSword() || suiting() || punished() || led()) best = null;
+  if (takingSword() || suiting() || punished() || led() || repelled()) best = null;
   best = armourChoice(best);
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
@@ -1460,6 +1462,7 @@ function frame() {
   if (wasDancing && !dancing) light();
   wasDancing = dancing;
   wingLife(t);
+  auraLife(t);
   gazes(dt);
   const fete = partyLife(t, dt, { sun, daylight, light, sky: sky.material.color });
   const iced = !dancing && !fete && skateLife(t, dt, wanted());
@@ -1538,6 +1541,7 @@ function frame() {
     renderer.shadowMap.needsUpdate = true;
     shadowsDue = !!popping;
   }
+  farLife();
   renderer.render(space, lens);
   pinAll();
   if (whenShown) {
@@ -1808,7 +1812,7 @@ function release(e) {
   }
   if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
-  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led()) return;
+  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led() || repelled()) return;
   if (aloft()) return descend();
   // In the tower, one only points at a foe; or one hurries them along.
   if (inTower()) {
@@ -1825,6 +1829,8 @@ function release(e) {
   const g = hit(e.clientX, e.clientY);
   // Something of my garden: one walks to it, as to any place.
   if (g && !g.userData.t.startsWith("yard:") && touch(g.userData.t) !== false) return;
+  const box = canvas.getBoundingClientRect();
+  if (!g && towerAt(e.clientX - box.left, e.clientY - box.top)) return touch(barred() ? "aller:aura" : "aller:est");
   const q = groundAt(e.clientX, e.clientY);
   if (q) getUpAgain();
   if (q && !skateTo(q[0] - 0.5, q[1] - 0.5)) walk(world.me, Math.floor(q[0]), Math.floor(q[1]), true);
@@ -2013,7 +2019,7 @@ export function update(data) {
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.builder = data.builder;
-  world.east = data.east ?? null;
+  world.east = data.east;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
   world.unread = data.unread;
   data.found.forEach((k) => world.found.add(k));
@@ -2097,7 +2103,7 @@ export function update(data) {
   }
   // A fight is not interrupted by who comes and goes in the village.
   if (t == "tour") return dress(world.me);
-  if ((t == "home" && !world.homes[i]) || (t == "est" && !world.east)) return go({ t: "village" });
+  if ((t == "home" && !world.homes[i]) || (t == "est" && world.east.way == "shut")) return go({ t: "village" });
   if (t == "musee" && i == -1 && !world.founders.length) return go({ t: "agora" });
   if (t == "band") {
     const { x, moved } = world.me;

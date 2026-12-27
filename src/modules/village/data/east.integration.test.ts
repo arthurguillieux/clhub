@@ -1,4 +1,4 @@
-/** Integration test — needs a live Postgres with migrations applied (DATABASE_URL). The tower of the east: who sees it, and what is kept of its climbs. */
+/** Integration test — needs a live Postgres with migrations applied (DATABASE_URL). The tower of the east: who may go there, and what is kept of its climbs. */
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,27 +30,31 @@ afterAll(async () => {
   await db.delete(user).where(inArray(user.id, users));
 });
 
-describe("who sees the tower", () => {
+describe("who goes to the tower", () => {
   beforeEach(nobody);
-  it("nobody, until someone keeps it; then its keeper alone, admins included", async () => {
-    expect([await east(), await eastFor(lea)]).toEqual([null, null]);
+  const [dare, shut] = [{ way: "dare", plaque: "" }, { way: "shut", plaque: "" }];
+  it("stops everybody; the admins may go all the same, whether someone keeps it or not", async () => {
+    expect([await east(), await eastFor(lea), await eastFor(nour)]).toEqual([null, dare, shut]);
     expect([await keepEast(lea), await keepEast(sam)]).toEqual([true, false]);
-    expect([await eastFor(lea), await eastFor(sam), await eastFor(nour)]).toEqual([{ plaque: "" }, null, null]);
+    expect([await eastFor(lea), await eastFor(sam), await eastFor(nour)]).toEqual([dare, dare, shut]);
   });
-  it("hides it from its keeper too, while they see the club as a member", async () => {
+  it("stops its keeper too, while they see the club as a member", async () => {
     await keepEast(lea);
     seeing.asMember = true;
-    expect(await eastFor(lea)).toBeNull();
+    expect(await eastFor(lea)).toEqual(shut);
     seeing.asMember = false;
   });
   it("lets its keeper, and nobody else, choose who comes and what the stone says", async () => {
     await keepEast(lea);
     expect(await saveEast(sam, { guests: [sam], open: true, plaque: "À moi" })).toBe(false);
-    expect(await saveEast(lea, { guests: [sam, randomUUID(), "pas un membre", 3], open: false, plaque: "  Merci !  " })).toBe(true);
-    expect(await east()).toEqual({ keeper: lea, guests: [sam], open: false, plaque: "Merci !" });
-    expect([await eastFor(sam), await eastFor(nour)]).toEqual([{ plaque: "Merci !" }, null]);
+    expect(await saveEast(lea, { guests: [nour, randomUUID(), "pas un membre", 3], open: false, plaque: "  Merci !  " })).toBe(true);
+    expect(await east()).toEqual({ keeper: lea, guests: [nour], open: false, plaque: "Merci !" });
+    expect([await eastFor(sam), await eastFor(nour)]).toEqual([{ way: "dare", plaque: "Merci !" }, { way: "dare", plaque: "Merci !" }]);
+    // The stone tells nothing to those who may not stand before it.
+    await saveEast(lea, { guests: [], open: false, plaque: "Merci !" });
+    expect(await eastFor(nour)).toEqual(shut);
     await saveEast(lea, { guests: [], open: true, plaque: "" });
-    expect([await eastFor(sam), await eastFor(nour)]).toEqual([{ plaque: "" }, { plaque: "" }]);
+    expect([await eastFor(sam), await eastFor(nour)]).toEqual([{ way: "open", plaque: "" }, { way: "open", plaque: "" }]);
   });
 });
 

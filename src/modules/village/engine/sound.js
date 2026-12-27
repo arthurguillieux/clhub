@@ -304,6 +304,16 @@ export function playTower(k) {
   if (k == "fin") for (const [n, d] of [[-2, 0], [-5, 0.22], [-9, 0.46], [-14, 0.76]]) note(out, { type: "triangle", f: hz(n), at: at + d, last: 0.5, gain: 0.12 });
 }
 
+/** At the end of the eastern road: the aura breathes in, and throws one back. */
+export function playAura() {
+  if (!open()) return;
+  const at = audio.currentTime + 0.01;
+  note(out, { type: "sawtooth", f: 58, f2: 132, at, last: 0.4, gain: 0.1, attack: 0.12 });
+  noise(out, { at: at + 0.04, last: 0.75, gain: 0.12, f: 260, f2: 1300, q: 1.2, attack: 0.12 });
+  note(out, { type: "sine", f: 150, f2: 38, at: at + 0.16, last: 0.8, gain: 0.26 });
+  for (const f of [207, 220, 311]) note(out, { type: "triangle", f, f2: f * 0.94, at: at + 0.2, last: 1.5, gain: 0.035, attack: 0.2 });
+}
+
 /** In the wing of Sekhmet: something growls, the bolt, whoever falls, clothes that catch. */
 export function playWrath(k) {
   if (!open()) return;

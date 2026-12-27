@@ -59,8 +59,8 @@ export const world = {
   board: { notes: [], word: null },
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: false,
-  /** The way to the tower of the east, for those who may see it: { plaque }. */
-  east: null,
+  /** The tower of the east: how far I may go (`way`), and what its stone says. */
+  east: { way: "shut", plaque: "" },
   /** The rooms of the museum (domain/museum.ts › roomsOf). */
   rooms: roomsOf([], ""),
   /** Those of the founders' wing: { id, n, seat, totem, look }; no look until the totem is chosen. */

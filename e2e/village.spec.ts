@@ -356,9 +356,20 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
   await sql("delete from club_setting where key = 'village.east'");
   await sql(`delete from village_tower where member_id = ${ME}`);
   await setRole("admin");
-  await page.goto("/village");
-  await expect(page.locator(".vg-lb", { hasText: "La route du sud" })).toHaveCount(2, { timeout: 120_000 });
-  await expect(page.locator(".vg-lb", { hasText: "La forêt de l'est" })).toHaveCount(0);
+  // Everybody is stopped by the same aura; only some may go all the same.
+  const upToTheAura = async () => {
+    await page.goto("/village");
+    await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+    await expect(page.getByRole("heading", { name: "Une aura maléfique" })).toBeVisible({ timeout: 90_000 });
+  };
+  const dare = page.getByRole("button", { name: "Y aller quand même" });
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), east: { way: "shut", plaque: "" } } });
+  });
+  await upToTheAura();
+  await expect(dare).toHaveCount(0);
+  await page.unroute("**/api/village");
 
   // Its keeper: an admin, and no other after them.
   await page.goto("/");
@@ -373,9 +384,8 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
   await page.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByText("C'est enregistré")).toBeVisible();
   const toGate = async () => {
-    await page.goto("/village");
-    await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).dispatchEvent("click", undefined, { timeout: 120_000 });
-    await page.getByRole("button", { name: "Entrer dans la forêt de l'est" }).click({ timeout: 90_000 });
+    await upToTheAura();
+    await dare.click();
     await page.locator(".vg-lb", { hasText: "La tour" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   };
   await toGate();
@@ -394,12 +404,14 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
   await page.getByRole("button", { name: /Reprendre à l'étage 1/ }).click({ timeout: 90_000 });
   await expect(tower).toContainText("Étage 1", { timeout: 90_000 });
 
-  // For another admin, neither the way there nor that page.
+  // For another admin, that page doesn't exist; and for a member who isn't invited, nothing answers from the tower.
   await sql("update club_setting set value = jsonb_set(value, '{keeper}', '\"00000000-0000-4000-8000-000000000000\"') where key = 'village.east'");
   await page.goto("/admin/village/tour");
   await expect(page.getByRole("button", { name: "Devenir le gardien de la tour" })).toHaveCount(0);
   await expect(page.getByLabel(/La plaque/)).toHaveCount(0);
+  await setRole("member");
   expect((await page.request.get("/api/village/tour")).status()).toBe(404);
+  await setRole("admin");
 });
 
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
