@@ -10,6 +10,10 @@ import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
 import { answerProfessor, callProfessor, dismissProfessor, hearProfessor, led, metAtGate, professorLife } from "./professor";
 import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
+import { AT_GATE as TOWER_GATE, FROM_VILLAGE } from "../domain/east";
+import { forest } from "./easttower";
+import { fightLife, foeAt, hurry, inTower, leaveTower, setFloor, towerEntry, towerScene, walkToDoor } from "./fight";
+import { readySound } from "./sound";
 import { armourChoice, armourLife, dropArmour, inArmour, suiting, touchArmour } from "./armour";
 import { armed, justTaken, press, swing, swordArm, takingSword } from "./fencing";
 import { arriveBy, atEnd, CENTRE, clearWoods, lostScene, meetWoods, stepIn, woodsLife } from "./lostwoods";
@@ -187,7 +191,7 @@ function light() {
   const m = air(),
     bd = world.scene.t == "band",
     // Out of doors, the season's own light.
-    south = world.scene.t == "sud",
+    south = isAway(),
     inn = world.scene.t != "village" && !bd && !south,
     c = inn || bd || south ? [world.stage.w / 2, bd ? 6 : world.stage.h / 2] : away ? [20, -27] : [(world.bounds.x0 + world.bounds.x1) / 2, (world.bounds.y0 + world.bounds.y1) / 2];
   daylight.color.set(inn ? (m.lit ? "#ffe9d2" : "#f4f4ff") : m.hs);
@@ -299,7 +303,7 @@ function strike() {
 /** Where the way out of here leads, said at its door and by the button in front of it. */
 function wayBack() {
   const { t, i } = world.scene;
-  if (t == "sud") return ["Le village", "Retourner au village"];
+  if (t == "sud" || t == "est") return ["Le village", "Retourner au village"];
   if (t == "agora" || t == "home") return ["Sortir au village", "Sortir au village"];
   if (isHers()) return i == TEMPLE ? ["Retour à l'Agora", "Retourner à l'Agora"] : i == CORRIDOR ? ["Retour à la Fureur", "Retourner dans la Fureur"] : ["Retour au temple", "Retourner au temple"];
   if (i >= 0 || inEmptyRoom() != null) return ["Retour au couloir", "Retourner dans le couloir des salles"];
@@ -323,12 +327,12 @@ function build() {
       delete grounds[k];
     }
   const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : homeScene(i));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "tour" ? towerScene() : homeScene(i));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : HALL_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" ? null : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band" && !isLed(q)) bringBack(q);
@@ -390,11 +394,15 @@ const others = () =>
 const inside = (q) => q != world.me && q.on && !!cornerOf(q) && cornerOf(q) != AT_HOME;
 /** In their own house: neither in the streets nor in the band. */
 const housed = (q) => q != world.me && q.on && cornerOf(q) == AT_HOME;
+/** Out of the village, on the ways that lead elsewhere. */
+const isAway = () => ["sud", "est", "tour"].includes(world.scene.t);
 const belongs = (q) => {
   const { t, i } = world.scene;
   if (q == world.me || q.npc || q.kid || q.dog || shaking()) return true;
+  // Everyone climbs a tower of their own.
+  if (t == "tour") return false;
   if (isLed(q) && q.on && t != "band" && !partying()) return isHere(q);
-  if (t == "musee" || t == "bois" || t == "sud") return false;
+  if (t == "musee" || t == "bois" || isAway()) return false;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
   if (housed(q)) return t == "home" && world.homes[i].who.includes(q.id);
@@ -452,6 +460,7 @@ export function go(scene, at, evening = false) {
   leaveParty();
   clearIce();
   clearWoods();
+  if (scene.t != "tour") leaveTower();
   dropArmour();
   dismissProfessor();
   before = null;
@@ -529,8 +538,8 @@ export function go(scene, at, evening = false) {
   } else if (scene.t == "musee") {
     enter(me, ...(at ?? museumIn(scene.i)));
     others().filter(belongs).slice(0, 12).forEach(appear);
-  } else if (scene.t == "bois" || scene.t == "sud") {
-    enter(me, ...(at ?? (scene.t == "sud" ? SOUTH_ENTRY : arriveBy(cameBy(scene)))));
+  } else if (scene.t == "bois" || isAway()) {
+    enter(me, ...(at ?? (scene.t == "sud" ? SOUTH_ENTRY : scene.t == "est" ? FROM_VILLAGE : scene.t == "tour" ? towerEntry() : arriveBy(cameBy(scene)))));
     others().filter(belongs).slice(0, 12).forEach(appear);
   } else if (scene.t == "agora") {
     enter(me, ...(at ?? HALL_ENTRY));
@@ -712,6 +721,9 @@ function touch(t) {
   if (world.edit || shaking() || takingSword() || suiting() || punished() || led()) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
+  if (k == "est") return go({ t: "est" });
+  if (k == "tour" || k == "plaque") return on.onOpen?.({ kind: k == "tour" ? "tower" : "stone" });
+  if (k == "heros") return on.onOpen?.({ kind: "hero", hero: a });
   if (k == "lire") return on.onOpen?.({ kind: "plate", plate: a });
   if (k == "armure" || (inArmour() && a.startsWith("armure"))) return touchArmour(+a || 0);
   if (k == "aller") return walkThrough(a);
@@ -777,6 +789,7 @@ function touch(t) {
   if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
   if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
+  if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, WAYS[1]]);
   if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0], world.bounds.y1 - 3]);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
@@ -878,7 +891,7 @@ const ring = document.createElement("i");
 ring.className = "vg-stick";
 ring.append(document.createElement("i"));
 /** A finger leads; a mouse has the arrows of the keyboard, and moves the view. */
-const leads = (e) => e.pointerType != "mouse" && !world.edit && !popping && world.scene.t != "band" && !aloft() && !shaking() && !partying();
+const leads = (e) => e.pointerType != "mouse" && !world.edit && !popping && world.scene.t != "band" && !inTower() && !aloft() && !shaking() && !partying();
 function lead(e) {
   let dx = e.clientX - stick.x,
     dy = e.clientY - stick.y;
@@ -976,7 +989,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword() || suiting() || punished() || led()) return false;
+  if (world.edit || takingSword() || suiting() || punished() || led() || inTower()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -1022,7 +1035,7 @@ function pop(t) {
 
 /** Every so often, one of the others goes for a stroll. */
 function stroll(t) {
-  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois" || world.scene.t == "sud") return;
+  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois" || isAway()) return;
   nextLife = t + 2600;
   const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.npc && !q.off && !(q.tag > t));
   const q = those[turn++ % those.length];
@@ -1517,6 +1530,7 @@ function frame() {
   armourLife(t, dt, !!world.me?.path || byHand);
   southLife(t, dt, !!world.me?.path || byHand);
   professorLife();
+  fightLife(t, dt, labels);
   if (justTaken()) found(SWORD);
   if (wondersLife(t, dt)) shadowsDue = true;
   // People carry their own soft shadow: the real ones are only drawn again when a house moves or grows.
@@ -1737,7 +1751,7 @@ canvas.addEventListener("pointermove", (e) => {
     return;
   }
   // One finger of the two was lifted: the other doesn't start anything.
-  if (grip.pinch) return;
+  if (grip.pinch || inTower()) return;
   if (stick || leads(e)) {
     if (!stick) {
       on.onLead?.();
@@ -1796,6 +1810,13 @@ function release(e) {
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led()) return;
   if (aloft()) return descend();
+  // In the tower, one only points at a foe; or one hurries them along.
+  if (inTower()) {
+    const r = canvas.getBoundingClientRect(),
+      f = foeAt(e.clientX - r.left, e.clientY - r.top);
+    hurry();
+    return f == null ? undefined : on.onFoe?.(f);
+  }
   // What was open closes, unless what is touched opens something else.
   on.onAway?.();
   if (world.scene.t == "band") return on.onEnter?.(null);
@@ -1992,6 +2013,7 @@ export function update(data) {
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.builder = data.builder;
+  world.east = data.east ?? null;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
   world.unread = data.unread;
   data.found.forEach((k) => world.found.add(k));
@@ -2056,6 +2078,7 @@ export function update(data) {
     data.snowman,
     data.birthdays,
     data.thirsty,
+    data.east,
   ]);
   const moved_ = JSON.stringify(data.people.filter((p) => p.online).map((p) => [p.id, p.corner]));
   const moved = moved_ != knownPlaces;
@@ -2072,7 +2095,9 @@ export function update(data) {
     nameAgora();
     return t == "band" || (t == "home" && !world.homes[i]) ? undefined : comeAndGo();
   }
-  if (t == "home" && !world.homes[i]) return go({ t: "village" });
+  // A fight is not interrupted by who comes and goes in the village.
+  if (t == "tour") return dress(world.me);
+  if ((t == "home" && !world.homes[i]) || (t == "est" && !world.east)) return go({ t: "village" });
   if (t == "musee" && i == -1 && !world.founders.length) return go({ t: "agora" });
   if (t == "band") {
     const { x, moved } = world.me;
@@ -2199,6 +2224,33 @@ export function goTo(scene, homeId) {
   if (scene == "home" && i < 0) scene = "village";
   go(scene == "home" ? { t: "home", i } : { t: scene });
 }
+// ───────── The tower of the east ─────────
+
+export { acting, aimAt, hurry, playBeats, setCards } from "./fight";
+/** Into the tower, on this floor of this climb; `door`: by the one chosen, from the floor below. */
+export async function climb(run, door = null) {
+  const from = world.scene;
+  readySound();
+  if (door != null) await walkToDoor(door);
+  if (stopped || world.scene != from) return;
+  if (!still) {
+    canvas.style.transition = "opacity 0.22s";
+    canvas.style.opacity = 0;
+    await new Promise((f) => setTimeout(f, 230));
+    canvas.style.opacity = "";
+    if (stopped || world.scene != from) return;
+  }
+  // The room is known before it is built.
+  setFloor(run, true);
+  if (inTower()) {
+    build();
+    fit();
+    snap();
+  } else go({ t: "tour" });
+}
+/** Back in front of its gate. */
+export const comeDown = () => inTower() && go({ t: "est" }, TOWER_GATE);
+
 /** Does what the « near » button says. */
 /** The sword's button, down then up. */
 export { press };

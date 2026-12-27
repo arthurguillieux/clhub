@@ -33,6 +33,7 @@ import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
 import { onSouthRoad } from "../domain/south";
+import { threshold } from "./easttower";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
@@ -606,8 +607,14 @@ export function villageScene() {
   const { x0, y0, x1, y1 } = world.bounds;
   // Two roads to the south: a few steps out of the village, on either, the professor comes running (professor.js).
   if (!world.edit) for (const x of WAYS) labs.push({ x: x + 1, y: y1 + 4, z: 2.7, n: SITES.sud.n, t: "walk:" + [x, y1 + 4], c: "far" });
+  // To the east, a road that only those who know of it see (data/east.ts).
+  if (world.east) {
+    if (!world.edit) labs.push({ x: x1 + 0.4, y: WAYS[1] + 1, z: 3, n: "La forêt de l'est", t: "walk:" + [x1 - 2, WAYS[1]], c: "far" });
+    acts.push({ x: x1 - 1, y: WAYS[1], rd: 2.6, t: "est", n: "Entrer dans la forêt de l'est" });
+    G.push(threshold(x1 + 0.6, WAYS[1]));
+  }
   return {
-    doors: [...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 0.5, y: y1 + 4, side: "s", t: "sud", wide: 1.6 })) : [])],
+    doors: [...(world.east ? [{ x: x1 - 1, y: WAYS[1] + 0.5, side: "e", t: "est", wide: 1.6 }] : []), ...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 0.5, y: y1 + 4, side: "s", t: "sud", wide: 1.6 })) : [])],
     x0: Math.min(x0, WILD.x0, EDGE.x0),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),

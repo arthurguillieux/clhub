@@ -25,7 +25,8 @@ async function reset() {
   await sql(`delete from village_light where by_member = ${ME}`);
   await sql(`update member set birthday = null where id = ${ME}`);
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
-  await sql("delete from club_setting where key = 'village.founders'");
+  await sql("delete from club_setting where key in ('village.founders', 'village.east')");
+  await sql(`delete from village_tower where member_id = ${ME}`);
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql(`delete from village_home where member_id in (select m.id from member m join "user" u on u.id = m.user_id where u.email = '${NEXT_DOOR}')`);
@@ -349,6 +350,58 @@ test("the village: the professor of the southern road", async ({ page }) => {
   await expect(saule).toHaveCount(0);
 });
 
+/** East of the village, for those who may see it: a tower one climbs floor after floor, and finds again where it was left. */
+test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
+  test.setTimeout(420_000);
+  await sql("delete from club_setting where key = 'village.east'");
+  await sql(`delete from village_tower where member_id = ${ME}`);
+  await setRole("admin");
+  await page.goto("/village");
+  await expect(page.locator(".vg-lb", { hasText: "La route du sud" })).toHaveCount(2, { timeout: 120_000 });
+  await expect(page.locator(".vg-lb", { hasText: "La forêt de l'est" })).toHaveCount(0);
+
+  // Its keeper: an admin, and no other after them.
+  await page.goto("/");
+  const logo = page.getByRole("link", { name: /LE CLHUB/ }).first();
+  for (let i = 0; i < 3; i++) await logo.click();
+  await page.locator('input[name="code"]').fill("e2e-admin-code");
+  await page.getByRole("button", { name: "Entrer" }).click();
+  await page.waitForURL("**/admin");
+  await page.goto("/admin/village/tour");
+  await page.getByRole("button", { name: "Devenir le gardien de la tour" }).click();
+  await page.getByLabel(/La plaque, devant la porte/).fill("D'après un jeu du club.");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByText("C'est enregistré")).toBeVisible();
+  const toGate = async () => {
+    await page.goto("/village");
+    await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+    await page.getByRole("button", { name: "Entrer dans la forêt de l'est" }).click({ timeout: 90_000 });
+    await page.locator(".vg-lb", { hasText: "La tour" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  };
+  await toGate();
+  await page.getByRole("radio", { name: /Ysolde/ }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: /Monter librement/ }).click();
+  const tower = page.locator(".tw");
+  await expect(tower).toContainText("Étage 1", { timeout: 90_000 });
+  await tower.getByRole("button", { name: /Bâton de feu/ }).click();
+  // One moment after the other, then it is my turn again, or the chest opens.
+  await expect(tower).toHaveAttribute("data-busy", "true");
+  await expect(tower).not.toHaveAttribute("data-busy", "true", { timeout: 90_000 });
+  await tower.getByRole("button", { name: /Redescendre/ }).click();
+  await expect(tower).toHaveCount(0, { timeout: 60_000 });
+  await expect.poll(async () => (await sql(`select run->>'hero' as hero from village_tower where member_id = ${ME}`))[0]?.hero, { timeout: 30_000 }).toBe("ysolde");
+  await page.locator(".vg-lb", { hasText: "La tour" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.getByRole("button", { name: /Reprendre à l'étage 1/ }).click({ timeout: 90_000 });
+  await expect(tower).toContainText("Étage 1", { timeout: 90_000 });
+
+  // For another admin, neither the way there nor that page.
+  await sql("update club_setting set value = jsonb_set(value, '{keeper}', '\"00000000-0000-4000-8000-000000000000\"') where key = 'village.east'");
+  await page.goto("/admin/village/tour");
+  await expect(page.getByRole("button", { name: "Devenir le gardien de la tour" })).toHaveCount(0);
+  await expect(page.getByLabel(/La plaque/)).toHaveCount(0);
+  expect((await page.request.get("/api/village/tour")).status()).toBe(404);
+});
+
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
 test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   test.setTimeout(300_000);
@@ -417,7 +470,8 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   await expect(page.locator(".vg-plate.vg-cut")).toHaveCount(6, { timeout: 90_000 });
   // On foot, with the arrows, up to the next hall.
   await page.keyboard.down("ArrowRight");
-  await expect(page.getByRole("button", { name: /Entrer dans « Souvenirs »/ })).toBeVisible({ timeout: 90_000 });
+  // Seen while passing in front of it: a slow machine walks by between two looks of `expect`.
+  await page.getByRole("button", { name: /Entrer dans « Souvenirs »/ }).waitFor({ timeout: 90_000 });
   await page.keyboard.up("ArrowRight");
 });
 

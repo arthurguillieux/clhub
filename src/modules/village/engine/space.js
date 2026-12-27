@@ -93,13 +93,15 @@ export function fit() {
   // A corridor too long to be seen whole: one walks along it.
   if (world.stage.along) return void Object.assign(target, { d: world.stage.along[+isPhone()], x: world.me.x + 0.5, y: world.me.y + 0.5, follow: true });
   if (world.stage.eye) return void Object.assign(target, world.stage.eye(), { x: world.me.x + 0.5, y: world.me.y + 0.5, follow: true });
+  if (world.stage.frame) return void Object.assign(target, world.stage.frame());
   if (world.scene.t == "agora" && !isPhone()) return void Object.assign(target, { d: hallDistance(), x: 13, y: 10 });
   const [x0, y0, x1, y1] = extent(),
     d = wholeDistance(),
     { t } = world.scene,
-    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 27 : t == "musee" ? 46 : t == "bois" || t == "sud" ? (isPhone() ? 21 : 24) : 27;
-  if (d <= most || world.edit || (!isPhone() && t != "village" && t != "bois" && t != "sud")) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
-  target.d = isPhone() || t == "bois" || t == "sud" ? most : 62;
+    far = t == "bois" || t == "sud" || t == "est",
+    most = t == "village" ? (isPhone() ? 52 : 140) : t == "agora" ? 27 : t == "musee" ? 46 : far ? (isPhone() ? 21 : 24) : 27;
+  if (d <= most || world.edit || (!isPhone() && t != "village" && !far)) return void Object.assign(target, { d, x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
+  target.d = isPhone() || far ? most : 62;
   target.x = world.me.x + 0.5;
   target.y = world.me.y + 0.5;
   target.follow = true;

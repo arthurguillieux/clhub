@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { householdLabel } from "../domain/homes";
@@ -45,6 +46,10 @@ import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
 import { roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
+
+/** Only for whoever climbs. */
+const Tower = dynamic(() => import("./Tower").then((m) => m.Tower), { ssr: false });
+const TowerGate = dynamic(() => import("./TowerGate").then((m) => m.TowerGate), { ssr: false });
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
@@ -288,7 +293,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   }, [panel, close]);
 
   // « M » as in message: what I say is written straight away.
-  const free = shown && !revealing && !panel && !editing && !casting && !tv;
+  const free = shown && !revealing && !panel && !editing && !casting && !tv && scene.t !== "tour";
   useEffect(() => {
     if (!free) return;
     const onKey = (e: KeyboardEvent) => {
@@ -324,6 +329,16 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     );
   };
 
+  // In the tower: who I am there, drawn once.
+  const climbing = scene.t === "tour";
+  const [myFace, setMyFace] = useState<string | null>(null);
+  const showMe = useEffectEvent(() => drawn(data?.me, { head: true, size: 96 }));
+  useEffect(() => {
+    if (climbing) void showMe().then(setMyFace);
+  }, [climbing]);
+  const foe = useRef<((id: string | number) => void) | null>(null);
+  const hearFoe = useCallback((hear: ((id: string | number) => void) | null) => void (foe.current = hear), []);
+
   /** On foot, by the doors. */
   const go = (t: Scene, home: string | null = null, enters = true) => {
     setPanel(null);
@@ -331,7 +346,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     engine.current?.walkTo(t, home, enters);
   };
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -368,6 +383,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             setRevealing(false);
           }}
           onNear={setNear}
+          onFoe={(id) => foe.current?.(id)}
           onLead={() => {
             if (!untold) return;
             setUntold(false);
@@ -397,12 +413,12 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
       {(!revealing || lost) && (
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-            {!editing && (
+            {!editing && !climbing && (
               <Link href="/" className={`${PILL} shrink-0 whitespace-nowrap`}>
                 ‹ Quitter<span className="max-sm:sr-only">&nbsp;le village</span>
               </Link>
             )}
-            {!lost && (
+            {!lost && !climbing && (
               <div className="vg-hud vg-bubbles">
                 {shown && world && !editing && !panel && (
                   <Bubble label={`${online} en ligne : voir qui est où`} hint="Qui est où" onClick={openOnline}>
@@ -444,7 +460,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             <p className="pointer-events-none absolute left-0 top-17 max-w-[62%] px-5 font-display text-xl font-extrabold text-white [text-shadow:0_1px_3px_#14141d,0_2px_12px_rgb(10_10_25/0.9)] md:inset-x-0 md:top-4 md:max-w-none md:text-center">{title}</p>
           )}
 
-          {shown && !lost && !editing && (
+          {climbing && shown && data && <Tower engine={engine} name={nameOf(data.me)} face={myFace} onFoe={hearFoe} onLeave={() => engine.current?.comeDown()} />}
+          {shown && !lost && !editing && (!climbing || partying || tonight) && (
             <Night
               party={partying}
               tonight={tonight}
@@ -473,7 +490,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             </div>
           )}
 
-          {!lost && shown && (
+          {!lost && shown && !climbing && (
             <>
               {!panel && (
                 <div className={`vg-hud absolute hidden -translate-y-1/2 flex-col gap-0.5 rounded-full bg-[#0c0c14]/70 p-0.5 text-white md:flex ${editing ? "top-1/3 left-3" : "top-1/2 right-3"}`}>
@@ -573,7 +590,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "tower" || p.kind === "hero" || p.kind === "stone" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -661,6 +678,8 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
     const home = data.homes.find((h) => h.id === panel.home);
     if (home && !home.up) return <WaitingBody home={home} data={data} onWave={onWave} />;
   }
+  if (panel.kind === "tower" || panel.kind === "hero") return <TowerGate me={data.me} hero={panel.kind === "hero" ? panel.hero : null} onClimb={(run) => void engine.current?.climb(run)} />;
+  if (panel.kind === "stone") return <p className="tw-stone">{world.east?.plaque}</p>;
   if (panel.kind === "site")
     return (
       <div className="vg-sign">

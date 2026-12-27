@@ -29,10 +29,12 @@ const tag = (cls) => {
 const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.74 : q.dog ? 0.7 : 1);
 /** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
 export function dress(q) {
-  const look = JSON.stringify(q.o);
+  // Hands free for the weapons of the tower.
+  const o = world.scene.t == "tour" && q.o.sm != null ? { ...q.o, sm: 3 } : q.o,
+    look = JSON.stringify(o);
   if (!q.g || q.worn != look) {
     if (q.g) undress(q);
-    q.g = q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(q.o));
+    q.g = q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(o));
     q.g.traverse((m) => (m.castShadow = false));
     q.g.add(shadow.clone());
     q.worn = look;

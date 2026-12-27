@@ -1,6 +1,7 @@
 import { getSession } from "@/core/auth/session";
 import { mayVisit } from "@/modules/village/data/access";
 import { isBuilder } from "@/modules/village/data/builder";
+import { eastFor } from "@/modules/village/data/east";
 import { loadVillage } from "@/modules/village/data/village";
 import { women } from "@/modules/village/data/women";
 import type { VillageData } from "@/modules/village/types";
@@ -12,6 +13,6 @@ export async function GET() {
   const session = await getSession();
   if (!session || !(await mayVisit(session.member))) return new Response(null, { status: 404 });
   const me = session.member.id;
-  const [village, builder, all] = await Promise.all([loadVillage(me), isBuilder(me), women()]);
-  return Response.json({ ...village, builder, woman: all.includes(me) } satisfies VillageData, { headers: { "Cache-Control": "no-store" } });
+  const [village, builder, all, east] = await Promise.all([loadVillage(me), isBuilder(me), women(), eastFor(me)]);
+  return Response.json({ ...village, builder, woman: all.includes(me), ...(east && { east }) } satisfies VillageData, { headers: { "Cache-Control": "no-store" } });
 }

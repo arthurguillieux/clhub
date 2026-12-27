@@ -5,6 +5,7 @@ import type { Chest } from "./domain/chests";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
 import type { SiteKey } from "./domain/sites";
+import type { HeroKey } from "./domain/tower";
 import type { PlateKey } from "./domain/south";
 
 export type Season = "noel" | "nye" | "hall" | "janv" | "ete";
@@ -74,6 +75,8 @@ export interface VillageData {
   woman: boolean;
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: boolean;
+  /** The way to the tower of the east; nothing for those who may not know of it yet (data/east.ts). */
+  east?: { plaque: string };
   /** Whose birthday it is today. */
   birthdays: string[];
   /** By home: the plants that would like some water today (domain/plants.ts). */
@@ -133,7 +136,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder" | "east"> {
   /** The souvenirs I have. */
   found: string[];
   season: Season;
@@ -142,7 +145,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud";
+export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =
@@ -157,6 +160,10 @@ export type Opened =
   | { kind: "site"; site: SiteKey }
   /** What is written on a sign or a door of the southern road (domain/south.ts). */
   | { kind: "plate"; plate: PlateKey }
+  /** At the foot of the tower of the east: its gate, the stone beside it, one of the four statues. */
+  | { kind: "tower" }
+  | { kind: "stone" }
+  | { kind: "hero"; hero: HeroKey }
   /** A frame of the museum; or an empty one, for something more in that place; the little sign of a hall. */
   | { kind: "work"; work: string }
   | { kind: "hang"; place?: string }

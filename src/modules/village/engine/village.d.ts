@@ -4,6 +4,7 @@ import type { Spot } from "../domain/spot";
 import type { Face } from "../domain/paint";
 import type { Opened, Scene, VillageWorld } from "../types";
 import type { Words } from "../ui/Talk";
+import type { Beat, Run } from "../domain/tower";
 
 /** What can be done here, the first one being Enter's. */
 export type Near = { t: string; n: string }[] | null;
@@ -40,6 +41,8 @@ export interface Listeners {
   onSpot?(spot: Spot): void;
   /** Someone of the village speaks to me, until I answer (`answer`); null: they are done. */
   onTalk?(words: Words | null): void;
+  /** In the tower, a foe was pointed at, or a door (its number). */
+  onFoe?(id: string | number): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -68,6 +71,17 @@ export function act(choice?: string): void;
 /** The sword: a stroke at once; kept down then let go, all the way round. */
 export function press(down: boolean): void;
 export function answer(choice: string): void;
+/** Into the tower, on the floor this climb has reached; `door`: which of its doors was chosen, on the floor below. */
+export function climb(run: Run, door?: number | null): Promise<void>;
+export function comeDown(): void;
+/** Acts these moments one after the other; `seen` as each of them strikes. */
+export function playBeats(beats: Beat[], seen: (beat: Beat) => void): Promise<void>;
+/** Touched while they act: faster. */
+export function hurry(): void;
+/** The foe one is about to strike. */
+export function aimAt(id: string | null): void;
+/** What is to be held over the head of each foe. */
+export function setCards(cards: Map<string, HTMLElement>): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;

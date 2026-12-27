@@ -189,3 +189,28 @@ export const museumWord = pgTable(
   },
   (t) => [index("museum_word_work_idx").on(t.workId, t.createdAt)],
 );
+
+/** Someone's climb of the tower of the east, where they left it (modules/village/domain/tower.ts › Run). No row: none under way. */
+export const villageTower = pgTable("village_tower", {
+  memberId: uuid("member_id")
+    .primaryKey()
+    .references(() => member.id, { onDelete: "cascade" }),
+  run: jsonb("run").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The best climb of each: of a day's challenge, or of their own climbs (`day` empty). */
+export const villageClimb = pgTable(
+  "village_climb",
+  {
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    score: integer("score").notNull(),
+    floor: integer("floor").notNull(),
+    hero: text("hero").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.memberId, t.day] }), index("village_climb_day_idx").on(t.day, t.score)],
+);

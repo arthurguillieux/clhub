@@ -34,12 +34,14 @@ function note(to, { type = "sine", f, f2 = f, at, last, gain = 0.2, attack = 0.0
 }
 let hiss = null;
 /** A puff of noise: hats, claps, the breath of the wind that rises. */
+const breath = () => {
+  if (hiss) return;
+  hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+  const d = hiss.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+};
 function noise(to, { at, last, gain = 0.2, f = 6000, f2 = f, q = 1, type = "bandpass", attack = 0.002 }) {
-  if (!hiss) {
-    hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
-    const d = hiss.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  }
+  breath();
   const s = audio.createBufferSource(),
     k = audio.createBiquadFilter(),
     g = audio.createGain();
@@ -272,6 +274,34 @@ export function playWoods(k) {
     });
     for (const n of [-3, 0, 5]) note(out, { type: "sawtooth", f: hz(n), at: at + 1.57, last: 1.8, gain: 0.045, attack: 0.05 });
   }
+}
+
+/** On the floors of the tower. */
+/** Opening the sound takes a moment: while the door opens, rather than at the first blow. */
+export const readySound = () => void (open() && breath());
+export function playTower(k) {
+  if (!k || !open()) return;
+  const at = audio.currentTime + 0.01,
+    hz = (n) => 440 * 2 ** (n / 12);
+  if (k == "coup" || k == "fort") {
+    noise(out, { at, last: 0.13, gain: 0.16, f: 1800, f2: 500, q: 0.8 });
+    note(out, { type: "square", f: k == "fort" ? 260 : 190, f2: 70, at, last: 0.14, gain: 0.09 });
+    if (k == "fort") for (const [n, d] of [[7, 0.03], [14, 0.09]]) note(out, { type: "triangle", f: hz(n), at: at + d, last: 0.22, gain: 0.08 });
+  }
+  if (k == "aie") {
+    noise(out, { at, last: 0.16, gain: 0.14, f: 700, f2: 200, q: 0.7 });
+    note(out, { type: "sawtooth", f: 170, f2: 60, at, last: 0.2, gain: 0.09 });
+  }
+  if (k == "garde") for (const [f, g] of [[1250, 0.06], [1870, 0.04]]) note(out, { type: "triangle", f, at, last: 0.3, gain: g });
+  if (k == "soin") for (const [n, d] of [[3, 0], [7, 0.07], [10, 0.14], [15, 0.21]]) note(out, { type: "sine", f: hz(n), at: at + d, last: 0.32, gain: 0.08 });
+  if (k == "charge") note(out, { type: "sawtooth", f: 70, f2: 190, at, last: 0.55, gain: 0.06, attack: 0.3 });
+  if (k == "chute") note(out, { type: "square", f: 420, f2: 60, at: at + 0.08, last: 0.32, gain: 0.05 });
+  if (k == "porte") {
+    noise(out, { at, last: 0.5, gain: 0.08, f: 240, f2: 420, q: 4, attack: 0.1 });
+    note(out, { f: 95, f2: 60, at: at + 0.45, last: 0.24, gain: 0.2, type: "triangle" });
+  }
+  if (k == "coffre") for (const [n, d] of [[0, 0], [4, 0.08], [7, 0.16], [12, 0.26], [16, 0.38]]) note(out, { type: "triangle", f: hz(n), at: at + d, last: 0.3, gain: 0.08 });
+  if (k == "fin") for (const [n, d] of [[-2, 0], [-5, 0.22], [-9, 0.46], [-14, 0.76]]) note(out, { type: "triangle", f: hz(n), at: at + d, last: 0.5, gain: 0.12 });
 }
 
 /** In the wing of Sekhmet: something growls, the bolt, whoever falls, clothes that catch. */
