@@ -1,4 +1,5 @@
-import { Batch, now, pick, still } from "./bricks";
+import { biscuitModel } from "./bag";
+import { now, pick, still } from "./bricks";
 import { dance, reached, say, somewhere, turnTo, walk } from "./actors";
 import { getUp, obey } from "./life";
 import { space } from "./space";
@@ -84,10 +85,7 @@ export function treat(q) {
     // It gets up for a treat.
     q.mode = "";
     drop();
-    const b = new Batch();
-    b.cyl(0, 0, -0.07, 0.035, 0.035, 0.14, "#e2a95c", "m", 10);
-    for (const z of [-0.08, 0.08]) for (const x of [-0.035, 0.035]) b.sph(x, 0, z, 0.045, "#eab871", "m", 1, 1, 1, 10);
-    biscuit = { g: b.group(), q, me, from: now(), ms: still ? 0 : 620 };
+    biscuit = { g: biscuitModel(), q, me, from: now(), ms: still ? 0 : 620 };
     space.add(biscuit.g);
   });
 }

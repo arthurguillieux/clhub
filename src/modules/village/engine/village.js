@@ -6,6 +6,7 @@ import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lots, PLOT, roads } from "../domain/lots";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
+import { EDGE } from "../domain/woods";
 import {
   animate,
   bringBack,
@@ -659,6 +660,7 @@ function touch(t) {
   if (k == "go") return go({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
   if (k == "agora") return walkTo("agora", null, false);
+  if (k == "site") return on.onOpen?.({ kind: "site", site: a });
   if (k == "raise") return on.onOpen?.({ kind: "raise" });
   if (k == "enter") return go({ t: "home", i: +a });
   if (k == "house" || k == "mail" || k == "plot") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
@@ -1486,7 +1488,7 @@ function slideView(dx, dy) {
     r = -dx * k,
     f = (dy * k) / Math.sin(view.p),
     wild = world.scene.t == "village" && !world.edit,
-    [x0, y0, x1, y1] = extent().map((v, n) => (wild && n == 0 ? Math.min(v, WILD.x0) : wild && n == 1 ? WILD.y0 : v));
+    [x0, y0, x1, y1] = extent().map((v, n) => (wild && n == 0 ? Math.min(v, EDGE.x0 - 4) : wild && n == 1 ? WILD.y0 : v));
   target.follow = false;
   target.x = clamp(grip.from.x + r * c - f * s, x0 - 2, x1 + 2);
   target.y = clamp(grip.from.y - r * s - f * c, y0 - 2, y1 + 2);
@@ -1701,6 +1703,7 @@ export function update(data) {
   world.founders = data.founders.flatMap((f) => data.people.filter((p) => p.id == f.id).map((p) => ({ id: p.id, n: p.name, look: p.look })));
   world.trophies = data.trophies;
   world.chest = data.chest;
+  world.builder = data.builder;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
   world.unread = data.unread;
   data.found.forEach((k) => world.found.add(k));

@@ -222,6 +222,7 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
       notes: village.notes,
       words: village.words,
       unread: village.unread,
+      builder: village.builder,
       found: village.souvenirs.map((s) => s.k),
       snowman: village.snowman,
       birthdays: village.birthdays,

@@ -1,4 +1,5 @@
-import { Batch, clamp, now, pick, still } from "./bricks";
+import { canModel } from "./bag";
+import { clamp, now, pick, still } from "./bricks";
 import { say } from "./actors";
 import { burst } from "./dust";
 import { beside } from "./friends";
@@ -19,16 +20,6 @@ let perked = null;
 let done = () => {};
 export const hearWatering = (f) => (done = f);
 
-const canModel = () => {
-  const b = new Batch(),
-    c = "#5fb7a8";
-  b.cyl(0, 0, -0.14, 0.13, 0.15, 0.24, c, "gl", 18)
-    .cyl(0, 0, 0.09, 0.1, 0.12, 0.025, "#4a9c8e", "gl", 18)
-    .tor(-0.13, 0, 0.0, 0.1, 0.017, "#4a9c8e", 0, "gl");
-  for (let i = 0; i < 6; i++) b.sph(0.14 + i * 0.042, 0, -0.06 + i * 0.036, 0.026 - i * 0.0015, c, "gl", 1.1, 1, 1.1, 8);
-  b.sph(0.385, 0, 0.15, 0.048, "#4a9c8e", "gl", 0.7, 1, 1, 10);
-  return b.group();
-};
 const drop = () => {
   if (!can) return;
   space.remove(can.g);

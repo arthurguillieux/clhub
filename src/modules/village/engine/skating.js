@@ -1,6 +1,7 @@
 import * as T from "three";
+import { skate } from "./bag";
 import { byTheIce, glide, iceAt, ontoIce, towards } from "../domain/ice";
-import { Batch, bend, clamp, now, still } from "./bricks";
+import { bend, clamp, now, still } from "./bricks";
 import { say, turnTo, walk } from "./actors";
 import { burst } from "./dust";
 import { upright } from "./shake";
@@ -32,14 +33,6 @@ export function iceNear() {
   return scene.t == "village" && !edit && !coming && air().snow && byTheIce(me.x, me.y) ? [{ t: "skates", n: "Chausser les patins" }] : null;
 }
 
-function skate() {
-  const b = new Batch();
-  b.box(-0.112, -0.122, -0.53, 0.224, 0.312, 0.27, "#fbfbff", "m", 0.05).box(-0.114, -0.124, -0.3, 0.228, 0.24, 0.045, "#e2566a", "m", 0.02);
-  b.box(-0.016, -0.15, -0.61, 0.032, 0.4, 0.035, "#dfe8f2", "me").box(-0.014, -0.07, -0.58, 0.028, 0.03, 0.06, "#b9c6d4", "me").box(-0.014, 0.12, -0.58, 0.028, 0.03, 0.06, "#b9c6d4", "me");
-  const g = b.group();
-  g.traverse((m) => (m.castShadow = false));
-  return g;
-}
 const TALL = 0.075;
 /** The villager may have been drawn again since: the skates go on the legs of today. */
 function wear() {

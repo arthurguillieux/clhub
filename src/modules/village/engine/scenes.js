@@ -32,6 +32,8 @@ import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
+import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
+import { SITES } from "../domain/sites";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
@@ -42,6 +44,7 @@ import { villager } from "./people";
 import { archway } from "./museum";
 import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
 import { wildGround } from "./wild";
+import { woodsEdge } from "./woods";
 import { catIsOut } from "./wonders";
 import { GARDEN_PIECES, buildGardenPiece } from "./yard";
 import { deName, nameOf, online, personOf, together, world } from "./state";
@@ -224,7 +227,8 @@ function groundOf(k) {
   soil(b, 21, 21, m.g);
   const far = Math.max(102, world.bounds.y1 + 60);
   for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
-  for (const a of world.roads) for (let q = -60; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
+  // To the west, the roads stop at the forest.
+  for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
   const near = (x, y, d) => world.lots.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
   const pond = [
     [-17, 41],
@@ -241,7 +245,7 @@ function groundOf(k) {
       v = (x > -7 && x < 49 && y > -7 && y < 49) || near(x, y, 1.6),
       ro = WAYS.some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
     // Nothing tall between the camera and the houses, nor on the pond.
-    if (v || ro || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
+    if (v || ro || inForest(x - 2, y) || (x < EDGE.x1 && y > EDGE.y0 - 2 && y < EDGE.y1 + 6) || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
     const s = 0.9 + rand() * 1.1;
     if (m.snow || rand() < 0.45)
       pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
@@ -270,10 +274,9 @@ function groundOf(k) {
       b.sph(x, y, 0.27, 0.05, "#ffc93c", "m", 1, 1, 1, 5);
     }
   for (const [x, y, q] of [
-    [-46, -30, 34],
+    ...HILLS,
     [-24, -94, 38],
     [34, -100, 42],
-    [-62, 16, 36],
     [84, -30, 34],
   ])
     b.sph(x, y, -6, q, shade(m.g, 0.93), "m", 1, 1, 0.42, 20);
@@ -320,7 +323,7 @@ function groundOf(k) {
   );
   const G = new T.Group();
   // Apart, so that one isn't drawn while only the other is seen.
-  G.add(b.group(), wildGround(m));
+  G.add(b.group(), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
   G.traverse((o) => {
     if (o.geometry) {
       o.geometry.computeBoundingSphere();
@@ -591,9 +594,13 @@ export function villageScene() {
   treeCells().forEach((c) => soft.add(c));
   if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: m.snow && p.n == "La mare" ? "La patinoire" : p.n, t: "walk:" + p.at, c: "far" });
   acts.push({ x: HILL.x + 0.6, y: HILL.y + 1, rd: 2.2, t: "view", n: "Regarder dans la longue-vue" });
+  // The Lost Woods: everyone comes up to the sign.
+  const [gx, gy] = AT_GATE;
+  if (!world.edit) labs.push({ x: GATE.x, y: GATE.y, z: 7.4, n: SITES.bois.n, t: "walk:" + AT_GATE, c: "far" });
+  acts.push({ x: gx, y: gy, rd: 3, t: "site:bois", n: "Lire le panneau" });
   const { x0, y0, x1, y1 } = world.bounds;
   return {
-    x0: Math.min(x0, WILD.x0),
+    x0: Math.min(x0, WILD.x0, EDGE.x0),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),
     h: y1,
@@ -605,7 +612,7 @@ export function villageScene() {
     labs,
     smoke,
     name: "Le village",
-    ok: (x, y) => (x >= x0 && x < x1 && y >= y0) || inWild(x, y),
+    ok: (x, y) => (x >= x0 && x < x1 && y >= y0) || inWild(x, y) || onEdge(x, y),
     pass: () => true,
     snow: m.dec ? (m.dec == "hall" ? 2 : 1) : 0,
   };

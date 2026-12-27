@@ -1681,6 +1681,13 @@
       "when": 1798359968083,
       "tag": "0239_nouveautes_peinture",
       "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1798363909189,
+      "tag": "0240_nouveautes_inventaire",
+      "breakpoints": true
     }
   ]
 }

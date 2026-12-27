@@ -27,15 +27,17 @@ import { loadEngine, patchVillage, reloadVillage, villageNow, useVillageData, us
 import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
 import { FounderBody } from "./Founder";
+import { InventoryBody } from "./Inventory";
 import { HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices } from "./Say";
+import { SITES } from "../domain/sites";
 import { AGORA_BOARD } from "../domain/catalog";
 import { entrance, roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say" } | { kind: "custom" } | { kind: "household" } | { kind: "album" } | { kind: "raised" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say" } | { kind: "custom" } | { kind: "household" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
 
 /** An admin tries it: so long before midnight, in ms. */
 const TRIAL_MS = 40_000;
@@ -154,6 +156,10 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     patchVillage((d) => (d.souvenirs.some((s) => s.k === k) ? d : { ...d, souvenirs: [...d.souvenirs, { k, day }] }));
     keepSouvenirAction(k).catch(() => toast("Ce souvenir n'a pas pu être gardé. Il t'attendra au même endroit."));
   };
+  const openBag = () => {
+    setPanel({ kind: "bag" });
+    openWorkshop();
+  };
   const openAlbum = () => {
     setFound(null);
     setPanel({ kind: "album" });
@@ -220,6 +226,20 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [panel, close]);
+
+  // « M » as in message: what I say is written straight away.
+  const free = shown && !revealing && !panel && !editing && !casting && !tv;
+  useEffect(() => {
+    if (!free) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "m" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
+      e.preventDefault(); // or the letter would be the first of the line
+      setPanel({ kind: "say" });
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [free]);
 
   // Someone says hello while I'm here: their villager does too.
   const [hello] = usePresence().waves;
@@ -319,41 +339,41 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
         <>
           <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
             {!editing && (
-              <Link href="/" className={PILL}>
-                ‹ Quitter le village
+              <Link href="/" className={`${PILL} shrink-0 whitespace-nowrap`}>
+                ‹ Quitter<span className="max-sm:sr-only">&nbsp;le village</span>
               </Link>
             )}
             {!lost && (
-              <div className="vg-hud flex flex-col items-end gap-2">
+              <div className="vg-hud vg-bubbles">
                 {shown && world && !editing && !panel && (
-                  <button type="button" onClick={openOnline} aria-label={`${online} en ligne : voir qui est où`} className={`${PILL} gap-2`}>
+                  <Bubble label={`${online} en ligne : voir qui est où`} hint="Qui est où" onClick={openOnline}>
                     <Here />
-                    <span aria-hidden="true">{online} en ligne</span>
-                  </button>
+                    <b>{online}</b>
+                  </Bubble>
+                )}
+                {free && (
+                  <Bubble label="Dire quelque chose" hint="Dire quelque chose (M)" onClick={() => setPanel({ kind: "say" })}>
+                    💬
+                  </Bubble>
+                )}
+                {free && (
+                  <Bubble label="Ouvrir l'inventaire" hint="Inventaire" onClick={openBag}>
+                    🎒
+                  </Bubble>
+                )}
+                {free && mine && !bare && (
+                  <Bubble label="Personnaliser" hint="Personnaliser" onClick={openCustom}>
+                    🎨
+                  </Bubble>
                 )}
                 {shown && mine && !editing && !panel && !!data?.chests.length && (
-                  <button type="button" onClick={() => openChest()} className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl">
+                  <button type="button" onClick={() => openChest()} className={CALL}>
                     <span aria-hidden="true">🧰</span> Un coffre t&apos;attend
                   </button>
                 )}
                 {shown && bare && !panel && !casting && (
-                  <button type="button" onClick={() => { engine.current?.showPlot(); setPanel({ kind: "raise" }); }} className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl">
+                  <button type="button" onClick={() => { engine.current?.showPlot(); setPanel({ kind: "raise" }); }} className={CALL}>
                     <span aria-hidden="true">✨</span> Ta maison t&apos;attend
-                  </button>
-                )}
-                {shown && mine && !bare && !editing && !panel && !casting && (
-                  <button type="button" onClick={openCustom} className={PILL}>
-                    Personnaliser
-                  </button>
-                )}
-                {shown && !editing && !panel && !tv && (
-                  <button type="button" onClick={() => setPanel({ kind: "say" })} className={PILL}>
-                    <span aria-hidden="true" className="sm:mr-1.5">💬</span> <span className="max-sm:sr-only">Dire quelque chose</span>
-                  </button>
-                )}
-                {shown && !editing && !panel && !!data?.souvenirs.length && (
-                  <button type="button" onClick={openAlbum} className={PILL}>
-                    Mon album
                   </button>
                 )}
               </div>
@@ -454,6 +474,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onWave={wave}
                 onDecorate={decorate}
                 onCustom={openCustom}
+                onBag={openBag}
+                onAlbum={openAlbum}
                 onHousehold={() => setPanel({ kind: "household" })}
                 onNotes={(id) => setPanel({ kind: "piece", piece: "liege", who: null, home: id })}
                 onDates={() => setPanel({ kind: "corner", corner: "affiche" })}
@@ -482,9 +504,20 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" ? "album" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" ? "plank" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
+/** Something that waits for me: it may be seen. */
+const CALL = "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl";
+
+/** What can be done anywhere: a small round thing with its sign; its name comes under the mouse. */
+function Bubble({ label, hint, onClick, children }: { label: string; hint: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" aria-label={label} data-hint={hint} onClick={onClick} className="vg-bubble">
+      <span aria-hidden="true">{children}</span>
+    </button>
+  );
+}
 
 function Round({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -520,12 +553,14 @@ interface BodyProps {
   onDates: () => void;
   onDecorate: (where: "in" | "out") => void;
   onCustom: () => void;
+  onBag: () => void;
+  onAlbum: () => void;
   onHousehold: () => void;
   onReplay: () => void;
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
@@ -546,10 +581,30 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
     const home = data.homes.find((h) => h.id === panel.home);
     if (home && !home.up) return <WaitingBody home={home} data={data} onWave={onWave} />;
   }
+  if (panel.kind === "site")
+    return (
+      <div className="vg-sign">
+        <h2>{SITES[panel.site].n}</h2>
+        <strong>En construction</strong>
+        <p>{SITES[panel.site].text}</p>
+      </div>
+    );
+  if (panel.kind === "bag")
+    return (
+      <>
+        <Head>Ton inventaire</Head>
+        <InventoryBody souvenirs={data.souvenirs.length} portraits={portraits} onAlbum={onAlbum} />
+      </>
+    );
   if (panel.kind === "album")
     return (
       <>
-        <Head>Ton album de souvenirs</Head>
+        <button type="button" onClick={onBag} className="absolute top-2 left-3 z-10 min-h-11 rounded-full px-2 text-sm font-semibold text-muted hover:text-ink">
+          ‹ L&apos;inventaire
+        </button>
+        <div className="shrink-0 pt-9">
+          <Head>Ton album de souvenirs</Head>
+        </div>
         <AlbumBody found={data.souvenirs} portraits={portraits} />
       </>
     );

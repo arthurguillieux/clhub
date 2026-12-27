@@ -49,6 +49,8 @@ export const world = {
   voices: {},
   /** The board of the Agora: the colours of its last papers, and what the last one says. */
   board: { notes: [], word: null },
+  /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
+  builder: false,
   /** The rooms of the museum (domain/museum.ts › roomsOf), and the one its door opens on. */
   rooms: [],
   entrance: 0,

@@ -500,8 +500,19 @@ test("the village: my album and my birthday", async ({ page }) => {
 
   await sql(`insert into village_souvenir (member_id, souvenir) values (${ME}, 'plume')`);
   await page.goto("/village");
-  await page.getByRole("button", { name: "Mon album" }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Ouvrir l'inventaire" }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Tes patins" }).click();
+  await expect(page.getByText("Quand la mare est gelée")).toBeVisible();
+  await page.getByRole("button", { name: "Ton album de souvenirs" }).click();
   const album = page.getByRole("listitem");
   await expect(album.filter({ hasText: "Une plume de fuyard" })).toBeVisible();
   await expect(album.filter({ hasText: "un bonhomme attend des bras" })).toBeVisible();
+  // The letter M opens the bubble to speak, and the road west ends at a sign.
+  await page.getByRole("button", { name: "Fermer" }).first().click();
+  await page.keyboard.press("m");
+  await expect(page.getByRole("button", { name: "Fermer" }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Lire le panneau" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "Les Bois perdus" })).toBeVisible();
 });

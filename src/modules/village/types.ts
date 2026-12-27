@@ -4,6 +4,7 @@ import type { Festivity } from "./domain/catalog";
 import type { Chest } from "./domain/chests";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
+import type { SiteKey } from "./domain/sites";
 
 export type Season = "noel" | "nye" | "hall" | "janv" | "ete";
 /** Who may see the village: nobody, the admins (to try it), or the whole club. */
@@ -68,6 +69,8 @@ export interface VillageData {
   snowman: string[];
   /** Whose portraits hang in the founders' wing of the museum, in order. */
   founders: Founder[];
+  /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
+  builder: boolean;
   /** Whose birthday it is today. */
   birthdays: string[];
   /** By home: the plants that would like some water today (domain/plants.ts). */
@@ -127,7 +130,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder"> {
   /** The souvenirs I have. */
   found: string[];
   season: Season;
@@ -136,7 +139,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home" | "musee";
+export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =
@@ -147,6 +150,8 @@ export type Opened =
   | { kind: "chest" }
   /** My plot, still empty. */
   | { kind: "raise" }
+  /** The sign of what is being built (domain/sites.ts). */
+  | { kind: "site"; site: SiteKey }
   /** A frame of the museum; or an empty one, for something more. */
   | { kind: "work"; work: string }
   | { kind: "hang" }
