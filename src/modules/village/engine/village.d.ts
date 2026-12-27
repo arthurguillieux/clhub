@@ -44,8 +44,8 @@ export function onceShown(f: () => void): void;
 export function goTo(scene: Scene, homeId?: string | null): void;
 /** On foot: out of here, along the paths, up to that door; through it unless `enters` is false. */
 export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): void;
-/** What hangs in the museum, room by room, and the room its door opens on. */
-export function exhibit(rooms: Room[], entrance: number): void;
+/** What hangs in the museum, room by room. */
+export function exhibit(rooms: Room[]): void;
 /** What was written in the grimoire goes into the fire: it leaves this page for nowhere. Resolves once it is ashes. */
 export function burn(text: string): Promise<void>;
 /** In front of my plot, to make my house appear. */

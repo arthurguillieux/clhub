@@ -39,7 +39,7 @@ it("hangs, is talked about, corrected and taken down", async () => {
   expect(await hang(lea, photo, { ...label, day: "2999-01-01" })).toBeNull();
   const id = (await hang(lea, photo, label))!;
   const mine = async (who: Visitor) => (await works(who)).find((w) => w.id === id);
-  expect(await mine(lea)).toMatchObject({ title: "Notre maison", by: "Zoé, 5 ans", place: "2024", ratio: 2, hungBy: "Léa", mine: true, removable: true, words: 0 });
+  expect(await mine(lea)).toMatchObject({ title: "Notre maison", by: "Zoé, 5 ans", place: "souvenirs", ratio: 2, hungBy: "Léa", mine: true, removable: true, words: 0 });
   expect(await mine(sam)).toMatchObject({ mine: false, removable: false });
   const big = await sharp((await picture(id, false))!).metadata();
   expect([big.width, big.height, big.exif]).toEqual([1600, 800, undefined]);
@@ -60,8 +60,8 @@ it("hangs, is talked about, corrected and taken down", async () => {
   expect(await eraseWord(boss, hers.id)).toBe(true);
 
   expect(await relabel(sam, id, label)).toBe(false);
-  expect(await relabel(lea, id, { ...label, title: "La maison", day: "2023-01-01" })).toBe(true);
-  expect(await mine(lea)).toMatchObject({ title: "La maison", place: "2023" });
+  expect(await relabel(lea, id, { ...label, title: "La maison", day: "2023-01-01", place: "dessins" })).toBe(true);
+  expect(await mine(lea)).toMatchObject({ title: "La maison", day: "2023-01-01", place: "dessins" });
   expect(await takeDown(sam, id)).toBe(false);
   expect(await takeDown(lea, id)).toBe(true);
   expect(await mine(lea)).toBeUndefined();

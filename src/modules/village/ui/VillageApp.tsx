@@ -32,12 +32,12 @@ import { WingBody, WorksBody } from "./Wing";
 import { GrimoireBody, PictureBody } from "./Hers";
 import type { Light } from "../data/lights";
 import { LayLightBody, LightBody, LightsBody, useLights } from "./Lights";
-import { HangBody, useMuseum, WorkBody } from "./Museum";
+import { HallBody, HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
 import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
-import { entrance, roomsOf, type Work } from "../domain/museum";
+import { roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
@@ -117,8 +117,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     const e = engine.current;
     if (!shown || !works || !e) return;
     const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
-    const rooms = roomsOf(works, today);
-    e.exhibit(rooms, entrance(rooms, today));
+    e.exhibit(roomsOf(works, today));
     const work = wanted.current;
     if (!work) return;
     wanted.current = null;
@@ -495,6 +494,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 engine={engine}
                 onRaise={summon}
                 onMuseum={reloadMuseum}
+                onHang={(place) => setPanel({ kind: "hang", place })}
                 onHung={(work) => {
                   wanted.current = work;
                   return reloadMuseum();
@@ -537,7 +537,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -576,6 +576,7 @@ interface BodyProps {
   onRaise: () => Promise<unknown>;
   engine: React.RefObject<Engine | null>;
   onMuseum: () => Promise<void>;
+  onHang: (place: string) => void;
   onHung: (work: string) => Promise<void>;
   onEnter: (home: string) => void;
   /** Go where their villager is: their corner of the Agora, or the streets. */
@@ -598,7 +599,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, onRaise, onMuseum, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -793,7 +794,8 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
   }
   if (panel.kind === "founder") return <FounderBody key={panel.who} id={panel.who} data={data} engine={engine} />;
   if (panel.kind === "hang")
-    return <HangBody onHung={onHung} />;
+    return <HangBody key={panel.place} place={panel.place} onHung={onHung} />;
+  if (panel.kind === "hall") return <HallBody id={panel.hall} onHang={() => onHang(panel.hall)} />;
   if (panel.kind === "work") {
     const work = works?.find((w) => w.id === panel.work);
     if (!work) return <Head>Ce cadre n&apos;est plus accroché</Head>;

@@ -349,7 +349,13 @@ test("the village: the museum", async ({ page }) => {
   // The sign of each way out: back to the Agora by one end, to the rooms by the other.
   await expect(page.locator(".vg-out", { hasText: "Retour à l'Agora" })).toHaveCount(1);
   await page.locator(".vg-out", { hasText: "Vers les salles" }).dispatchEvent("click");
-  await page.locator(".vg-lb", { hasText: "Accrocher un souvenir" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  // The corridor of the halls: six doorways side by side, two of them still being built.
+  await expect(page.locator(".vg-engraved")).toHaveText(["Origins", "Minecraft", "Dessins d'enfants", "Souvenirs", "En construction", "En construction"], { timeout: 90_000 });
+  await page.locator(".vg-engraved", { hasText: "Dessins d'enfants" }).dispatchEvent("click");
+  await page.locator(".vg-lb", { hasText: "À nos artistes" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await expect(page.getByText(/Les artistes de nos maisons/)).toBeVisible();
+  await page.getByLabel("Panneau du village").getByRole("button", { name: "Accrocher un dessin" }).click();
+  await expect(page.getByLabel("Où l'accrocher ?")).toHaveValue("dessins");
   await page.locator('input[type="file"]').first().setInputFiles("public/icons/icon-192.png");
   await page.getByLabel("Titre").fill(title);
   await page.getByRole("button", { name: "Accrocher au mur" }).click();
@@ -367,7 +373,10 @@ test("the village: the museum", async ({ page }) => {
   await page.getByRole("button", { name: "Décrocher" }).click();
   await page.getByRole("button", { name: "Décrocher le cadre" }).click();
   await expect(page.locator(".vg-lb", { hasText: title })).toHaveCount(0);
-  await expect(page.locator(".vg-lb", { hasText: "Accrocher un souvenir" })).toHaveCount(1);
+  await expect(page.locator(".vg-lb", { hasText: "Accrocher un dessin" })).toHaveCount(1);
+  // And back to the corridor.
+  await page.locator(".vg-out", { hasText: "Retour au couloir" }).dispatchEvent("click");
+  await expect(page.locator(".vg-engraved")).toHaveCount(6, { timeout: 90_000 });
 });
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */

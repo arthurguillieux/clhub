@@ -63,15 +63,21 @@ function left() {
 
 const spot = new T.Vector3();
 /** The opening itself: `outline` as [x, height] pairs; the room behind is `w` wide, `h` high, `d` deep, its walls being painted in `tone`. `n` changes where the painter stopped. */
-export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", n = 0, temple = false, look = temple ? "TEMPLE" : null, out = null, pics = null } = {}) {
+export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", n = 0, temple = false, look = temple ? "TEMPLE" : null, out = null, pics = null, salon = false, guest = null } = {}) {
   const m = new T.ShaderMaterial({
-    uniforms: { eye: { value: new T.Vector3() }, size: { value: new T.Vector3(w, h, d) }, tone: { value: new T.Color(tone) }, n: { value: n }, tools: { value: left() }, ...(pics && { pics: { value: pics.map }, hung: { value: pics.n } }), ...(out && { sky: { value: new T.Color(out.sky) }, dusk: { value: new T.Color(out.far) }, ground: { value: new T.Color(out.ground) }, road: { value: new T.Color(out.road) } }) },
-    defines: look ? { [look]: 1 } : {},
+    uniforms: { eye: { value: new T.Vector3() }, size: { value: new T.Vector3(w, h, d) }, tone: { value: new T.Color(tone) }, n: { value: n }, tools: { value: left() }, ...(pics && { pics: { value: pics.map }, hung: { value: pics.n } }), ...(guest && { guest: { value: guest } }), ...(out && { sky: { value: new T.Color(out.sky) }, dusk: { value: new T.Color(out.far) }, ground: { value: new T.Color(out.ground) }, road: { value: new T.Color(out.road) } }) },
+    defines: { ...(look && { [look]: 1 }), ...(salon && { SALON: 1 }), ...(guest && { GUEST: 1 }) },
     side: T.DoubleSide,
     toneMapped: false,
     vertexShader: "varying vec3 q;void main(){q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
     fragmentShader: `
-      uniform vec3 eye,size,tone;uniform float n;uniform sampler2D tools;varying vec3 q;uniform vec3 sky,dusk,ground,road;uniform sampler2D pics;uniform float hung;
+      uniform vec3 eye,size,tone;uniform float n;uniform sampler2D tools;varying vec3 q;uniform vec3 sky,dusk,ground,road;uniform sampler2D pics;uniform float hung;uniform sampler2D guest;
+      // The founders' portraits stand upright, what hangs in a room of the museum lies.
+      #ifdef SALON
+        const float wide=1.72;const vec2 h=vec2(.62,.47);const float level=1.74;const float odd=1.5;const float bright=.8;
+      #else
+        const float wide=1.36;const vec2 h=vec2(.45,.60);const float level=1.78;const float odd=2.;const float bright=1.35;
+      #endif
       float r1(float v){return fract(sin(v*127.1+n*3.7)*43758.55);}
       // The edge a roller leaves.
       float edge(float u){float i=floor(u*3.2);return mix(r1(i),r1(i+1.),smoothstep(.42,.58,fract(u*3.2)))*.55;}
@@ -120,6 +126,9 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
             float b=floor(p.z*3.6);
             col=vec3(.42,.24,.13)*(.82+.30*r1(b+4.+floor(p.x*.8+r1(b)*3.)*7.))*(1.-.45*step(.94,fract(p.z*3.6)));
             float c=abs(p.z+size.z*.52);
+            #ifdef SALON
+            c=max(c,abs(p.x)-1.3);
+            #endif
             col=mix(col,vec3(.60,.08,.15),step(c,.62));
             col=mix(col,gold,step(abs(c-.56),.03));
           }else if(t==k.y)col=vec3(.20,.12,.08);
@@ -131,11 +140,10 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
             col=mix(col,vec3(.27,.15,.09)*(1.-.35*step(.92,fract(u*2.2))),step(p.y,.74));
             col=mix(col,vec3(.36,.20,.12),step(abs(p.y-.77),.04));
             if(t==k.z){
-              float n=hung,wide=1.36,x=p.x+wide*n*.5,i=clamp(floor(x/wide),0.,n-1.);
-              vec2 f=vec2(x-(i+.5)*wide,p.y-1.78);
-              vec2 h=vec2(.45,.60);
+              float n=hung,x=p.x+wide*n*.5,i=clamp(floor(x/wide),0.,n-1.);
+              vec2 f=vec2(x-(i+.5)*wide,p.y-level);
               float m=max(abs(f.x)-h.x,abs(f.y)-h.y);
-              if(m<0.)col=texture2D(pics,vec2((i+f.x/(2.*h.x)+.5)/n,f.y/(2.*h.y)+.5)).rgb*1.35;
+              if(m<0.)col=texture2D(pics,vec2((i+f.x/(2.*h.x)+.5)/n,f.y/(2.*h.y)+.5)).rgb*bright;
               else if(m<.13)col=gold*(m<.03?.45:.85+.5*smoothstep(.07,.0,abs(m-.075)));
               else col*=.72+.28*smoothstep(.13,.42,m);
             }
@@ -143,12 +151,22 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
           float lum=.52;
           vec3 warm=vec3(0.);
           for(int i=0;i<5;i++){
-            vec3 c=vec3((float(i)-2.)*1.36,1.85,-size.z+.16),to=c-p;
+            vec3 c=vec3((float(i)-odd)*wide,1.85,-size.z+.16),to=c-p;
             lum+=.42/(1.+dot(to,to)*1.1);
             float near=dot(c-q,v);
             if(near>0.){vec3 o=q+v*near-c;warm+=vec3(1.,.62,.24)*(.012/(.008+dot(o,o)*3.));}
           }
           col=col*lum*vec3(1.12,1.,.86)+min(warm,vec3(.9));
+          #ifdef GUEST
+          {
+            float z=-size.z*.62,s=(z-q.z)/v.z;
+            vec3 o=q+v*s;
+            // On his block.
+            if(max(abs(o.x),abs(o.y-.24)*2.2)<.53)col=vec3(.36,.25,.16)*(o.y>.36?vec3(.75,1.7,.6):vec3(1.));
+            vec2 u=vec2(o.x/1.15+.5,(o.y-.48)/2.3);
+            if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec4 c=texture2D(guest,u);col=mix(col,c.rgb,step(.5,c.a));}
+          }
+          #endif
           gl_FragColor=vec4(clamp(col,0.,1.),1.);
         #elif defined(HALL)||defined(ROOM)
           float u=t==k.z?p.x:p.z;

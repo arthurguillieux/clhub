@@ -62,7 +62,8 @@ import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, par
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
 import { punished } from "./wrath";
 import { atTheWater, burnPaper, CORRIDOR, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, settle as takePose, SPRING, TEMPLE } from "./hers";
-import { MUSEUM_ENTRY, museumScene, WORKS_ENTRY, worksScene } from "./museum";
+import { HALLWAY, HALLWAY_ENTRY, hallwayFrom, hallwayScene } from "./halls";
+import { MUSEUM_ENTRY, museumScene } from "./museum";
 import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
@@ -171,9 +172,9 @@ let smoke = null;
 let flakes = null;
 let signs = [];
 
-/** The museum's scenes: her rooms, the founders' wing (-1), the rooms, then those being built. */
-const museumAt = (i) => (i <= TEMPLE ? herScene(i) : i < 0 ? wingScene() : world.rooms[i] || !world.rooms.length ? museumScene(i) : worksScene(i));
-const museumIn = (i) => (i <= TEMPLE ? herEntry(i) : i < 0 ? WING_ENTRY : world.rooms[i] || !world.rooms.length ? MUSEUM_ENTRY : WORKS_ENTRY);
+/** The museum's scenes: the founders' wing (-1), her rooms (-2 to -5), the corridor of the halls (-6), then every room of the halls. */
+const museumAt = (i) => (i == HALLWAY ? hallwayScene() : i <= TEMPLE ? herScene(i) : i < 0 ? wingScene() : museumScene(i));
+const museumIn = (i) => (i == HALLWAY ? HALLWAY_ENTRY : i <= TEMPLE ? herEntry(i) : i < 0 ? WING_ENTRY : MUSEUM_ENTRY);
 function light() {
   const m = air(),
     bd = world.scene.t == "band",
@@ -222,8 +223,10 @@ function light() {
   MAT.po.opacity = inn ? 0.35 : 0.42 * m.glow;
   MAT.dm.emissiveIntensity = m.lit ? 0.5 : 0.05;
   const wood = world.scene.t == "bois";
-  const A = linear(wood ? "#0d2826" : m.hor),
-    Bc = linear(wood ? "#081a1a" : m.top),
+  // Deep inside the Agora, nothing of the sky.
+  const { dark } = world.stage;
+  const A = linear(dark ?? (wood ? "#0d2826" : m.hor)),
+    Bc = linear(dark ?? (wood ? "#081a1a" : m.top)),
     g = sky.geometry,
     p = g.attributes.position,
     k = [];
@@ -235,7 +238,7 @@ function light() {
     k.push(q.r, q.g, q.b);
   }
   g.setAttribute("color", new T.Float32BufferAttribute(k, 3));
-  space.fog = new T.Fog(new T.Color(inn && m.lit ? nightOf(m) : m.hor), inn ? 48 : 78, inn ? 110 : 175);
+  space.fog = new T.Fog(new T.Color(dark ?? (inn && m.lit ? nightOf(m) : m.hor)), inn ? 48 : 78, inn ? 110 : 175);
   // Under those trees it is always the same hour.
   if (world.scene.t == "bois") {
     space.fog = new T.Fog(new T.Color("#0d2826"), 26, 52);
@@ -288,7 +291,8 @@ function wayBack() {
   const { t, i } = world.scene;
   if (t == "agora" || t == "home") return ["Sortir au village", "Sortir au village"];
   if (isHers()) return i == TEMPLE ? ["Retour à l'Agora", "Retourner à l'Agora"] : i == CORRIDOR ? ["Retour à la Fureur", "Retourner dans la Fureur"] : ["Retour au temple", "Retourner au temple"];
-  return i >= 0 && world.founders.length ? ["Retour au couloir", "Retourner dans le couloir des fondateurs"] : ["Retour à l'Agora", "Retourner à l'Agora"];
+  if (i >= 0) return ["Retour au couloir", "Retourner dans le couloir des salles"];
+  return i == HALLWAY && world.founders.length ? ["L'aile des fondateurs", "Retourner dans l'aile des fondateurs"] : ["Retour à l'Agora", "Retourner à l'Agora"];
 }
 function signOut(stage) {
   const [x, y] = stage.exit,
@@ -716,10 +720,10 @@ function touch(t) {
   // From room to room, through the doors.
   if (k == "musee") return walkThrough("vernissage");
   if (k == "salle") return walkThrough("vers:" + a);
-  if (k == "vernissage") return go({ t: "musee", i: world.founders.length ? -1 : world.entrance });
+  if (k == "vernissage") return go({ t: "musee", i: world.founders.length ? -1 : HALLWAY });
   if (k == "vers") {
     const from = world.scene.i;
-    return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? (world.rooms[+a] ? [1, DOORS.before] : WORKS_ENTRY) : [DOORS.next, 1]);
+    return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
   }
   // Her wing: from room to room, and what is done there.
   if (k == "porte") return walkThrough("hers:" + a);
@@ -736,9 +740,11 @@ function touch(t) {
   if (k == "aile") return on.onOpen?.({ kind: "wing", wing: a });
   if (k == "founder") return on.onOpen?.({ kind: "founder", who: a });
   if (k == "work") return on.onOpen?.({ kind: "work", work: a });
-  if (k == "hang") return on.onOpen?.({ kind: "hang" });
-  // The rooms are behind the founders' wing, when there is one.
-  if (k == "ville" && world.scene.t == "musee" && world.scene.i >= 0 && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
+  if (k == "hang") return on.onOpen?.({ kind: "hang", place: world.rooms[world.scene.i]?.place });
+  if (k == "ecriteau") return on.onOpen?.({ kind: "hall", hall: a });
+  // The halls are along their corridor, behind the founders' wing when there is one.
+  if (k == "ville" && world.scene.t == "musee" && world.scene.i >= 0) return go({ t: "musee", i: HALLWAY }, hallwayFrom(world.scene.i));
+  if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
   if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
@@ -2012,7 +2018,7 @@ export function update(data) {
     return t == "band" || (t == "home" && !world.homes[i]) ? undefined : comeAndGo();
   }
   if (t == "home" && !world.homes[i]) return go({ t: "village" });
-  if (t == "musee" && i < 0 && !world.founders.length) return go({ t: "agora" });
+  if (t == "musee" && i == -1 && !world.founders.length) return go({ t: "agora" });
   if (t == "band") {
     const { x, moved } = world.me;
     const eye = target.x;
@@ -2072,7 +2078,7 @@ export function walkTo(scene, homeId, enters = true) {
   if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
   if (isHers()) go(...herWayOut(TEMPLE));
   if (world.scene.t == "musee") {
-    while (world.scene.t == "musee") touch("ville");
+    go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
     if (scene == "agora") return;
   }
   if (world.scene.t != "village") touch("ville");
@@ -2096,14 +2102,20 @@ function walkThrough(t) {
   if (!world.me.path && !atDoor(door)) return touch(t);
   bound = door;
 }
-/** What hangs in the museum: its rooms, and the one its door opens on. */
-export function exhibit(rooms, entrance) {
-  const same = JSON.stringify(rooms) == JSON.stringify(world.rooms);
-  Object.assign(world, { rooms, entrance });
+/** What hangs in the museum, room by room. */
+export function exhibit(rooms) {
+  const same = JSON.stringify(rooms) == JSON.stringify(world.rooms),
+    { i } = world.scene,
+    here = world.rooms[i]?.id;
+  world.rooms = rooms;
   if (same || stopped || world.scene.t != "musee") return;
-  // Her wing hangs nothing of the club; the rooms being built come after the last one.
-  if (isHers()) return;
-  if (world.scene.i > rooms.length) return go({ t: "musee", i: rooms.length - 1 });
+  // Her wing and the founders' hang nothing of the club.
+  if (isHers() || i == -1) return;
+  if (i == HALLWAY) return build();
+  // Another hall may have one room more, or one less: mine isn't at the same place any more.
+  const now = rooms.findIndex((r) => r.id == here);
+  if (now < 0) return go({ t: "musee", i: HALLWAY });
+  if (now != i) return go({ t: "musee", i: now }, [Math.round(world.me.x), Math.round(world.me.y)]);
   build();
 }
 /** In front of that frame, wherever it hangs. */

@@ -1,3 +1,5 @@
+import { roomsOf } from "../domain/museum";
+
 /**
  * What the engine shares between its modules: who lives in the village, where, the season, and what is on stage.
  * There is one village on a page, so one state. Only village.js writes to it, from what the page gives.
@@ -55,9 +57,8 @@ export const world = {
   board: { notes: [], word: null },
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: false,
-  /** The rooms of the museum (domain/museum.ts › roomsOf), and the one its door opens on. */
-  rooms: [],
-  entrance: 0,
+  /** The rooms of the museum (domain/museum.ts › roomsOf). */
+  rooms: roomsOf([], ""),
   /** Those of the founders' wing: { id, n, seat, totem, look }; no look until the totem is chosen. */
   founders: [],
   /** I walk softly, so as not to scare anyone. */

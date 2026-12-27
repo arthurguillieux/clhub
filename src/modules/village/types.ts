@@ -154,9 +154,10 @@ export type Opened =
   | { kind: "raise" }
   /** The sign of what is being built (domain/sites.ts). */
   | { kind: "site"; site: SiteKey }
-  /** A frame of the museum; or an empty one, for something more. */
+  /** A frame of the museum; or an empty one, for something more in that place; the little sign of a hall. */
   | { kind: "work"; work: string }
-  | { kind: "hang" }
+  | { kind: "hang"; place?: string }
+  | { kind: "hall"; hall: string }
   | { kind: "founder"; who: string }
   /** A picture of the wing of Sekhmet; her grimoire. */
   | { kind: "picture"; picture: string }

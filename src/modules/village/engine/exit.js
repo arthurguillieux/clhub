@@ -75,8 +75,8 @@ const LOOKS = {
   gallery(b) {
     const w = 2.5,
       high = 3;
-    posts(b, w, high, "#f3e6c8", "m", "#d9caa9");
-    b.box(-w / 2 - 0.42, -0.16, high, w + 0.84, 0.36, 0.26, "#e2c068", "me", 0.03);
+    posts(b, w, high, "#5a3521", "wv", "#3b2316");
+    b.box(-w / 2 - 0.42, -0.16, high, w + 0.84, 0.36, 0.26, "#d9a441", "me", 0.03);
     // The carpet of the next room comes up to here.
     b.box(-w / 2 - 0.26, 0.02, -0.35, w + 0.52, 2.5, 0.33, "#6b4630", "pq", 0).box(-0.95, 0.02, -0.02, 1.9, 2.5, 0.025, "#a8203a", "pl", 0);
     for (const s of [-1, 1]) b.box(s * 0.86 - 0.04, 0.02, 0.006, 0.08, 2.5, 0.006, "#d9a441", "pl", 0);

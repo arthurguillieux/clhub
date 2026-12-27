@@ -7,7 +7,7 @@ import { PhotoInput } from "@/core/ui/components/PhotoInput";
 import { toast } from "@/core/ui/components/Toaster";
 import { eraseMuseumWordAction, museumWordsAction, relabelWorkAction, takeDownWorkAction, writeMuseumWordAction } from "../actions";
 import type { WordUnder } from "../data/museum";
-import { BY_MAX, openShows, TITLE_MAX, WORD_MAX, type Work } from "../domain/museum";
+import { BY_MAX, HALLS, hallOf, openShows, placeFor, SOUVENIRS, TITLE_MAX, WORD_MAX, type Work } from "../domain/museum";
 
 const parisDay = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const longDay = (day: string) => new Date(day + "T12:00:00Z").toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -32,13 +32,13 @@ export function useMuseum(near: boolean) {
 const FIELD = "mt-1 min-h-11 w-full rounded-xl border border-line bg-surface-raised px-3 text-base text-ink placeholder:text-muted";
 
 /** What is written on the plate: the same fields to hang a work and to correct it. */
-function Fields({ work, today, day, setDay }: { work?: Work; today: string; day: string; setDay: (d: string) => void }) {
-  const shows = openShows(today);
+function Fields({ work, place, today, day, setDay }: { work?: Work; place: string; today: string; day: string; setDay: (d: string) => void }) {
+  const like = hallOf(place) ?? hallOf(SOUVENIRS)!;
   return (
     <>
       <label className="block text-sm font-semibold">
         Titre
-        <input name="title" required maxLength={TITLE_MAX} defaultValue={work?.title} placeholder="Les vacances à la mer" className={FIELD} />
+        <input name="title" required maxLength={TITLE_MAX} defaultValue={work?.title} placeholder={like.title} className={FIELD} />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
@@ -47,35 +47,51 @@ function Fields({ work, today, day, setDay }: { work?: Work; today: string; day:
         </label>
         <label className="block text-sm font-semibold">
           De qui ? <span className="font-normal text-muted">(facultatif)</span>
-          <input name="by" maxLength={BY_MAX} defaultValue={work?.by ?? ""} placeholder="Zoé, 5 ans" className={FIELD} />
+          <input name="by" maxLength={BY_MAX} defaultValue={work?.by ?? ""} placeholder={like.by} className={FIELD} />
         </label>
       </div>
-      {shows.length > 0 && (
-        <label className="block text-sm font-semibold">
-          Où l&apos;accrocher ?
-          <select name="place" defaultValue={work?.place ?? shows[shows.length - 1]!.id} className={FIELD}>
-            {shows.map((s) => (
-              <option key={s.id} value={s.id}>
-                Exposition « {s.name} »
-              </option>
-            ))}
-            <option value={/^\d{4}$/.test(work?.place ?? "") ? work!.place : ""}>La salle de l&apos;année {day.slice(0, 4)}</option>
-          </select>
-        </label>
-      )}
+      <label className="block text-sm font-semibold">
+        Où l&apos;accrocher ?
+        <select name="place" defaultValue={place} className={FIELD}>
+          {HALLS.map((h) => (
+            <option key={h.id} value={h.id}>
+              {h.name}
+            </option>
+          ))}
+          {openShows(today).map((s) => (
+            <option key={s.id} value={s.id}>
+              Exposition « {s.name} »
+            </option>
+          ))}
+        </select>
+      </label>
     </>
   );
 }
 
+/** The little sign of a hall. */
+export function HallBody({ id, onHang }: { id: string; onHang: () => void }) {
+  const hall = hallOf(id);
+  if (!hall) return null;
+  return (
+    <div className="grid justify-items-start gap-4 px-6 pt-5 pb-6">
+      <h2 className="pr-12 font-display text-xl font-extrabold">{hall.name}</h2>
+      <p className="text-[15px] leading-relaxed">{hall.text}</p>
+      <Button onClick={onHang}>{hall.hang}</Button>
+    </div>
+  );
+}
+
 /** Something more on the wall. */
-export function HangBody({ onHung }: { onHung: (id: string) => Promise<void> }) {
+export function HangBody({ place = SOUVENIRS, onHung }: { place?: string; onHung: (id: string) => Promise<void> }) {
+  const hall = hallOf(place) ?? hallOf(SOUVENIRS)!;
   const [today] = useState(parisDay);
   const [day, setDay] = useState(today);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <>
-      <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">Accrocher un souvenir</h2>
+      <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{hall.hang}</h2>
       <form
         className="min-h-0 space-y-4 overflow-y-auto px-5 pb-6"
         onChange={(e) => {
@@ -96,9 +112,9 @@ export function HangBody({ onHung }: { onHung: (id: string) => Promise<void> }) 
           });
         }}
       >
-        <p className="text-sm text-muted">Un dessin des enfants, une photo du club… Une photo d&apos;un dessin, bien à plat, suffit.</p>
+        <p className="text-sm text-muted">{hall.id === "dessins" ? "Une photo du dessin, bien à plat, suffit." : "Elle aura son cadre, et sa plaque en dessous."}</p>
         <PhotoInput name="photo" required />
-        <Fields today={today} day={day} setDay={setDay} />
+        <Fields place={place} today={today} day={day} setDay={setDay} />
         <p className="text-xs text-muted">Seuls les membres connectés la voient. S&apos;il y a du monde dessus, demande-leur avant (et aux parents, pour les enfants).</p>
         {error && (
           <p role="alert" className="text-sm font-semibold">
@@ -186,7 +202,7 @@ export function WorkBody({ work, onChanged, onGone }: { work: Work; onChanged: (
             });
           }}
         >
-          <Fields work={work} today={parisDay()} day={day} setDay={setDay} />
+          <Fields work={work} place={placeFor(work.place, parisDay())} today={parisDay()} day={day} setDay={setDay} />
           <span className="flex gap-2">
             <Button type="submit" disabled={pending}>
               Enregistrer

@@ -32,7 +32,7 @@ export function WorksBody() {
     <div className="vg-sign">
       <h2>Les prochaines salles</h2>
       <strong>En construction</strong>
-      <p>Les murs sont à moitié peints, et on ne sait pas encore ce qu&apos;on y accrochera. Tu as une idée ? Dis-la au club.</p>
+      <p>Les murs sont à moitié peints, et personne ne sait encore ce qu&apos;on y trouvera. Tu as une idée ? Dis-la au club.</p>
     </div>
   );
 }

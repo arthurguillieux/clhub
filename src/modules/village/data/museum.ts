@@ -24,7 +24,7 @@ function labelOf(l: Label) {
   const title = line(l.title, TITLE_MAX);
   const today = String(clubToday());
   if (!title || !isDay(l.day) || l.day > today || l.day < "1900-01-01") return null;
-  return { title, madeBy: line(l.by, BY_MAX) || null, day: l.day, place: placeFor(l.place, l.day, today) };
+  return { title, madeBy: line(l.by, BY_MAX) || null, day: l.day, place: placeFor(l.place, today) };
 }
 
 /** Everything that hangs, without the pictures. */
