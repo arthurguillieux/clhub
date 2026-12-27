@@ -13,7 +13,7 @@ import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
 import { AT_GATE as TOWER_GATE, FROM_VILLAGE } from "../domain/east";
 import { auraLife, barred, repel, repelled } from "./aura";
 import { farAt, farLife, towardsTown } from "./horizon";
-import { forest } from "./easttower";
+import { forest, revealLife } from "./easttower";
 import { fightLife, foeAt, hurry, inTower, leaveTower, setFloor, towerEntry, towerScene, walkToDoor } from "./fight";
 import { readySound } from "./sound";
 import { armourChoice, armourLife, dropArmour, inArmour, suiting, touchArmour } from "./armour";
@@ -1017,7 +1017,8 @@ function steer(dt) {
   const moved = push(me, dx * v, dy * v);
   turnTo(me, Math.atan2(dx, dy), dt);
   target.follow = true;
-  const lim = scene.t == "village" ? 34 : 26;
+  // In the forest of the east, the view draws back by itself (easttower.js).
+  const lim = scene.t == "village" ? 34 : scene.t == "est" ? 60 : 26;
   if (target.d > lim) target.d += (lim - target.d) * Math.min(1, dt * 0.004);
   return moved;
 }
@@ -1319,7 +1320,7 @@ function pinAll() {
   const { t } = world.scene,
     f = t == "village" ? 0.84 : 1,
     // In the Agora one comes to see who is there: always named.
-    far = t != "band" && t != "agora" && view.d > (t == "village" ? 62 : 46);
+    far = t != "band" && t != "agora" && view.d > (t == "village" || t == "est" ? 62 : 46);
   world.cast.forEach((q, n) => {
     // Side by side, one name goes under the other.
     const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
@@ -1533,6 +1534,7 @@ function frame() {
   castSpell(t);
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
   if (settle(t, pointers.size)) slowUntil = t + 2200;
+  revealLife(dt);
   aim(t, dt);
   drift(t);
   chestLife(t);

@@ -1,10 +1,11 @@
 import * as T from "three";
-import { Batch, clamp, rand, shade } from "./bricks";
+import { Batch, clamp, rand, shade, still } from "./bricks";
 import { bough, pine } from "./nature";
+import { lens, target } from "./space";
 import { air } from "./sun";
 import { world } from "./state";
 import { arm } from "./foes";
-import { BENDS, FOOT, LONG, STATUES, WIDE, walkable } from "../domain/east";
+import { AT_GATE, BENDS, FOOT, FROM_VILLAGE, LONG, STATUES, WIDE, walkable } from "../domain/east";
 import { HEROES } from "../domain/tower";
 
 /** East of the village: a wood where the path winds, and at its end a tower, tall, dark, and older than everything else. */
@@ -24,6 +25,36 @@ const path = (() => {
   return c.getSpacedPoints(160).map((p) => [p.x, p.z]);
 })();
 const offPath = (x, y) => Math.min(...path.map(([a, b]) => Math.hypot(a - x, b - y)));
+
+/** How far along the path I am: 0 where one comes in, 1 in front of the tower. */
+function along({ x, y }) {
+  let best = 0,
+    least = Infinity;
+  path.forEach(([a, b], i) => {
+    const d = Math.hypot(a - x - 0.5, b - y - 0.5);
+    if (d < least) [best, least] = [i, d];
+  });
+  const from = path.findIndex((p) => p[1] <= FROM_VILLAGE[1]),
+    to = path.findIndex((p) => p[1] <= AT_GATE[1] + 1);
+  return clamp((best - from) / (to - from), 0, 1);
+}
+/** At first one only sees the trees; then the view draws back and rises, step by step, until the whole tower is there. */
+const ALONG = [
+  { d: 21, p: 0.52, u: 0, fov: 28 },
+  { d: 47, p: 0.16, u: 11.4, fov: 41 },
+];
+const eye = (k = along(world.me)) => Object.fromEntries(Object.entries(ALONG[0]).map(([n, v]) => [n, v + (ALONG[1][n] - v) * k]));
+let shown = null;
+/** As I walk on; whatever I have chosen meanwhile, nearer or higher, stays. */
+export function revealLife(dt) {
+  if (world.scene.t != "est") return void (shown = null);
+  // Just in: the view is already the right one (`eye`).
+  if (shown?.stage != world.stage) shown = null;
+  const now = eye();
+  if (shown) for (const n of ["d", "p", "u"]) target[n] += now[n] - shown[n];
+  lens.fov += (now.fov - lens.fov) * (shown && !still ? 1 - Math.exp(-dt * 0.0065) : 1);
+  shown = { ...now, stage: world.stage };
+}
 
 const turned = (b, x, y, z, a, f) => b.mat(new T.Matrix4().makeTranslation(x, z, y).multiply(new T.Matrix4().makeRotationY(a)), f);
 
@@ -231,13 +262,24 @@ export function forest() {
       far = Math.hypot(x - FOOT[0], y - FOOT[1]);
     if (o < 2 || far < 10.4 || (Math.abs(x - 18) < 4.5 && y > 11 && y < 25) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < 1.6)) continue;
     // Right in front of a path, nothing that would hide who walks there.
-    const hides = [1, 2, 3, 4].some((k) => offPath(x, y - k) < 1.1);
+    // The lower the view comes down, the further a tree hides.
+    const hides = (y < 46 ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4]).some((k) => offPath(x, y - k) < 1.1);
     if (hides && rand() < 0.75) continue;
     grown.push([x, y]);
     const dark = clamp(1 - (far - 9) / 17, 0, 1);
     if (hides) b.sph(x, y, 0.18, 0.4 + rand() * 0.2, snow ? "#c3cbee" : "#2e4a42", snow ? "sn" : "m", 1.2, 1, 0.75, 8);
     else if (rand() < dark * 0.85) gnarled(b, x, y, 2.8 + rand() * 2.2, [rand() - 0.5, rand() - 0.5]);
     else pine(b, x, y, 1.05 + rand() * 0.75, snow, 0, ["#22484a", "#1f3f45", "#2a4f58"][i % 3], 0.92);
+  }
+  // Beyond, on all sides, the dark tops of the others: they are only seen from afar.
+  for (let i = 0; i < 230; i++) {
+    const x = -52 + rand() * 140,
+      y = -34 + rand() * 78,
+      s = 2.2 + rand() * 1.7;
+    if (x > -10 && x < WIDE + 10 && y > -21) continue;
+    const c = shade("#22484a", 0.8 + rand() * 0.35);
+    b.cyl(x, y, 0.2, 0, s * 0.45, s * 0.85, c, "m", 6).cyl(x, y, 0.4 + s * 0.42, 0, s * 0.32, s * 0.66, shade(c, 1.15), "m", 6);
+    if (snow) b.cyl(x, y, 0.45 + s * 0.72, 0, s * 0.19, s * 0.4, "#b9c1e6", "m", 6);
   }
   // Lanterns along the way, fewer and fewer.
   for (const i of [24, 46, 68, 96]) {
@@ -283,7 +325,10 @@ export function forest() {
     mood: { sky: "#9a94dc", low: "#2a2347", day: 0.5, sun: "#b8b0ff", shine: 0.8, fog: "#241f4a", lamp: 2.4, far: 15 },
     dark: "#241f4a",
     name: "La forêt de l'est",
-    look: { a: 0, p: 0.5 },
+    eye: () => {
+      const { d, p, u } = eye();
+      return { a: 0, d, p, u };
+    },
     snow: snow ? 1 : 0,
   });
 }

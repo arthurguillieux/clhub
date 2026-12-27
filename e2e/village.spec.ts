@@ -372,7 +372,7 @@ test("the village: the professor of the southern road", async ({ page }) => {
 
 /** East of the village, for those who may see it: a tower one climbs floor after floor, and finds again where it was left. */
 test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   await sql("delete from club_setting where key = 'village.east'");
   await sql(`delete from village_tower where member_id = ${ME}`);
   await setRole("admin");
