@@ -560,7 +560,13 @@ test("the village: at the same time as someone else", async ({ page, browser, ba
   await talk.getByLabel("Ta phrase, pour tout le village").fill("J'arrive !");
   await talk.getByRole("button", { name: "Envoyer" }).click();
   await expect(page.getByRole("button", { name: /J'arrive !/ })).toBeVisible({ timeout: 5000 });
+  // Under the field where one writes, all of it, for whoever was away.
+  await page.getByRole("button", { name: "Dire quelque chose" }).click();
+  const past = page.getByRole("list", { name: "Ce qui s'est dit depuis ton arrivée" });
+  await expect(past.getByRole("listitem")).toHaveCount(2);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/historique.png` });
   await talk.getByRole("button", { name: "Retirer « J'arrive ! »" }).click();
+  await expect(past.getByRole("listitem")).toHaveCount(1);
   await expect(talk.getByText("J'arrive !")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /J'arrive !/ })).toHaveCount(0, { timeout: 5000 });
 
@@ -643,6 +649,11 @@ test("the village: my album and my birthday", async ({ page }) => {
   expect(seen.birthdays).toContain(seen.me);
 
   await sql(`insert into village_souvenir (member_id, souvenir) values (${ME}, 'plume')`);
+  let builder = false;
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch();
+    await r.fulfill({ response: res, json: { ...(await res.json()), builder } });
+  });
   await page.goto("/village");
   await page.getByRole("button", { name: "Ouvrir l'inventaire" }).click({ timeout: 120_000 });
   await page.getByRole("button", { name: "Tes patins" }).click();
@@ -659,4 +670,9 @@ test("the village: my album and my birthday", async ({ page }) => {
   await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 60_000 });
   await page.getByRole("button", { name: "Lire le panneau" }).click({ timeout: 150_000 });
   await expect(page.getByRole("heading", { name: "Les Bois perdus" })).toBeVisible();
+  // It stops everyone but the admins.
+  builder = true;
+  await page.goto("/village");
+  await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Passer derrière le panneau" }).waitFor({ timeout: 150_000 });
 });

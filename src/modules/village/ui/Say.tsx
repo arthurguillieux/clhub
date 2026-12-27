@@ -5,7 +5,7 @@ import { onTold } from "@/core/presence/link";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Voice } from "../data/voices";
-import { readChat, useChat } from "./useChat";
+import { ChatLog } from "./ChatLog";
 
 export type Voices = Record<string, Voice>;
 const MAX = 80;
@@ -67,12 +67,14 @@ const CHOICE = "flex min-h-11 cursor-pointer items-center gap-2 rounded-full bor
 
 /** One line over my head: for everyone in the village, or for one of those who are online. */
 export function SayBody({
+  me,
   current,
   to,
   people,
   onSay,
   onDone,
 }: {
+  me: string;
   current: Voice | null;
   /** Chosen beforehand, from their own panel. */
   to: string | null;
@@ -80,11 +82,10 @@ export function SayBody({
   onSay: (text: string, to?: { id: string; name: string } | null) => Promise<boolean>;
   onDone: () => void;
 }) {
-  const [text, setText] = useState(to ? "" : (current?.text ?? ""));
+  const [text, setText] = useState("");
   const [who, setWho] = useState(to);
   const [one, setOne] = useState(!!to);
   const [pending, setPending] = useState(false);
-  const { lines } = useChat();
   const them = one ? people.find((p) => p.id === who) : undefined;
   const send = async (line: string, target: { id: string; name: string } | null = null) => {
     setPending(true);
@@ -111,11 +112,6 @@ export function SayBody({
           ))}
         </div>
       </fieldset>
-      {!one && lines.length > 0 && (
-        <button type="button" onClick={() => readChat(true)} className="mt-3 min-h-11 text-sm font-semibold underline underline-offset-4">
-          Lire la discussion ({lines.length} message{lines.length > 1 ? "s" : ""})
-        </button>
-      )}
       {one &&
         (people.length ? (
           <fieldset className="mt-3">
@@ -161,6 +157,12 @@ export function SayBody({
           </Button>
         )}
       </div>
+      {!one && (
+        <section className="mt-5 border-t border-line pt-4">
+          <h3 className="mb-3 text-sm font-bold">Depuis ton arrivée</h3>
+          <ChatLog me={me} className="max-h-[38dvh]" />
+        </section>
+      )}
     </form>
   );
 }

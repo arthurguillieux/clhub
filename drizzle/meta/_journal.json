@@ -1737,6 +1737,13 @@
       "when": 1798383135474,
       "tag": "0247_nouveautes_direct",
       "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1798388955245,
+      "tag": "0248_panneaux_admins",
+      "breakpoints": true
     }
   ]
 }

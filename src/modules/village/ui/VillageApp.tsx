@@ -839,6 +839,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
       <>
         <Head>Dire quelque chose</Head>
         <SayBody
+          me={data.me}
           current={voice}
           to={panel.to ?? null}
           people={world.people.filter((p) => p.online && p.id !== data.me).map((p) => ({ id: p.id, name: p.name, face: face(p, "h-9 w-9") }))}

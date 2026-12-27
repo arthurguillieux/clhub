@@ -18,7 +18,7 @@ interface Prize {
   of: number;
   done: (f: Feats) => number;
   how: string;
-  /** Only shown once that place is open (domain/sites.ts), or to who leads the works. */
+  /** Only shown once that place is open (domain/sites.ts), or to the admins. */
   site?: SiteKey;
 }
 

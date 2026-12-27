@@ -5,7 +5,6 @@ import { LinkButton } from "@/core/ui/components/Button";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle } from "@/core/ui/components/Heading";
 import { villageMode } from "@/modules/village/data/access";
-import { builderOf } from "@/modules/village/data/builder";
 import { chestsForAdmin, giftsLeft } from "@/modules/village/data/chests";
 import { loadVillage } from "@/modules/village/data/village";
 import { women } from "@/modules/village/data/women";
@@ -17,7 +16,6 @@ import { FoundersPicker } from "./FoundersPicker";
 import { ModePicker } from "./ModePicker";
 import { WomenPicker } from "./WomenPicker";
 import { PlanPicker } from "./PlanPicker";
-import { Works } from "./Works";
 
 /** What only comes now and then: engine/village.js › surprise. */
 const SURPRISES = [
@@ -34,7 +32,7 @@ export const metadata: Metadata = { title: "Le village (admin)" };
 
 export default async function VillageAdminPage() {
   const session = await requireAdmin();
-  const [mode, chests, those, builder] = await Promise.all([villageMode(), chestsForAdmin(), women(), builderOf()]);
+  const [mode, chests, those] = await Promise.all([villageMode(), chestsForAdmin(), women()]);
   const { homes, people, founders } = mode === "closed" ? { homes: [], people: [], founders: [] } : await loadVillage(session.member.id);
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "un membre";
   const members = people.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
@@ -91,8 +89,7 @@ export default async function VillageAdminPage() {
       {mode !== "closed" && (
         <section aria-label="Les chantiers" className="mt-8">
           <h2 className="font-display text-lg font-extrabold">Les chantiers</h2>
-          <p className="mt-1 text-sm text-muted">Au village, ce qui se prépare porte un panneau « en construction » : tout le monde le voit, personne ne le passe. Sauf une personne, pour aller voir où ça en est.</p>
-          <Works name={builder?.name ?? null} mine={builder?.id === session.member.id} />
+          <p className="mt-1 text-sm text-muted">Au village, ce qui se prépare porte un panneau « en construction ». Tout le monde le voit ; les admins passent derrière, en marchant droit dessus. Avec « Voir comme un membre », il t&apos;arrête aussi.</p>
         </section>
       )}
       {mode !== "closed" && (

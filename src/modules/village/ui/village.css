@@ -22,7 +22,6 @@
 button.vg-lb { pointer-events: auto; cursor: pointer; padding: 5px 12px; border-radius: 99px; background: rgb(12 12 20 / 0.74); font-size: 14px; text-shadow: none; }
 /* The way out: like a road sign, and an arrow while it is out of sight. */
 button.vg-lb.vg-out { padding: 6px 14px; border-radius: 8px; background: rgb(20 60 44 / 0.92); box-shadow: 0 0 0 1.5px #ffe2a0, 0 3px 12px rgb(0 0 0 / 0.4); }
-.vg-out::after { content: attr(data-to); }
 button.vg-lb:not(.vg-use, .vg-plus, .vg-word)::before { content: ""; position: absolute; inset: -8px 0; }
 button.vg-lb:hover { background: #0c0c14; }
 button.vg-lb:focus-visible { outline: 3px solid #39ffb0; outline-offset: 2px; }

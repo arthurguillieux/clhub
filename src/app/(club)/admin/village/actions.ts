@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/core/auth/admin";
 import { announceOpening, parseVillageMode, saveVillageMode } from "@/modules/village/data/access";
-import { leadWorks } from "@/modules/village/data/builder";
 import { sendChest, updateChest, withdrawChest } from "@/modules/village/data/chests";
 import { hangFounders } from "@/modules/village/data/founders";
 import { loadPlan, planOf } from "@/modules/village/data/village";
@@ -29,14 +28,6 @@ export async function saveWomenAction(ids: string[]): Promise<void> {
   await requireAdmin();
   await saveWomen(ids);
   revalidatePath("/admin/village");
-}
-
-/** « En construction »: I am the one those signs let through, or no longer. False when it is somebody else. */
-export async function leadWorksAction(yes: boolean): Promise<boolean> {
-  const session = await requireAdmin();
-  const done = await leadWorks(session.member.id, yes === true);
-  revalidatePath("/admin/village");
-  return done;
 }
 
 const UUID = /^[0-9a-f-]{36}$/i;

@@ -17,6 +17,8 @@ const MID = 9;
 /** Out of each end, and where one arrives by it. */
 const ENDS = { n: [MID, 0], e: [W - 1, MID], s: [MID, W - 1], w: [0, MID] };
 const toward = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+/** The middle of a clearing. */
+export const CENTRE = [9, 9];
 export const arriveBy = (side) => ENDS[side].map((v, i) => v - toward[side][i] * 2);
 export const stepIn = (side) => ENDS[side].map((v, i) => v - toward[side][i] * 5);
 const BARK = "#54423a";
@@ -385,7 +387,7 @@ export function lostScene({ n, dead }) {
     tufts.push({ g: m, x, y });
   }
 
-  const stage = { w: W, h: W, G, bl, soft, acts, labs: [], items: [], LT, tufts, name: "Les Bois perdus", ok: (x, y) => open(x + 0.5, y + 0.5), pass: () => true, flies: [] };
+  const stage = { w: W, h: W, G, bl, soft, acts, labs: n || dead ? [] : [{ x: 19.6, y: 9.5, z: 0.4, n: "Retour au village", t: "walk:18,9", c: "zn out", col: "#fff2c8", al: "Retourner au village" }], items: [], LT, tufts, name: "Les Bois perdus", ok: (x, y) => open(x + 0.5, y + 0.5), pass: () => true, flies: [] };
   const place = (g, x, y, t) => {
     g.position.set(x, 0, y);
     if (t) g.userData.t = t;

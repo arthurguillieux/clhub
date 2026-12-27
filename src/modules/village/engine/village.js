@@ -7,7 +7,7 @@ import { gateOf, lots, PLOT, roads } from "../domain/lots";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
-import { armed, arriveBy, atEnd, clearWoods, justTaken, lostScene, meetWoods, stepIn, swing, swordArm, takingSword, woodsLife } from "./lostwoods";
+import { armed, arriveBy, atEnd, CENTRE, clearWoods, justTaken, lostScene, meetWoods, stepIn, swing, swordArm, takingSword, woodsLife } from "./lostwoods";
 import {
   animate,
   bringBack,
@@ -359,7 +359,7 @@ function build() {
       e.onclick = () => touch(l.t);
     }
     labels.append(e);
-    return { e, x: l.x, y: l.y, z: l.z, t: l.t, inside: l.inside, out: l.t == "dehors" };
+    return { e, x: l.x, y: l.y, z: l.z, t: l.t, inside: l.inside };
   });
   nameAgora();
   world.cast.forEach(dress);
@@ -788,7 +788,8 @@ function touch(t) {
 }
 
 /** From one clearing of the Lost Woods to another, or in, or out: the time of a blink. `side`: the path I take. */
-let crossing = false;
+let crossing = false,
+  released = true;
 function cross(side) {
   if (crossing) return;
   const next = world.scene.t == "bois" ? leadsTo(world.scene, side) : { n: 0, dead: false, by: "e" },
@@ -809,9 +810,13 @@ function cross(side) {
         if (had) say(me, "🎒 L'épée est rangée", 2800);
         return;
       }
-      go({ t: "bois", n: next.n, dead: next.dead });
-      walk(me, ...stepIn(next.by), true);
-      if (next.back) say(me, "🤔 Je suis déjà passé par là…", 3200);
+      const { n, dead, back } = next;
+      go({ t: "bois", n, dead }, back ? CENTRE : undefined);
+      if (!back) return walk(me, ...stepIn(next.by), true);
+      // Far from the way out, and the arrow or the finger that led here has to be let go: it would lead straight out of the woods.
+      stick = null;
+      released = false;
+      say(me, "🤔 Retour au début… je suis déjà passé par là.", 3600);
     },
     still ? 0 : 230,
   );
@@ -1219,27 +1224,6 @@ function pin(el, x, y, z, more = "") {
   el.style.visibility = off ? "hidden" : "";
   if (!off) el.style.transform = `translate(-50%,-50%) translate(${X.toFixed(1)}px,${Y.toFixed(1)}px)${more}`;
 }
-/** The way out is always told: out of sight, its sign waits at the edge of the screen, on its side. */
-function pinOut(l) {
-  const { e: el, x, y, z } = l;
-  project(v3.set(x, z, y));
-  const behind = v3.z > 1,
-    X = ((behind ? 1 - v3.x : v3.x + 1) * world.width) / 2,
-    Y = behind ? 1e4 : ((1 - v3.y) * world.height) / 2,
-    // Measured once: asked for at each image, the page would be laid out again each time.
-    half = (l.wide ??= el.offsetWidth + 18) / 2 + 10,
-    right = world.width - 2 * world.inset[0],
-    // Above what the page keeps at the bottom.
-    low = world.height - 2 * world.inset[1] - 104,
-    u = clamp(X, half, Math.max(half, right - half)),
-    // Along a corridor of doorways, it waits on the floor: it would hide them.
-    v = world.stage.along && u != X ? low : clamp(Y, TOP + 22, low);
-  const [du, dv] = [X - u, Y - v],
-    to = Math.hypot(du, dv) < 3 ? "" : world.stage.along || Math.abs(du) > Math.abs(dv) ? (du < 0 ? " ←" : " →") : dv < 0 ? " ↑" : " ↓";
-  if (el.dataset.to != to) el.dataset.to = to;
-  el.style.visibility = "";
-  el.style.transform = `translate(-50%,-50%) translate(${u.toFixed(1)}px,${v.toFixed(1)}px)`;
-}
 /** The page's own bubble, beside what is chosen while decorating. */
 let bubble = null;
 export const hang = (el) => (bubble = el);
@@ -1262,7 +1246,7 @@ function pinBubble() {
 }
 function pinAll() {
   pinBubble();
-  signs.forEach((l) => (l.out ? pinOut(l) : pin(l.e, l.x, l.y, l.z)));
+  signs.forEach((l) => pin(l.e, l.x, l.y, l.z));
   const { t } = world.scene,
     f = t == "village" ? 0.84 : 1,
     // In the Agora one comes to see who is there: always named.
@@ -1314,11 +1298,11 @@ const TOWARDS = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
 /** Through a door on foot: the way out, by being led there or by walking into it; the others, by walking into them. */
 function doorway() {
   const { me, scene, stage } = world;
-  if (!stage.exit || world.edit || popping || leftAlone(now())) return;
-  const out = { x: stage.exit[0], y: stage.exit[1], side: stage.side ?? "s", t: "ville", wide: scene.t == "agora" ? 1.7 : 1.1 };
-  if (Math.hypot(me.x - out.x, me.y - out.y) > 1.6) cameIn = scene;
+  if (!(stage.exit || stage.doors?.length) || world.edit || popping || leftAlone(now())) return;
+  const out = stage.exit && { x: stage.exit[0], y: stage.exit[1], side: stage.side ?? "s", t: "ville", wide: scene.t == "agora" ? 1.7 : 1.1 };
+  if (out && Math.hypot(me.x - out.x, me.y - out.y) > 1.6) cameIn = scene;
   const asked = now() - since > 900 && asking() ? wanted() : null;
-  for (const o of [out, ...(stage.doors ?? [])]) {
+  for (const o of [...(out ? [out] : []), ...(stage.doors ?? [])]) {
     const [u, v] = typeof o.side == "string" ? TOWARDS[o.side] : o.side,
       [dx, dy] = [me.x - o.x, me.y - o.y];
     // As wide as the door itself.
@@ -1839,6 +1823,8 @@ function keydown(e) {
     e.preventDefault();
     if (aloft()) descend();
     bound = null;
+    if (e.repeat && !released) return;
+    released = true;
     keys.add(k);
   } else if (e.key == " " && armed() && !at?.closest?.("button, a")) {
     e.preventDefault();
