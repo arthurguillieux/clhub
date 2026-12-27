@@ -143,7 +143,7 @@ const flood = (c) => {
 
 /** The cells that can really be reached on foot from the way in. */
 export function openWays(from) {
-  const ways = (world.stage.ways = from ? flood(from) : null);
+  const ways = (world.stage.ways = from ? flood(from.map((v) => Math.floor(v + 0.5))) : null);
   world.stage.reach = ways && new Set([...ways].filter((c) => !world.stage.soft?.has(c)));
 }
 /** Can one get there on foot, and stand there? */

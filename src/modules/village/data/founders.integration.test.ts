@@ -10,7 +10,7 @@ const users: string[] = [];
 const ids: string[] = [];
 let before: (typeof clubSetting.$inferSelect)[] = [];
 let known: string[] = [];
-const news = async () => (await db.select({ id: changelogEntry.id, summary: changelogEntry.summary }).from(changelogEntry)).filter((e) => e.summary.includes("l'aile des fondateurs"));
+const news = async () => (await db.select({ id: changelogEntry.id, summary: changelogEntry.summary }).from(changelogEntry)).filter((e) => e.summary.includes("leurs portraits de famille"));
 
 beforeAll(async () => {
   before = await db.select().from(clubSetting).where(eq(clubSetting.key, "village.founders"));

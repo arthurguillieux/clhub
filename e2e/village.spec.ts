@@ -377,6 +377,10 @@ test("the village: the museum", async ({ page }) => {
   // And back to the corridor.
   await page.locator(".vg-out", { hasText: "Retour au couloir" }).dispatchEvent("click");
   await expect(page.locator(".vg-engraved")).toHaveCount(6, { timeout: 90_000 });
+  // On foot, with the arrows, up to the next hall.
+  await page.keyboard.down("ArrowRight");
+  await expect(page.getByRole("button", { name: /Entrer dans « Souvenirs »/ })).toBeVisible({ timeout: 90_000 });
+  await page.keyboard.up("ArrowRight");
 });
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */

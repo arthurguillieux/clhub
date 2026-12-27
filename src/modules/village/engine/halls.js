@@ -3,7 +3,6 @@ import { HALLS, roomOfHall } from "../domain/museum";
 import { facing, statue } from "./blocks";
 import { Batch, shade } from "./bricks";
 import { turkey } from "./creatures";
-import { wayOut } from "./exit";
 import { world } from "./state";
 import { barrier, emptyRoom } from "./worksite";
 import { armour, candles, DARK, doorway, GOLD, manor, SILL, WOOD } from "./manor";

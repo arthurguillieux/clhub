@@ -1225,9 +1225,10 @@ function pinOut(l) {
     // Above what the page keeps at the bottom.
     low = world.height - 2 * world.inset[1] - 104,
     u = clamp(X, half, Math.max(half, right - half)),
-    v = clamp(Y, TOP + 22, low);
+    // Along a corridor of doorways, it waits on the floor: it would hide them.
+    v = world.stage.along && u != X ? low : clamp(Y, TOP + 22, low);
   const [du, dv] = [X - u, Y - v],
-    to = Math.hypot(du, dv) < 3 ? "" : Math.abs(du) > Math.abs(dv) ? (du < 0 ? " ←" : " →") : dv < 0 ? " ↑" : " ↓";
+    to = Math.hypot(du, dv) < 3 ? "" : world.stage.along || Math.abs(du) > Math.abs(dv) ? (du < 0 ? " ←" : " →") : dv < 0 ? " ↑" : " ↓";
   if (el.dataset.to != to) el.dataset.to = to;
   el.style.visibility = "";
   el.style.transform = `translate(-50%,-50%) translate(${u.toFixed(1)}px,${v.toFixed(1)}px)`;
