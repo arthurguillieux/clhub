@@ -180,6 +180,9 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
     expect((await mineNow()).chests).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Créer mon avatar" }).click();
     await page.getByRole("button", { name: "Ours" }).click({ timeout: 90_000 });
+    // The choices stop above the bottom of the screen: beyond, nobody could reach the last ones.
+    const choices = (await page.getByRole("tabpanel").boundingBox())!;
+    expect(choices.y + choices.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     await page.getByRole("button", { name: "Enregistrer l'avatar" }).click();
     await page.getByRole("button", { name: "Non, seulement au village" }).click({ timeout: 60_000 });
     const [row] = await sql(`select look, discovered_at from village_member where member_id = ${ME}`);

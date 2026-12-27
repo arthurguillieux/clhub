@@ -426,7 +426,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               ref={side}
               aria-label="Panneau du village"
               data-look={looksLike(panel)}
-              className={`vg-panel absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface text-ink shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-auto md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:bottom-3 md:h-auto" : "max-h-[62dvh] md:max-h-[calc(100%-1.5rem)]"}`}
+              className={`vg-panel absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface text-ink shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-auto md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:h-[calc(100%-1.5rem)]" : "max-h-[62dvh] md:max-h-[calc(100%-1.5rem)]"}`}
             >
               <button type="button" onClick={close} aria-label="Fermer le panneau" className="absolute top-2 right-2 z-10 grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink">
                 ✕
