@@ -4,7 +4,7 @@ import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lots, PLOT, roads, WAYS } from "../domain/lots";
-import { opensTo } from "../domain/sites";
+import { SITES } from "../domain/sites";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
@@ -712,7 +712,6 @@ function touch(t) {
   if (world.edit || shaking() || takingSword() || suiting() || punished() || led()) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
-  if (k == "saule") return callProfessor();
   if (k == "lire") return on.onOpen?.({ kind: "plate", plate: a });
   if (k == "armure" || (inArmour() && a.startsWith("armure"))) return touchArmour(+a || 0);
   if (k == "aller") return walkThrough(a);
@@ -1541,7 +1540,7 @@ function frame() {
     lookAround();
     doorway();
     throughDoor();
-    if (!led() && !world.edit && !popping && !partying() && !opensTo("sud", world.builder) && metAtGate()) callProfessor();
+    if (!led() && !world.edit && !popping && !partying() && !SITES.sud.open && metAtGate()) callProfessor();
     const end = atEnd();
     if (end) cross(end);
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGAIN, BYE, FROM_VILLAGE, HALT, HELLO, HURRY, LONG, MAP, PLATES, VISIT, WIDE, atSouthGate, hop, signOf, steps, walkable } from "./south";
+import { AGAIN, BYE, FROM_VILLAGE, HALT, HELLO, HURRY, LONG, MAP, PLATES, STILL_HERE, VISIT, WIDE, YOU_MAY, atSouthGate, hop, onSouthRoad, signOf, steps, walkable } from "./south";
 import type { Point } from "./wild";
 
 const around = ([x, y]: Point): Point[] => [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]];
@@ -43,12 +43,17 @@ describe("the road to the south", () => {
 
 describe("the professor", () => {
   it("only stops those at the end of the roads", () => {
-    expect([atSouthGate(11, 47, 48), atSouthGate(30, 46, 48)]).toEqual([true, true]);
-    // On a plot, or on the way there.
-    expect([atSouthGate(20, 47, 48), atSouthGate(11, 42, 48)]).toEqual([false, false]);
+    expect([atSouthGate(11, 51, 48), atSouthGate(30, 51, 48)]).toEqual([true, true]);
+    // Beside them, or still in the village.
+    expect([atSouthGate(20, 51, 48), atSouthGate(11, 48, 48), atSouthGate(29, 47, 48)]).toEqual([false, false, false]);
+  });
+  it("lets one set off on both roads, far enough to be stopped", () => {
+    for (const x of [11, 12, 29, 30]) for (let y = 48; y < 53; y++) expect(onSouthRoad(x, y, 48)).toBe(true);
+    expect([onSouthRoad(13, 49, 48), onSouthRoad(20, 49, 48), onSouthRoad(28, 49, 48), onSouthRoad(11, 60, 48)]).toEqual([false, false, false, false]);
+    for (const x of [11, 29]) expect(atSouthGate(x, 53, 48)).toBe(true);
   });
   it("says things short enough for a phone", () => {
-    for (const text of [...HALT, AGAIN, HELLO, BYE, HURRY, ...VISIT.map((v) => v.text)]) expect(text.length).toBeLessThanOrEqual(170);
+    for (const text of [...HALT, AGAIN, HELLO, BYE, HURRY, STILL_HERE, YOU_MAY, ...VISIT.map((v) => v.text)]) expect(text.length).toBeLessThanOrEqual(170);
     expect(new Set(VISIT.map((v) => v.at)).size).toBe(VISIT.length);
   });
 });

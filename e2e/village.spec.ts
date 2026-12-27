@@ -316,7 +316,7 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   await expect(page.getByRole("button", { name: "Voir les lumières" })).toHaveCount(0, { timeout: 30_000 });
 });
 
-/** The road to the south: a professor stops whoever takes it and shows them round the Agora; who leads the works goes on. */
+/** The road to the south: a professor stops whoever sets off on it, by either way, and shows them round the Agora; who leads the works may insist. */
 test("the village: the professor of the southern road", async ({ page }) => {
   test.setTimeout(480_000);
   await setRole("admin");
@@ -325,12 +325,12 @@ test("the village: the professor of the southern road", async ({ page }) => {
     const res = await r.fetch({ timeout: 150_000 });
     await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], builder } });
   });
-  const road = page.locator(".vg-lb", { hasText: "La route du sud" });
+  const roads = page.locator(".vg-lb", { hasText: "La route du sud" });
   const saule = page.getByRole("region", { name: "Le professeur Saule" });
   await page.goto("/village");
-  await road.dispatchEvent("click", undefined, { timeout: 120_000 });
+  await roads.first().dispatchEvent("click", undefined, { timeout: 120_000 });
   await expect(saule).toContainText("Halte", { timeout: 90_000 });
-  await expect(page.getByRole("button", { name: "Prendre la route du sud" })).toHaveCount(0);
+  await expect(saule.getByRole("button", { name: "Aller vers la route du sud" })).toHaveCount(0);
   await saule.getByRole("button", { name: "Suite" }).click();
   await saule.getByRole("button", { name: "Suite" }).click();
   await saule.getByRole("button", { name: "Suivre le professeur" }).click();
@@ -342,8 +342,8 @@ test("the village: the professor of the southern road", async ({ page }) => {
 
   builder = true;
   await page.goto("/village");
-  await road.dispatchEvent("click", undefined, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Prendre la route du sud" }).click({ timeout: 90_000 });
+  await roads.last().dispatchEvent("click", undefined, { timeout: 120_000 });
+  await saule.getByRole("button", { name: "Aller vers la route du sud" }).click({ timeout: 90_000 });
   await page.getByRole("button", { name: "Lire la pancarte" }).click({ timeout: 150_000 });
   await expect(page.getByRole("heading", { name: "La route du sud" })).toBeVisible();
   await expect(saule).toHaveCount(0);

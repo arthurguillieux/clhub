@@ -1,4 +1,4 @@
-import { AGAIN, BYE, HALT, HELLO, HURRY, PROFESSOR, VISIT, atSouthGate } from "../domain/south";
+import { AGAIN, BYE, HALT, HELLO, HURRY, PROFESSOR, STILL_HERE, VISIT, YOU_MAY, atSouthGate, roadOf } from "../domain/south";
 import { enter, leaveStage, say, walk } from "./actors";
 import { now } from "./bricks";
 import { professor } from "./people";
@@ -62,8 +62,8 @@ function* meets() {
   const { me } = world,
     again = known();
   me.path = null;
-  say(me, "❗", 1300);
-  yield after(350);
+  say(me, "❗", 1500);
+  yield after(650);
   him = { id: "saule", npc: 1, n: PROFESSOR, make: professor, o: {}, x: 0, y: 0, a: 0, pace: 0.0088 };
   enter(him, Math.round(me.x), Math.round(me.y) - 12);
   walk(him, Math.round(me.x), Math.round(me.y) - 2);
@@ -73,13 +73,18 @@ function* meets() {
   him.pace = 0;
   face();
   yield after(250);
-  let visit = true;
-  if (again) visit = (yield* asks(AGAIN, { t: "visite", n: "Refaire la visite" }, { t: "retour", n: "Rentrer au village" })) == "visite";
-  else for (const [i, text] of HALT.entries()) yield* asks(text, { t: "suite", n: i == HALT.length - 1 ? "Suivre le professeur" : "Suite" });
+  const home = { t: "retour", n: "Rentrer au village" };
+  let said = null;
+  if (world.builder) said = yield* asks(YOU_MAY, { t: "visite", n: "Écouter le discours" }, { t: "sud", n: "Aller vers la route du sud" }, home);
+  else if (again) said = yield* asks(AGAIN, { t: "visite", n: "Refaire la visite" }, home);
+  // Those who may go on have been told already: no « Halte ! ».
+  if (world.builder ? said == "visite" : !again)
+    for (const [i, text] of HALT.entries()) if (i || !world.builder) yield* asks(text, { t: "suite", n: i == HALT.length - 1 ? "Suivre le professeur" : "Suite" });
   page.talk(null);
+  if (said == "sud") return page.go({ t: "sud" });
   Object.assign(target, was, { follow: true });
-  if (!visit) {
-    walk(me, 11, Math.round(me.y) - 9);
+  if (said == "retour") {
+    walk(me, roadOf(me.x), Math.round(me.y) - 9);
     yield arrived(me);
     return part(HURRY);
   }
@@ -115,6 +120,11 @@ function* meets() {
   try {
     localStorage.setItem(KNOWN, "1");
   } catch {}
+  if (on) {
+    page.talk(null);
+    yield after(900);
+    on = (yield* asks(STILL_HERE, { t: "suite", n: "Suite" }, skip)) != "passer";
+  }
   if (on) yield* asks(BYE, { t: "suite", n: "Merci professeur" });
   part(on ? null : HURRY);
 }
@@ -126,7 +136,7 @@ function part(words) {
     Object.assign(target, REST());
     page.fit();
     walk(him, 13, 24);
-  } else walk(him, 11, Math.round(him.y) - 14);
+  } else walk(him, roadOf(him.x), Math.round(him.y) - 14);
   him.off = true;
 }
 
@@ -135,7 +145,7 @@ export function callProfessor() {
   play = meets();
   wait = null;
 }
-/** At the end of the road, whoever may not go further meets him. */
+/** A few steps out of the village, whoever they are. */
 export const metAtGate = () => world.scene.t == "village" && atSouthGate(world.me.x, world.me.y, world.bounds.y1);
 
 /** Each picture: the next step, once the one before is over. */

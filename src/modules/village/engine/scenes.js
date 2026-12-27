@@ -32,6 +32,7 @@ import { chestSpot } from "../domain/chests";
 import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
+import { onSouthRoad } from "../domain/south";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
@@ -603,18 +604,14 @@ export function villageScene() {
   if (!world.edit) labs.push({ x: GATE.x, y: GATE.y, z: 7.4, n: SITES.bois.n, t: "walk:" + AT_GATE, c: "far" });
   acts.push({ x: gx, y: gy, rd: 3, ...(opensTo("bois", world.builder) ? { t: "bois", n: SITES.bois.open ? "Entrer dans les Bois perdus" : "Passer derrière le panneau" } : { t: "site:bois", n: "Lire le panneau" }) });
   const { x0, y0, x1, y1 } = world.bounds;
-  // The road to the south: at the end of the avenue, the professor stops everyone but the admins.
-  if (!world.edit) labs.push({ x: WAYS[0] + 1, y: y1 + 0.5, z: 2.7, n: SITES.sud.n, t: "walk:" + [WAYS[0], y1 - 2], c: "far" });
-  if (opensTo("sud", world.builder)) {
-    const call = { t: "saule", n: "Appeler le professeur" };
-    acts.push({ x: WAYS[0], y: y1 - 1, rd: 2.6, t: "sud", n: "Prendre la route du sud", all: world.builder ? [{ t: "sud", n: "Prendre la route du sud" }, call] : undefined });
-  }
+  // Two roads to the south: a few steps out of the village, on either, the professor comes running (professor.js).
+  if (!world.edit) for (const x of WAYS) labs.push({ x: x + 1, y: y1 + 4, z: 2.7, n: SITES.sud.n, t: "walk:" + [x, y1 + 4], c: "far" });
   return {
-    doors: opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }, { x: WAYS[0] + 0.5, y: y1 - 1, side: "s", t: "sud", wide: 1.6 }] : [],
+    doors: [...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 0.5, y: y1 + 4, side: "s", t: "sud", wide: 1.6 })) : [])],
     x0: Math.min(x0, WILD.x0, EDGE.x0),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),
-    h: y1,
+    h: y1 + 6,
     G,
     chest: stageChest,
     bl,
@@ -623,7 +620,7 @@ export function villageScene() {
     labs,
     smoke,
     name: "Le village",
-    ok: (x, y) => (x >= x0 && x < x1 && y >= y0) || inWild(x, y) || onEdge(x, y),
+    ok: (x, y) => (x >= x0 && x < x1 && y >= y0 && y < y1) || inWild(x, y) || onEdge(x, y) || onSouthRoad(x, y, y1),
     pass: () => true,
     snow: m.dec ? (m.dec == "hall" ? 2 : 1) : 0,
   };
