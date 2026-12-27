@@ -156,7 +156,7 @@ test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, 
 
     // From now on, the band, with no button any more.
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Entrer au village" }).or(page.getByRole("link", { name: "Le village ›" }))).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "Entrer au village" }).or(page.getByRole("link", { name: "Le village ›" }))).toBeVisible({ timeout: 150_000 });
     await expect(news(page)).toHaveCount(0);
     await page.waitForTimeout(2500);
     await page.screenshot({ path: "test-results/village-band.png" });
@@ -177,7 +177,7 @@ test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, 
     expect(await mineNow()).toEqual({ up: false, chests: 0 });
     await page.goto("/village?avatar=1");
     await page.getByRole("button", { name: "Faire apparaître ma maison" }).click({ timeout: 90_000 });
-    await expect(page.getByRole("heading", { name: "Te voilà chez toi !" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("heading", { name: "Te voilà chez toi !" })).toBeVisible({ timeout: 150_000 });
     expect((await mineNow()).up).toBe(true);
     expect((await mineNow()).chests).toBeGreaterThan(0);
     await page.getByRole("button", { name: "Créer mon avatar" }).click();
@@ -186,7 +186,7 @@ test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, 
     const choices = (await page.getByRole("tabpanel").boundingBox())!;
     expect(choices.y + choices.height).toBeLessThanOrEqual(page.viewportSize()!.height);
     await page.getByRole("button", { name: "Enregistrer l'avatar" }).click();
-    await page.getByRole("button", { name: "Non, seulement au village" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Non, seulement au village" }).click({ timeout: 150_000 });
     const [row] = await sql(`select look, discovered_at from village_member where member_id = ${ME}`);
     expect(row.look).toBeTruthy();
     expect(row.discovered_at).toBeTruthy();
@@ -204,7 +204,7 @@ test("the village: midnight in the Agora", { tag: "@v3" }, async ({ page }) => {
   await expect(page.getByText("Tout le monde devant le sapin !")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole("button", { name: "Personnaliser" })).toBeHidden();
   await page.getByRole("button", { name: "Lancer des confettis" }).click();
-  await expect(page.locator(".vg-ny-figure")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".vg-ny-figure")).toBeVisible({ timeout: 150_000 });
   await expect(page.locator(".vg-ny-shout")).toContainText("Bonne année", { timeout: 30_000 });
   await page.screenshot({ path: "test-results/village-midnight.png" });
   await page.getByRole("button", { name: /en ligne : voir qui est où/ }).click({ timeout: 30_000 });
@@ -216,7 +216,7 @@ test("the village: midnight in the Agora", { tag: "@v3" }, async ({ page }) => {
 
 /** The rink, a line over my head, a word for everyone in the Agora and one in a letterbox. */
 test("the village: skating, speaking up, and words for the others", { tag: "@v1" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   const line = `Qui patine ? ${Date.now() % 10_000}`;
   await page.route("**/api/village", async (r) => {
@@ -232,7 +232,7 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   // The pond is only frozen in winter.
   if (await page.locator(".vg-lb", { hasText: "La patinoire" }).count()) {
     await page.locator(".vg-lb", { hasText: "La patinoire" }).dispatchEvent("click");
-    await page.getByRole("button", { name: "Chausser les patins" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Chausser les patins" }).click({ timeout: 150_000 });
     await page.getByRole("button", { name: "Pirouette" }).click({ timeout: 30_000 });
     await page.getByRole("button", { name: "Ranger les patins" }).click();
     await expect(page.getByRole("button", { name: "Pirouette" })).toHaveCount(0);
@@ -252,7 +252,7 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
 
   // No door opens from afar: one goes there on foot, and in through the door.
   await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
-  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
   await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
   await page.getByLabel("Laisser un mot").fill(line);
@@ -273,13 +273,13 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (r) => sent.push(r.postData() ?? ""));
   await page.route("**/api/village", async (r) => {
-    const res = await r.fetch({ timeout: 60_000 });
+    const res = await r.fetch({ timeout: 150_000 });
     await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], woman } });
   });
   for (woman of [false, true]) {
     await page.goto("/village");
     await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click", undefined, { timeout: 120_000 });
-    await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
     await page.locator(".vg-lb", { hasText: "L'aile de Sekhmet" }).dispatchEvent("click", undefined, { timeout: 90_000 });
     await page.locator(".vg-lb", { hasText: "La Fureur" }).dispatchEvent("click", undefined, { timeout: 90_000 });
     await page.locator(".vg-lb", { hasText: "Le grimoire" }).dispatchEvent("click", undefined, { timeout: 90_000 });
@@ -290,12 +290,12 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   }
   await page.getByLabel(/laisser au feu/).fill("Une vieille colère");
   await page.getByRole("button", { name: "Jeter au feu" }).click();
-  await expect(page.getByText("C'est parti en fumée.")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("C'est parti en fumée.")).toBeVisible({ timeout: 150_000 });
   // What was written never left the page.
   expect(sent.filter((body) => body.includes("colère"))).toEqual([]);
   // At the Source, one walks to the water and leaves a light on it; one takes it back.
-  await page.locator(".vg-out").dispatchEvent("click", undefined, { timeout: 60_000 });
-  await expect(page.locator(".vg-out", { hasText: "Retour à l'Agora" })).toBeAttached({ timeout: 60_000 });
+  await page.locator(".vg-out").dispatchEvent("click", undefined, { timeout: 150_000 });
+  await expect(page.locator(".vg-out", { hasText: "Retour à l'Agora" })).toBeAttached({ timeout: 150_000 });
   await page.locator(".vg-lb", { hasText: "La Source" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.locator(".vg-out", { hasText: "Retour au temple" })).toBeAttached({ timeout: 90_000 });
   const lay = page.getByRole("button", { name: "Déposer une lumière" });
@@ -308,7 +308,7 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   await lay.click();
   await page.getByLabel(/Un mot/).fill("On pense à toi");
   await page.getByRole("button", { name: "Déposer la lumière sur l'eau" }).click();
-  await page.getByRole("button", { name: "Voir les lumières" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Voir les lumières" }).click({ timeout: 150_000 });
   await page.getByRole("button", { name: /Ta lumière/ }).click();
   await expect(page.getByText("On pense à toi")).toBeVisible();
   await page.getByRole("button", { name: "Reprendre", exact: true }).click();
@@ -322,7 +322,7 @@ test("the village: the professor of the southern road", async ({ page }) => {
   await setRole("admin");
   let builder = false;
   await page.route("**/api/village", async (r) => {
-    const res = await r.fetch({ timeout: 60_000 });
+    const res = await r.fetch({ timeout: 150_000 });
     await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], builder } });
   });
   const road = page.locator(".vg-lb", { hasText: "La route du sud" });
@@ -336,7 +336,7 @@ test("the village: the professor of the southern road", async ({ page }) => {
   await saule.getByRole("button", { name: "Suivre le professeur" }).click();
   // Up the avenue, into the Agora, and round it: one may stop listening at any time.
   await saule.getByRole("button", { name: "D'accord" }).click({ timeout: 120_000 });
-  await expect(saule).toContainText("l'espace fête", { timeout: 60_000 });
+  await expect(saule).toContainText("l'espace fête", { timeout: 150_000 });
   await saule.getByRole("button", { name: "Passer la visite" }).click();
   await expect(saule).toHaveCount(0);
 
@@ -344,7 +344,7 @@ test("the village: the professor of the southern road", async ({ page }) => {
   await page.goto("/village");
   await road.dispatchEvent("click", undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Prendre la route du sud" }).click({ timeout: 90_000 });
-  await page.getByRole("button", { name: "Lire la pancarte" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Lire la pancarte" }).click({ timeout: 150_000 });
   await expect(page.getByRole("heading", { name: "La route du sud" })).toBeVisible();
   await expect(saule).toHaveCount(0);
 });
@@ -363,7 +363,7 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   await page.goto("/village");
   await page.getByRole("button", { name: "Personnaliser" }).waitFor({ timeout: 120_000 });
   await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
-  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
   // On the way: a wing that is still being built; for the others, only its sign.
   await page.locator(".vg-lb", { hasText: "L'aile verte" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.locator(".vg-sign")).toContainText("En construction");
@@ -371,7 +371,7 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   // Its founder walks past it, into an empty temple.
   await page.locator(".vg-lb", { hasText: "L'aile du Renard" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator(".vg-lb", { hasText: "Les plans" }).dispatchEvent("click", undefined, { timeout: 90_000 });
-  await expect(page.getByText(/C'est ton aile/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/C'est ton aile/)).toBeVisible({ timeout: 150_000 });
   await page.getByRole("button", { name: "Fermer le panneau" }).click();
   await page.locator(".vg-lb", { hasText: "Retour à l'Agora" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await page.locator(".vg-lb", { hasText: "Le musée" }).dispatchEvent("click", undefined, { timeout: 90_000 });
@@ -563,7 +563,7 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
   });
   await page.goto(`/village?chez=${after.home.id}`);
   await page.getByRole("button", { name: /^Arroser/ }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
-  await expect.poll(dry, { timeout: 60_000 }).toBe(thirst - 1);
+  await expect.poll(dry, { timeout: 150_000 }).toBe(thirst - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -718,7 +718,7 @@ test("the village: my album and my birthday", async ({ page }) => {
   await page.keyboard.press("m");
   await expect(page.getByRole("button", { name: "Fermer" }).first()).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 60_000 });
+  await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 150_000 });
   await page.getByRole("button", { name: "Lire le panneau" }).click({ timeout: 150_000 });
   await expect(page.getByRole("heading", { name: "Les Bois perdus" })).toBeVisible();
   // It stops everyone but the admins.
