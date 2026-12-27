@@ -3,8 +3,9 @@ import type { Place } from "@/core/presence/places";
 /**
  * Where someone who is busy elsewhere in the club stands in the village: the corner of the Agora that goes with it
  * (engine/scenes.js › CORNERS, and « borne » for the arcade). Null: in the streets or at home, for what has no corner
- * there, and for « dans le CLHUB », which must give nothing away.
+ * there, and for « dans le CLHUB », which must give nothing away. AT_HOME is no corner: in their own house.
  */
+export const AT_HOME = "maison";
 const CORNER_OF: [href: string, corner: string][] = [
   ["/jeux/salon", "salon"],
   ["/jeux/arcade", "borne"],
@@ -25,4 +26,7 @@ const CORNER_OF: [href: string, corner: string][] = [
   ["/repas", "affiche"],
 ];
 
-export const cornerOf = (place: Place | null | undefined): string | null => CORNER_OF.find(([href]) => href === place?.href)?.[1] ?? null;
+/** The places of the village itself all lead to its page: told apart by their picture. */
+const IN_VILLAGE: Record<string, string> = { "🛋️": AT_HOME, "🏠": AT_HOME, "🏛️": "table" };
+export const cornerOf = (place: Place | null | undefined): string | null =>
+  (place?.href === "/village" ? IN_VILLAGE[place.emoji] : CORNER_OF.find(([href]) => href === place?.href)?.[1]) ?? null;

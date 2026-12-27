@@ -31,7 +31,7 @@ const house = z.object({
   store: z.array(item).max(300),
   ystore: z.array(outdoor).max(300),
   walls: z.array(z.string().regex(/^[vh],\d{1,2},\d{1,2}$/)).max(300).optional(),
-  gaps: z.array(z.string().regex(/^\d{1,2},\d{1,2}$/)).max(300).optional(),
+  gaps: z.array(z.string().regex(/^([vh],)?\d{1,2},\d{1,2}$/)).max(300).optional(),
 });
 
 /** Null when it isn't a house we could draw. */

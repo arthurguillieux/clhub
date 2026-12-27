@@ -12,14 +12,17 @@ import {
   doorRoom,
   doorstep,
   entryOf,
-  flowsInto,
   houseCells,
+  innerLines,
+  lineKey,
   onFloor,
   passage,
   risen,
   roomAt,
+  sidesOf,
   sizeOf,
   spanOf,
+  walling,
   yardCellsOf,
 } from "../domain/house";
 import { NOTE_COLORS, stopsOne } from "../domain/catalog";
@@ -779,10 +782,12 @@ export function homeScene(i) {
     xm = m.dec == "noel" && h.lights;
   /** A low wall between two rooms: each side is the colour of the room it looks into. */
   const partition = (x, y, l, along, before, after) => {
+    // While one builds, they are lower still: the lines behind them are within reach.
+    const high = world.edit == "in" && world.walling ? 0.3 : 0.92;
     const paint = (a) => INSIDE_COLORS[(a?.w ?? 0) % 10];
     for (const [s, a] of [[-0.06, before ?? after], [0, after ?? before]])
-      b.box(x + (along ? s : 0), y + (along ? 0 : s), 0, along ? 0.06 : l, along ? l : 0.06, 0.92, shade(paint(a), along ? 0.96 : 1), "pl", 0);
-    b.box(x - (along ? 0.075 : 0), y - (along ? 0 : 0.075), 0.92, along ? 0.15 : l, along ? l : 0.15, 0.04, "#fbf7ee", "m", 0.01);
+      b.box(x + (along ? s : 0), y + (along ? 0 : s), 0, along ? 0.06 : l, along ? l : 0.06, high, shade(paint(a), along ? 0.96 : 1), "pl", 0);
+    b.box(x - (along ? 0.075 : 0), y - (along ? 0 : 0.075), high, along ? 0.15 : l, along ? l : 0.15, 0.04, "#fbf7ee", "m", 0.01);
   };
   h.rooms.forEach((a) => {
     const X = a.x * ROOM,
@@ -838,9 +843,6 @@ export function homeScene(i) {
     }
     const n1 = roomAt(h, a.x + 1, a.y),
       n2 = roomAt(h, a.x, a.y + 1);
-    if (n1 && !flowsInto(a, n1))
-      for (const y of [0, 1, 4, 5]) if (!h.gaps?.includes(X + ROOM + "," + (V + y))) partition(X + ROOM, V + y, 1, true, a, n1);
-    if (n2 && !flowsInto(a, n2)) for (const x of [0, 4]) partition(X + x, V + ROOM, 2, false, a, n2);
     if (!n2) {
       const fc = FRAMES[h.fr];
       if (h.win == 2) {
@@ -864,10 +866,19 @@ export function homeScene(i) {
     if (!n1) b.box(X + ROOM - 0.08, V, 0, 0.08, ROOM, 0.2, shade(c, 0.94), "pl", 0.01);
   });
   b.box(e[0] - 0.45, e[1] + 0.3, 0.01, 1.9, 0.62, 0.04, "#8a5a35", "pl", 0.01);
-  for (const c of h.walls ?? []) {
-    const [o, x, y] = c.split(",").map((v, n) => (n ? +v : v));
-    const on = (u, v) => roomAt(h, Math.floor(u / ROOM), Math.floor(v / ROOM));
-    partition(x, y, 1, o == "v", o == "v" ? on(x - 1, y) : on(x, y - 1), on(x, y));
+  // Between the rooms and wherever one was built; those in a row are drawn as one.
+  const on = ([u, v]) => roomAt(h, Math.floor(u / ROOM), Math.floor(v / ROOM)),
+    shut = walling(h),
+    done = new Set();
+  for (const line of innerLines(h)) {
+    const [o, x, y] = line;
+    if (done.has(lineKey(line)) || !shut(line)) continue;
+    const [p, q] = sidesOf(line).map(on),
+      at = (n) => (o == "v" ? [o, x, y + n] : [o, x + n, y]),
+      same = (l) => shut(l) && sidesOf(l).map(on).every((r, n) => r && r == [p, q][n]);
+    let n = 1;
+    while (same(at(n))) done.add(lineKey(at(n++)));
+    partition(x, y, n, o == "v", p, q);
   }
   G.push(b.group());
   // Rugs lie one over the other, and over the mat of the entrance: never at the same height.

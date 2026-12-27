@@ -14,8 +14,7 @@ import { homeOf, progressOf } from "./data/prizes";
 import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { waveTo, type Waved } from "./data/waves";
-import { markDiscovered, openChest, raiseHouse, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./data/village";
-import type { House } from "./domain/house";
+import { markDiscovered, openChest, raiseHouse, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
 import { readLook, type Look } from "./domain/look";
 import type { Progress } from "./domain/prizes";
 import type { Note } from "./types";
@@ -57,13 +56,6 @@ export async function saveChildLookAction(childId: string, look: Look): Promise<
 /** A house to oneself, or back under the household's roof. */
 export async function chooseHouseAction(own: boolean): Promise<void> {
   await saveOwnHouse((await villager()).member.id, own === true);
-}
-
-/** What was just moved, painted or built at home. */
-export async function saveHouseAction(homeId: string, house: House, rev: number): Promise<number | "stale" | "refused"> {
-  const { member } = await villager();
-  if (typeof homeId !== "string" || !Number.isInteger(rev)) return "refused";
-  return saveHouse(member.id, homeId, house, rev);
 }
 
 /** The chest at my door. */

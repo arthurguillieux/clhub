@@ -6,7 +6,7 @@ import { householdLabel } from "../domain/homes";
 import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Near } from "../engine/village";
-import { awaitAnswer, usePresence } from "@/core/presence/store";
+import { awaitAnswer, beatNow, beThere, usePresence } from "@/core/presence/store";
 import { discoverVillageAction, keepSouvenirAction, raiseHouseAction, snowmanAction, waterAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
 import { AlbumBody, FoundCard } from "./Album";
@@ -64,6 +64,14 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const mine = data?.homes.find((h) => h.members.includes(data.me)) ?? null;
   const decor = useDecorating(engine, mine);
   const editing = !!decor.where;
+
+  // The others see me where I am: at home, decorating it, or in the Agora; not strolling in the streets meanwhile.
+  const spot = editing ? "/village/deco" : scene.t === "home" && scene.home === mine?.id ? "/village/maison" : scene.t === "agora" || scene.t === "musee" ? "/village/agora" : null;
+  useEffect(() => {
+    beThere(spot);
+    if (!spot) void beatNow();
+  }, [spot]);
+  useEffect(() => () => beThere(null), []);
 
   // Nobody of my home has come before: the plot is empty, and the first thing to do is to make the house appear.
   const bare = !!mine && !mine.up;

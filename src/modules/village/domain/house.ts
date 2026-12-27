@@ -71,7 +71,7 @@ export interface House {
   /** What had to be put away, kept for later. */
   store: Placed[];
   ystore: Placed[];
-  /** Low walls of its own inside, « v,3,0 »: west of cell (3,0), « h,3,6 »: north of it; and the doors made in those between rooms. */
+  /** Low walls of its own inside, « v,3,0 »: west of cell (3,0), « h,3,6 »: north of it; and what was opened in those between rooms, written the same (« 6,1 », without a letter: « v »). */
   walls?: string[];
   gaps?: string[];
 }
@@ -182,12 +182,18 @@ const hung = (i: Placed, h: Pick<House, "rooms">, cells: Cell[]) => {
   return cells.every(([x, y]) => (i.r === 0 ? y === north : i.r === 3 && x === west));
 };
 
-/** Can this piece stand here: inside one room (or rooms that run into one another), on nothing else, off the doormat. */
-export function fits(i: Placed, h: House): boolean {
+/**
+ * Can this piece stand here: inside one room (or rooms that run into one another, or were opened by hand), on nothing
+ * else, off the doormat. `kept`: it stood there before one could build walls, and may well lie across one.
+ */
+export function fits(i: Placed, h: House, kept = false): boolean {
   const cells = cellsOf(i);
-  const first = roomOf(h, cells[0]!);
-  if (!first || cells.some((c) => !roomOf(h, c) || !flowsInto(roomOf(h, c), first))) return false;
+  if (cells.some((c) => !roomOf(h, c))) return false;
+  const across = acrossOf(i);
+  const gaps = opened(h);
+  if (across.some((l) => !flowsInto(...(sidesOf(l).map((c) => roomOf(h, c)) as [Room, Room])) && !gaps.has(lineKey(l)))) return false;
   if (furniture(i.k)?.flat) return true;
+  if (!kept && h.walls?.length && !furniture(i.k)?.wall && across.some((l) => h.walls!.includes(lineKey(l)))) return false;
   const wall = !!furniture(i.k)?.wall;
   if (wall && !hung(i, h, cells)) return false;
   const entry = key(entryOf(h));
@@ -198,21 +204,43 @@ export function fits(i: Placed, h: House): boolean {
   return cells.every((c) => (wall || key(c) !== entry) && !taken.has(key(c)));
 }
 
+/** The line between two cells: « v », west of cell (x, y); « h », north of it. */
+export type Line = [o: "v" | "h", x: number, y: number];
+export const lineKey = ([o, x, y]: Line) => `${o},${x},${y}`;
+export function readLine(s: string): Line {
+  const p = s.split(",");
+  return [p.length > 2 && p[0] === "h" ? "h" : "v", Number(p.at(-2)), Number(p.at(-1))];
+}
+/** The two cells it stands between. */
+export const sidesOf = ([o, x, y]: Line): [Cell, Cell] => [o === "v" ? [x - 1, y] : [x, y - 1], [x, y]];
+const lineOf = (a: Cell, b: Cell): Line => [a[0] !== b[0] ? "v" : "h", Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+/** Between two rooms that don't run into one another there is a wall, and a door in its middle. */
+export function walledFirst(h: Pick<House, "rooms">, line: Line): boolean {
+  const [p, q] = sidesOf(line).map((c) => roomOf(h, c));
+  if (p === q || flowsInto(p, q)) return false;
+  const along = (line[0] === "v" ? line[2] : line[1]) % ROOM;
+  return along !== 2 && along !== 3;
+}
+const opened = (h: Pick<House, "gaps">) => new Set((h.gaps ?? []).map((g) => lineKey(readLine(g))));
+/** Is there a wall on this line, by the plan or by hand. */
+export function walling(h: Pick<House, "rooms" | "walls" | "gaps">): (line: Line) => boolean {
+  const walls = new Set(h.walls);
+  const gaps = opened(h);
+  return (line) => walls.has(lineKey(line)) || (!gaps.has(lineKey(line)) && walledFirst(h, line));
+}
+/** Every line of the house where a wall may stand: between two of its cells. */
+export const innerLines = (h: Pick<House, "rooms">): Line[] =>
+  h.rooms.flatMap(roomCells).flatMap(([x, y]) => ([["v", x, y], ["h", x, y]] as Line[]).filter((l) => !!roomOf(h, sidesOf(l)[0])));
 /** From a cell to its neighbour: through no wall, or by a door. */
 export function passage(h: House): (a: Cell, b: Cell) => boolean {
-  const walls = new Set(h.walls);
-  const gaps = new Set(h.gaps);
-  return (a, b) => {
-    const across = a[0] !== b[0];
-    const at = `${Math.max(a[0], b[0])},${Math.max(a[1], b[1])}`;
-    if (walls.has(`${across ? "v" : "h"},${at}`)) return false;
-    if (across && gaps.has(at)) return true;
-    const p = roomOf(h, a);
-    const q = roomOf(h, b);
-    if (p === q || flowsInto(p, q)) return true;
-    const along = (across ? a[1] : a[0]) % ROOM;
-    return along === 2 || along === 3;
-  };
+  const shut = walling(h);
+  return (a, b) => !shut(lineOf(a, b));
+}
+/** The lines a piece lies across. */
+export function acrossOf(i: Placed): Line[] {
+  const cells = cellsOf(i);
+  const mine = new Set(cells.map(key));
+  return cells.flatMap(([x, y]) => ([["v", x, y], ["h", x, y]] as Line[]).filter((l) => mine.has(key(sidesOf(l)[0]))));
 }
 
 const takenInside = (h: House, more?: Placed) => new Set([...h.items, ...(more ? [more] : [])].filter((o) => onFloor(o.k)).flatMap((o) => cellsOf(o).map(key)));
@@ -573,5 +601,5 @@ export function soundHouse(h: House, gate: Cell): boolean {
   const one = new Set(h.rooms.map((a) => `${a.x},${a.y}`));
   if (!h.rooms.length || h.rooms.length > MAX_ROOMS || one.size !== h.rooms.length) return false;
   const joined = h.rooms.length === 1 || h.rooms.every((a) => h.rooms.some((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1));
-  return joined && houseFits(h, gate) && h.items.every((i) => known.includes(i.k) && !!furniture(i.k)?.n && fits(i, h)) && h.yard.every((o) => !!garden(o.k) && yardFits(o, h, gate));
+  return joined && houseFits(h, gate) && h.items.every((i) => known.includes(i.k) && !!furniture(i.k)?.n && fits(i, h, true)) && h.yard.every((o) => !!garden(o.k) && yardFits(o, h, gate));
 }

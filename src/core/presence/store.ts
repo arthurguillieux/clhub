@@ -45,11 +45,19 @@ export function awaitAnswer() {
   }, 5000);
 }
 
+/** Where in the page, when its address doesn't say: « /village/maison ». Null: the address is enough. */
+let within: string | null = null;
+export function beThere(path: string | null) {
+  if (within === path) return;
+  within = path;
+  if (path) void beatNow();
+}
+
 type Answer = Pick<PresenceState, "others" | "shown" | "unread" | "waves">;
 /** Says where we are, and learns who else is here. False when there is no account behind this page: no use asking again. */
 export async function beatNow(): Promise<boolean> {
   try {
-    const res = await fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: window.location.pathname, hears: hearing > 0 }), cache: "no-store" });
+    const res = await fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: within ?? window.location.pathname, hears: hearing > 0 }), cache: "no-store" });
     if (res.status === 204) return false;
     if (res.ok) {
       const { waves, ...now } = (await res.json()) as Answer;

@@ -30,6 +30,8 @@ export const world = {
   grid: true,
   /** The places where a room can be added are shown. */
   growing: false,
+  /** Building walls inside: the lines are shown, a finger draws. */
+  walling: false,
   /** Size of the canvas on the page; what a panel covers of it, on the right and at the bottom. */
   width: 800,
   height: 220,

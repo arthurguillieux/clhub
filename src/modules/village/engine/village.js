@@ -2,6 +2,7 @@ import * as T from "three";
 import { chestSpot } from "../domain/chests";
 import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf } from "../domain/house";
+import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lots, PLOT, roads } from "../domain/lots";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
@@ -25,7 +26,7 @@ import {
   voiced,
   walk,
 } from "./actors";
-import { crown, drag, drop, grab, holding, layGrid, letGo, mark, slide, touched } from "./decorate";
+import { crown, drag, drawWall, drop, endWall, grab, holding, layGrid, letGo, mark, slide, startWall, touched } from "./decorate";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
 import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { CORNERS, MUSEUM_DOOR, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
@@ -310,13 +311,16 @@ function build() {
 const others = () =>
   partying() ? world.people.filter((q) => q != world.me).sort((a, b) => Number(!!b.on) - Number(!!a.on)) : world.people.filter((q) => q != world.me && q.on);
 /** Whoever is busy somewhere in the club is in the matching corner of the Agora, and so neither in the streets nor at home. */
-const inside = (q) => q != world.me && q.on && !!q.corner;
+const inside = (q) => q != world.me && q.on && !!q.corner && q.corner != AT_HOME;
+/** In their own house: neither in the streets nor in the band. */
+const housed = (q) => q != world.me && q.on && q.corner == AT_HOME;
 const belongs = (q) => {
   const { t, i } = world.scene;
   if (q == world.me || q.kid || q.dog || shaking()) return true;
   if (t == "musee") return false;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
+  if (housed(q)) return t == "home" && world.homes[i].who.includes(q.id);
   return t == "band" || (t == "agora" ? inside(q) : !inside(q) && (t != "home" || world.homes[i].who.includes(q.id)));
 };
 /** The middle of someone's corner, in cells. */
@@ -473,7 +477,8 @@ function go(scene, at, evening = false) {
 let loose = false;
 function stopEditing() {
   world.edit = world.sel = null;
-  loose = world.growing = false;
+  loose = world.growing = world.walling = false;
+  endWall();
   letGo();
   mark();
   layGrid();
@@ -499,6 +504,14 @@ export function setGrowing(yes) {
   world.growing = yes;
   build();
   fit();
+}
+/** Building walls inside: a finger draws them, or takes down those it goes over. */
+export function setWalling(yes) {
+  if (world.walling == yes) return;
+  world.walling = yes;
+  endWall();
+  if (world.edit != "in") return;
+  build();
 }
 export function select(tag) {
   world.sel = tag;
@@ -1326,7 +1339,7 @@ function lightUp() {
 const HELD_MS = 420;
 let pressing = 0;
 function takeHold() {
-  if (!grip || grip.moved || pointers.size != 1 || world.scene.t == "band" || popping) return;
+  if (!grip || grip.moved || grip.wall || pointers.size != 1 || world.scene.t == "band" || popping) return;
   const tag = world.edit ? grip.on : personAt(grip.x, grip.y) ? null : ownThing(grip.x, grip.y);
   if (!tag || !/^(it:|yard:|house$)/.test(tag)) return;
   if (!world.edit) {
@@ -1356,7 +1369,16 @@ canvas.addEventListener("pointerdown", (e) => {
   }
   letLead();
   if (pointers.size == 1) grip = { x: e.clientX, y: e.clientY, at: now(), from: { ...target }, moved: false, turn: e.button == 2 || e.ctrlKey || e.shiftKey, on: world.edit ? under(e.clientX, e.clientY) : null };
+  if (world.walling && pointers.size == 1) {
+    const at = groundAt(e.clientX, e.clientY);
+    grip.on = null;
+    grip.wall = !grip.turn && !!at && startWall(at);
+    shadowsDue = true;
+  }
   else if (grip) {
+    // Two fingers: it is the view, not a wall.
+    endWall();
+    grip.wall = false;
     const [a, b] = [...pointers.values()];
     grip = { ...grip, moved: true, from: { ...target }, pinch: [Math.hypot(a[0] - b[0], a[1] - b[1]), Math.atan2(b[1] - a[1], b[0] - a[0])], middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], turned: 0 };
   }
@@ -1380,6 +1402,11 @@ canvas.addEventListener("pointermove", (e) => {
       grip.slid = true;
       slideView(mx, my);
     }
+    return;
+  }
+  if (grip.wall) {
+    const at = groundAt(e.clientX, e.clientY);
+    if (at) drawWall(at);
     return;
   }
   const dx = e.clientX - grip.x,
@@ -1441,7 +1468,7 @@ function release(e) {
   clearTimeout(pressing);
   letLead();
   if (!pointers.delete(e.pointerId) || !grip || pointers.size) return;
-  const { moved, on: found } = grip;
+  const { moved, on: found, wall } = grip;
   secret(moved ? swiped(e) : "ba");
   grip = null;
   if (holding()) {
@@ -1450,6 +1477,12 @@ function release(e) {
     loose = true;
     return on.onDrop?.(q.tag, q.x, q.y);
   }
+  if (wall) {
+    const w = endWall();
+    if (w && e.type != "pointercancel") on.onWalls?.(w.lines, w.up);
+    return;
+  }
+  if (world.walling) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
   if (moved || e.type == "pointercancel" || popping) return;
   if (aloft()) return descend();
@@ -1750,7 +1783,8 @@ function comeAndGo() {
     }
     if (q.on && !still && !world.edit && t != "home") {
       getUp(q);
-      walk(q, ...(t == "agora" ? AGORA_ENTRY : AGORA_DOOR));
+      const j = housed(q) && t == "village" ? world.homes.findIndex((h) => h.who.includes(q.id)) : -1;
+      walk(q, ...(t == "agora" ? AGORA_ENTRY : j < 0 ? AGORA_DOOR : doorOf(j)));
       q.off = true;
     } else {
       leaveStage(q);

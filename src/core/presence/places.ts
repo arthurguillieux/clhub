@@ -46,6 +46,10 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/celebrer/nouvel-an", { label: "au nouvel an", emoji: "🥂", href: "/celebrer/nouvel-an" }],
   ["/se-retrouver", { label: "dans Se retrouver", emoji: "📅", href: "/se-retrouver" }],
   ["/celebrer", { label: "dans Célébrer", emoji: "🎁", href: "/celebrer" }],
+  // In the village, the page says more than its address (store.ts › beThere): never whose house one is visiting.
+  ["/village/deco", { label: "en train de décorer sa maison", emoji: "🛋️", href: "/village" }],
+  ["/village/maison", { label: "à la maison", emoji: "🏠", href: "/village" }],
+  ["/village/agora", { label: "dans l'Agora", emoji: "🏛️", href: "/village" }],
   ["/village", { label: "au village", emoji: "🏡", href: "/village" }],
   ["/membres", { label: "chez les membres", emoji: "👋", href: "/membres" }],
   ["/wrapped", { label: "dans le Wrapped", emoji: "🎉", href: "/wrapped" }],

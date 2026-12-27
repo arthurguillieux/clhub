@@ -3,7 +3,7 @@ import { furniture } from "../domain/catalog";
 import { withHouse, yardAt } from "../domain/edit";
 import { PLOT } from "../domain/lots";
 import { heightOf } from "../domain/heights";
-import { FINE, ROOM, fits, houseFits, houseShapes, partsOf, risen, roomAt, sizeOf, yardFits } from "../domain/house";
+import { FINE, ROOM, fits, houseFits, houseShapes, innerLines, lineKey, partsOf, risen, roomAt, sizeOf, walling, yardFits } from "../domain/house";
 import { bas } from "./bricks";
 import { mine } from "./scenes";
 import { space } from "./space";
@@ -53,6 +53,65 @@ export function layGrid() {
   lines.position.set(ox, out ? 0.115 : 0.05, oy);
   lines.renderOrder = 2;
   space.add(lines);
+}
+/** The line one may build on nearest to this point of the floor; null too far from any. */
+export function lineAt([x, y]) {
+  const all = new Set(innerLines(home()).map(lineKey));
+  const [u, v] = [Math.round(x), Math.round(y)];
+  return (
+    [
+      [Math.abs(x - u), ["v", u, Math.floor(y)]],
+      [Math.abs(y - v), ["h", Math.floor(x), v]],
+    ]
+      .sort((a, b) => a[0] - b[0])
+      .find(([d, line]) => d < 0.45 && all.has(lineKey(line)))?.[1] ?? null
+  );
+}
+/** Building walls: those being drawn, or taken down, until the finger lets go. */
+let drawn = null;
+export function startWall(at) {
+  const line = lineAt(at);
+  drawn = line && { up: !walling(home())(line), lines: [line], last: at };
+  markWalls();
+  return !!drawn;
+}
+/** The finger goes on: along the lines, never only near a corner, where one can't tell which. */
+export function drawWall(at) {
+  if (!drawn) return;
+  const [x0, y0] = drawn.last;
+  const far = Math.hypot(at[0] - x0, at[1] - y0);
+  const steps = Math.max(1, Math.ceil(far / 0.25));
+  const known = new Set(drawn.lines.map(lineKey));
+  const shut = walling(home());
+  const along = Math.abs(at[0] - x0) > Math.abs(at[1] - y0) ? "h" : "v";
+  for (let i = 1; i <= steps; i++) {
+    const q = [x0 + ((at[0] - x0) * i) / steps, y0 + ((at[1] - y0) * i) / steps];
+    const line = lineAt(q);
+    if (!line || line[0] != along || known.has(lineKey(line)) || shut(line) == drawn.up) continue;
+    known.add(lineKey(line));
+    drawn.lines.push(line);
+  }
+  if (far > 0.25) drawn.last = at;
+  markWalls();
+}
+export function endWall() {
+  const was = drawn;
+  drawn = null;
+  markWalls();
+  return was;
+}
+function markWalls() {
+  marks.clear();
+  space.remove(marks);
+  if (!drawn) return;
+  for (const [o, x, y] of drawn.lines) {
+    const m = new T.Mesh(FLAT, drawn.up ? YES : NO);
+    m.scale.set(o == "v" ? 0.24 : 1, 1, o == "v" ? 1 : 0.24);
+    m.position.set(o == "v" ? x : x + 0.5, 0.34, o == "v" ? y + 0.5 : y);
+    m.renderOrder = 3;
+    marks.add(m);
+  }
+  space.add(marks);
 }
 const without = (list, j) => list.filter((_, i) => i != j);
 /** Where the cells are counted from. */

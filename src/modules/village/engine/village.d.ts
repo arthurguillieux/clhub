@@ -1,3 +1,4 @@
+import type { Line } from "../domain/house";
 import type { Room } from "../domain/museum";
 import type { Opened, Scene, VillageWorld } from "../types";
 
@@ -20,6 +21,8 @@ export interface Listeners {
   onDrop?(tag: string, x: number, y: number): void;
   onNudge?(dx: number, dy: number): void;
   onRoom?(x: number, y: number): void;
+  /** Walls drawn, or gone over to be taken down. */
+  onWalls?(lines: Line[], up: boolean): void;
   /** A finger leads my villager. */
   onLead?(): void;
   /** Something for the album (domain/souvenirs.ts). */
@@ -55,6 +58,7 @@ export function setInset(right: number, bottom: number): void;
 export function setEdit(mode: "in" | "out" | null): void;
 export function setGrowing(yes: boolean): void;
 export function setGrid(yes: boolean): void;
+export function setWalling(yes: boolean): void;
 /** An arrow of the panel, as those of the keyboard: right, left, up, down as one sees it. */
 export function nudge(way: "r" | "l" | "u" | "d"): void;
 export function select(tag: string | null): void;

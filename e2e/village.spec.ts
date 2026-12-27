@@ -345,6 +345,18 @@ test("the village: decorating my home", async ({ page }) => {
   await expect(bubble("Canapé")).toBeVisible();
   await press("Style");
   await press("Campagne");
+  // A few strokes across the floor: walls go up wherever there is one more to build.
+  await press("Revenir aux objets");
+  await shelf("Murs");
+  await page.waitForTimeout(1500);
+  for (const y of [210, 260, 310]) {
+    await page.mouse.move(640, y);
+    await page.mouse.down();
+    await page.mouse.move(740, y + 58, { steps: 12 });
+    await page.mouse.up();
+  }
+  await expect(tray.getByRole("button", { name: "Remettre les murs du début" })).toBeVisible();
+  await page.screenshot({ path: "test-results/murs.png" });
   await press("Terminer");
   await expect(start).toBeVisible();
 
@@ -354,6 +366,22 @@ test("the village: decorating my home", async ({ page }) => {
   expect((await kept()).lv).toBe(2);
   expect((await kept()).rooms.every((r: { w: number }) => r.w === 4)).toBe(true);
   expect((await kept()).yard.some((o: { k: string; r: number }) => o.k === "banc" && o.r === 0.5)).toBe(true);
+  expect((await kept()).walls.length + (await kept()).gaps.length).toBeGreaterThan(0);
+
+  // The server can't be reached, then the page is loaded again: what was done comes back, and is saved.
+  const poufs = async () => (await kept()).items.filter((o: { k: string }) => o.k === "pouf").length;
+  const before = await poufs();
+  await page.route("**/api/village/maison", (route) => route.abort());
+  await start.click();
+  await page.getByRole("button", { name: "La maison" }).click();
+  await tray.getByRole("tab", { name: "Salon" }).click();
+  await press("Pouf");
+  await expect(page.getByText("Pas encore enregistré")).toBeVisible();
+  expect(await poufs()).toBe(before);
+  await page.unroute("**/api/village/maison");
+  await page.goto("/village");
+  await expect(page.getByText("la revoilà")).toBeVisible({ timeout: 120_000 });
+  await expect.poll(poufs).toBe(before + 1);
 });
 
 /** A bare house, the chest at its door, everything placed at once; then a word on the cork board. On a phone. */

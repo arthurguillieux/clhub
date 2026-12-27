@@ -1,7 +1,8 @@
 import { choicesOf, furniture, garden, PIECE_COLORS } from "./catalog";
 import {
-  cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, INSIDE_COLORS, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, ROOM, roomAt, settle, shapeOf, sizeOf, spanOf, yardSizeOf,
-  type Dog, type House, type Placed, type Room,
+  acrossOf, cellsOf, doorstep, FINE, fits, furnish, houseCells, houseFits, houseShapes, innerLines, INSIDE_COLORS, lineKey, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, readLine, ROOM, roomAt, settle, shapeOf,
+  shutCells, sidesOf, sizeOf, spanOf, walledFirst, walling, yardSizeOf,
+  type Dog, type House, type Line, type Placed, type Room,
 } from "./house";
 import { PLOT } from "./lots";
 import { holds, overlaps, type Shape } from "./shape";
@@ -290,13 +291,14 @@ export function setRooms(before: House, cells: Cell[], gate: Cell, stood: Shape[
     const room = rooms.find((a) => a.x === c[0] && a.y === c[1]);
     return !!room && from.get(room)?.[0] === c[0] && from.get(room)?.[1] === c[1];
   };
+  const holds = (c: string) => sidesOf(readLine(c)).every(([x, y]) => stays(x, y));
   const h: House = {
     ...before,
     rooms,
     items,
     store,
-    ...(before.walls ? { walls: before.walls.filter((c) => stays(...(c.split(",").slice(1).map(Number) as Cell))) } : {}),
-    ...(before.gaps ? { gaps: before.gaps.filter((c) => { const [x, y] = c.split(",").map(Number) as Cell; return stays(x, y) && stays(x - 1, y); }) } : {}),
+    ...(before.walls ? { walls: before.walls.filter(holds) } : {}),
+    ...(before.gaps ? { gaps: before.gaps.filter(holds) } : {}),
   };
   const anchor = rooms.findIndex((a) => from.get(a)?.[0] === a.x && from.get(a)?.[1] === a.y);
   if (anchor >= 0) {
@@ -310,23 +312,71 @@ export function setRooms(before: House, cells: Cell[], gate: Cell, stood: Shape[
   return { house: h, note: lost > 0 ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : aside(before, h) };
 }
 
+/** As lists of things that may be alike: `a` without what `b` has. */
+function less(a: string[], b: string[]): string[] {
+  const left = [...b];
+  return a.filter((x) => {
+    const i = left.indexOf(x);
+    if (i >= 0) left.splice(i, 1);
+    return i < 0;
+  });
+}
+/**
+ * Two people of the same home decorated at once, or what one did couldn't be saved in time: `mine` and `theirs` both
+ * started from `base`. What each of them changed is kept; where they touched the same thing, mine stays.
+ */
+export function mergeHouses(base: House, mine: House, theirs: House, gate: Cell): House {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  if (same(base, theirs)) return mine;
+  if (same(base, mine)) return theirs;
+  const plan = (h: House) => h.rooms.map((a) => `${a.x},${a.y}`).sort();
+  // The furniture is counted from the first room: with other rooms, the two can't be told apart piece by piece.
+  if (!same(plan(mine), plan(theirs))) return same(plan(base), plan(mine)) ? theirs : mine;
+  const h: House = { ...theirs };
+  for (const k of ["clad", "wall", "fr", "win", "lv", "roof", "sh", "fence", "lights", "dogs"] as const) if (!same(base[k], mine[k])) Object.assign(h, { [k]: mine[k] });
+  if (base.hx !== mine.hx || base.hy !== mine.hy || base.hr !== mine.hr) Object.assign(h, { hx: mine.hx, hy: mine.hy, hr: mine.hr });
+  h.rooms = theirs.rooms.map((a) => {
+    const [was, is] = [roomAt(base, a.x, a.y), roomAt(mine, a.x, a.y)!];
+    return { ...a, t: is.t === was?.t ? a.t : is.t, w: is.w === was?.w ? a.w : is.w, f: is.f === was?.f ? a.f : is.f };
+  });
+  for (const k of ["walls", "gaps"] as const) {
+    const lines = (x: House) => (x[k] ?? []).map((c) => lineKey(readLine(c)));
+    const gone = less(lines(base), lines(mine));
+    const all = [...new Set([...lines(theirs), ...less(lines(mine), lines(base))])].filter((c) => !gone.includes(c));
+    if (all.length || h[k]) h[k] = all;
+  }
+  // What is out and what is put away together: a piece put away by one and moved by the other is still one piece.
+  for (const [out, away] of [["items", "store"], ["yard", "ystore"]] as const) {
+    const tagged = (x: House) => [...x[out].map((o) => "o" + JSON.stringify(o)), ...x[away].map((o) => "s" + JSON.stringify(o))];
+    const [b, m, t] = [tagged(base), tagged(mine), tagged(theirs)];
+    const list = [...t];
+    const theirsOwn = less(t, b);
+    const pieceOf = (s: string) => JSON.parse(s.slice(1)) as Placed;
+    for (const gone of less(b, m)) {
+      const other = list.includes(gone) ? gone : theirsOwn.find((s) => pieceOf(s).k === pieceOf(gone).k && list.includes(s));
+      if (other) list.splice(list.indexOf(other), 1);
+    }
+    list.push(...less(m, b));
+    h[out] = list.filter((s) => s[0] === "o").map(pieceOf);
+    h[away] = list.filter((s) => s[0] === "s").map(pieceOf);
+  }
+  reseat(h);
+  return settle(h, gate) ? h : mine;
+}
+
 /** Everything one room to the east, or to the south: to build to the west or to the north of the first ones. */
 function pushed(h: House, dx: number, dy: number): House {
   if (!dx && !dy) return h;
-  const wall = (c: string) => {
-    const [o, x, y] = c.split(",");
-    return `${o},${Number(x) + dx * ROOM},${Number(y) + dy * ROOM}`;
-  };
-  const gap = (c: string) => {
-    const [x, y] = c.split(",").map(Number) as Cell;
-    return `${x + dx * ROOM},${y + dy * ROOM}`;
+  const along = (c: string) => {
+    const [o, x, y] = readLine(c);
+    return lineKey([o, x + dx * ROOM, y + dy * ROOM]);
   };
   return {
     ...h,
     rooms: h.rooms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })),
     items: h.items.map((o) => ({ ...o, x: o.x + dx * ROOM, y: o.y + dy * ROOM })),
-    ...(h.walls ? { walls: h.walls.map(wall) } : {}),
-    ...(h.gaps ? { gaps: h.gaps.map(gap) } : {}),
+    ...(h.walls ? { walls: h.walls.map(along) } : {}),
+    ...(h.gaps ? { gaps: h.gaps.map(along) } : {}),
   };
 }
 
@@ -372,6 +422,46 @@ export function setRoom(before: House, n: number, set: Partial<Pick<Room, "t" | 
   const lost = reseat(h);
   if (!settle(h, gate)) return null;
   return { house: h, at: n, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
+}
+/** As many as a house may keep (domain/read.ts). */
+const MAX_WALLS = 300;
+/**
+ * Puts up walls on these lines, or takes them down. Those that would shut a place in, or cut through a piece of
+ * furniture, are left out, and why is said; null when nothing is left to do.
+ */
+export function setWalls(before: House, lines: Line[], up: boolean): Change | null {
+  const all = new Set(innerLines(before).map(lineKey));
+  const across = new Set(before.items.filter((o) => onFloor(o.k)).flatMap((o) => acrossOf(o).map(lineKey)));
+  let h = before;
+  let note: string | undefined;
+  for (const line of lines) {
+    const k = lineKey(line);
+    if (!all.has(k) || walling(h)(line) === up) continue;
+    if (up && across.has(k)) {
+      note = "Un meuble est en travers : déplace-le d'abord.";
+      continue;
+    }
+    const but = (list: string[] = []) => list.filter((c) => lineKey(readLine(c)) !== k);
+    const first = walledFirst(h, line);
+    const next: House = { ...h, walls: [...but(h.walls), ...(up && !first ? [k] : [])], gaps: [...but(h.gaps), ...(!up && first ? [k] : [])] };
+    if (up && shutCells(next) > shutCells(h)) {
+      note = "Il faut laisser un passage : ce bout de mur fermerait tout.";
+      continue;
+    }
+    if (next.walls!.length > MAX_WALLS || next.gaps!.length > MAX_WALLS) {
+      note = "Ça fait déjà beaucoup de murs !";
+      break;
+    }
+    h = next;
+  }
+  return h === before && !note ? null : { house: h, note };
+}
+/** The walls and the doors of the plan again; what stood in an opening moves aside. */
+export function firstWalls(before: House): Change | null {
+  if (!before.walls?.length && !before.gaps?.length) return null;
+  const h: House = { ...before, walls: [], gaps: [] };
+  const lost = reseat(h);
+  return { house: h, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
 }
 /** The same walls in every room. */
 export const paintRooms = (h: House, w: number): Change => ({ house: { ...h, rooms: h.rooms.map((a) => ({ ...a, w })) } });

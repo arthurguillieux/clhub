@@ -2,12 +2,12 @@
 
 import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import { toast } from "@/core/ui/components/Toaster";
-import { addRoom, copyPiece, moveHouse, movePiece, nameOfPiece, removePiece, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
+import { addRoom, copyPiece, moveHouse, movePiece, nameOfPiece, removePiece, setWalls, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
 import { choicesOf, furniture } from "../domain/catalog";
-import { FINE, type House } from "../domain/house";
+import { FINE, type House, type Line } from "../domain/house";
 import { gateOf, lots } from "../domain/lots";
 import type { VillageHome } from "../types";
-import { changeHouse, saveHouseNow, villageNow, type loadEngine } from "./store";
+import { changeHouse, onCrossed, saveHouseNow, villageNow, type loadEngine } from "./store";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Cell = [number, number];
@@ -28,6 +28,8 @@ export interface Decorating {
   /** One is choosing where to add a room. */
   growing: boolean;
   grow: (yes: boolean) => void;
+  /** Building walls inside: a finger draws them. */
+  wall: (yes: boolean) => void;
   /** What is moved in the garden follows the cells of the grid; otherwise it goes anywhere. */
   grid: boolean;
   setGrid: (yes: boolean) => void;
@@ -48,7 +50,7 @@ export interface Decorating {
   turn: (way?: 1 | -1) => void;
   remove: () => void;
   /** For the engine: ui/Stage.tsx. */
-  listeners: { onLift: (tag: string) => void; onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void };
+  listeners: { onLift: (tag: string) => void; onSelect: (tag: string | null) => void; onDrop: (tag: string, x: number, y: number) => void; onNudge: (dx: number, dy: number) => void; onRoom: (x: number, y: number) => void; onWalls: (lines: Line[], up: boolean) => void };
 }
 
 /** Decorating my home, inside and outside: what is chosen, each gesture, and the way back. */
@@ -71,6 +73,10 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     setGrowing(yes);
     engine.current?.setGrowing(yes);
   };
+  const wall = (yes: boolean) => {
+    if (yes) select(null);
+    engine.current?.setWalling(yes);
+  };
   const select = (tag: string | null) => {
     setSel(tag);
     setTool(null);
@@ -84,8 +90,8 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
       engine.current?.putBack();
       return null;
     }
-    setPast((p) => [...p.slice(-59), before!]);
-    changeHouse(id, change.house);
+    if (change.house !== before) setPast((p) => [...p.slice(-59), before!]);
+    if (change.house !== before) changeHouse(id, change.house);
     if (change.note) toast(change.note);
     return change;
   };
@@ -155,6 +161,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
       grow(false);
       select("room:" + done.at);
     },
+    onWalls: (lines, up) => void apply((h) => setWalls(h, lines, up)),
   };
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
@@ -181,11 +188,18 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     };
   }, [where]);
 
+  // Someone else's changes came in: what was chosen may be something else now, and going back would undo theirs.
+  const crossed = useEffectEvent(() => {
+    if (sel !== "house") select(null);
+    setPast([]);
+  });
+  useEffect(() => onCrossed(() => crossed()), []);
+
   const chooseGrid = (yes: boolean) => {
     setGrid(yes);
     engine.current?.setGrid(yes);
   };
   const nudge: Decorating["nudge"] = (way) => engine.current?.nudge(way);
 
-  return { where, sel, tool, setTool, growing, grow, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
+  return { where, sel, tool, setTool, growing, grow, wall, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
 }

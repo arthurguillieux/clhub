@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { installAll } from "./chests";
-import { addPiece, addRoom, copyPiece, installStore, joined, moveHouse, movePiece, paintPiece, removePiece, removeRoom, restyle, restyleRoom, roomSpots, setDogs, setRoom, setRooms, turnHouse, turnPiece, type Change } from "./edit";
-import { defaultHouse, doorstep, fits, houseShapes, kitOf, openRooms, PLANS, risen, settle, soundHouse, wayIn, welcome, yardCellsOf, yardFits, type House } from "./house";
+import { addPiece, addRoom, copyPiece, firstWalls, installStore, joined, mergeHouses, moveHouse, movePiece, paintPiece, removePiece, removeRoom, restyle, restyleRoom, roomSpots, setDogs, setRoom, setRooms, setWalls, turnHouse, turnPiece, type Change } from "./edit";
+import { defaultHouse, doorstep, fits, houseShapes, kitOf, openRooms, passage, PLANS, risen, settle, shutCells, soundHouse, walling, wayIn, welcome, yardCellsOf, yardFits, type House, type Line } from "./house";
 import { PLOT } from "./lots";
 import { furniture, STYLE_NAMES } from "./catalog";
 import { readHouse, readSoundHouse } from "./read";
@@ -333,3 +333,99 @@ it("reads only what is a house", () => {
   for (const bad of [null, {}, { ...h, hr: 1.5 }, { ...h, rooms: [] }, { ...h, yard: [{ k: "banc", x: 0.1, y: 0, c: 0, r: 0 }] }, { ...h, dogs: Array(9).fill({ n: "Rex", c: 0 }) }]) expect(readHouse(bad)).toBeNull();
   expect(soundHouse({ ...h, yard: [{ k: "banc", x: h.hx, y: h.hy, c: 0, r: 0 }] }, SOUTH)).toBe(false);
 });
+
+describe("the inner walls, by hand", () => {
+  const two = (): House => ({ rooms: [{ x: 0, y: 0, t: "salon", w: 0, f: 0 }, { x: 1, y: 0, t: "chambre", w: 1, f: 0 }], items: [], yard: [], store: [], ystore: [], dogs: [], clad: 0, wall: 0, fr: 0, win: 0, lv: 1, roof: 0, sh: 0, fence: 0, hx: 4, hy: 4, hr: 0 });
+  const line = (o: "v" | "h", x: number, y: number): Line => [o, x, y];
+  const isWall = (h: House, l: Line) => walling(h)(l);
+
+  it("go up in the middle of a room, and come down", () => {
+    const row = [0, 1, 2, 3].map((y) => line("v", 3, y));
+    const up = setWalls(two(), row, true)!.house;
+    expect(row.every((l) => isWall(up, l))).toBe(true);
+    expect(passage(up)([2, 0], [3, 0])).toBe(false);
+    const down = setWalls(up, row, false)!.house;
+    expect(row.some((l) => isWall(down, l))).toBe(false);
+    expect(down.walls).toEqual([]);
+  });
+  it("open anywhere between two rooms, and a door can be walled up when there is another", () => {
+    const door = line("v", 6, 2);
+    expect(isWall(two(), line("v", 6, 0))).toBe(true);
+    expect(isWall(two(), door)).toBe(false);
+    const open = setWalls(two(), [line("v", 6, 0)], false)!.house;
+    expect(passage(open)([5, 0], [6, 0])).toBe(true);
+    const moved = setWalls(open, [door, line("v", 6, 3)], true)!.house;
+    expect(isWall(moved, door)).toBe(true);
+    expect(shutCells(moved)).toBe(0);
+  });
+  it("never shut a place in, nor cut through a piece of furniture", () => {
+    const shut = setWalls(two(), [line("v", 6, 2), line("v", 6, 3)], true)!;
+    expect(shut.note).toMatch(/passage/);
+    expect(shutCells(shut.house)).toBe(0);
+    const sofa: House = { ...two(), items: [{ k: "canape", x: 2, y: 2, c: 0, r: 0 }] };
+    const cut = setWalls(sofa, [line("v", 3, 2)], true)!;
+    expect(cut.house).toBe(sofa);
+    expect(cut.note).toMatch(/en travers/);
+  });
+  it("stop a piece from being put across them, but what stood there already may stay", () => {
+    const h = setWalls(two(), [line("v", 3, 2)], true)!.house;
+    const sofa = { k: "canape", x: 2, y: 2, c: 0, r: 0 };
+    expect(fits(sofa, h)).toBe(false);
+    expect(fits(sofa, h, true)).toBe(true);
+  });
+  it("outside lines and nonsense are left alone, and those of the plan come back", () => {
+    expect(setWalls(two(), [line("v", 0, 2), line("h", 3, 6), line("v", 40, 40)], true)).toBeNull();
+    const h = setWalls(two(), [line("v", 6, 0), line("v", 6, 1)], false)!.house;
+    expect(firstWalls(h)!.house.gaps).toEqual([]);
+    expect(firstWalls(two())).toBeNull();
+  });
+  it("follow the house when it grows to the west, the older openings too", () => {
+    const h = { ...two(), walls: ["v,3,0"], gaps: ["6,1"] };
+    const grown = addRoom(h, -1, 0, [8, 15])!.house;
+    expect(isWall(grown, line("v", 9, 0))).toBe(true);
+    expect(isWall(grown, line("v", 12, 1))).toBe(false);
+    expect(readHouse(JSON.parse(JSON.stringify(grown)))).not.toBeNull();
+  });
+});
+
+describe("two people decorating the same home", () => {
+  const base = made("ab", SOUTH, 0);
+  const merge = (mine: House, theirs: House) => {
+    const h = mergeHouses(base, mine, theirs, SOUTH);
+    expect(soundHouse(h, SOUTH)).toBe(true);
+    return h;
+  };
+  const count = (h: House) => h.items.length + h.store.length;
+
+  it("keeps what each of them did", () => {
+    const mine = addPiece(paintRoom(base, 0, 3), "out", "banc", [3, 12], SOUTH)!.house;
+    const theirs = { ...addPiece(base, "in", "pouf", [4, 4], SOUTH)!.house, roof: 4 };
+    const h = merge(mine, theirs);
+    expect(h.roof).toBe(4);
+    expect(h.rooms[0]!.w).toBe(3);
+    expect(h.items.filter((o) => o.k === "pouf").length).toBe(theirs.items.filter((o) => o.k === "pouf").length);
+    expect(h.yard.filter((o) => o.k === "banc").length).toBe(mine.yard.filter((o) => o.k === "banc").length);
+  });
+  it("never makes two of a piece both of them touched", () => {
+    const n = base.items.findIndex((o) => movePiece(base, "in", base.items.indexOf(o), [o.x + 1, o.y], SOUTH));
+    const o = base.items[n]!;
+    const mine = movePiece(base, "in", n, [o.x + 1, o.y], SOUTH)!.house;
+    const theirs = { ...base, items: base.items.map((p, i) => (i === n ? { ...p, c: (p.c + 1) % 8 } : p)) };
+    expect(count(merge(mine, theirs))).toBe(count(base));
+    const away = { ...base, items: base.items.filter((_, i) => i !== n), store: [...base.store, o] };
+    expect(count(merge(mine, away))).toBe(count(base));
+    expect(count(merge(away, mine))).toBe(count(base));
+  });
+  it("changes nothing when only one of them did", () => {
+    const mine = addPiece(base, "in", "pouf", [4, 4], SOUTH)!.house;
+    expect(mergeHouses(base, mine, base, SOUTH)).toBe(mine);
+    expect(mergeHouses(base, base, mine, SOUTH)).toBe(mine);
+  });
+  it("joins their walls too", () => {
+    const line = (x: number): Line => ["h", x, 3];
+    const mine = setWalls({ ...base, items: [] }, [line(1)], true)!.house;
+    const theirs = setWalls({ ...base, items: [] }, [line(2)], true)!.house;
+    expect(mergeHouses({ ...base, items: [] }, mine, theirs, SOUTH).walls!.sort()).toEqual(["h,1,3", "h,2,3"]);
+  });
+});
+const paintRoom = (h: House, n: number, w: number): House => ({ ...h, rooms: h.rooms.map((a, i) => (i === n ? { ...a, w } : a)) });

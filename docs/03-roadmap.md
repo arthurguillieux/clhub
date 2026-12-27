@@ -303,6 +303,8 @@ effectuée pour de vrai au moins une fois.
       Admin › Le village dit qui est venu. Rétroactif : ceux qui avaient déjà découvert le village ont gardé leur maison
       Depuis, plus de boutons « Village / Chez moi / L'Agora » : on se déplace à pied et par les portes
       Et on traverse les décorations, les plantes et les arbres : seuls les meubles, les murs et l'eau arrêtent (`stopsOne`, domain/catalog.ts)
+      Murs intérieurs à la main (`House.walls`/`gaps`, domain/edit.ts › `setWalls`). La maison s'enregistre par une adresse fixe
+      (`/api/village/maison`), avec un brouillon sur l'appareil et la réunion des changements de deux personnes (`mergeHouses`)
 - [ ] Le village, suite : trophées au choix et boîte aux lettres (C), positions en direct (D)
 - [x] **Easter eggs** — code Konami (bannière + écusson secret « L'œuf caché », référence
       Ready Player One), page 404 sur le thème Star Wars, message caché dans la console

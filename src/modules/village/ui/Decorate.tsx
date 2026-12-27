@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import { prizesAction } from "../actions";
 import { choicesOf, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, STYLE_NAMES, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
 import { pieceKey } from "../domain/chests";
-import { addPiece, dress, emptyStore, furnishRoom, installStore, nameOfPiece, paintPiece, paintRooms, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
+import { addPiece, dress, emptyStore, firstWalls, furnishRoom, installStore, nameOfPiece, paintPiece, paintRooms, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
 import {
   CLADDINGS, FENCES, FLOOR_COLORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
 } from "../domain/house";
@@ -47,6 +47,7 @@ const HOUSE = "La maison";
 const FACADE = "Façade";
 const ROOF = "Toit";
 const PAINT = "Peinture";
+const WALLS = "Murs";
 const INSIDE_NAMES = ["Pêche", "Vert d'eau", "Lilas", "Rose", "Bleu", "Jaune", "Blanc", "Bleu gris", "Ardoise", "Terracotta"];
 const FLOOR_NAMES = ["Chêne", "Noyer", "Sable", "Gris bleu", "Bois sombre", "Vert gris"];
 
@@ -454,7 +455,7 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
     ...(gifts.length ? [["Reçus", gifts] as [string, string[]]] : []),
     ...(festivity && feast.length ? [[FEASTS[festivity].name, feast] as [string, string[]]] : []),
     ...CATALOGUE[where].slice(0, 1),
-    ...(where === "in" ? [[PAINT, []] as [string, string[]]] : []),
+    ...(where === "in" ? [PAINT, WALLS].map((n): [string, string[]] => [n, []]) : []),
     ...CATALOGUE[where].slice(1),
     ...(where === "out" ? [HOUSE, FACADE, ROOF].map((n): [string, string[]] => [n, []]) : []),
     [TO_WIN, []],
@@ -495,6 +496,8 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
         <Prizes key={where} {...props} progress={progress} onAdd={add} />
       ) : kinds.length ? (
         <Objects key={name + (styled ? style : "")} {...props} name={name} kinds={kinds} style={style} onAdd={add} />
+      ) : name === WALLS ? (
+        <Walls decor={decor} house={house} />
       ) : where === "in" ? (
         <Paint decor={decor} house={house} />
       ) : (
@@ -518,6 +521,25 @@ function Objects({ where, portraits, name, kinds, style, onAdd }: ShelfProps & {
         <Card key={k} name={nameOfPiece(where, k)} src={portraits && i < drawn ? portraits.pieceThumb(where, k, 0, undefined, undefined, (pieceOf(where, k)?.sty && style) || undefined) : null} onClick={() => onAdd(k)} />
       ))}
     </Strip>
+  );
+}
+
+/** While this shelf is open, a finger on the picture builds the inner walls, or takes them down. */
+function Walls({ decor, house }: Pick<ShelfProps, "decor" | "house">) {
+  const wall = useEffectEvent(decor.wall);
+  useEffect(() => {
+    wall(true);
+    return () => wall(false);
+  }, []);
+  return (
+    <div className="flex flex-1 flex-col items-start gap-3 overflow-y-auto px-4 pt-2 pb-3 text-sm">
+      <p>Glisse sur les lignes du sol : un mur se monte. Repasse sur un mur : il s&apos;enlève, ou une ouverture s&apos;y fait.</p>
+      <p className="text-muted">
+        <span className="md:hidden">Avec deux doigts, tu déplaces la vue.</span>
+        <span className="hidden md:inline">La molette zoome ; un glissé à côté de la maison déplace la vue.</span>
+      </p>
+      {(!!house.walls?.length || !!house.gaps?.length) && <Word onClick={() => decor.apply(firstWalls)}>Remettre les murs du début</Word>}
+    </div>
   );
 }
 
