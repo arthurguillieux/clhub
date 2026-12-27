@@ -33,6 +33,8 @@ export function hearWaves() {
     hearing--;
   };
 }
+/** Something said to me that this page has learnt by itself. */
+export const hearFrom = (wave: Wave) => setPresence({ waves: [...state.waves, wave] });
 export const waveSeen = (id: string) => setPresence({ waves: state.waves.filter((w) => w.id !== id) });
 /** Just after waving: asks a little more often for a minute, for the answer not to be long in coming. */
 let hurry: ReturnType<typeof setInterval> | undefined;

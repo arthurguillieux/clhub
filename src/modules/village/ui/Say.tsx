@@ -1,15 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
+import type { Voice } from "../data/voices";
 
-type Voices = Record<string, string>;
+export type Voices = Record<string, Voice>;
 const MAX = 80;
 const URL = "/api/village/paroles";
 
-/** What everyone says in the village, asked for every few seconds while `on`; and my own line. */
-export function useVoices(on: boolean): [Voices, (text: string) => Promise<boolean>] {
+/** Sends one line; `to`: this member alone, and `portrait`, my villager, to say it on their screen. What is heard afterwards, or null when it didn't leave. */
+export async function say(text: string, to: { id: string; name: string } | null = null, portrait: string | null = null): Promise<Voices | null> {
+  try {
+    const res = await fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(to ? { text, to: to.id, ...(portrait && { portrait }) } : { text }) });
+    if (!res.ok) throw new Error(String(res.status));
+    const { voices, sent } = (await res.json()) as { voices: Voices; sent: "now" | "later" | "no" };
+    if (to) toast(sent === "now" ? `Message envoyé à ${to.name}` : sent === "later" ? `${to.name} vient de partir : ton message l'attend dans sa cloche` : `${to.name} ne peut pas encore recevoir de message.`);
+    return sent === "no" ? null : voices;
+  } catch {
+    toast("Ta phrase n'est pas partie. Réessaie.");
+    return null;
+  }
+}
+
+/** What is said to me in the village, asked for every few seconds while `on`; and my own line. `tv`: a whole room is reading. */
+export function useVoices(on: boolean, tv = false): [Voices, (text: string, to?: { id: string; name: string } | null, portrait?: string | null) => Promise<boolean>] {
   const [voices, setVoices] = useState<Voices>({});
   useEffect(() => {
     if (!on) return;
@@ -18,7 +33,7 @@ export function useVoices(on: boolean): [Voices, (text: string) => Promise<boole
     const look = async () => {
       if (!document.hidden)
         try {
-          const res = await fetch(URL, { cache: "no-store", signal: AbortSignal.timeout(5000) });
+          const res = await fetch(tv ? `${URL}?tous` : URL, { cache: "no-store", signal: AbortSignal.timeout(5000) });
           const fresh = res.ok ? ((await res.json()) as Voices) : null;
           // The same words again: nothing to draw.
           if (fresh && !over) setVoices((was) => (JSON.stringify(was) === JSON.stringify(fresh) ? was : fresh));
@@ -30,41 +45,81 @@ export function useVoices(on: boolean): [Voices, (text: string) => Promise<boole
       over = true;
       clearTimeout(timer);
     };
-  }, [on]);
-  const speak = async (text: string) => {
-    try {
-      const res = await fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
-      if (!res.ok) throw new Error(String(res.status));
-      setVoices((await res.json()) as Voices);
-      return true;
-    } catch {
-      toast("Ta phrase n'est pas partie. Réessaie.");
-      return false;
-    }
+  }, [on, tv]);
+  const speak = async (text: string, to: { id: string; name: string } | null = null, portrait: string | null = null) => {
+    const heard = await say(text, to, portrait);
+    if (heard) setVoices(heard);
+    return !!heard;
   };
   return [voices, speak];
 }
 
-/** One line, over my head. */
-export function SayBody({ current, onSay, onDone }: { current: string | null; onSay: (text: string) => Promise<boolean>; onDone: () => void }) {
-  const [text, setText] = useState(current ?? "");
+const CHOICE = "flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line py-1 text-sm has-checked:border-transparent has-checked:bg-primary has-checked:font-bold has-checked:text-primary-ink has-focus-visible:ring-2 has-focus-visible:ring-primary";
+
+/** One line over my head: for everyone in the village, or for one of those who are online. */
+export function SayBody({
+  current,
+  to,
+  people,
+  onSay,
+  onDone,
+}: {
+  current: Voice | null;
+  /** Chosen beforehand, from their own panel. */
+  to: string | null;
+  people: { id: string; name: string; face: ReactNode }[];
+  onSay: (text: string, to?: { id: string; name: string } | null) => Promise<boolean>;
+  onDone: () => void;
+}) {
+  const [text, setText] = useState(to ? "" : (current?.text ?? ""));
+  const [who, setWho] = useState(to);
+  const [one, setOne] = useState(!!to);
   const [pending, setPending] = useState(false);
-  const send = async (line: string) => {
+  const them = one ? people.find((p) => p.id === who) : undefined;
+  const send = async (line: string, target: { id: string; name: string } | null = null) => {
     setPending(true);
-    const sent = await onSay(line);
+    const sent = await onSay(line, target);
     setPending(false);
     if (sent) onDone();
   };
   return (
     <form
-      className="px-5 pb-6"
+      className="overflow-y-auto px-5 pb-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim() && !pending) void send(text);
+        if (text.trim() && !pending && (!one || them)) void send(text, them ?? null);
       }}
     >
-      <label htmlFor="vg-say" className="block text-sm text-muted">
-        Ta phrase s&apos;affiche cinq minutes au-dessus de ta tête, pour ceux qui sont au village.
+      <fieldset>
+        <legend className="sr-only">À qui ?</legend>
+        <div className="flex flex-wrap gap-2">
+          {[false, true].map((v) => (
+            <label key={String(v)} className={`${CHOICE} px-4`}>
+              <input type="radio" name="vg-say-to" className="sr-only" checked={one === v} onChange={() => setOne(v)} />
+              {v ? "À quelqu'un" : "À tout le village"}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {one &&
+        (people.length ? (
+          <fieldset className="mt-3">
+            <legend className="sr-only">À qui en particulier ?</legend>
+            <div className="flex flex-wrap gap-2">
+              {people.map((p) => (
+                <label key={p.id} className={`${CHOICE} pr-4 pl-1`}>
+                  <input type="radio" name="vg-say-who" className="sr-only" checked={who === p.id} onChange={() => setWho(p.id)} />
+                  {p.face}
+                  {p.name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : (
+          <p className="mt-3 text-sm text-muted">Personne d&apos;autre n&apos;est connecté pour l&apos;instant.</p>
+        ))}
+      <label htmlFor="vg-say" className="mt-3 block text-sm text-muted">
+        {one ? (them ? `${them.name} sera la seule personne à voir ta phrase : au-dessus de ta tête, ou directement sur son écran.` : "Choisis à qui parler.") : "Ta phrase s'affiche cinq minutes au-dessus de ta tête, pour tous ceux qui sont au village."}
       </label>
       <textarea
         id="vg-say"
@@ -82,8 +137,8 @@ export function SayBody({ current, onSay, onDone }: { current: string | null; on
         className="mt-3 w-full resize-none rounded-2xl border border-line bg-surface-raised p-3 text-base"
       />
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button type="submit" disabled={pending || !text.trim()}>
-          Afficher la bulle
+        <Button type="submit" disabled={pending || !text.trim() || (one && !them)}>
+          {them ? `Envoyer à ${them.name}` : "Afficher la bulle"}
         </Button>
         {current && (
           <Button variant="ghost" disabled={pending} onClick={() => void send("")}>

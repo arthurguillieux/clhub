@@ -1695,6 +1695,13 @@
       "when": 1798367935294,
       "tag": "0241_nouveautes_grande_agora",
       "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1798372777098,
+      "tag": "0242_nouveautes_bulles",
+      "breakpoints": true
     }
   ]
 }

@@ -1,19 +1,59 @@
 /**
- * What members say in the village, over their villager's head: a line at a time, five minutes, then it's gone. In memory
- * only; whoever isn't in the village at that moment never knew.
+ * What members say in the village, over their villager's head: a line at a time, five minutes, then it's gone. To everyone
+ * there, or to one member, who is then the only one to be told. In memory only.
  */
 const LASTS_MS = 5 * 60_000;
 export const VOICE_MAX = 80;
-const holder = globalThis as typeof globalThis & { __clhubVoices?: Map<string, { text: string; at: number }> };
-const all = () => (holder.__clhubVoices ??= new Map());
+/** A page of the village asks every four seconds. */
+const LISTENS_MS = 12_000;
 
-/** An empty line takes back the last one. */
-export function speak(by: string, line: string, now = Date.now()): void {
+export interface Voice {
+  text: string;
+  /** Only between the two of them: who it was said to, and when. */
+  to?: string;
+  at?: number;
+  /** It has already come to them as a wave does. */
+  told?: boolean;
+}
+interface Line {
+  by: string;
+  to: string | null;
+  text: string;
+  at: number;
+  told: boolean;
+  /** Their page has it. */
+  heard: boolean;
+}
+const holder = globalThis as typeof globalThis & { __clhubLines?: { lines: Line[]; listening: Map<string, number> } };
+const memory = () => (holder.__clhubLines ??= { lines: [], listening: new Map() });
+
+/** An empty line takes back all they have said. */
+export function speak(by: string, line: string, to: string | null = null, now = Date.now(), told = false): Line | null {
+  const m = memory();
   const text = line.replace(/\s+/g, " ").trim().slice(0, VOICE_MAX);
-  if (text) all().set(by, { text, at: now });
-  else all().delete(by);
+  m.lines = m.lines.filter((l) => l.by !== by || (text && l.to !== to));
+  if (!text) return null;
+  const said = { by, to, text, at: now, told, heard: false };
+  m.lines.push(said);
+  return said;
 }
-export function voices(now = Date.now()): Record<string, string> {
-  for (const [by, v] of all()) if (now - v.at >= LASTS_MS) all().delete(by);
-  return Object.fromEntries([...all()].map(([by, v]) => [by, v.text]));
+/** What this member hears, by speaker: the last line that was meant for them. Null: only what is meant for all. */
+export function voices(viewer: string | null, now = Date.now()): Record<string, Voice> {
+  const m = memory();
+  m.lines = m.lines.filter((l) => now - l.at < LASTS_MS);
+  const heard: Record<string, Voice> = {};
+  for (const l of m.lines) {
+    const { by, to, text, at, told } = l;
+    if (to && to !== viewer && by !== viewer) continue;
+    heard[by] = to ? { text, to, at, ...(told && { told }) } : { text };
+    if (to === viewer) l.heard = true;
+  }
+  return heard;
 }
+/** Their page is on the village: whatever is said to them, they'll see it there. */
+export function listens(viewer: string, now = Date.now()): void {
+  const { listening } = memory();
+  if (listening.size > 500) listening.clear();
+  listening.set(viewer, now);
+}
+export const isListening = (id: string, now = Date.now()): boolean => now - (memory().listening.get(id) ?? -Infinity) < LISTENS_MS;

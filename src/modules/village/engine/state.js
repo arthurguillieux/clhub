@@ -47,6 +47,8 @@ export const world = {
   band: { cx: 0 },
   /** By member, the line they wrote, over their head. */
   voices: {},
+  /** Those only I can see: who for, in a few words. */
+  asides: {},
   /** The board of the Agora: the colours of its last papers, and what the last one says. */
   board: { notes: [], word: null },
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */

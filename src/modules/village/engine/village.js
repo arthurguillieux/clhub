@@ -2023,9 +2023,17 @@ export function setInset(right, bottom) {
   if (framed && !aloft()) fit();
 }
 /** What the others really say, and me: by member. It stays over their head as long as it is there. */
-export function voices(all) {
+export function voices(all, asides = {}) {
   world.voices = all;
+  world.asides = asides;
   world.people.forEach(voiced);
+}
+/** Is this villager on my screen? Otherwise what they tell me must reach me another way. */
+export function sees(id) {
+  const q = world.cast.find((z) => z.id == id);
+  if (!q?.g || stopped) return false;
+  project(v3.set(q.x + 0.5, 1.5, q.y + 0.5));
+  return v3.z < 1 && Math.abs(v3.x) < 0.94 && Math.abs(v3.y) < 0.9;
 }
 export const danceNow = (all) =>
   world.cast.filter((q) => !q.dog && (all || q == world.me)).forEach((q, i) => setTimeout(() => dance(q, 6000), i * 150));

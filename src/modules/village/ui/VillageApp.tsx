@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { householdLabel } from "../domain/homes";
 import { Button, LinkButton } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Near } from "../engine/village";
-import { awaitAnswer, beatNow, beThere, usePresence } from "@/core/presence/store";
+import { awaitAnswer, beatNow, beThere, hearFrom, usePresence } from "@/core/presence/store";
 import { discoverVillageAction, keepSouvenirAction, raiseHouseAction, snowmanAction, waterAction, waveAction } from "../actions";
 import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
 import { AlbumBody, FoundCard } from "./Album";
@@ -31,7 +31,7 @@ import { InventoryBody } from "./Inventory";
 import { WingBody, WorksBody } from "./Wing";
 import { GrimoireBody, PictureBody } from "./Hers";
 import { HangBody, useMuseum, WorkBody } from "./Museum";
-import { SayBody, useVoices } from "./Say";
+import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
 import { AGORA_BOARD } from "../domain/catalog";
 import { entrance, roomsOf, type Work } from "../domain/museum";
@@ -39,7 +39,7 @@ import { useDecorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say" } | { kind: "custom" } | { kind: "household" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say"; to?: string } | { kind: "custom" } | { kind: "household" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
 
 /** An admin tries it: so long before midnight, in ms. */
 const TRIAL_MS = 40_000;
@@ -208,10 +208,32 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   useAwake(!!partying);
   useConfetti(!!partying && !trying, tv ? 1200 : 4000, (by) => by !== data?.me && engine.current?.confetti(by));
 
-  // What is written over the heads: only what people really wrote.
-  const [voices, speak] = useVoices(shown && !trying);
+  const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
+  const drawn = async (id?: string): Promise<string | null> => {
+    const p = data?.people.find((q) => q.id === id);
+    return p ? import("../engine/portraits").then((m) => m.portrait(p.look, { size: 220 })).catch(() => null) : null;
+  };
+  // What is written over the heads: only what people really wrote. On the television, what is meant for all.
+  const [voices, speak] = useVoices(shown && !trying, tv);
+  const heard = useRef(new Set<string>());
+  const hear = useEffectEvent(() => {
+    const all: Record<string, string> = {},
+      asides: Record<string, string> = {};
+    for (const [by, v] of Object.entries(voices)) {
+      all[by] = v.text;
+      if (v.to) asides[by] = by === data?.me ? `Pour ${nameOf(v.to)} seulement` : "Pour toi seulement";
+    }
+    engine.current?.voices(all, asides);
+    // Said to me from elsewhere: it comes to me.
+    for (const [by, v] of Object.entries(voices)) {
+      const id = `say-${by}-${v.at}`;
+      if (!v.to || v.told || by === data?.me || heard.current.has(id)) continue;
+      heard.current.add(id);
+      if (!engine.current?.sees(by)) void drawn(by).then((portrait) => hearFrom({ id, from: by, name: nameOf(by), image: null, portrait, reply: true, text: v.text }));
+    }
+  });
   useEffect(() => {
-    if (shown) engine.current?.voices(voices);
+    if (shown) hear();
   }, [voices, shown]);
   useEffect(() => () => engine.current?.voices({}), []);
 
@@ -254,10 +276,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     setPanel(null);
     const name = nameOf(who);
     engine.current?.waveAt(who);
-    const me = data?.people.find((p) => p.id === data.me);
     // My villager comes along, to say it themselves on the other's screen.
-    const drawn = me ? import("../engine/portraits").then((m) => m.portrait(me.look, { size: 220 })).catch(() => null) : Promise.resolve(null);
-    drawn.then((portrait) => waveAction(who, false, portrait)).then(
+    drawn(data?.me).then((portrait) => waveAction(who, false, portrait)).then(
       (r) => {
         if (r === "now") awaitAnswer();
         toast(
@@ -274,7 +294,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     engine.current?.setInset(0, 0);
     engine.current?.walkTo(t, home, enters);
   };
-  const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
   const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
@@ -474,6 +493,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onSee={(corner) => go(corner ? "agora" : "village")}
                 onLook={openLook}
                 onWave={wave}
+                onTalk={(who) => setPanel({ kind: "say", to: who })}
                 onDecorate={decorate}
                 onCustom={openCustom}
                 onBag={openBag}
@@ -483,7 +503,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onDates={() => setPanel({ kind: "corner", corner: "affiche" })}
                 voice={voices[data.me] ?? null}
                 voices={voices}
-                onSay={speak}
+                onSay={async (text, to = null) => speak(text, to, to && (await drawn(data?.me)))}
                 onReplay={() => {
                   setPanel(null);
                   setRevealing(true);
@@ -547,10 +567,11 @@ interface BodyProps {
   onSee: (corner: string | null) => void;
   onLook: (child: string | null) => void;
   onWave: (who: string) => void;
+  onTalk: (who: string) => void;
   /** The line over my head, those over the others', and a new one. */
-  voice: string | null;
-  voices: Record<string, string>;
-  onSay: (text: string) => Promise<boolean>;
+  voice: Voices[string] | null;
+  voices: Voices;
+  onSay: (text: string, to?: { id: string; name: string } | null) => Promise<boolean>;
   onNotes: (home: string) => void;
   onDates: () => void;
   onDecorate: (where: "in" | "out") => void;
@@ -562,8 +583,13 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
+  const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
+    const src = portraits?.portrait(p.look, { head: true, size: 96 });
+    // eslint-disable-next-line @next/next/no-img-element -- drawn here
+    return src ? <img src={src} alt="" className={`${size} shrink-0 rounded-full bg-[#b9cfe6] object-cover`} /> : <span className={`${size} shrink-0 rounded-full bg-[#b9cfe6]`} />;
+  };
   const title = (h: VillageHome) => (h.members.includes(data.me) ? (h.members.length > 1 ? "Chez vous" : "Chez toi") : `Chez ${householdLabel(h.members.map((m) => person(m)?.name ?? "un membre"))}`);
 
   if (panel.kind === "look") {
@@ -622,7 +648,12 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
           <Button onClick={() => onWave(p.id)}>
             <span aria-hidden="true">👋</span> Faire coucou
           </Button>
-          <p className="text-xs text-muted">Une petite bulle s&apos;affiche en haut de son écran, sans interrompre ce qui s&apos;y passe.</p>
+          {p.online && (
+            <Button variant="ghost" onClick={() => onTalk(p.id)}>
+              <span aria-hidden="true">💬</span> Lui dire quelque chose
+            </Button>
+          )}
+          <p className="text-xs text-muted">Une petite bulle s&apos;affiche sur son écran, sans interrompre ce qui s&apos;y passe.</p>
           <div className="flex flex-wrap gap-2">
             {home?.up && !home.members.includes(data.me) && (
               <Button variant="ghost" onClick={() => onEnter(home.id)}>
@@ -740,16 +771,17 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
     return (
       <>
         <Head>Dire quelque chose</Head>
-        <SayBody current={voice} onSay={onSay} onDone={onClose} />
+        <SayBody
+          current={voice}
+          to={panel.to ?? null}
+          people={world.people.filter((p) => p.online && p.id !== data.me).map((p) => ({ id: p.id, name: p.name, face: face(p, "h-9 w-9") }))}
+          onSay={onSay}
+          onDone={onClose}
+        />
       </>
     );
   if (panel.kind === "online") {
     const here = world.people.filter((p) => p.online && p.id !== data.me);
-    const face = (p: { look: VillageWorld["people"][number]["look"] }) => {
-      const src = portraits?.portrait(p.look, { head: true, size: 96 });
-      // eslint-disable-next-line @next/next/no-img-element -- drawn here
-      return src ? <img src={src} alt="" className="h-12 w-12 shrink-0 rounded-full bg-[#b9cfe6] object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-full bg-[#b9cfe6]" />;
-    };
     return (
       <>
         <Head>Qui est là ?</Head>
@@ -761,11 +793,14 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
                 <span className="min-w-0 flex-1">
                   <b className="block truncate">{p.name}</b>
                   <span className="block text-xs text-muted first-letter:uppercase">{p.doing ?? "dans le CLHUB"}</span>
-                  {voices[p.id] && <span className="mt-1 block text-sm">💬 {voices[p.id]}</span>}
+                  {voices[p.id] && <span className="mt-1 block text-sm">💬 {voices[p.id]!.text}</span>}
                 </span>
                 <span className="flex gap-2">
                   <Button variant="ghost" onClick={() => onSee(p.corner)}>
                     Aller voir
+                  </Button>
+                  <Button variant="ghost" onClick={() => onTalk(p.id)} aria-label={`Dire quelque chose à ${p.name}`}>
+                    💬
                   </Button>
                   <Button variant="ghost" onClick={() => onWave(p.id)} aria-label={`Faire coucou à ${p.name}`}>
                     👋

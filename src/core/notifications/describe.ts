@@ -62,8 +62,10 @@ export function describeNotification(n: Notification): string {
       return `🧰 Un coffre t'attend devant chez toi, au village : « ${String((n.payload as { title?: unknown }).title ?? "Surprise")} ».`;
     case "village.midnight":
       return "🎆 Bientôt minuit ! Tout le club t'attend dans l'Agora pour le compte à rebours.";
-    case "village.wave":
-      return `👋 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a fait coucou.`;
+    case "village.wave": {
+      const { byName, text } = n.payload as { byName?: unknown; text?: unknown };
+      return typeof text === "string" ? `💬 ${String(byName ?? "Quelqu'un")} t'a dit : « ${text} »` : `👋 ${String(byName ?? "Quelqu'un")} t'a fait coucou.`;
+    }
     case "village.museum":
       return `🖼️ ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} a laissé un mot sous « ${String((n.payload as { title?: unknown }).title ?? "ton cadre")} », au musée.`;
     case "village.note":

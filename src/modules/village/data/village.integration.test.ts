@@ -13,9 +13,11 @@ import { gateOf, lots, PLOT } from "../domain/lots";
 import { WELCOME } from "../domain/chests";
 import { sendChest, withdrawChest } from "./chests";
 import { addNote, editNote, notesOf, removeNote } from "./notes";
+import { describeNotification } from "@/core/notifications/describe";
 import { beat, leave } from "@/core/presence/registry";
 import { takeWaves } from "@/core/presence/waves";
-import { waveTo } from "./waves";
+import { listens, speak, voices } from "./voices";
+import { waveTo, whisper } from "./waves";
 import { today } from "@/core/date";
 import { isPlant } from "../domain/plants";
 import { waterPlant } from "./plants";
@@ -261,7 +263,23 @@ describe("a house of the village", () => {
       expect(await waveTo(as(noe, "Noé"), lea, true)).toBe("again");
       expect(await bell(lea)).toMatchObject([{ payload: { byName: "Noé", byId: noe } }]);
       expect(await waveTo(as(lea, "Léa"), lea, false)).toBe("no");
+
+      // A line for him alone: on the page he is on; over her head if he's in the village; in his bell once he has gone.
+      expect(await whisper(as(lea, "Léa"), noe, "  Tu viens\n jouer ? ")).toBe("now");
+      expect(takeWaves(noe)).toMatchObject([{ from: lea, text: "Tu viens jouer ?" }]);
+      expect(voices(noe)[lea]).toMatchObject({ text: "Tu viens jouer ?", to: noe, told: true });
+      expect(voices(sam)[lea]).toBeUndefined();
+      listens(noe);
+      expect(await whisper(as(lea, "Léa"), noe, "Je suis à la mare")).toBe("now");
+      expect(takeWaves(noe)).toEqual([]);
+      expect(voices(noe)[lea]).toMatchObject({ text: "Je suis à la mare", to: noe });
+      expect(voices(noe)[lea]!.told).toBeUndefined();
+      expect(await whisper(as(noe, "Noé"), lea, "J'arrive")).toBe("later");
+      const [last] = (await bell(lea)).filter((n) => (n.payload as { text?: string }).text);
+      expect(describeNotification(last!)).toBe("💬 Noé t'a dit : « J'arrive »");
+      for (const [to, text] of [[lea, "Moi"], [noe, "  "], ["personne", "Ohé"], [randomUUID(), "Ohé"]]) expect(await whisper(as(lea, "Léa"), to!, text!)).toBe("no");
     } finally {
+      speak(lea, "");
       leave(noe);
       await db.update(member).set({ role: "member" }).where(inArray(member.id, [lea, noe]));
     }

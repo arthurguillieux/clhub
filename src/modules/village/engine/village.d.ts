@@ -74,7 +74,9 @@ export function putBack(): void;
 export function hang(element: HTMLElement | null): void;
 export function spot(): [number, number];
 /** By member, the line over their head; those who say nothing are left out. */
-export function voices(all: Record<string, string>): void;
+export function voices(all: Record<string, string>, asides?: Record<string, string>): void;
+/** Is this villager on my screen right now? */
+export function sees(id: string): boolean;
 export function danceNow(everyone?: boolean): void;
 /** One of the rare surprises, at once: dindon, minuit, avril, etoile, arc, aurore, danse. */
 export function surprise(name: string): void;

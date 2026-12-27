@@ -59,6 +59,9 @@ export function voiced(q) {
     q.b.hidden = false;
   } else if (q.b.classList.contains("vg-voice")) q.b.hidden = true;
   q.b.classList.toggle("vg-voice", !!text);
+  const aside = text && world.asides[q.id];
+  q.b.classList.toggle("vg-aside", !!aside);
+  if (aside) q.b.dataset.to = aside;
 }
 /** Under someone: their name; in the band, a green dot and where they are too. */
 export function label(q) {

@@ -506,6 +506,21 @@ test("the village: a wave received during a game", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Répondre coucou" })).toBeVisible();
   await expect(page).toHaveURL(/sudoku/);
   await expect(page.getByText("Léa te fait coucou")).toHaveCount(0, { timeout: 15_000 });
+
+  // Words for me alone, and my answer from where I am, to the one who spoke.
+  let answer: unknown;
+  await page.route("**/api/village/paroles", async (route) => {
+    answer = route.request().postDataJSON();
+    await route.fulfill({ json: { voices: {}, sent: "now" } });
+  });
+  waves = [{ id: "w2", from: "00000000-0000-4000-8000-000000000000", name: "Léa", image: null, portrait: null, reply: true, text: "Tu me rejoins à la mare ?" }];
+  await expect(page.getByText("Tu me rejoins à la mare ?")).toBeVisible({ timeout: 25_000 });
+  await page.getByRole("button", { name: "Répondre", exact: true }).click();
+  await page.getByLabel("Ta réponse à Léa").fill("J'arrive !");
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByText("Message envoyé à Léa")).toBeVisible();
+  await expect(page.getByText("Tu me rejoins à la mare ?")).toHaveCount(0);
+  expect(answer).toEqual({ text: "J'arrive !", to: "00000000-0000-4000-8000-000000000000" });
 });
 
 /** No 3D here: said plainly, and the houses in plain words. */

@@ -30,6 +30,10 @@ describe("a wave", () => {
     leaveWave(lea, "w-tom", true, () => {});
     expect(takeWaves("w-tom").map((w) => w.portrait)).toEqual([null, png, png]);
   });
+  it("can say something", () => {
+    leaveWave(lea, "w-tom", true, () => {}, null, "Tu viens jouer ?");
+    expect(takeWaves("w-tom")[0]!.text).toBe("Tu viens jouer ?");
+  });
   it("leaves some time before the next, but can be answered at once, one time", () => {
     expect(mayWave("w-tom", "w-lea", true, 0)).toBe(false);
     expect(mayWave("w-lea", "w-tom", false, 0)).toBe(true);
