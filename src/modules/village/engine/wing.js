@@ -223,7 +223,6 @@ export function wingScene() {
     candles(b, x);
     if (j == 0 || j == those.length) {
       armour(b, x, 0.75);
-      for (const q of [Math.floor(x - 0.4), Math.floor(x + 0.4)]) bl.add(q + ",0").add(q + ",1");
     }
   }
   const way = new Batch();

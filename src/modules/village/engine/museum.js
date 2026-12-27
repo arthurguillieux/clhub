@@ -149,7 +149,6 @@ export function museumScene(i) {
   for (const [x, y] of [[16, 3], [0, 11]]) {
     b.cyl(x + 0.5, y + 0.5, 0, 0.3, 0.22, 0.45, "#e2c068", "me", 14);
     for (let q = 0; q < 7; q++) b.sph(x + 0.5 + Math.cos(q * 0.9) * 0.2, y + 0.5 + Math.sin(q * 0.9) * 0.2, 0.75 + (q % 3) * 0.24, 0.24, ["#3f8a55", "#54a566"][q % 2], "m", 1, 1, 1.4, 8);
-    bl.add(x + "," + y);
   }
   room.works.forEach((work, n) => {
     const p = HOOKS[n];

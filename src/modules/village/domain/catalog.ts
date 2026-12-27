@@ -168,6 +168,15 @@ export const GARDEN = {
 export const furniture = (key: string): Piece | undefined => (Object.hasOwn(FURNITURE, key) ? (FURNITURE as Record<string, Piece>)[key] : undefined);
 export const garden = (key: string): Piece | undefined => (Object.hasOwn(GARDEN, key) ? (GARDEN as Record<string, Piece>)[key] : undefined);
 
+/** What stops one's steps: the furniture, and what is as large as it. */
+const STOPS = {
+  in: "canape fauteuil table manger biblio borne tableau lit berceau bureau chem tv piano aqua fourneau frigo ilot armoire commode baignoire douche lavabo wc machine juke trone comptoir outils ecran duel gradin panneau grand",
+  out: "banc salonext bassin barbecue balancoire voiture niche traineau fontaine fusee",
+};
+const STOPPING = { in: new Set(STOPS.in.split(" ")), out: new Set(STOPS.out.split(" ")) };
+/** One walks through the rest, plants, trees and decorations: a stroll never ends against a pumpkin. They keep their cells when one arranges the place. */
+export const stopsOne = (where: "in" | "out", key: string): boolean => STOPPING[where].has(key);
+
 /** The colours of what comes in colours. */
 export const PIECE_COLORS = ["#e8404d", "#2f9e6b", "#3f7fe0", "#8f57c9", "#f0a93a", "#2b2b3a", "#f1ece0", "#e79ab0", "#6fb7b2", "#8a5a35"];
 export const PIECE_COLOR_NAMES = ["Rouge", "Vert", "Bleu", "Violet", "Ocre", "Noir", "Blanc", "Rose", "Turquoise", "Bois"];

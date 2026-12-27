@@ -1660,6 +1660,13 @@
       "when": 1798328585050,
       "tag": "0236_nouveautes_a_pied",
       "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1798329375872,
+      "tag": "0237_nouveautes_decos",
+      "breakpoints": true
     }
   ]
 }

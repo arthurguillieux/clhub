@@ -22,12 +22,12 @@ import {
   spanOf,
   yardCellsOf,
 } from "../domain/house";
-import { NOTE_COLORS } from "../domain/catalog";
+import { NOTE_COLORS, stopsOne } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
 import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
 import { PLOT, WAYS } from "../domain/lots";
-import { HILL, PLACES, WILD, inWild, wildBlocks } from "../domain/wild";
+import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
@@ -459,6 +459,7 @@ function plotModel(i, m) {
 export function villageScene() {
   const m = air(),
     bl = new Set(),
+    soft = new Set(),
     G = [],
     acts = [],
     labs = [],
@@ -470,7 +471,7 @@ export function villageScene() {
   D(groundOf(airKey()));
   let stageChest = null;
   const smoke = [];
-  const adB = (q, ox = 0, oy = 0) => q.forEach(([x, y]) => bl.add(x + ox + "," + (y + oy)));
+  const adB = (q, ox = 0, oy = 0, to = bl) => q.forEach(([x, y]) => to.add(x + ox + "," + (y + oy)));
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
     if (!h.up) {
@@ -514,7 +515,7 @@ export function villageScene() {
       G.push(y);
       // Two terraces side by side, or one over the other: never quite at the same height.
       y.position.set(ox + o.x, 0.08 + risen(h, o) + (GARDEN_PIECES[o.k].flat ? j * 0.003 : 0), oy + o.y);
-      if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy);
+      if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy, stopsOne("out", o.k) ? bl : soft);
     });
     const f = doorstep(h),
       [W, DD] = footprint(h);
@@ -565,8 +566,8 @@ export function villageScene() {
   for (let x = 15; x < 27; x++)
     for (let y = 15; y < 27; y++)
       if ((Math.hypot(x - 20.5, y - 20.5) < 5 && !((x == 20 || x == 21) && y > 25)) || (x < 17 && y > 24) || (x > 24 && y > 24)) bl.add(x + "," + y);
-  adB(SQUARE);
-  if (m.dec) adB(STREET_CELLS);
+  adB(SQUARE, 0, 0, soft);
+  if (m.dec) adB(STREET_CELLS, 0, 0, soft);
   squareTrees(m).forEach(([x, y, s], n) => {
     const g = D(
       keep(() => squareTree(n, m, s), "tree", n),
@@ -583,6 +584,7 @@ export function villageScene() {
   acts.push({ x: 20.5, y: 26, t: "go", n: "Entrer dans l'Agora", k: -0.5 });
   labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big", inside: 1 });
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
+  treeCells().forEach((c) => soft.add(c));
   if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: m.snow && p.n == "La mare" ? "La patinoire" : p.n, t: "walk:" + p.at, c: "far" });
   acts.push({ x: HILL.x + 0.6, y: HILL.y + 1, rd: 2.2, t: "view", n: "Regarder dans la longue-vue" });
   const { x0, y0, x1, y1 } = world.bounds;
@@ -594,6 +596,7 @@ export function villageScene() {
     G,
     chest: stageChest,
     bl,
+    soft,
     acts,
     labs,
     smoke,
@@ -748,6 +751,7 @@ export function homeScene(i) {
     mn = Math.min(...h.rooms.map((a) => a.y)),
     G = [],
     bl = new Set(),
+    soft = new Set(),
     acts = [],
     labs = [],
     LT = [];
@@ -874,7 +878,7 @@ export function homeScene(i) {
     g.position.set(o.x, PIECES[o.k].flat ? ++rugs * 0.024 : 0, o.y);
     g.userData.t = "it:" + j;
     G.push(g);
-    if (onFloor(o.k)) cellsOf(o).forEach((q) => bl.add(q + ""));
+    if (onFloor(o.k)) cellsOf(o).forEach((q) => (stopsOne("in", o.k) ? bl : soft).add(q + ""));
     const f = PIECES[o.k],
       [w, d] = sizeOf(o);
     if (f.l) {
@@ -967,6 +971,7 @@ export function homeScene(i) {
     h: Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM,
     G,
     bl,
+    soft,
     acts,
     labs,
     LT,
@@ -999,6 +1004,7 @@ export function agoraScene() {
     b = new Batch(),
     G = [],
     bl = new Set(),
+    soft = new Set(),
     acts = [],
     labs = [],
     items = [];
@@ -1089,7 +1095,7 @@ export function agoraScene() {
     q.position.set(x, 0, y);
     q.userData.t = k == "borne" ? "borne" : "z:" + z;
     G.push(q);
-    cellsOf(o).forEach((v) => bl.add(v + ""));
+    cellsOf(o).forEach((v) => (stopsOne("in", o.k) ? bl : soft).add(v + ""));
   };
   a("chem", 1, 0, "salon");
   a("canape", 1, 4, "salon", 1, 2);
@@ -1170,6 +1176,7 @@ export function agoraScene() {
     h,
     G,
     bl,
+    soft,
     acts,
     labs,
     items,

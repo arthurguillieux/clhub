@@ -148,7 +148,7 @@ export function callWonders() {
   if (t != "village") return;
   const [g, hung] = bell();
   put("bell", g, BELL[0] + 0.5, BELL[1] + 0.5, 0.08, { t: "bell", hung });
-  world.stage.bl.add(BELL + "");
+  world.stage.soft.add(BELL + "");
   act(BELL[0] + 0.5, BELL[1] + 0.5, "bell", "Sonner la cloche", { rd: 1.7 });
   if (m.snow) {
     const n = world.snowman.length;
@@ -156,7 +156,7 @@ export function callWonders() {
     grown = n;
     if (n) {
       put("snowman", snowman(n), SNOWMAN[0] + 0.5, SNOWMAN[1] + 0.5, 0.06, { t: "snow", from: n > old && old >= 0 ? now() : 0 });
-      world.stage.bl.add(SNOWMAN + "");
+      world.stage.soft.add(SNOWMAN + "");
     }
     act(SNOWMAN[0] + 0.5, SNOWMAN[1] + 0.5, "snow", n < PARTS.length ? PARTS[n] : "Admirer le bonhomme de neige", { rd: 1.7 });
     if (!world.found.has("moufle")) put("steps", footprints(), 0, 0, 0);

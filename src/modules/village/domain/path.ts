@@ -5,7 +5,8 @@ import { overlaps, slimmer, type Shape } from "./shape";
 
 /**
  * The slabs from the front door to the gate. They go around what stands in the garden, and make way for it: where one
- * would run under the foot of an arch or the edge of a terrace, it is moved a little, or smaller, or left out. Pure.
+ * would run under the edge of a terrace, it is moved a little, or smaller, or left out. But an arch one walks beneath
+ * is put down on the path as it is: the path doesn't move for it. Pure.
  */
 export type Slab = Shape;
 
@@ -18,7 +19,8 @@ const key = (c: Cell) => c.join();
 /** What touches the ground: feet rather than what they carry. */
 export const footings = (h: Pick<House, "yard">): Shape[] => h.yard.flatMap((o) => (garden(o.k)?.flat ? [shapeOf(o)] : partsOf(o).filter((p) => p.from < 0.12).map(({ x, y, w, d, r }) => ({ x, y, w, d, r }))));
 
-export function slabsOf(h: House, gate: Cell): Slab[] {
+export function slabsOf(whole: House, gate: Cell): Slab[] {
+  const h = { ...whole, yard: whole.yard.filter((o) => !garden(o.k)?.feet) };
   const around = [...footings(h), ...houseShapes(h)].map((s) => slimmer(s, 0.03));
   const place = ([x, y]: Cell, n: number): Slab | null => {
     // On a terrace, one walks on its boards.

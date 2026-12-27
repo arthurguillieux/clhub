@@ -113,6 +113,8 @@ export const free = (x, y) => {
   const s = world.stage;
   return x >= (s.x0 || 0) && y >= (s.y0 || 0) && x < s.w && y < s.h && s.ok(x, y) && !s.bl.has(x + "," + y);
 };
+/** Free of any decoration too: one may walk through those, but nobody stops there, and paths go around when they can. */
+const clearOf = (x, y) => free(x, y) && !world.stage.soft?.has(x + "," + y);
 const cellUnder = (q) => [Math.floor(q.x + 0.5), Math.floor(q.y + 0.5)];
 
 const flood = (c) => {
@@ -138,9 +140,10 @@ const flood = (c) => {
 
 /** The cells that can really be reached on foot from the way in. */
 export function openWays(from) {
-  world.stage.reach = from ? flood(from) : null;
+  const ways = (world.stage.ways = from ? flood(from) : null);
+  world.stage.reach = ways && new Set([...ways].filter((c) => !world.stage.soft?.has(c)));
 }
-/** Can one get there on foot? */
+/** Can one get there on foot, and stand there? */
 export const reached = (c) => !!world.stage.reach?.has(c + "");
 const nearest = (x, y) => {
   let best = null,
@@ -157,8 +160,8 @@ const nearest = (x, y) => {
 };
 /** Someone left where one can't be (a piece moved, a room taken away) comes back to the nearest place. */
 export const bringBack = (q) => {
-  const { reach } = world.stage;
-  if (!reach?.size || q.mode == "dodo" || (q.job?.on && q.job.seat) || reach.has(cellUnder(q) + "")) return;
+  const { reach, ways } = world.stage;
+  if (!reach?.size || q.mode == "dodo" || (q.job?.on && q.job.seat) || ways.has(cellUnder(q) + "")) return;
   [q.x, q.y] = nearest(q.x, q.y);
   q.path = null;
   if (q.g) stand(q);
@@ -192,8 +195,13 @@ export const enter = (q, x, y) => {
 export function walk(q, tx, ty, byHand) {
   const seated = q.job?.on && q.job.seat ? q.job.cell : null;
   q.job = null;
-  let p = bfs(seated ?? [Math.round(q.x), Math.round(q.y)], [tx, ty], (n, a) => free(...n) && world.stage.pass(a, n), 1);
-  if (world.scene.t != "band") p = straight(seated ?? [q.x, q.y], p);
+  const from = seated ?? [Math.round(q.x), Math.round(q.y)],
+    way = (open) => bfs(from, [tx, ty], (n, a) => open(...n) && world.stage.pass(a, n), 1);
+  let open = clearOf,
+    p = way(open);
+  // Around the decorations; through them if that's the only way.
+  if (String(p[p.length - 1] ?? from) != [tx, ty] + "") p = way((open = free));
+  if (world.scene.t != "band") p = straight(seated ?? [q.x, q.y], p, open);
   if (seated) p.unshift(seated);
   q.byHand = !!byHand;
   if (still && p.length) {
@@ -251,24 +259,24 @@ const squeeze = (cx, cy) => {
   return [cx, cy];
 };
 /** Is the way clear, as the crow flies? */
-const clear = ([x0, y0], [x1, y1]) => {
+const clear = ([x0, y0], [x1, y1], open) => {
   const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.12);
   for (let i = 1; i <= n; i++) {
     const x = x0 + ((x1 - x0) * i) / n + 0.5,
       y = y0 + ((y1 - y0) * i) / n + 0.5;
-    if (!free(Math.floor(x), Math.floor(y))) return false;
+    if (!open(Math.floor(x), Math.floor(y))) return false;
     const [a, b] = squeeze(x, y);
     if (Math.hypot(a - x, b - y) > 0.02) return false;
   }
   return true;
 };
 /** The same way without its right angles: straight on wherever nothing stands in between. */
-const straight = (from, p) => {
+const straight = (from, p, open) => {
   const out = [];
   let a = from;
   for (let i = 0; i < p.length; ) {
     let j = Math.min(p.length - 1, i + 16);
-    while (j > i && !clear(a, p[j])) j--;
+    while (j > i && !clear(a, p[j], open)) j--;
     out.push((a = p[j]));
     i = j + 1;
   }

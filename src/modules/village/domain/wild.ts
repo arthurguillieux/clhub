@@ -91,9 +91,11 @@ export const TREES: Tree[] = (() => {
   }
   return all;
 })();
-/** The cells nobody walks through, « x,y ». `frozen`: the pond is ice. */
+/** The cells of the trees, « x,y »: one can walk through them, but nobody is sent there. */
+export const treeCells = (): string[] => TREES.map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`);
+/** The cells nobody walks through. `frozen`: the pond is ice. */
 export function wildBlocks(frozen: boolean): string[] {
-  const out = TREES.map((t) => `${Math.floor(t.x)},${Math.floor(t.y)}`);
+  const out: string[] = [];
   out.push("-3,-29", "-2,-29", "-3,-28", "-2,-28", `${Math.floor(DENS.owl[0])},${Math.floor(DENS.owl[1])}`);
   // The boat, on the water as in the ice.
   for (let y = -24; y < -21; y++) out.push(`18,${y}`, `19,${y}`);

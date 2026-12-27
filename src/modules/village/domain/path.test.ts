@@ -18,7 +18,7 @@ describe("the slabs to the door", () => {
   });
 
   // Every thing of the garden, turned any way, a quarter of a cell at a time across the way.
-  for (const k of Object.keys(GARDEN))
+  for (const k of Object.keys(GARDEN).filter((k) => !garden(k)!.feet))
     it(`never run into: ${k}`, () => {
       const wide = Math.max(garden(k)!.w, garden(k)!.d);
       let most = 0;
@@ -36,6 +36,20 @@ describe("the slabs to the door", () => {
       expect(most).toBeGreaterThan(5);
       // Every place there is: seconds of it, on a busy machine.
     }, 30_000);
+
+  it("don't move for an arch, wherever it stands", () => {
+    const way = slabsOf(bare(), gate);
+    const beside = { k: "terrasse", x: 9, y: 10, c: 0, r: 0 };
+    const along = slabsOf(bare([beside]), gate);
+    for (const k of Object.keys(GARDEN).filter((k) => garden(k)!.feet))
+      for (const r of [0, 0.5, 1, 1.5])
+        for (let x = 5; x <= 10; x += 1.25)
+          for (let y = 8; y <= 13; y += 1.25) {
+            const o = { k, x, y, c: 0, r };
+            expect(slabsOf(bare([o]), gate), `${k} at ${x},${y} turned ${r}`).toEqual(way);
+            expect(slabsOf(bare([beside, o]), gate)).toEqual(along);
+          }
+  });
 
   it("the letterbox stands out of the garden", () => {
     for (const g of [gate, [PLOT / 2, 0] as [number, number]]) {
