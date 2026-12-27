@@ -6,7 +6,6 @@ import { Records } from "./TowerGate";
 import { powerArt, recipeFor, recipeOf, TowerArt, type Art } from "./TowerArt";
 import { leaveRun, putAway, setRun, startRun, useTowerState } from "./towerStore";
 import type { loadEngine } from "./store";
-import "./tower.css";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 const fr = (n: number) => n.toLocaleString("fr-FR");

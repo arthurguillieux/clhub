@@ -361,6 +361,8 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
     await page.goto("/village");
     await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).dispatchEvent("click", undefined, { timeout: 120_000 });
     await expect(page.getByRole("heading", { name: "Une aura maléfique" })).toBeVisible({ timeout: 90_000 });
+    // Dressed as the tower, though nothing of the tower is loaded yet.
+    await expect(page.locator(".vg-panel")).toHaveCSS("background-color", "rgb(29, 26, 43)");
   };
   const dare = page.getByRole("button", { name: "Y aller quand même" });
   await page.route("**/api/village", async (r) => {

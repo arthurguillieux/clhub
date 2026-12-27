@@ -5,7 +5,6 @@ import { ELEMENTS, HEROES, WEAPONS, type HeroKey, type Run } from "../domain/tow
 import { TowerArt } from "./TowerArt";
 import { loadTower, startRun, useTowerFailed, useTowerState } from "./towerStore";
 import type { Climb } from "../data/climbs";
-import "./tower.css";
 
 const fr = (n: number) => n.toLocaleString("fr-FR");
 

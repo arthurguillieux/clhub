@@ -5,6 +5,8 @@ import type { Listeners } from "../engine/village";
 import type { Scene, VillageWorld } from "../types";
 import { loadEngine } from "./store";
 import "./village.css";
+// With the rest: the aura and the stone speak before the tower itself is loaded.
+import "./tower.css";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 
