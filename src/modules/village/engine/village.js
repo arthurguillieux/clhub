@@ -832,6 +832,7 @@ function touch(t) {
     const [j, n = 0] = a.split(":").map(Number),
       piece = home.items[j],
       how = anticsOf(piece)[n];
+    obey();
     if (!busyWith(world.me, piece, how) && how?.seat) say(world.me, "Plus de place !");
     return;
   }

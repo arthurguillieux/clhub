@@ -93,6 +93,9 @@ const taken = (q, p) =>
 
 function begin(q, p) {
   walk(q, ...p.cell);
+  // Already on that cell, but at its edge: the last step all the same, or they would give up.
+  const off = Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y);
+  if (!q.path && off > 0.05 && off < 1) q.path = [[...p.cell]];
   q.job = { ...p, on: false };
 }
 /** Goes and busies oneself with this piece, in some way of its own or not (engine/antics.js); false when there is nothing to do there, or no way to it. */
@@ -130,7 +133,7 @@ function next(q) {
   }
   const all = around(q)
     .filter((o) => !q.was || !samePiece(o, q.was))
-    .flatMap(placesAt)
+    .flatMap((o) => placesAt(o))
     .filter((p) => !taken(q, p))
     .map((p) => ({ p, n: (p.how.seat ? 2.2 : 1) / (1 + Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y) / 5) }));
   if (!all.length) return world.scene.t == "home" ? walk(q, ...somewhere()) : null;
@@ -140,7 +143,7 @@ function next(q) {
 
 /** Comes on stage already busy in their corner of the Agora; `from`: walks there from the door. */
 export function settleIn(q, middle, from) {
-  const free = around(q).flatMap(placesAt).filter((p) => !taken(q, p));
+  const free = around(q).flatMap((o) => placesAt(o)).filter((p) => !taken(q, p));
   // Seats first: one is there to stay.
   const p = pick(free.filter((f) => f.seat)) ?? pick(free);
   enter(q, ...(from ?? p?.cell ?? middle));

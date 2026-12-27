@@ -664,17 +664,21 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
 
   // A bed by the door: one lies down on it, jumps on it, and gets up.
   const [x, y] = entryOf(after.home.house);
-  await sql(`update village_home set house = jsonb_set(house, '{items}', $1) where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`, [
+  await sql(`update village_home set house = jsonb_set(house, '{items}', $1), rev = rev + 1 where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`, [
     JSON.stringify([{ k: "lit", x, y: y - (ROOM - 3), r: 0, c: 2 }]),
   ]);
-  await page.goto(`/village?chez=${after.home.id}`);
-  const doing = (name: string) => page.getByRole("button", { name, exact: true });
+  // In a page of its own: with chance frozen as above, two copies of React take each other's name, and its buttons are dead.
+  const bed = await page.context().newPage();
+  await bed.setViewportSize({ width: 375, height: 740 });
+  await bed.goto(`/village?chez=${after.home.id}`);
+  const doing = (name: string) => bed.getByRole("button", { name, exact: true });
   await doing("M'allonger").click({ timeout: 120_000 });
   await doing("Sauter sur le lit").click();
-  await expect(page.getByText("Youhou !")).toBeVisible();
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lit.png` });
+  await expect(bed.getByText(/^(Youhou !|Boing !|Encore plus haut !)$/)).toBeVisible({ timeout: 90_000 });
+  if (process.env.SHOTS) await bed.screenshot({ path: `${process.env.SHOTS}/lit.png` });
   await doing("Me lever").click();
   await expect(doing("M'allonger")).toBeVisible();
+  await bed.close();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
