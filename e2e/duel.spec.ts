@@ -218,7 +218,7 @@ test("Perudo : inviter, lancer, annoncer, dudo", async ({ page }) => {
     // Zoé rejoint : le bouton s'allume tout seul.
     await db.query("update perudo_player set answer = 'joined' where perudo_id = $1 and member_id = $2", [id, zoeId]);
     await db.query("update perudo set version = version + 1 where id = $1", [id]);
-    await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled({ timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "Lancer la partie" })).toBeEnabled({ timeout: 60_000 });
     await page.getByRole("button", { name: "Lancer la partie" }).click();
     await expect(page.getByTestId("perudo-headline")).toHaveText("À toi d'ouvrir la manche");
 

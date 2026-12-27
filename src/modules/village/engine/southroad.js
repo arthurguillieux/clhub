@@ -200,7 +200,8 @@ export function southLife(t, dt, walking) {
   // Nobody stays in the air over a bank: the hop ends by itself.
   if (!me.path && hop(me.x, me.y) > 0) me.y += dt * 0.0056;
   const deep = inGrass(me.x, me.y);
-  if (deep && walking) moved = t;
+  if (!deep) moved = 0;
+  else if (walking) moved = t;
   const { rustle } = stage,
     k = clamp(1 - (t - moved) / 420, 0, 1);
   rustle.visible = k > 0 && !still;
