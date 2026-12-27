@@ -361,6 +361,8 @@ export function follow(q, dt) {
 /** Legs, arms and breath. */
 export function animate(q, walking, t, k, dt) {
   const { I, L, A } = q.g.userData;
+  // Out of the wardrobe.
+  I.visible = true;
   if (walking) {
     // The slower one goes, the smaller and the rarer the steps.
     const v = Math.min(1, paceOf(q) / 0.0036);

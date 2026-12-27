@@ -6,7 +6,11 @@ export interface Spot {
   a: number;
   up: number;
   pose: string | null;
+  /** More precisely, for what older pages don't know: they go by `pose`. */
+  how?: string | null;
 }
+/** What one does for fun (engine/antics.js), and what it looks like on a page that doesn't know it. */
+export const HOWS: Record<string, string> = { lie: "sit", bath: "sit", curl: "sit", jump: "look", bend: "look", hide: "look", shower: "look", dance: "look" };
 /** A house by its home, a room of the museum by its name: every page must mean the same one. */
 const SCENE = /^(village|agora|bois|sud|est|tour|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
 const POSES = ["sit", "hands", "warm", "read", "look"];
@@ -14,7 +18,7 @@ const within = (v: unknown, most: number): v is number => typeof v === "number" 
 
 /** What a page says of it, or null when it makes no sense. */
 export function spotFrom(v: unknown): Spot | null {
-  const { s, x, y, a, up, pose } = (v ?? {}) as Record<string, unknown>;
+  const { s, x, y, a, up, pose, how } = (v ?? {}) as Record<string, unknown>;
   if (typeof s !== "string" || !SCENE.test(s) || !within(x, 500) || !within(y, 500) || !within(a, 1000) || !within(up, 5)) return null;
-  return { s, x, y, a, up, pose: POSES.includes(pose as string) ? (pose as string) : null };
+  return { s, x, y, a, up, pose: POSES.includes(pose as string) ? (pose as string) : null, ...(typeof how === "string" && Object.hasOwn(HOWS, how) ? { how } : {}) };
 }

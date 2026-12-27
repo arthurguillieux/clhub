@@ -3,6 +3,7 @@ import { sizeOf } from "../domain/house";
 import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
 import { enter, reached, somewhere, turnTo, walk } from "./actors";
+import { goOn } from "./antics";
 import { world } from "./state";
 
 /**
@@ -31,6 +32,7 @@ const BUSY = {
   tableau: { pose: "look" },
   liege: { pose: "look" },
   frigo: { pose: "hands" },
+  ...Object.fromEntries("cafegrains cafedosettes cafefiltre cafeitalienne percolateur bouilloire grillepain microondes robotpatissier lavevaisselle sechelinge".split(" ").map((k) => [k, { pose: "hands" }])),
   tv: { pose: "look" },
   aqua: { pose: "look" },
   plante: { pose: "hands" },
@@ -63,34 +65,39 @@ const samePiece = (a, b) => a.k == b.k && a.x == b.x && a.y == b.y && a.r == b.r
 /** From a piece's own plan, its centre being 0,0, to the room's. */
 const turned = ([u, v], r = 0) => [[u, v], [-v, u], [-u, -v], [v, -u]][r % 4];
 /** The places where one can busy oneself with it: the cell one stands on, which way one looks, the seat if any. */
-function placesAt(o) {
-  const f = PIECES[o.k],
-    how = BUSY[o.k];
+function placesAt(o, how = BUSY[o.k]) {
+  const f = PIECES[o.k];
   if (!how) return [];
   const [w, d] = sizeOf(o),
     cx = o.x + w / 2,
     cy = o.y + d / 2,
     faces = (-(o.r || 0) * Math.PI) / 2,
     out = [];
-  for (let i = 0; i < f.w; i++) {
-    const u = i + 0.5 - f.w / 2,
-      [fx, fy] = turned([u, f.d / 2 + 0.5], o.r),
-      cell = [Math.floor(cx + fx), Math.floor(cy + fy)];
-    if (!reached(cell)) continue;
-    const [sx, sy] = turned([u, 0.04], o.r);
-    out.push({ o, how, cell, a: how.seat ? faces : faces + Math.PI, seat: how.seat ? [cx + sx - 0.5, cy + sy - 0.5] : null });
+  // Before the piece; and by its sides, when that will do (`sides`). `at`: a seat of its own, wherever one comes from.
+  const across = Array.from({ length: f.w }, (_, i) => i + 0.5 - f.w / 2);
+  for (const u of how.at ?? across) {
+    const [sx, sy] = turned([u, how.v ?? 0.04], o.r),
+      seat = how.seat ? [cx + sx - 0.5, cy + sy - 0.5] : null,
+      side = Math.sign(u) * (f.w / 2 + 0.5),
+      from = [...(how.at ? across : [u]).map((c) => [c, f.d / 2 + 0.5]), ...(how.sides ? [1, 0, -1].map((v) => [side, v]) : [])];
+    for (const c of from) {
+      const [fx, fy] = turned(c, o.r),
+        cell = [Math.floor(cx + fx), Math.floor(cy + fy)];
+      if (reached(cell)) out.push({ o, how, cell, a: seat ? faces + (how.turn ?? 0) : faces + Math.PI, seat });
+    }
   }
   return out;
 }
-const taken = (q, p) => world.cast.some((z) => z != q && z.job && z.job.cell[0] == p.cell[0] && z.job.cell[1] == p.cell[1]);
+const taken = (q, p) =>
+  world.cast.some((z) => z != q && z.job && ((z.job.cell[0] == p.cell[0] && z.job.cell[1] == p.cell[1]) || (p.seat && z.job.on && Math.hypot(z.x - p.seat[0], z.y - p.seat[1]) < 0.6)));
 
 function begin(q, p) {
   walk(q, ...p.cell);
   q.job = { ...p, on: false };
 }
-/** Goes and busies oneself with this piece; false when there is nothing to do there, or no way to it. */
-export function busyWith(q, o) {
-  const free = placesAt(o).filter((p) => !taken(q, p));
+/** Goes and busies oneself with this piece, in some way of its own or not (engine/antics.js); false when there is nothing to do there, or no way to it. */
+export function busyWith(q, o, how) {
+  const free = placesAt(o, how).filter((p) => !taken(q, p));
   if (!free.length) return false;
   const far = (p) => Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y);
   begin(q, free.sort((a, b) => far(a) - far(b))[0]);
@@ -152,6 +159,7 @@ export function liveAtHome(q, walking, t, dt, alone) {
       q.up = (q.up || 0) + (j.how.seat - (q.kid ? 0.29 : 0.42) - (q.up || 0)) * k;
     }
     turnTo(q, j.mate ? Math.atan2(j.mate.x - q.x, j.mate.y - q.y) : j.a, dt * 0.6);
+    goOn(q, j, t);
     if (t > j.until && (alone || j.mate)) {
       q.was = j.o;
       const { seat, cell } = j;
@@ -170,7 +178,7 @@ export function liveAtHome(q, walking, t, dt, alone) {
       return;
     }
     j.on = true;
-    j.until = t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.8 : world.scene.t == "agora" ? 3 : 1);
+    j.until = j.how.stay ? Infinity : t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.8 : world.scene.t == "agora" ? 3 : 1);
     return;
   }
   if (still || !alone || world.edit) return;
@@ -189,12 +197,16 @@ export function pose(q, t, dt, k) {
     to = (o, v) => {
       o.rotation.x += (v - o.rotation.x) * e;
     },
+    lies = { lie: [-1.46, 0], bath: [-0.32, 0], bend: [0.62, 0], curl: [0, 1.42] }[how] ?? [0, 0],
     s = Math.sin(t * 0.006 + q.n.length) * k;
-  for (const l of L) to(l, how == "sit" ? -1.5 : 0);
-  const arms = { sit: [-0.75, -0.75], hands: [-1.05 + s * 0.22, -1.05 - s * 0.22], warm: [-1.35, -1.35], read: [-1.25, -1.1], look: [0.1, 0.1] }[how];
+  I.visible = how != "hide";
+  for (const l of L) to(l, { sit: -1.5, bath: -1.3, curl: -1.1, bend: -0.62 }[how] ?? 0);
+  const arms = { sit: [-0.75, -0.75], hands: [-1.05 + s * 0.22, -1.05 - s * 0.22], warm: [-1.35, -1.35], read: [-1.25, -1.1], look: [0.1, 0.1], lie: [-0.25, -0.25], bath: [-0.7, -0.7], curl: [-1.2, -1.2], jump: [-2.6, -2.6], bend: [-0.9 + s * 0.2, -0.9 - s * 0.2], shower: [-2.4 + s * 0.35, -2.4 - s * 0.35], dance: [-2.5 + s * 0.5, -2.5 - s * 0.5] }[how] ?? [0.1, 0.1];
   A.forEach((a, i) => to(a, arms[i]));
-  I.position.y = Math.sin(t * 0.002 + q.n.length) * 0.008 * k;
-  I.rotation.set(0, 0, 0);
+  I.position.y = how == "jump" ? Math.abs(Math.sin(t * 0.0062)) * 0.62 * k : how == "dance" ? Math.abs(s) * 0.16 : Math.sin(t * 0.002 + q.n.length) * 0.008 * k;
+  I.rotation.x += (lies[0] - I.rotation.x) * e;
+  I.rotation.y = how == "dance" || how == "shower" ? s * 0.4 : 0;
+  I.rotation.z += (lies[1] - I.rotation.z) * e;
 }
 /** I have been left alone for a moment. */
 let handled = 0;

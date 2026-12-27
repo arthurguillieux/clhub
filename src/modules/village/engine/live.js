@@ -1,5 +1,7 @@
 import { AT_HOME } from "../domain/whereabouts";
 import { dress, leaveStage, stand, turnTo } from "./actors";
+import { HOWS } from "../domain/spot";
+import { overheard } from "./antics";
 import { world } from "./state";
 
 /** The others where they really are: their own page says each of their steps (core/presence/link.ts), mine follows them. */
@@ -22,8 +24,8 @@ export const cornerOf = (q) => {
 };
 
 /** What they are doing on the spot: sitting, reading. */
-const settleAs = (q, { pose, a, up }) => {
-  q.job = pose ? { o: { k: "" }, how: { pose }, cell: [Math.round(q.x), Math.round(q.y)], a, on: true, until: Infinity } : null;
+const settleAs = (q, { pose, how, a, up }) => {
+  q.job = pose ? { o: { k: "" }, how: { pose: how ?? pose }, cell: [Math.round(q.x), Math.round(q.y)], a, on: true, until: Infinity } : null;
   q.up = up;
 };
 /** On stage, exactly there. */
@@ -52,6 +54,7 @@ export function hearSpots(list, all) {
     else if (spot && spot.s == sceneName()) {
       const q = world.cast.find((z) => z.id == id);
       if (q) (q.trail ??= []).push(spot);
+      if (q && spot.how && spot.how != was.how) overheard(q, spot);
     }
   }
   return doors;
@@ -112,8 +115,9 @@ let told = "";
 export function mySpot(t) {
   if (t < next || !world.me || world.scene.t == "band") return null;
   const { x, y, a, up, job } = world.me,
+    how = job?.on ? job.how.pose : null,
     r = (v, n) => Math.round(v * n) / n,
-    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: r(a % (Math.PI * 2), 10), up: r(up || 0, 100), pose: job?.on ? job.how.pose : null },
+    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: r(a % (Math.PI * 2), 10), up: r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}) },
     key = JSON.stringify(spot);
   if (key == told) return null;
   told = key;

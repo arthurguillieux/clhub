@@ -49,6 +49,7 @@ import { HALL_ENTRY, MID, MUSEUM_DOOR } from "../domain/hall";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prepareAgora, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
+import { anticsOf } from "./antics";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
 import { PIECES } from "./furniture";
 import { clearSky, skyLife, skyNear, trySky } from "./heavens";
@@ -827,7 +828,14 @@ function touch(t) {
   if (k == "note") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: world.homes[+a].id });
   // What opens nothing is for my villager: they go and sit there, or see to it.
   if (k == "it" && tendPlant(+a)) return;
-  if (k == "it" && !PIECES[home.items[+a].k].use) return busyWith(world.me, home.items[+a]);
+  if (k == "farce" || (k == "it" && !PIECES[home.items[+a].k].use)) {
+    const [j, n = 0] = a.split(":").map(Number),
+      piece = home.items[j],
+      how = anticsOf(piece)[n];
+    if (!busyWith(world.me, piece, how) && how?.seat) say(world.me, "Plus de place !");
+    return;
+  }
+  if (k == "debout") return getUp(world.me);
   if (k == "it") return on.onOpen?.({ kind: "piece", piece: home.items[+a].k, who: home.items[+a].w ?? null, home: home.id });
   if (k == "dort")
     return on.onOpen?.({
@@ -1446,6 +1454,16 @@ function lookAround() {
     near = { t: "stand", n: "Me lever" };
     lightUp();
     return on.onNear?.([near]);
+  }
+  // Lying in someone's bed, in the bath…: up again, or something else to do there.
+  if (scene.t == "home" && me.job?.on && me.job.how.stay && !world.edit) {
+    const { o, how } = me.job,
+      j = world.homes[scene.i].items.indexOf(o),
+      n = "Me lever" + j + how.n;
+    if (near?.n == n) return;
+    near = { t: "debout", n };
+    lightUp();
+    return on.onNear?.([...(j < 0 ? [] : anticsOf(o).flatMap((w, i) => (w == how ? [] : [{ t: `farce:${j}:${i}`, n: w.n }]))), { t: "debout", n: "Me lever" }]);
   }
   if (!world.edit && !popping && (scene.t != "band" || me.moved))
     for (const a of stage.acts) {

@@ -375,3 +375,27 @@ export function playTree(k, last = 1) {
     noise(out, { at, last: 1.9, gain: 0.022, f: 3600, f2: 5200, q: 0.8, attack: 0.3 });
   }
 }
+
+/** At home: a few notes at the piano, never the same; the bath, the coffee, the springs of a bed. */
+export function playHome(k) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.02;
+  if (k == "piano") {
+    const scale = [262, 294, 330, 392, 440, 523, 587, 659];
+    let n = 2 + Math.floor(Math.random() * 4),
+      d = 0;
+    for (let i = 0; i < 9; i++) {
+      n = Math.max(0, Math.min(7, n + Math.floor(Math.random() * 5) - 2));
+      const f = i == 8 ? 262 : scale[n];
+      note(out, { type: "triangle", f, at: at + d, last: 0.9, gain: 0.07, attack: 0.006 });
+      if (i % 3 == 0) note(out, { type: "sine", f: f / 2, at: at + d, last: 1.2, gain: 0.05, attack: 0.01 });
+      d += [0.2, 0.2, 0.4][Math.floor(Math.random() * 3)];
+    }
+  }
+  if (k == "eau") noise(out, { at, last: 1.6, gain: 0.05, f: 1500, f2: 700, q: 0.8, attack: 0.1 });
+  if (k == "cafe") {
+    noise(out, { at, last: 1.3, gain: 0.03, f: 3200, f2: 5200, q: 2, attack: 0.2 });
+    note(out, { type: "sine", f: 180, f2: 240, at, last: 1.1, gain: 0.02, attack: 0.1 });
+  }
+  if (k == "boing") for (const d of [0, 0.22]) note(out, { type: "sine", f: 170, f2: 420, at: at + d, last: 0.24, gain: 0.05, attack: 0.01 });
+}

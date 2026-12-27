@@ -28,6 +28,8 @@ afterEach(() => {
 it("only believes what makes sense", () => {
   expect(spotFrom({ ...at("agora"), pose: "sit" })).toEqual({ ...at("agora"), pose: "sit" });
   expect(spotFrom({ ...at("musee:dessins:2"), pose: "nothing" })!.pose).toBeNull();
+  expect(spotFrom({ ...at("agora"), pose: "sit", how: "lie" })).toEqual({ ...at("agora"), pose: "sit", how: "lie" });
+  expect(spotFrom({ ...at("agora"), pose: "sit", how: "toString" })).toEqual({ ...at("agora"), pose: "sit" });
   for (const v of [null, {}, at("band"), at("home:chez-moi"), { ...at("agora"), x: "1" }, { ...at("agora"), x: 1e9 }, { ...at("agora"), y: NaN }]) expect(spotFrom(v)).toBeNull();
 });
 

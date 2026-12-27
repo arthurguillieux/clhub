@@ -30,8 +30,9 @@ const SHELVES: [name: string, kinds: string][] = [
   ["Plantes", "monstera figuier oiseau palmier fougere calathea oxalis pilea orchidee sanse cactus grasses pothos plante"],
   ["Chambre", "lit berceau armoire commode bureau"],
   ["Au mur", "cadres etagere miroir rideaux horloge pothos liege"],
-  ["Cuisine", "fourneau frigo ilot ardoise recettes"],
-  ["Salle de bain", "baignoire douche lavabo wc machine"],
+  ["Cuisine", "fourneau frigo ilot lavevaisselle microondes grillepain bouilloire robotpatissier ardoise recettes"],
+  ["Café", "cafegrains cafedosettes cafefiltre cafeitalienne percolateur"],
+  ["Salle de bain", "baignoire douche lavabo wc machine sechelinge"],
   ["Loisirs", "borne photo"],
   ["Animaux", "panier gamelle chat"],
 ];

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { waitForLoggedUrl } from "./helpers/log";
+import { entryOf, ROOM } from "../src/modules/village/domain/house";
 
 async function sql(text: string, values: unknown[] = []) {
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
@@ -660,6 +661,20 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
   await page.goto(`/village?chez=${after.home.id}`);
   await page.getByRole("button", { name: /^Arroser/ }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
   await expect.poll(dry, { timeout: 150_000 }).toBe(thirst - 1);
+
+  // A bed by the door: one lies down on it, jumps on it, and gets up.
+  const [x, y] = entryOf(after.home.house);
+  await sql(`update village_home set house = jsonb_set(house, '{items}', $1) where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`, [
+    JSON.stringify([{ k: "lit", x, y: y - (ROOM - 3), r: 0, c: 2 }]),
+  ]);
+  await page.goto(`/village?chez=${after.home.id}`);
+  const doing = (name: string) => page.getByRole("button", { name, exact: true });
+  await doing("M'allonger").click({ timeout: 120_000 });
+  await doing("Sauter sur le lit").click();
+  await expect(page.getByText("Youhou !")).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/lit.png` });
+  await doing("Me lever").click();
+  await expect(doing("M'allonger")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

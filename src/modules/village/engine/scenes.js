@@ -57,6 +57,7 @@ import { wildGround } from "./wild";
 import { woodsEdge } from "./woods";
 import { catIsOut } from "./wonders";
 import { GARDEN_PIECES, buildGardenPiece } from "./yard";
+import { anticsOf } from "./antics";
 import { abed, deName, nameOf, online, personOf, together, world } from "./state";
 
 /** Everyone who lives there, for the label over the roof. */
@@ -798,7 +799,8 @@ export function homeScene(i) {
     soft = new Set(),
     acts = [],
     labs = [],
-    LT = [];
+    LT = [],
+    slept = [];
   const tall = new Set(
     h.items
       .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran|cadres|etagere|miroir|horloge|pothos/.test(o.k))
@@ -1023,6 +1025,7 @@ export function homeScene(i) {
       } else c.position.set(l.x + w / 2, 0, l.y + d / 2);
       c.rotation.y = (-(l.r || 0) * Math.PI) / 2;
       c.userData.t = "dort:" + tag;
+      slept.push(l);
       G.push(c);
       labs.push({ x: l.x + w / 2 + dx, y: l.y + 0.7, z: bb ? 1.7 : 1.75, n: n + " dort", t: "dort:" + tag, c: "zz" });
     };
@@ -1050,7 +1053,14 @@ export function homeScene(i) {
       G.push(g);
       labs.push({ x: x * ROOM + 3, y: y * ROOM + 3, z: 0.1, n: "+", t: `new:${x}:${y}`, c: "plus", al: "Ajouter une pièce ici" });
     });
+  // What one can do for fun, there as at home.
+  h.items.forEach((o, j) => {
+    const all = anticsOf(o, slept).map((how, n) => ({ t: `farce:${j}:${n}`, n: how.n })),
+      [w, d] = sizeOf(o);
+    if (all.length) acts.push({ x: o.x + w / 2 - 0.5, y: o.y + d / 2 - 0.5, t: all[0].t, n: all.map((c) => c.n).join(), rd: Math.max(w, d) / 2 + 0.8, all });
+  });
   return {
+    slept,
     w: Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM,
     h: Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM,
     G,

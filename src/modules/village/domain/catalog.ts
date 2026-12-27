@@ -77,6 +77,16 @@ export const FURNITURE = {
   photo: { n: "Appareil photo sur pied", w: 1, d: 1 },
   fourneau: { n: "Cuisinière", w: 2, d: 1, tint: ["#eef2f7"] },
   frigo: { n: "Réfrigérateur", w: 1, d: 1, col: true },
+  lavevaisselle: { n: "Lave-vaisselle", w: 1, d: 1, tint: ["#eef2f7"], wood: true },
+  microondes: { n: "Micro-ondes", w: 1, d: 1, tint: ["#3a3a46"], wood: true },
+  cafegrains: { n: "Machine à café à grains", w: 1, d: 1, tint: ["#34343f"], wood: true },
+  cafedosettes: { n: "Machine à dosettes", w: 1, d: 1, tint: ["#d9343f"], wood: true },
+  cafefiltre: { n: "Cafetière à filtre", w: 1, d: 1, tint: ["#f4f1ea"], wood: true },
+  cafeitalienne: { n: "Cafetière italienne", w: 1, d: 1, tint: ["#c9ced8"], wood: true },
+  percolateur: { n: "Percolateur de bistrot", w: 2, d: 1, tint: ["#a5303a"], wood: true },
+  bouilloire: { n: "Bouilloire", w: 1, d: 1, tint: ["#4f9d94"], wood: true },
+  grillepain: { n: "Grille-pain", w: 1, d: 1, tint: ["#e8404d"], wood: true },
+  robotpatissier: { n: "Robot pâtissier", w: 1, d: 1, tint: ["#e79ab0"], wood: true },
   ilot: { n: "Îlot de cuisine", w: 2, d: 1, col: true, wood: true },
   recettes: { n: "Livre de recettes", w: 1, d: 1, use: true, tint: ["#e8404d"], wood: true },
   ardoise: { n: "Ardoise des potlucks", w: 1, d: 1, use: true, tint: ["#2f4a44"], wood: true },
@@ -87,6 +97,7 @@ export const FURNITURE = {
   lavabo: { n: "Lavabo", w: 1, d: 1, tint: ["#ffffff"], wood: true },
   wc: { n: "Toilettes", w: 1, d: 1, tint: ["#ffffff", "#e9e9f0"] },
   machine: { n: "Lave-linge", w: 1, d: 1, tint: ["#ffffff"] },
+  sechelinge: { n: "Sèche-linge", w: 1, d: 1, tint: ["#ffffff"] },
   panier: { n: "Panier en palettes", w: 2, d: 1, col: true, wood: true },
   gamelle: { n: "Gamelles", w: 1, d: 1, wood: true },
   chat: { n: "Le chat", w: 1, d: 1, tint: ["#c04d6a"] },
@@ -172,7 +183,7 @@ export const garden = (key: string): Piece | undefined => (Object.hasOwn(GARDEN,
 
 /** What stops one's steps: the furniture, and what is as large as it. */
 const STOPS = {
-  in: "canape fauteuil table manger biblio borne tableau lit berceau bureau chem tv piano aqua fourneau frigo ilot armoire commode baignoire douche lavabo wc machine juke trone comptoir outils ecran duel gradin panneau grand",
+  in: "canape fauteuil table manger biblio borne tableau lit berceau bureau chem tv piano aqua fourneau frigo ilot armoire commode baignoire douche lavabo wc machine sechelinge lavevaisselle microondes cafegrains cafedosettes cafefiltre cafeitalienne percolateur bouilloire grillepain robotpatissier juke trone comptoir outils ecran duel gradin panneau grand",
   out: "banc salonext bassin barbecue balancoire voiture niche traineau fontaine fusee",
 };
 const STOPPING = { in: new Set(STOPS.in.split(" ")), out: new Set(STOPS.out.split(" ")) };
