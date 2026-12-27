@@ -9,6 +9,7 @@ import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
 import { founders, writeMotto } from "./data/founders";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
+import { layLight, lights, putOutLight, rewriteLight, type Light } from "./data/lights";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
 import { waterPlant } from "./data/plants";
@@ -83,6 +84,23 @@ export async function writeNoteAction(homeId: string, text: string, color: numbe
 export async function removeNoteAction(id: string): Promise<void> {
   const { member } = await villager();
   if (typeof id === "string") await removeNote(id, member.id, member.role === "admin");
+}
+
+/** The lights of the Source. */
+export async function lightsAction(): Promise<Light[]> {
+  const me = await museumVisitor();
+  return me ? lights(me) : [];
+}
+export async function layLightAction(to: string | null, text: string): Promise<"laid" | "full" | "no"> {
+  const { member, user } = await villager();
+  return layLight({ id: member.id, name: user.name }, to, text);
+}
+export async function rewriteLightAction(id: string, text: string): Promise<boolean> {
+  return rewriteLight(String(id), (await villager()).member.id, text);
+}
+export async function putOutLightAction(id: string): Promise<boolean> {
+  const me = await museumVisitor();
+  return !!me && putOutLight(String(id), me);
 }
 
 /** Something for my album. */

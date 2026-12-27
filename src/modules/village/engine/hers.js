@@ -7,7 +7,9 @@ import { dress, stand, turnTo } from "./actors";
 import { CAULDRON, furyScene, GRIMOIRE } from "./fury";
 import { WALLS } from "./greathall";
 import { wayOut } from "./exit";
+import { afloat, float } from "./afloat";
 import { fireClock, fireHeat } from "./molten";
+import { ablaze, dare, wrathLife } from "./wrath";
 import { NEST, POOL, springScene } from "./spring";
 import { space } from "./space";
 import { wings } from "./portals";
@@ -22,7 +24,7 @@ export const TEMPLE = -2,
   FURY = -3,
   CORRIDOR = -4,
   SPRING = -5;
-export const isHers = () => world.scene.t == "musee" && world.scene.i <= TEMPLE;
+export const isHers = () => world.scene.t == "musee" && world.scene.i <= TEMPLE && world.scene.i >= SPRING;
 
 const [cx, cy] = CAULDRON,
   [gx, gy] = GRIMOIRE;
@@ -34,6 +36,14 @@ const RESTS = {
   lie2: { at: [4.9, 13.95, 0, 0.46, 1.02], out: [6, 16] },
 };
 const act = (x, y, rd, t, n, k) => ({ x: x - 0.5, y: y - 0.5, rd, t, n, k });
+/** All around the pool, wherever one comes near it: one goes in, or leaves a light on it. */
+export const atTheWater = () => {
+  const all = [{ t: "pose:bath", n: "Entrer dans l'eau" }, { t: "lumiere", n: "Déposer une lumière" }, ...(world.lights.length ? [{ t: "lumieres", n: "Voir les lumières" }] : [])];
+  return [-20, 10, 40, 70, 90, 110, 140, 170, 200].map((d) => {
+    const a = (d * Math.PI) / 180;
+    return { ...act(POOL[0] + Math.cos(a) * (POOL[2] + 1), POOL[1] + Math.sin(a) * (POOL[2] + 1), 1.9, "pose:bath", all.map((c) => c.n).join()), all };
+  });
+};
 const ROOMS = {
   [TEMPLE]: {
     make: templeScene,
@@ -41,7 +51,7 @@ const ROOMS = {
     in: [11, 21],
     exit: [10.5, 22.9],
     acts: () => [
-      ...(world.me?.o.es == SEKHMET ? [act(11, 4, 2.4, "pose:throne", "M'asseoir sur le trône")] : []),
+      act(11, 4, 2.4, "pose:throne", "M'asseoir sur le trône"),
       act(1.4, 12, 2.4, "hers:" + FURY, "Entrer dans la Fureur"),
       act(20.6, 12, 2.4, "hers:" + SPRING, "Entrer dans la Source"),
       { ...act(11, 23.2, 1.7, "ville"), n: "Retourner à l'Agora" },
@@ -83,7 +93,7 @@ const ROOMS = {
     in: [12, 18],
     exit: [12.5, 20.9],
     acts: () => [
-      act(13, 14.2, 2.8, "pose:bath", "Entrer dans l'eau"),
+      ...atTheWater(),
       act(20.6, 15.4, 2.4, "pose:lie", "M'allonger"),
       act(5.4, 15.4, 2.4, "pose:lie2", "M'allonger"),
       { ...act(13, 21, 1.6, "ville"), n: "Retourner au temple" },
@@ -118,7 +128,7 @@ export function herScene(i) {
   }
   const s = made.get(i),
     { exit, acts, labs, more } = ROOMS[i];
-  return { ...s, exit, acts: acts(), eye: herEye, labs: [...(more ?? []), ...s.labs].flatMap((l) => (labs?.[l.n] ? [{ ...l, t: labs[l.n], al: labs[l.n] == "grimoire" ? "Ouvrir le grimoire" : "Aller vers " + l.n }] : []))};
+  return { ...s, G: i == SPRING ? [...s.G, afloat()] : s.G, exit, acts: acts(), eye: herEye, labs: [...(more ?? []), ...s.labs].flatMap((l) => (labs?.[l.n] ? [{ ...l, t: labs[l.n], al: labs[l.n] == "grimoire" ? "Ouvrir le grimoire" : "Aller vers " + l.n }] : []))};
 }
 const shared = new Set([...Object.values(MAT), ...Object.values(DM)]);
 export function leaveHers() {
@@ -143,7 +153,9 @@ export const inPose = () => rest;
 const flare = (k) => (heat = Math.max(heat, k));
 export function settle(name) {
   const r = RESTS[name];
-  if (!r || (r.hers && world.me.o.es != SEKHMET)) return;
+  if (!r) return;
+  // Her throne is hers alone.
+  if (r.hers && world.me.o.es != SEKHMET) return dare();
   rest = name;
   world.me.path = world.me.job = null;
   if (r.hers) flare(1.6);
@@ -209,6 +221,9 @@ export function herLife(t, dt) {
   const s = Math.min(0.1, dt / 1000);
   paper?.(s);
   if (!still && (licks.length || moving.length || isHers())) burn(t / 1000, s);
+  if (world.scene.t == "musee" && world.scene.i == SPRING) float(still ? 0 : t / 1000, s);
+  if (me?.g) ablaze(me, t, dt);
+  if (wrathLife(t, dt)) return true;
   if (!rest) return false;
   if (!isHers() || !me?.g) return getUpAgain(false), false;
   atRest(me, t, dt);

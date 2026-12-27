@@ -38,6 +38,7 @@ export function notificationHref(n: Notification): string | null {
   const workId = (n.payload as { workId?: unknown }).workId;
   if (n.kind === "village.museum" && typeof workId === "string" && /^[0-9a-f-]{36}$/i.test(workId)) return `/village?cadre=${workId}`;
   if (n.kind === "village.chest") return "/village?coffre=1";
+  if (n.kind === "village.light") return "/village";
   if (n.kind === "village.midnight") return "/village?minuit=1";
   const byId = (n.payload as { byId?: unknown }).byId;
   if (n.kind === "village.wave") return typeof byId === "string" && /^[0-9a-f-]{36}$/i.test(byId) ? `/membres/${byId}` : null;
@@ -68,6 +69,8 @@ export function describeNotification(n: Notification): string {
     }
     case "village.museum":
       return `🖼️ ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} a laissé un mot sous « ${String((n.payload as { title?: unknown }).title ?? "ton cadre")} », au musée.`;
+    case "village.light":
+      return `🪷 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} a déposé une lumière pour toi, sur l'eau de la Source. Elle t'attend dans l'aile de Sekhmet, à l'Agora.`;
     case "village.note":
       return `📌 ${String((n.payload as { byName?: unknown }).byName ?? "Quelqu'un")} t'a laissé un mot, au village.`;
     case "don.broadcast": {

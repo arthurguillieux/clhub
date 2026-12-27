@@ -161,6 +161,10 @@ export type Opened =
   /** A picture of the wing of Sekhmet; her grimoire. */
   | { kind: "picture"; picture: string }
   | { kind: "grimoire" }
+  /** At the Source: to lay a light on the water, those that are there, one of them. */
+  | { kind: "lay" }
+  | { kind: "lights" }
+  | { kind: "light"; light: string }
   /** The rooms of the museum still being built. */
   | { kind: "works" }
   /** A wing of the Agora that is still being built. */

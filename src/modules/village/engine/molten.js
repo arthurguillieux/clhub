@@ -109,9 +109,9 @@ export function lava(w, l, { speed = 0.1, fall = false, seed = 0 } = {}) {
 
 /**
  * Flames that always face whoever looks: one drawing for all of them. Each is [x, y, z, width, height]; the eye turns
- * around them, their feet stay where they are.
+ * around them, their feet stay where they are. `near`: that much closer to the eye than what wears them.
  */
-export function flames(list, { soft = 1 } = {}) {
+export function flames(list, { soft = 1, near = 0 } = {}) {
   const n = list.length,
     [P, U, S] = [new Float32Array(n * 12), new Float32Array(n * 8), new Float32Array(n * 12)],
     I = [];
@@ -131,7 +131,7 @@ export function flames(list, { soft = 1 } = {}) {
   g.setAttribute("size", new T.BufferAttribute(S, 3));
   g.setIndex(I);
   const m = new T.ShaderMaterial({
-    uniforms: { t: fireClock, hot: fireHeat, n: { value: noise() }, soft: { value: soft } },
+    uniforms: { t: fireClock, hot: fireHeat, n: { value: noise() }, soft: { value: soft }, near: { value: near } },
     transparent: true,
     depthWrite: false,
     toneMapped: false,
@@ -139,11 +139,12 @@ export function flames(list, { soft = 1 } = {}) {
     blendSrc: T.OneFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
     vertexShader: `
-      attribute vec3 size;uniform float hot;varying vec2 q;varying float s,r;
+      attribute vec3 size;uniform float hot,near;varying vec2 q;varying float s,r;
       void main(){
         q=uv;s=size.z;r=size.y/size.x;
         vec4 c=modelViewMatrix*vec4(position,1.);
         vec3 up=normalize((modelViewMatrix*vec4(0.,1.,0.,0.)).xyz),x=normalize(cross(up,-c.xyz));
+        c.xyz-=normalize(c.xyz)*near;
         c.xyz+=x*uv.x*size.x*(1.+hot*.18)+up*uv.y*size.y*(1.+hot*(hot<0.?1.12:.55));
         gl_Position=projectionMatrix*c;
       }`,

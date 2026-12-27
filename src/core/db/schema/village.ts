@@ -158,6 +158,21 @@ export const museumWork = pgTable(
   (t) => [index("museum_work_day_idx").on(t.day)],
 );
 
+/** On the water of the Source: a light, for a member or for everybody, with a word if one likes. It burns a week (modules/village/data/lights.ts). */
+export const villageLight = pgTable(
+  "village_light",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    byMember: uuid("by_member")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    toMember: uuid("to_member").references(() => member.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("village_light_created_idx").on(t.createdAt)],
+);
+
 /** A word left under a frame. */
 export const museumWord = pgTable(
   "museum_word",

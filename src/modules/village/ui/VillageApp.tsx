@@ -30,6 +30,8 @@ import { FounderBody } from "./Founder";
 import { InventoryBody } from "./Inventory";
 import { WingBody, WorksBody } from "./Wing";
 import { GrimoireBody, PictureBody } from "./Hers";
+import type { Light } from "../data/lights";
+import { LayLightBody, LightBody, LightsBody, useLights } from "./Lights";
 import { HangBody, useMuseum, WorkBody } from "./Museum";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
@@ -105,6 +107,10 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
 
   // The museum: its pictures come when one is in the Agora, or straight in front of one of them.
   const { works, reload: reloadMuseum } = useMuseum(scene.t === "agora" || scene.t === "musee" || !!start.work);
+  const { lights, reload: reloadLights } = useLights(scene.t === "musee");
+  useEffect(() => {
+    if (lights) engine.current?.lights(lights);
+  }, [lights]);
   /** The frame to stand in front of as soon as it hangs there. */
   const wanted = useRef(start.work ?? null);
   useEffect(() => {
@@ -483,6 +489,9 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 world={world}
                 inside={scene.home}
                 works={works}
+                lights={lights}
+                onLights={reloadLights}
+                onLight={(light) => setPanel({ kind: "light", light })}
                 engine={engine}
                 onRaise={summon}
                 onMuseum={reloadMuseum}
@@ -528,7 +537,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -559,6 +568,10 @@ interface BodyProps {
   portraits: Portraits | null;
   /** The museum: what hangs there, to ask again after a change, to stand in front of what was just hung. */
   works: Work[] | null;
+  /** The lights of the Source, to ask again after a change; one of them. */
+  lights: Light[] | null;
+  onLights: () => Promise<void>;
+  onLight: (id: string) => void;
   /** Makes my house appear. */
   onRaise: () => Promise<unknown>;
   engine: React.RefObject<Engine | null>;
@@ -585,7 +598,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, onRaise, onMuseum, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -751,6 +764,33 @@ function PanelBody({ panel, data, world, inside, portraits, works, engine, onRai
   if (panel.kind === "works") return <WorksBody />;
   if (panel.kind === "picture") return <PictureBody key={panel.picture} id={panel.picture} />;
   if (panel.kind === "grimoire") return <GrimoireBody may={data.woman} engine={engine} onClose={onClose} />;
+  if (panel.kind === "lay")
+    return (
+      <LayLightBody
+        people={data.people.filter((p) => p.id !== data.me).map((p) => ({ id: p.id, name: p.name }))}
+        onLaid={async () => {
+          onClose();
+          await onLights();
+        }}
+      />
+    );
+  if (panel.kind === "lights") return <LightsBody lights={lights ?? []} onLight={onLight} />;
+  if (panel.kind === "light") {
+    const light = lights?.find((l) => l.id === panel.light);
+    return light ? (
+      <LightBody
+        key={light.id}
+        light={light}
+        onChanged={onLights}
+        onGone={async () => {
+          onClose();
+          await onLights();
+        }}
+      />
+    ) : (
+      <Head>Cette lumière s&apos;est éteinte</Head>
+    );
+  }
   if (panel.kind === "founder") return <FounderBody key={panel.who} id={panel.who} data={data} engine={engine} />;
   if (panel.kind === "hang")
     return <HangBody onHung={onHung} />;

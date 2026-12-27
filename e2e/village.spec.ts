@@ -21,6 +21,7 @@ async function reset() {
   await sql(`delete from village_member where member_id = ${ME}`);
   await sql(`delete from village_chest_opened where member_id = ${ME}`);
   await sql(`delete from village_souvenir where member_id = ${ME}`);
+  await sql(`delete from village_light where by_member = ${ME}`);
   await sql(`update member set birthday = null where id = ${ME}`);
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
   await sql("delete from club_setting where key = 'village.founders'");
@@ -264,7 +265,7 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
 
 /** Her wing: through its door, to the fire, where a woman of the club leaves what she wrote. The others only watch. */
 test("the village: the wing of Sekhmet", async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   await setRole("admin");
   await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 3, 'totem', 13, 'motto', null)) from member where id = ${ME}`);
   let woman = false;
@@ -291,6 +292,27 @@ test("the village: the wing of Sekhmet", async ({ page }) => {
   await expect(page.getByText("C'est parti en fumée.")).toBeVisible({ timeout: 60_000 });
   // What was written never left the page.
   expect(sent.filter((body) => body.includes("colère"))).toEqual([]);
+  // At the Source, one walks to the water and leaves a light on it; one takes it back.
+  await page.locator(".vg-out").dispatchEvent("click", undefined, { timeout: 60_000 });
+  await expect(page.locator(".vg-out", { hasText: "Retour à l'Agora" })).toBeAttached({ timeout: 60_000 });
+  await page.locator(".vg-lb", { hasText: "La Source" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await expect(page.locator(".vg-out", { hasText: "Retour au temple" })).toBeAttached({ timeout: 90_000 });
+  const lay = page.getByRole("button", { name: "Déposer une lumière" });
+  await expect(async () => {
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(1500);
+    await page.keyboard.up("ArrowUp");
+    await expect(lay).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 90_000 });
+  await lay.click();
+  await page.getByLabel(/Un mot/).fill("On pense à toi");
+  await page.getByRole("button", { name: "Déposer la lumière sur l'eau" }).click();
+  await page.getByRole("button", { name: "Voir les lumières" }).click({ timeout: 60_000 });
+  await page.getByRole("button", { name: /Ta lumière/ }).click();
+  await expect(page.getByText("On pense à toi")).toBeVisible();
+  await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await page.getByRole("button", { name: "Reprendre la lumière" }).click();
+  await expect(page.getByRole("button", { name: "Voir les lumières" })).toHaveCount(0, { timeout: 30_000 });
 });
 
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */

@@ -13,6 +13,8 @@ export const GRIMOIRE = [15, 19.6];
 const MOAT = 12.2,
   FALL = 8.6,
   POT = 0.6;
+/** Is one in the fire: the moat along the walls, the one that runs at their foot, or against the cauldron? */
+export const inFire = (x, y) => Math.abs(x - CAULDRON[0]) > MOAT - 0.95 || (y < 2.4 && Math.abs(x - CAULDRON[0]) > 3.9) || Math.hypot(x - CAULDRON[0], y - CAULDRON[1]) < 2.55;
 const ROCK = "#2a2128",
   GOLD = "#e2aa38";
 const { sin, cos, PI, hypot, abs } = Math;
@@ -259,8 +261,9 @@ export function furyScene() {
     b.pool(Math.min(x - s * 1.2, x - s * 3.4), 2.7, 0.03, 2.2, h - 3, "#8a2a06");
     for (let i = 0; i < 15; i++) fire.push([x + s * (0.2 + (i % 2) * 0.35), 2.1 + i * 1.72, 0.02, 1.9 + rand() * 0.7, 2.5 + rand() * 1.9 + (1 - i / 15) * 1.2]);
     for (let i = 0; i < 4; i++) if (i != 2) fire.push([inner + s * (0.9 + i * 1.75), 1.15, 0.02, 1.9 + rand() * 0.6, 2.5 + rand() * 1.3]);
-    for (let x0 = 0; x0 < 2; x0++) for (let y = 0; y < h; y++) bl.add(Math.floor(x - 0.9 + x0) + "," + y);
-    for (let u = 0; u < len; u++) for (let y = 0; y < 3; y++) bl.add(Math.floor(inner + s * u) + "," + y);
+    // One may wade in it (engine/wrath.js): only the pipes behind stop.
+    for (let y = 0; y < h; y++) bl.add((s > 0 ? Math.floor(x + 1) : Math.floor(x - 0.9)) + "," + y);
+    for (let u = 0; u < len; u++) bl.add(Math.floor(inner + s * u) + ",0");
     // A fall: from the mouth of a lioness of stone, high in the pipes, down into the moat.
     const f = cx + s * FALL,
       drop = lava(2.0, 8.0, { fall: true, speed: 0.16, seed: s + 9 });

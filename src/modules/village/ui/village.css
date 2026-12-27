@@ -327,6 +327,21 @@ button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35
 .vg-ancestor { padding: 16px; }
 .vg-ancestor canvas { display: block; width: auto; height: min(50dvh, 480px); max-width: 100%; box-shadow: 0 0 0 3px rgb(60 35 8 / 0.7); }
 .vg-veil { display: block; width: min(420px, 100%); min-width: 240px; aspect-ratio: 4 / 3; background: repeating-linear-gradient(90deg, rgb(20 0 34 / 0.55) 0 6px, transparent 14px 24px, rgb(20 0 34 / 0.4) 34px), linear-gradient(#8a3fae, #54206c); box-shadow: inset 0 -10px 0 -4px #d9a43a; }
+/* The Source: rose stone, warm light on the water. */
+.vg-panel[data-look="lotus"] { --surface: #fdf1e9; --surface-raised: #fffaf5; --ink: #4a2c33; --muted: #7d5560; --line: #e3b9ae; --primary: #a5485f; --primary-ink: #fff6f0; border: 2px solid #e2c068; background-image: radial-gradient(90% 60% at 50% 0%, #ffe2b4, transparent 70%), linear-gradient(transparent 60%, #cfece6); }
+.vg-lotus { display: grid; justify-items: start; gap: 10px; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; }
+.vg-lotus h2 { padding-right: 34px; font: 800 1.45rem/1.15 var(--font-bricolage), sans-serif; }
+.vg-lotus label { font-size: 0.9rem; font-weight: 600; }
+.vg-lotus label span { font-weight: 400; color: var(--muted); }
+.vg-lotus p { font-size: 0.95rem; line-height: 1.5; color: var(--muted); }
+.vg-lotus .vg-small { font-size: 0.8rem; }
+.vg-lotus form { display: grid; gap: 10px; width: 100%; }
+.vg-lotus select, .vg-lotus textarea { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 1rem; color: var(--ink); background: var(--surface-raised); }
+.vg-lotus blockquote { padding: 6px 0; font-size: 1.15rem; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.vg-lotus ul { display: grid; gap: 8px; width: 100%; }
+.vg-lotus li button { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; text-align: left; background: var(--surface-raised); }
+.vg-lotus li span { font-size: 0.88rem; color: var(--muted); overflow-wrap: anywhere; }
+
 /* The grimoire of the wing of Sekhmet: an old page, its ink the colour of rust. */
 .vg-panel[data-look="grimoire"] { --surface: #ead9b0; --surface-raised: #f3e6c4; --ink: #3a1712; --muted: #6b3b2a; --line: #8f1022; --primary: #8f1022; --primary-ink: #fff3dc; border: 6px solid #3a1420; border-radius: 6px; background-image: radial-gradient(120% 90% at 50% 40%, transparent 55%, rgb(110 50 20 / 0.35)); }
 .vg-grimoire { display: grid; justify-items: start; gap: 14px; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; }

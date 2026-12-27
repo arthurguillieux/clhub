@@ -60,7 +60,8 @@ import {
   view, REST } from "./space";
 import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
-import { burnPaper, CORRIDOR, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, settle as takePose, TEMPLE } from "./hers";
+import { punished } from "./wrath";
+import { atTheWater, burnPaper, CORRIDOR, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, settle as takePose, SPRING, TEMPLE } from "./hers";
 import { MUSEUM_ENTRY, museumScene, WORKS_ENTRY, worksScene } from "./museum";
 import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { online, world } from "./state";
@@ -682,7 +683,7 @@ function touch(t) {
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword()) return;
+  if (world.edit || shaking() || takingSword() || punished()) return;
   if (k == "bois") return cross();
   if (k == "aller") return walkThrough(a);
   if (k == "coup") return swing();
@@ -726,6 +727,9 @@ function touch(t) {
   if (k == "pose") return takePose(a);
   if (k == "tableau") return on.onOpen?.({ kind: "picture", picture: a });
   if (k == "grimoire") return on.onOpen?.({ kind: "grimoire" });
+  if (k == "lumiere") return on.onOpen?.({ kind: "lay" });
+  if (k == "lumieres") return on.onOpen?.({ kind: "lights" });
+  if (k == "light") return on.onOpen?.({ kind: "light", light: a });
   if (k == "dehors") return walkThrough("ville");
   if (k == "ville" && isHers()) return go(...herWayOut(world.scene.i));
   if (k == "chantier") return on.onOpen?.({ kind: "works" });
@@ -917,7 +921,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword()) return false;
+  if (world.edit || takingSword() || punished()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -1379,7 +1383,7 @@ function lookAround() {
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   // With the sword in hand, it is always there to be used.
   if (armed() && !popping) best = best ? { t: best.t, n: best.n + "⚔", all: [...(best.all ?? [{ t: best.t, n: best.n }]), { t: "coup", n: "Donner un coup d'épée" }] } : { t: "coup", n: "Donner un coup d'épée" };
-  if (takingSword()) best = null;
+  if (takingSword() || punished()) best = null;
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
   lightUp();
@@ -1736,7 +1740,7 @@ function release(e) {
   }
   if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
-  if (moved || e.type == "pointercancel" || popping || takingSword()) return;
+  if (moved || e.type == "pointercancel" || popping || takingSword() || punished()) return;
   if (aloft()) return descend();
   // What was open closes, unless what is touched opens something else.
   on.onAway?.();
@@ -2142,6 +2146,13 @@ export function voices(all, asides = {}) {
   world.voices = all;
   world.asides = asides;
   world.people.forEach(voiced);
+}
+/** What floats on the water of the Source. */
+export function lights(list) {
+  if (JSON.stringify(list) == JSON.stringify(world.lights)) return;
+  world.lights = list;
+  if (stopped || world.scene.t != "musee" || world.scene.i != SPRING) return;
+  world.stage.acts = world.stage.acts.filter((a) => !a.all).concat(atTheWater());
 }
 /** Is this villager on my screen? Otherwise what they tell me must reach me another way. */
 export function sees(id) {

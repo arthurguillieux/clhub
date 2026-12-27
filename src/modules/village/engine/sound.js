@@ -263,3 +263,25 @@ export function playWoods(k) {
     for (const n of [-3, 0, 5]) note(out, { type: "sawtooth", f: hz(n), at: at + 1.57, last: 1.8, gain: 0.045, attack: 0.05 });
   }
 }
+
+/** In the wing of Sekhmet: something growls, the bolt, whoever falls, clothes that catch. */
+export function playWrath(k) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.01;
+  if (k == "gronde") {
+    for (const [f, d] of [[58, 0], [43, 0.12]]) note(out, { type: "sawtooth", f, f2: f * 0.7, at, last: 0.95, gain: 0.07, attack: 0.3, detune: d * 100 });
+    noise(out, { at, last: 0.95, gain: 0.12, f: 90, f2: 160, q: 0.8, attack: 0.5 });
+  }
+  if (k == "foudre") {
+    noise(out, { at, last: 0.16, gain: 0.34, f: 5200, f2: 1400, q: 0.5 });
+    noise(out, { at: at + 0.05, last: 1.7, gain: 0.3, f: 420, f2: 60, q: 0.5, type: "lowpass" });
+    // And away one goes.
+    note(out, { type: "triangle", f: 340, f2: 1250, at: at + 0.12, last: 0.8, gain: 0.09, attack: 0.05 });
+  }
+  if (k == "chute") {
+    note(out, { f: 120, f2: 42, at, last: 0.26, gain: 0.3 });
+    noise(out, { at, last: 0.3, gain: 0.1, f: 700, f2: 200, q: 0.6 });
+    for (const [n, d] of [[1320, 0.35], [1560, 0.47], [1180, 0.59]]) note(out, { f: n, at: at + d, last: 0.16, gain: 0.03 });
+  }
+  if (k == "flamme") noise(out, { at, last: 0.7, gain: 0.09, f: 500, f2: 1900, q: 0.7, attack: 0.12 });
+}
