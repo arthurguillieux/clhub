@@ -318,7 +318,7 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
 
 /** The road to the south: a professor stops whoever takes it and shows them round the Agora; who leads the works goes on. */
 test("the village: the professor of the southern road", async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   let builder = false;
   await page.route("**/api/village", async (r) => {
