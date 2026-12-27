@@ -53,6 +53,8 @@ export const world = {
   lights: [],
   /** Those only I can see: who for, in a few words. */
   asides: {},
+  /** Where the others really are, by member (live.js). */
+  spots: new Map(),
   /** The board of the Agora: the colours of its last papers, and what the last one says. */
   board: { notes: [], word: null },
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */

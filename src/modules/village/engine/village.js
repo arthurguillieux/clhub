@@ -28,6 +28,7 @@ import {
   voiced,
   walk,
 } from "./actors";
+import { appear, cornerOf, face, hearSpots, isHere, isLed, mySpot, sayAgain, shadow, vanish } from "./live";
 import { crown, drag, drawWall, drop, endWall, grab, holding, layGrid, letGo, mark, slide, startWall, touched } from "./decorate";
 import { drawPaint, endPaint, startPaint } from "./paint";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
@@ -320,7 +321,7 @@ function build() {
   openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
-    if (t != "band") bringBack(q);
+    if (t != "band" && !isLed(q)) bringBack(q);
   });
   light();
   smoke = gone(smoke);
@@ -376,12 +377,13 @@ function build() {
 const others = () =>
   partying() ? world.people.filter((q) => q != world.me).sort((a, b) => Number(!!b.on) - Number(!!a.on)) : world.people.filter((q) => q != world.me && q.on);
 /** Whoever is busy somewhere in the club is in the matching corner of the Agora, and so neither in the streets nor at home. */
-const inside = (q) => q != world.me && q.on && !!q.corner && q.corner != AT_HOME;
+const inside = (q) => q != world.me && q.on && !!cornerOf(q) && cornerOf(q) != AT_HOME;
 /** In their own house: neither in the streets nor in the band. */
-const housed = (q) => q != world.me && q.on && q.corner == AT_HOME;
+const housed = (q) => q != world.me && q.on && cornerOf(q) == AT_HOME;
 const belongs = (q) => {
   const { t, i } = world.scene;
   if (q == world.me || q.kid || q.dog || shaking()) return true;
+  if (isLed(q) && q.on && t != "band" && !partying()) return isHere(q);
   if (t == "musee" || t == "bois") return false;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
@@ -450,6 +452,8 @@ export function go(scene, at, evening = false) {
   stopEditing();
   world.cast.forEach((q) => leaveStage(q));
   world.cast = [];
+  /** Those who are led by themselves are where they are; the others, wherever this puts them. */
+  const come = (q, put) => (isLed(q) && !partying() ? appear(q) : put(q));
   keys.clear();
   build();
   if (!isHers()) leaveHers();
@@ -497,7 +501,7 @@ export function go(scene, at, evening = false) {
     others()
       .filter(belongs)
       .slice(0, coarse ? 7 : 12)
-      .forEach((q, i) => enter(q, ...spots[i % spots.length]));
+      .forEach((q, i) => come(q, () => enter(q, ...spots[i % spots.length])));
     homes.forEach((h, i) => {
       if (!awake(h)) return;
       const [x, y] = doorOf(i);
@@ -509,8 +513,10 @@ export function go(scene, at, evening = false) {
     });
   } else if (scene.t == "musee") {
     enter(me, ...(at ?? museumIn(scene.i)));
+    others().filter(belongs).slice(0, 12).forEach(appear);
   } else if (scene.t == "bois") {
     enter(me, ...(at ?? arriveBy(cameBy(scene))));
+    others().filter(belongs).slice(0, 12).forEach(appear);
   } else if (scene.t == "agora") {
     enter(me, ...(at ?? HALL_ENTRY));
     others()
@@ -518,7 +524,7 @@ export function go(scene, at, evening = false) {
       .slice(0, partying() ? guestsMost() : 12)
       .forEach((q, n) => {
         if (partying()) q.corner = anyCorner(n);
-        settleIn(q, cornerAt(q));
+        come(q, () => settleIn(q, cornerAt(q)));
       });
     if (partying()) callFamilies();
   } else {
@@ -526,10 +532,11 @@ export function go(scene, at, evening = false) {
     enter(me, ...(at ?? entryOf(h)));
     h.dogs.slice(0, 1).forEach((d) => callDog(d, ...somewhere()));
     if (awake(h)) kidsOut(h).forEach((k) => enter(k, ...somewhere()));
-    h.who
-      .map((id) => world.people.find((p) => p.id == id))
-      .filter((q) => q && q != me && belongs(q))
-      .forEach((q) => enter(q, ...somewhere()));
+    // Those who live here, and those who have come to see them.
+    others()
+      .filter(belongs)
+      .slice(0, 12)
+      .forEach((q) => come(q, () => enter(q, ...somewhere())));
   }
   if (scene.t != "band") me.a = scene.t == "village" ? 0.6 : Math.PI;
   fit();
@@ -975,7 +982,7 @@ function pop(t) {
 function stroll(t) {
   if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois") return;
   nextLife = t + 2600;
-  const those = world.cast.filter((q) => q != world.me && !q.dog && !q.off && !(q.tag > t));
+  const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.off && !(q.tag > t));
   const q = those[turn++ % those.length];
   if (!q) return;
   // One arrives, and stays there a moment.
@@ -1423,15 +1430,22 @@ function frame() {
     // The dancer first, then all of them: they only listen to the music.
     if (fete || (dancing && (q == world.me || dancing == 2 || !q.g?.visible))) continue;
     const sits = seated && q == world.me;
-    const walking = !sits && (follow(q, dt) || (q == world.me && byHand));
+    const theirs = isLed(q);
+    const walking = theirs ? shadow(q, dt) : !sits && (follow(q, dt) || (q == world.me && byHand));
     if (walking && q == world.me) stirred = t;
-    const led = q.tag > t;
+    const led = !theirs && q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
     if (q.dog) heel(q, masterOf(q), t, dt);
     stand(q);
     if (sits) gestures(q, false, t);
     else if (q == world.me && iced) gestures(q, false, t);
     else if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
+    else if (theirs) {
+      if (q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
+      else animate(q, walking, t, still ? 0 : 1, dt);
+      gestures(q, walking, t);
+      if (!walking) face(q, dt);
+    }
     else {
       const { t: scene } = world.scene;
       const lives = scene == "home" || (scene == "agora" && q != world.me);
@@ -1453,6 +1467,8 @@ function frame() {
       q.b.hidden = true;
     }
   }
+  const mine_ = mySpot(t);
+  if (mine_) on.onSpot?.(mine_);
   daylightPasses(t);
   getReady(t);
   wildLife(t, dt);
@@ -2044,13 +2060,18 @@ export function update(data) {
 function comeAndGo() {
   const { t } = world.scene;
   for (const q of [...world.cast]) {
+    // Their own page says where they are now: no need to see them off.
+    if (isLed(q) && !belongs(q)) {
+      vanish(q);
+      continue;
+    }
     if (belongs(q)) {
       // Another corner: they walk there.
-      if (t == "agora" && q != world.me && q.job && q.job.o.z != q.corner) settleIn(q, cornerAt(q), [Math.round(q.x), Math.round(q.y)]);
+      if (t == "agora" && q != world.me && !isLed(q) && q.job && q.job.o.z != q.corner) settleIn(q, cornerAt(q), [Math.round(q.x), Math.round(q.y)]);
       q.off = false;
       continue;
     }
-    if (q.on && !still && !world.edit && t != "home") {
+    if (q.on && !still && !world.edit && (t == "village" || t == "agora")) {
       getUp(q);
       const j = housed(q) && t == "village" ? world.homes.findIndex((h) => h.who.includes(q.id)) : -1;
       walk(q, ...(t == "agora" ? HALL_ENTRY : j < 0 ? AGORA_DOOR : doorOf(j)));
@@ -2063,7 +2084,7 @@ function comeAndGo() {
   others()
     .filter((q) => belongs(q) && !world.cast.includes(q))
     .slice(0, 12)
-    .forEach((q) => (t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : enter(q, ...somewhere())));
+    .forEach((q) => (isLed(q) && !partying() ? appear(q) : t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : enter(q, ...somewhere())));
 }
 
 /** The door one is walking to, to go through it. */
@@ -2159,6 +2180,14 @@ export function voices(all, asides = {}) {
   world.voices = all;
   world.asides = asides;
   world.people.forEach(voiced);
+}
+/** Where the others are now, by member; null: they have left the village. `all`: nobody else is in it. */
+export function spots(list, all) {
+  const doors = hearSpots(list, all);
+  if (all) sayAgain();
+  if (!doors || !world.me || stopped || world.scene.t == "band" || busyParty()) return;
+  nameAgora();
+  comeAndGo();
 }
 /** What floats on the water of the Source. */
 export function lights(list) {

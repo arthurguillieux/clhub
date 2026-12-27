@@ -2863,3 +2863,8 @@ html:has([data-arcade-room]) body {
     display: none;
   }
 }
+
+/* Said to the whole village: it comes down at the top of the screen, and goes by. */
+.vg-passes { animation: vg-passes 9s ease-out both; }
+@keyframes vg-passes { 0% { opacity: 0; transform: translateY(-10px); } 3%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .vg-passes { animation: none; } }

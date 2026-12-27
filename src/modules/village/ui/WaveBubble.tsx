@@ -5,6 +5,7 @@ import { avatarColor, avatarInitial } from "@/core/ui/avatar";
 import { toast } from "@/core/ui/components/Toaster";
 import { hearWaves, waveSeen, usePresence } from "@/core/presence/store";
 import { waveAction } from "../actions";
+import { ChatLines } from "./Chat";
 import { say } from "./Say";
 
 const STAYS_MS = 9000;
@@ -42,7 +43,7 @@ export function WaveBubble() {
   };
 
   return (
-    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-[60] flex justify-center px-3 print:hidden">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] z-[60] flex flex-col items-center gap-2 px-3 print:hidden">
       {wave && (
         <div
           key={wave.id}
@@ -85,6 +86,7 @@ export function WaveBubble() {
           </div>
         </div>
       )}
+      <ChatLines />
     </div>
   );
 }

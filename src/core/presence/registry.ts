@@ -1,3 +1,4 @@
+import { tellEach } from "./ears";
 import { placeOf, type Place } from "./places";
 
 /**
@@ -24,11 +25,16 @@ const holder = globalThis as typeof globalThis & { __clhubPresence?: Map<string,
 const here = () => (holder.__clhubPresence ??= new Map());
 
 export function beat(member: { id: string; name: string; image: string | null }, path: string, now = Date.now()): void {
-  here().set(member.id, { ...member, place: placeOf(path), seen: now });
+  const was = here().get(member.id);
+  const place = placeOf(path);
+  here().set(member.id, { ...member, place, seen: now });
+  // The others are told at once of who comes, and of who goes somewhere else.
+  if (!was || now - was.seen > GONE_MS || was.place.href !== place.href || was.place.label !== place.label) tellOthers(member.id);
 }
+const tellOthers = (about: string) => tellEach("here", (id) => (id === about ? undefined : othersThan(id)));
 
 export function leave(memberId: string): void {
-  here().delete(memberId);
+  if (here().delete(memberId)) tellOthers(memberId);
 }
 
 export const isHere = (memberId: string, now = Date.now()): boolean => now - (here().get(memberId)?.seen ?? -Infinity) <= GONE_MS;

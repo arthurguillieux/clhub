@@ -1730,6 +1730,13 @@
       "when": 1798381832756,
       "tag": "0246_nouveautes_salles_musee",
       "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1798383135474,
+      "tag": "0247_nouveautes_direct",
+      "breakpoints": true
     }
   ]
 }

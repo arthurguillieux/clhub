@@ -25,6 +25,11 @@ export function setPresence(next: Partial<PresenceState>) {
   listeners.forEach((l) => l());
 }
 
+/** Told by the club itself, between two signs of life. */
+export function setOthers(others: Here[]) {
+  if (JSON.stringify(others) !== JSON.stringify(state.others)) setPresence({ others });
+}
+
 /** Is there something on this page to show a wave? Otherwise it stays on the server, then goes to the bell. */
 let hearing = 0;
 export function hearWaves() {

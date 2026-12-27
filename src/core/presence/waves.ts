@@ -1,3 +1,5 @@
+import { tellMember } from "./ears";
+
 /**
  * The little « coucou » one member sends another: kept in the server's memory until the other's page fetches it with
  * its next sign of life (registry.ts), like the presence itself. `late` is called for what nobody came to fetch.
@@ -63,6 +65,8 @@ export function leaveWave(by: { id: string; name: string; image: string | null }
   }
   const wave: Wave = { id: String(++m.count), from: by.id, name: by.name, image: by.image, portrait: m.portraits.get(by.id) ?? null, reply, text };
   m.waiting.set(to, [...(m.waiting.get(to) ?? []), wave]);
+  // Their page comes for it at once.
+  tellMember(to, "beat");
   setTimeout(() => {
     const left = m.waiting.get(to);
     if (!left?.includes(wave)) return;

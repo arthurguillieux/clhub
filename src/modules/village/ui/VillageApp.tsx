@@ -33,6 +33,8 @@ import { GrimoireBody, PictureBody } from "./Hers";
 import type { Light } from "../data/lights";
 import { LayLightBody, LightBody, LightsBody, useLights } from "./Lights";
 import { HallBody, HangBody, useMuseum, WorkBody } from "./Museum";
+import { iAm, onTold } from "@/core/presence/link";
+import type { Spot } from "../domain/spot";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
 import { SWORD } from "../domain/woods";
@@ -243,6 +245,26 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     if (shown) hear();
   }, [voices, shown]);
   useEffect(() => () => engine.current?.voices({}), []);
+  // Where the others really are, as they walk; and I leave when this page does.
+  useEffect(() => {
+    if (!shown || trying) return;
+    const all = (spots: Record<string, Spot>) => engine.current?.spots(spots, true);
+    const stops = [
+      onTold<{ spots: Record<string, Spot> }>("hello", (h) => all(h.spots)),
+      onTold("spots", all),
+      onTold<{ id: string; spot: Spot | null }>("spot", ({ id, spot }) => engine.current?.spots({ [id]: spot })),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [shown, trying]);
+  useEffect(() => {
+    const left = () => iAm(null);
+    addEventListener("pagehide", left);
+    return () => {
+      removeEventListener("pagehide", left);
+      left();
+      engine.current?.spots({}, true);
+    };
+  }, []);
 
   // The panel pushes the picture aside instead of hiding what it is about.
   useEffect(() => {
@@ -347,6 +369,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onFind={keep}
           onBuild={build}
           onWater={water}
+          onSpot={(spot) => !trying && !tv && iAm(spot)}
           onAway={leave}
           onScene={(s) => {
             setScene(s);

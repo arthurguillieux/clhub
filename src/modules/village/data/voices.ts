@@ -1,10 +1,13 @@
+import { tellMember, tellEach } from "@/core/presence/ears";
+import { isInVillage } from "./spots";
+
 /**
  * What members say in the village, over their villager's head: a line at a time, five minutes, then it's gone. To everyone
  * there, or to one member, who is then the only one to be told. In memory only.
  */
 const LASTS_MS = 5 * 60_000;
 export const VOICE_MAX = 80;
-/** A page of the village asks every four seconds. */
+/** A page of the village without a line open (core/presence/ears.ts) asks every four seconds. */
 const LISTENS_MS = 12_000;
 
 export interface Voice {
@@ -32,10 +35,13 @@ export function speak(by: string, line: string, to: string | null = null, now = 
   const m = memory();
   const text = line.replace(/\s+/g, " ").trim().slice(0, VOICE_MAX);
   m.lines = m.lines.filter((l) => l.by !== by || (text && l.to !== to));
-  if (!text) return null;
   const said = { by, to, text, at: now, told, heard: false };
-  m.lines.push(said);
-  return said;
+  if (text) m.lines.push(said);
+  // Those whose page is on the village see it now.
+  if (to) {
+    for (const id of [by, to]) if (isInVillage(id)) tellMember(id, "voices", voices(id, now));
+  } else tellEach("voices", (id) => (isInVillage(id) ? voices(id, now) : undefined), true);
+  return text ? said : null;
 }
 /** What this member hears, by speaker: the last line that was meant for them. Null: only what is meant for all. */
 export function voices(viewer: string | null, now = Date.now()): Record<string, Voice> {
@@ -56,4 +62,4 @@ export function listens(viewer: string, now = Date.now()): void {
   if (listening.size > 500) listening.clear();
   listening.set(viewer, now);
 }
-export const isListening = (id: string, now = Date.now()): boolean => now - (memory().listening.get(id) ?? -Infinity) < LISTENS_MS;
+export const isListening = (id: string, now = Date.now()): boolean => isInVillage(id) || now - (memory().listening.get(id) ?? -Infinity) < LISTENS_MS;

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { onTold } from "@/core/presence/link";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Voice } from "../data/voices";
+import { readChat, useChat } from "./useChat";
 
 export type Voices = Record<string, Voice>;
 const MAX = 80;
@@ -23,27 +25,34 @@ export async function say(text: string, to: { id: string; name: string } | null 
   }
 }
 
-/** What is said to me in the village, asked for every few seconds while `on`; and my own line. `tv`: a whole room is reading. */
+/** What is said to me in the village: told at once by the club, asked for on arrival and whenever its line was cut. `tv`: a whole room is reading, so only what is meant for all, asked for now and then. */
 export function useVoices(on: boolean, tv = false): [Voices, (text: string, to?: { id: string; name: string } | null, portrait?: string | null) => Promise<boolean>] {
   const [voices, setVoices] = useState<Voices>({});
   useEffect(() => {
     if (!on) return;
     let timer: ReturnType<typeof setTimeout>;
     let over = false;
+    // The same words again: nothing to draw.
+    const hear = (fresh: Voices) => !over && setVoices((was) => (JSON.stringify(was) === JSON.stringify(fresh) ? was : fresh));
     const look = async () => {
       if (!document.hidden)
         try {
           const res = await fetch(tv ? `${URL}?tous` : URL, { cache: "no-store", signal: AbortSignal.timeout(5000) });
-          const fresh = res.ok ? ((await res.json()) as Voices) : null;
-          // The same words again: nothing to draw.
-          if (fresh && !over) setVoices((was) => (JSON.stringify(was) === JSON.stringify(fresh) ? was : fresh));
+          if (res.ok) hear((await res.json()) as Voices);
         } catch {} // without the network, what was said stays there
-      if (!over) timer = setTimeout(look, 4000);
+      // A line said five minutes ago goes by itself, even when nothing more is said.
+      if (!over) timer = setTimeout(look, tv ? 4000 : 30_000);
     };
-    void look();
+    const again = () => {
+      clearTimeout(timer);
+      void look();
+    };
+    again();
+    const stops = tv ? [] : [onTold<Voices>("voices", hear), onTold("hello", again)];
     return () => {
       over = true;
       clearTimeout(timer);
+      stops.forEach((stop) => stop());
     };
   }, [on, tv]);
   const speak = async (text: string, to: { id: string; name: string } | null = null, portrait: string | null = null) => {
@@ -75,6 +84,7 @@ export function SayBody({
   const [who, setWho] = useState(to);
   const [one, setOne] = useState(!!to);
   const [pending, setPending] = useState(false);
+  const { lines } = useChat();
   const them = one ? people.find((p) => p.id === who) : undefined;
   const send = async (line: string, target: { id: string; name: string } | null = null) => {
     setPending(true);
@@ -101,6 +111,11 @@ export function SayBody({
           ))}
         </div>
       </fieldset>
+      {!one && lines.length > 0 && (
+        <button type="button" onClick={() => readChat(true)} className="mt-3 min-h-11 text-sm font-semibold underline underline-offset-4">
+          Lire la discussion ({lines.length} message{lines.length > 1 ? "s" : ""})
+        </button>
+      )}
       {one &&
         (people.length ? (
           <fieldset className="mt-3">
@@ -119,7 +134,7 @@ export function SayBody({
           <p className="mt-3 text-sm text-muted">Personne d&apos;autre n&apos;est connecté pour l&apos;instant.</p>
         ))}
       <label htmlFor="vg-say" className="mt-3 block text-sm text-muted">
-        {one ? (them ? `${them.name} sera la seule personne à voir ta phrase : au-dessus de ta tête, ou directement sur son écran.` : "Choisis à qui parler.") : "Ta phrase s'affiche cinq minutes au-dessus de ta tête, pour tous ceux qui sont au village."}
+        {one ? (them ? `${them.name} sera la seule personne à voir ta phrase : au-dessus de ta tête, ou directement sur son écran.` : "Choisis à qui parler.") : "Ta phrase s'affiche cinq minutes au-dessus de ta tête, et passe en haut de l'écran de tous ceux qui sont connectés."}
       </label>
       <textarea
         id="vg-say"

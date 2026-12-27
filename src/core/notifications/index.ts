@@ -1,3 +1,4 @@
+import { tellMember } from "@/core/presence/ears";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/core/db/client";
 import { notification, type Notification } from "@/core/db/schema";
@@ -21,6 +22,8 @@ export async function createNotification(entry: {
   if (!row) {
     throw new Error("Failed to create notification");
   }
+  // The bell of a page that is open rings at once.
+  tellMember(entry.memberId, "beat");
   // The phone's echo, without holding up whatever created the notification.
   void import("./push").then(({ pushNotification }) => pushNotification(row)).catch((error) => console.error("Push failed", error));
   return row;

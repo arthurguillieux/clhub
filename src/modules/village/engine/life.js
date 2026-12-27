@@ -1,3 +1,4 @@
+import { isLed } from "./live";
 import { sizeOf } from "../domain/house";
 import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
@@ -103,14 +104,14 @@ export function getUp(q) {
 }
 /** After the scenery was drawn again: who sits on something that has moved gets up. */
 export function settleDown() {
-  for (const q of world.cast) if (q.job && (world.edit || !around(q).some((o) => samePiece(o, q.job.o)))) getUp(q);
+  for (const q of world.cast) if (q.job && !isLed(q) && (world.edit || !around(q).some((o) => samePiece(o, q.job.o)))) getUp(q);
 }
 
 /** What next: somewhere near rather than at the other end, never twice the same. */
 function next(q) {
   const dice = Math.random();
   if (q.kid && dice < 0.35) return walk(q, ...somewhere());
-  const mate = pick(world.cast.filter((z) => z != q && !z.dog && !z.path && (world.scene.t == "home" || z.corner == q.corner)));
+  const mate = pick(world.cast.filter((z) => z != q && !z.dog && !z.path && !isLed(z) && (world.scene.t == "home" || z.corner == q.corner)));
   if (mate && dice < 0.16) {
     const by = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => [Math.round(mate.x) + x, Math.round(mate.y) + y]).filter(reached);
     if (by.length) {

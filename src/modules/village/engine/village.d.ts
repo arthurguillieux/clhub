@@ -1,5 +1,6 @@
 import type { Cell, Line } from "../domain/house";
 import type { Room } from "../domain/museum";
+import type { Spot } from "../domain/spot";
 import type { Face } from "../domain/paint";
 import type { Opened, Scene, VillageWorld } from "../types";
 
@@ -34,6 +35,8 @@ export interface Listeners {
   onBuild?(step: number): void;
   /** A plant has just been watered (domain/plants.ts › plantsOf). */
   onWater?(home: string, plant: string): void;
+  /** I have moved: for the others to see me there. */
+  onSpot?(spot: Spot): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -44,6 +47,8 @@ export function onceShown(f: () => void): void;
 export function goTo(scene: Scene, homeId?: string | null): void;
 /** On foot: out of here, along the paths, up to that door; through it unless `enters` is false. */
 export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): void;
+/** Where the others are now, by member; null: they have left the village. `all`: nobody else is in it. */
+export function spots(list: Record<string, Spot | null>, all?: boolean): void;
 /** What hangs in the museum, room by room. */
 export function exhibit(rooms: Room[]): void;
 /** What was written in the grimoire goes into the fire: it leaves this page for nowhere. Resolves once it is ashes. */

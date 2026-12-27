@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
+import { waitForLoggedUrl } from "./helpers/log";
 
 async function sql(text: string, values: unknown[] = []) {
   const db = new Client({ connectionString: process.env.E2E_DATABASE_URL ?? "postgresql://clhub:clhub@localhost:5432/clhub_e2e" });
@@ -41,7 +42,7 @@ test.afterEach(reset);
 const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le village du CLHUB/ });
 
 /** Admins first, then everyone: the button, the reveal, the band, and the avatar. */
-test("the village: opened by an admin, discovered by a member", async ({ page }) => {
+test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   await sql(`delete from village_member where member_id = ${ME}`);
@@ -196,7 +197,7 @@ test("the village: opened by an admin, discovered by a member", async ({ page })
 });
 
 /** New Year's Eve as an admin tries it: the last minute, midnight, confetti; and who is here. */
-test("the village: midnight in the Agora", async ({ page }) => {
+test("the village: midnight in the Agora", { tag: "@v3" }, async ({ page }) => {
   test.setTimeout(180_000);
   await setRole("admin");
   await page.goto("/village?essai=reveillon");
@@ -214,7 +215,7 @@ test("the village: midnight in the Agora", async ({ page }) => {
 });
 
 /** The rink, a line over my head, a word for everyone in the Agora and one in a letterbox. */
-test("the village: skating, speaking up, and words for the others", async ({ page }) => {
+test("the village: skating, speaking up, and words for the others", { tag: "@v1" }, async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   const line = `Qui patine ? ${Date.now() % 10_000}`;
@@ -264,7 +265,7 @@ test("the village: skating, speaking up, and words for the others", async ({ pag
 });
 
 /** Her wing: through its door, to the fire, where a woman of the club leaves what she wrote. The others only watch. */
-test("the village: the wing of Sekhmet", async ({ page }) => {
+test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   test.setTimeout(420_000);
   await setRole("admin");
   await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 3, 'totem', 13, 'motto', null)) from member where id = ${ME}`);
@@ -316,7 +317,7 @@ test("the village: the wing of Sekhmet", async ({ page }) => {
 });
 
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
-test("the village: the museum", async ({ page }) => {
+test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
@@ -384,7 +385,7 @@ test("the village: the museum", async ({ page }) => {
 });
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
-test("the village: decorating my home", async ({ page }) => {
+test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   await page.goto("/village");
@@ -484,7 +485,7 @@ test("the village: decorating my home", async ({ page }) => {
 });
 
 /** A bare house, the chest at its door, everything placed at once; then a word on the cork board. On a phone. */
-test("the village: my chest and the cork board", async ({ page }) => {
+test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
@@ -527,6 +528,58 @@ test("the village: my chest and the cork board", async ({ page }) => {
   await page.getByRole("button", { name: /^Arroser/ }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
   await expect.poll(dry, { timeout: 60_000 }).toBe(thirst - 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+/** Two of us at the same time: what one says to all reaches the other at once, wherever they are, and each sees where the other really stands. */
+test("the village: at the same time as someone else", async ({ page, browser, baseURL }) => {
+  test.setTimeout(240_000);
+  await setRole("admin");
+  const [neighbour] = await sql("insert into \"user\" (id, name, email, email_verified) values ($1, 'Voisine Essai', $2, true) returning id", [randomUUID(), NEXT_DOOR]);
+  await sql("insert into member (user_id, role) values ($1, 'admin')", [neighbour!.id]);
+  const other = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const friend = await other.newPage();
+  await friend.goto("/sign-in");
+  await friend.getByLabel("Ton adresse mail").fill(NEXT_DOOR);
+  await friend.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await expect(friend.getByText("Vérifie ta boîte mail")).toBeVisible();
+  await friend.goto(await waitForLoggedUrl(`Magic link for ${NEXT_DOOR}:`));
+  await friend.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  await friend.goto("/recos");
+
+  const line = `Qui est là ? ${Date.now() % 10_000}`;
+  await page.goto("/village");
+  await page.getByRole("button", { name: "Dire quelque chose" }).click({ timeout: 120_000 });
+  await page.getByLabel(/au-dessus de ta tête/).fill(line);
+  await page.getByRole("button", { name: "Afficher la bulle" }).click();
+  // It goes by at the top of their page; a touch opens all that was said, and there one answers.
+  const passing = friend.getByRole("button", { name: line });
+  await expect(passing).toBeVisible({ timeout: 5000 });
+  await passing.click();
+  const talk = friend.getByRole("dialog", { name: "La discussion du village" });
+  await expect(talk.getByRole("listitem").filter({ hasText: line })).toBeVisible();
+  await talk.getByLabel("Ta phrase, pour tout le village").fill("J'arrive !");
+  await talk.getByRole("button", { name: "Envoyer" }).click();
+  await expect(page.getByRole("button", { name: /J'arrive !/ })).toBeVisible({ timeout: 5000 });
+  await talk.getByRole("button", { name: "Retirer « J'arrive ! »" }).click();
+  await expect(talk.getByText("J'arrive !")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /J'arrive !/ })).toHaveCount(0, { timeout: 5000 });
+
+  // Their villager, told by their own page: here with me in the streets, then gone into the woods.
+  const stands = (spot: object | null) =>
+    friend.evaluate(async (spot) => {
+      const w = window as unknown as { key?: string };
+      w.key ??= ((await (await fetch("/api/direct?once=1")).json()) as { key: string }).key;
+      return (await fetch("/api/village/ici", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: w.key, spot }) })).ok;
+    }, spot);
+  const name = page.locator(".vg-nm", { hasText: "Voisine Essai" });
+  expect(await stands({ s: "village", x: 21, y: 27, a: 0, up: 0, pose: null })).toBe(true);
+  await expect(name).toHaveCount(1);
+  await stands({ s: "bois", x: 1, y: 1, a: 0, up: 0, pose: null });
+  await expect(name).toHaveCount(0, { timeout: 5000 });
+  await stands({ s: "village", x: 21, y: 28, a: 0, up: 0, pose: null });
+  await expect(name).toHaveCount(1, { timeout: 5000 });
+  await stands(null);
+  await other.close();
 });
 
 /** Someone waves while I play: a bubble at the top, the game goes on, and it goes away. */
