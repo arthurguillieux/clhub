@@ -7,9 +7,9 @@ import { listens, speak, voices } from "@/modules/village/data/voices";
 import { whisper } from "@/modules/village/data/waves";
 
 /**
- * What is being said to me in the village right now (GET), and my own line (POST { text, to?, portrait? }; empty: taken back).
+ * What is being said to me in the village right now (GET), and my own line (POST { text, to?, portrait? }; empty: nothing over my head any more).
  * `to`: the only member who will be told, and `sent` says whether they see it now, or later in their bell. Without it, the
- * line also goes by on every screen (data/chat.ts), and `unsay` takes that one back. `portrait`: my villager as my page
+ * line also goes by on every screen (data/chat.ts) and stays in the conversation when the bubble goes; only `unsay` takes it back from there. `portrait`: my villager as my page
  * draws it, whole for one member, the head for all; that one alone when it was still being drawn as I spoke.
  */
 export const dynamic = "force-dynamic";
@@ -50,11 +50,9 @@ export async function POST(request: NextRequest) {
   let sent = "now";
   if (typeof body.to === "string") sent = await whisper({ id: member.id, name: user.name, image: user.image ?? null }, body.to, text, typeof body.portrait === "string" ? body.portrait : null);
   else {
-    const over = voices(null)[member.id];
-    const last = lastOf(member.id);
     speak(member.id, text);
     keepFace(member.id, body.portrait);
-    if (!chat(member.id, user.name, text, faceUrl(member.id) ?? user.image ?? null) && last && over?.text === last.text) unsay(member.id, last.id);
+    chat(member.id, user.name, text, faceUrl(member.id) ?? user.image ?? null);
   }
   return Response.json({ voices: voices(member.id), sent }, fresh);
 }

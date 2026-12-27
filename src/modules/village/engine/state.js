@@ -1,3 +1,4 @@
+import { hourNow, inBed } from "../domain/bedtime";
 import { roomsOf } from "../domain/museum";
 
 /**
@@ -88,3 +89,5 @@ export const online = (id) => id == world.me?.id || !!personOf(id)?.on;
 export const together = (names) => (names.length > 1 ? names.slice(0, -1).join(", ") + " et " + names[names.length - 1] : (names[0] ?? ""));
 /** « de Léa », « d'Alma ». */
 export const deName = (n) => (/^[aeiouyhàâéèêëîïôùû]/i.test(n) ? "d'" : "de ") + n;
+/** A child whose bedtime it is. */
+export const abed = (k) => inBed(k.bed, hourNow());

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageMember, villageHome, villageSnowman } from "@/core/db/schema";
+import { arcadeScore, child, childParent, recipe, household, householdMember, member, notification, user, villageChest, villageMember, villageHome, villageSnowman } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
 import { freeLots, gateOf, lotOf, PLOT } from "../domain/lots";
@@ -23,7 +23,7 @@ import { isPlant } from "../domain/plants";
 import { waterPlant } from "./plants";
 import { albumOf, birthdaysOn, buildSnowman, keepSouvenir, snowmanOf } from "./souvenirs";
 import { preview } from "./preview";
-import { loadPlan, loadVillage, openChest, planOf, raiseHouse, saveHouse, saveLook, saveOwnHouse } from "./village";
+import { loadPlan, loadVillage, openChest, planOf, raiseHouse, saveBedtime, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./village";
 import { PLAIN_LOOK } from "../domain/look";
 
 describe("the plots", () => {
@@ -386,6 +386,23 @@ describe("a house of the village", () => {
     // Noé is a neighbour, and touches it twice.
     expect(await Promise.all([waterPlant(before.id, "monstera#0"), waterPlant(before.id, "monstera#0")])).toEqual([true, true]);
     expect(await dry()).toBeUndefined();
+  });
+
+  it("puts a child to bed when their parents say so, whatever they look like", async () => {
+    const { id } = (await db.insert(child).values({ name: "Lou" }).returning())[0]!;
+    try {
+      await db.insert(childParent).values({ childId: id, memberId: lea });
+      const lou = async () => (await home(lea)).kids.find((k) => k.id === id)!;
+      expect((await lou()).bed).toBeNull();
+      await saveBedtime(id, [20, 7]);
+      expect((await lou()).bed).toEqual([20, 7]);
+      await saveChildLook(id, PLAIN_LOOK);
+      expect(await lou()).toMatchObject({ bed: [20, 7], look: PLAIN_LOOK });
+      await saveBedtime(id, null);
+      expect(await lou()).toMatchObject({ bed: null, look: PLAIN_LOOK });
+    } finally {
+      await db.delete(child).where(eq(child.id, id));
+    }
   });
 
   it("knows whose birthday it is, the 29th of February too", async () => {

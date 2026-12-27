@@ -31,7 +31,10 @@ export const villageChild = pgTable("village_child", {
   childId: uuid("child_id")
     .primaryKey()
     .references(() => child.id, { onDelete: "cascade" }),
-  look: jsonb("look").notNull(),
+  /** None until a parent has chosen it. */
+  look: jsonb("look"),
+  /** When they go to bed and get up, [20, 7] (domain/bedtime.ts); none: they live as their house does. */
+  bedtime: jsonb("bedtime"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

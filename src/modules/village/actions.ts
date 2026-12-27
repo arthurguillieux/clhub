@@ -15,7 +15,8 @@ import { homeOf, progressOf } from "./data/prizes";
 import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { waveTo, type Waved } from "./data/waves";
-import { markDiscovered, openChest, raiseHouse, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
+import { markDiscovered, openChest, raiseHouse, saveBedtime, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
+import { readBedtime, type Bedtime } from "./domain/bedtime";
 import { mayBe, readLook, type Look } from "./domain/look";
 import type { Progress } from "./domain/prizes";
 import type { Note } from "./types";
@@ -57,6 +58,13 @@ export async function saveChildLookAction(childId: string, look: Look): Promise<
   const wanted = readLook(look);
   if (!mayBe(wanted.es, null)) throw new Error("Cet avatar est celui d'un membre fondateur.");
   await saveChildLook(childId, wanted);
+}
+
+/** When a child goes to bed at the village; none: they live as their house does. */
+export async function saveBedtimeAction(childId: string, bedtime: Bedtime | null): Promise<void> {
+  const { member } = await villager();
+  if (!(await isParent(childId, member.id))) throw new Error("Seuls ses parents peuvent le coucher.");
+  await saveBedtime(childId, readBedtime(bedtime));
 }
 
 /** A house to oneself, or back under the household's roof. */

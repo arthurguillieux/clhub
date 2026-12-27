@@ -1,3 +1,4 @@
+import type { Bedtime } from "./domain/bedtime";
 import type { EastWay } from "./domain/east";
 import type { Founder } from "./domain/founders";
 import type { ShelfItem } from "@/modules/recos/data/library";
@@ -20,6 +21,8 @@ export interface VillageKid {
   named: boolean;
   baby: boolean;
   look: Look;
+  /** When they are in bed, as their parents have set it. */
+  bed: Bedtime | null;
   mine: boolean;
 }
 

@@ -57,7 +57,7 @@ import { wildGround } from "./wild";
 import { woodsEdge } from "./woods";
 import { catIsOut } from "./wonders";
 import { GARDEN_PIECES, buildGardenPiece } from "./yard";
-import { deName, nameOf, online, personOf, together, world } from "./state";
+import { abed, deName, nameOf, online, personOf, together, world } from "./state";
 
 /** Everyone who lives there, for the label over the roof. */
 const family = (h) => together([...h.names, ...h.kids.filter((k) => k.named).map((k) => k.n)]);
@@ -1036,7 +1036,8 @@ export function homeScene(i) {
     let nb = 0,
       ng = 0;
     (h.kids || []).forEach((k, j) => {
-      const l = k.baby ? ber[nb++] : nuit && lits[1 + ng++];
+      // One bed only: it is theirs while their parents are up.
+      const l = k.baby ? ber[nb++] : (nuit || abed(k)) && (lits[1 + ng++] ?? (ng == 1 && !h.who.some((n) => !online(n) && h.came.includes(n)) ? lit : null));
       if (l) couche(l, k.o, 0, k.baby ? 0.9 : 0.78, "kid:" + j, k.n);
     });
   }

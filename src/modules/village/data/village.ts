@@ -7,6 +7,7 @@ import { achievement, child, childParent, householdMember, member, memberAchieve
 import { GAMES } from "@/modules/arcade/domain/games";
 import { isBaby } from "@/modules/children/domain";
 import type { Festivity } from "../domain/catalog";
+import { readBedtime, type Bedtime } from "../domain/bedtime";
 import { chestPiecesIn, opensToo, pendingChests, WELCOME, withoutUngiven } from "../domain/chests";
 import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
 import { defaultHouse, isBare, kitOf, settle, welcome, type House } from "../domain/house";
@@ -139,7 +140,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
       .leftJoin(villageMember, eq(villageMember.memberId, member.id))
       .leftJoin(householdMember, eq(householdMember.memberId, member.id))
       .orderBy(asc(member.memberNumber)),
-    db.select({ id: child.id, name: child.name, kind: child.kind, bornOn: child.bornOn, look: villageChild.look }).from(child).leftJoin(villageChild, eq(villageChild.childId, child.id)).orderBy(asc(child.createdAt)),
+    db.select({ id: child.id, name: child.name, kind: child.kind, bornOn: child.bornOn, look: villageChild.look, bedtime: villageChild.bedtime }).from(child).leftJoin(villageChild, eq(villageChild.childId, child.id)).orderBy(asc(child.createdAt)),
     db.select({ childId: childParent.childId, memberId: childParent.memberId }).from(childParent).orderBy(asc(childParent.createdAt)),
     trophies(),
     sentChests(),
@@ -160,7 +161,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     if (!roof) continue;
     const name = k.name || (k.kind === "fille" ? "La fille" : k.kind === "fils" ? "Le fils" : "L'enfant");
     const look = k.look ? readLook(k.look) : defaultChildLook(k.id);
-    kidsAt.set(roof.id, [...(kidsAt.get(roof.id) ?? []), { id: k.id, name, named: !!k.name, baby: isBaby(k.bornOn, now), look, mine: theirs.includes(me), girl: k.kind === "fille" }]);
+    kidsAt.set(roof.id, [...(kidsAt.get(roof.id) ?? []), { id: k.id, name, named: !!k.name, baby: isBaby(k.bornOn, now), look, bed: readBedtime(k.bedtime), mine: theirs.includes(me), girl: k.kind === "fille" }]);
   }
   const feast = festivityOf(decorOn(await decorMode(), now));
   const saved = await settled(all);
@@ -173,7 +174,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     // Two people move in together: they start from the house one of them had made.
     const from = own?.house ? own : r.members.map((id) => saved.get(id)).find((s) => s?.house);
     const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(lotOf(plot)), children, feast, from);
-    return { id: r.id, members: r.members, up: r.up, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
+    return { id: r.id, members: r.members, up: r.up, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, bed, mine }) => ({ id, name, named, baby, look, bed, mine })) };
   });
   const mine = people.find((p) => p.id === me);
   const at = homes.find((h) => h.members.includes(me));
@@ -316,5 +317,7 @@ export async function openChest(memberId: string, id: string): Promise<boolean> 
   return false;
 }
 
+export const saveBedtime = (childId: string, bedtime: Bedtime | null) =>
+  db.insert(villageChild).values({ childId, bedtime }).onConflictDoUpdate({ target: villageChild.childId, set: { bedtime, updatedAt: new Date() } });
 export const saveChildLook = (childId: string, look: Look) =>
   db.insert(villageChild).values({ childId, look }).onConflictDoUpdate({ target: villageChild.childId, set: { look, updatedAt: new Date() } });

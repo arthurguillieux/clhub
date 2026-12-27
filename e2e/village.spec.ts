@@ -261,6 +261,14 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await page.getByRole("button", { name: "Dire quelque chose" }).click();
   await page.getByRole("button", { name: "Effacer la bulle" }).click();
   await expect(page.locator(".vg-voice")).toHaveCount(0);
+  // The bubble is gone, what was said stays in the conversation, until it is taken back from there.
+  await expect(page.locator("#vg-say")).toHaveCount(0);
+  await page.getByRole("button", { name: "Dire quelque chose" }).click();
+  const said = page.getByRole("list", { name: "Ce qui s'est dit depuis ton arrivée" }).getByRole("listitem").filter({ hasText: line });
+  await expect(said).toHaveCount(1);
+  await said.getByRole("button", { name: /^Retirer/ }).click();
+  await expect(said).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Far enough, the village is a little planet.
   const down = page.getByRole("button", { name: "Redescendre" });

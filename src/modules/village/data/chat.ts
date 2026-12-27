@@ -44,5 +44,5 @@ export function reface(by: string, face: string): void {
   m.lines = m.lines.map((l) => (l.by === by ? { ...l, face } : l));
   tellEach("face", () => ({ by, face }), true);
 }
-/** The last thing they said to all, when their bubble is wiped out. */
+/** The last thing they said to all: what is over their head, most often. */
 export const lastOf = (by: string): ChatLine | undefined => memory().lines.findLast((l) => l.by === by);

@@ -19,14 +19,19 @@ function from(start: Point) {
 describe("the road to the south", () => {
   it("is drawn whole, and closed all around but for the way in", () => {
     for (const row of MAP) expect(row).toHaveLength(WIDE);
-    for (let y = 1; y < LONG; y++) expect([walkable(0, y), walkable(WIDE - 1, y)]).toEqual([false, false]);
-    for (let x = 0; x < WIDE; x++) expect(walkable(x, LONG - 1)).toBe(false);
+    for (let y = 0; y < LONG - 1; y++) expect([walkable(0, y), walkable(WIDE - 1, y)]).toEqual([false, false]);
+    for (let x = 0; x < WIDE; x++) expect(walkable(x, 0)).toBe(false);
   });
   it("leads everywhere, and one can always come back", () => {
     const { seen, all } = from(FROM_VILLAGE);
-    for (let y = 1; y < LONG; y++) for (let x = 0; x < WIDE; x++) if (walkable(x, y)) expect([x, y, seen.has([x, y] + "")]).toEqual([x, y, true]);
+    for (let y = 0; y < LONG - 1; y++) for (let x = 0; x < WIDE; x++) if (walkable(x, y)) expect([x, y, seen.has([x, y] + "")]).toEqual([x, y, true]);
     // A bank lands somewhere from which the village can be reached again.
     for (const c of all.filter(([x, y]) => signOf(x, y - 1) === "L")) expect(from(c).seen.has(FROM_VILLAGE + "")).toBe(true);
+  });
+  it("goes straight ahead, up the screen, to the town and its doors", () => {
+    for (const k of ["ville", "labo", "gare", "hotel"] as const) expect(PLATES[k].at[1]).toBeLessThan(FROM_VILLAGE[1] - 25);
+    // A building is right above whoever reads what its door says.
+    for (const [k, c] of [["labo", "A"], ["gare", "B"], ["hotel", "C"]] as const) expect(signOf(PLATES[k].at[0], PLATES[k].at[1] - 1)).toBe(c);
   });
   it("lets one hop down the banks, never up", () => {
     const y = MAP.findIndex((r) => r.includes("L")),

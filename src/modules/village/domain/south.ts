@@ -5,45 +5,14 @@ import type { Point } from "./wild";
  * South of the village: the road, its tall grass and its banks, then a second town of three buildings, where nobody
  * lives yet. While it is being built, a professor stops whoever goes there, and shows them round the Agora instead.
  *
- * One character a cell, north at the top. « # » trees, « = » the path, « . » grass, « , » tall grass, « L » a bank one
- * hops down towards the south, « f » a fence, « s » a sign, « w » water, « ~ » a flower bed; a building by its letter.
+ * One comes in from the bottom and walks straight ahead, up the screen: the town is at the end, its doors towards us.
+ * One character a cell. « # » trees, « = » the path, « . » grass, « , » tall grass, « L » a bank one
+ * hops down on the way home, « f » a fence, « s » a sign, « w » water, « ~ » a flower bed; a building by its letter.
  */
 export const MAP = [
-  "##########==##########",
-  "#########.==.#########",
-  "######....==....######",
-  "#####....s==.....#####",
-  "####......==......####",
-  "###..,,,,.==......####",
-  "###..,,,,.=====....###",
-  "###..,,,,.....=....###",
-  "####.,,,,.....=....###",
-  "####LLLLLLLLff=ff#####",
-  "####..........=...####",
-  "###...,,,,,...=....###",
-  "###...,,,,,,..=....###",
-  "###..,,,,,,,..=....###",
-  "###..,,,,,,...=....###",
-  "####....=======....###",
-  "####....=.........####",
-  "######ff=ffLLLLLLL####",
-  "####....=.........####",
-  "###.....=...wwww...###",
-  "###.....=..wwwwww..###",
-  "###.....=..wwwwww..###",
-  "###.....=...wwww...###",
-  "####....=..........###",
-  "####....=====......###",
-  "####LLLLLLff=ff#######",
-  "####........=......###",
-  "###...,,,,,.=.,,,..###",
-  "###...,,,,,.=.,,,..###",
-  "###..,,,,,,.=.,,,,.###",
-  "###...,,,,,.=.,,,..###",
-  "####........=.....####",
-  "#####....s===....#####",
-  "######....==....######",
-  "####......==......####",
+  "######################",
+  "###................###",
+  "##..................##",
   "##........==........##",
   "#...AAAA..==..BBBBB..#",
   "#...AAAA..==..BBBBB..#",
@@ -59,15 +28,47 @@ export const MAP = [
   "#.~~~.....==.CCCCCC..#",
   "#.........==...==....#",
   "#.........=======....#",
-  "##..................##",
-  "###................###",
-  "######################",
+  "####......==......####",
+  "######....==....######",
+  "#####....s===....#####",
+  "####........=.....####",
+  "###...,,,,,.=.,,,..###",
+  "###..,,,,,,.=.,,,,.###",
+  "###...,,,,,.=.,,,..###",
+  "###...,,,,,.=.,,,..###",
+  "####........=......###",
+  "####LLLLLLff=ff#######",
+  "####....=====......###",
+  "####....=..........###",
+  "###.....=...wwww...###",
+  "###.....=..wwwwww..###",
+  "###.....=..wwwwww..###",
+  "###.....=...wwww...###",
+  "####....=.........####",
+  "######ff=ffLLLLLLL####",
+  "####....=.........####",
+  "####....=======....###",
+  "###..,,,,,,...=....###",
+  "###..,,,,,,,..=....###",
+  "###...,,,,,,..=....###",
+  "###...,,,,,...=....###",
+  "####..........=...####",
+  "####LLLLLLLLff=ff#####",
+  "####.,,,,.....=....###",
+  "###..,,,,.....=....###",
+  "###..,,,,.=====....###",
+  "###..,,,,.==......####",
+  "####......==......####",
+  "#####....s==.....#####",
+  "######....==....######",
+  "#########.==.#########",
+  "##########==##########",
 ] as const;
 export const WIDE = MAP[0].length;
 export const LONG = MAP.length;
 export const signOf = (x: number, y: number): string => MAP[y]?.[x] ?? "#";
 /** Where one arrives, two steps from the village. */
-export const FROM_VILLAGE: Point = [10, 2];
+export const FROM_VILLAGE: Point = [10, 50];
 
 const SHUT = /[^=.,L]/;
 export const walkable = (x: number, y: number) => !SHUT.test(signOf(x, y));
@@ -96,11 +97,11 @@ export interface Plate {
   at: Point;
 }
 export const PLATES = {
-  route: { n: "La route du sud", act: "Lire la pancarte", at: [9, 4], text: "Au nord, le village. Au sud, la suite. Ce qui bouge dans les hautes herbes ne mord pas : c'est juste très timide." },
-  ville: { n: "Ville n° 2", act: "Lire la pancarte", at: [9, 33], text: "Nom : à trouver. Habitants : aucun. Projets : plein." },
-  labo: { n: "Le laboratoire", act: "Lire le mot sur la porte", at: [5, 40], text: "« Je reviens dans cinq minutes. » Le papier est tout jauni." },
-  gare: { n: "La gare", act: "Lire les horaires", at: [16, 40], text: "Prochain train : bientôt. C'est écrit à la craie, et repassé plusieurs fois." },
-  hotel: { n: "Le grand hôtel", act: "Lire l'écriteau", at: [15, 48], text: "Complet. Pourtant, une seule fenêtre est allumée." },
+  route: { n: "La route du sud", act: "Lire la pancarte", at: [9, 50], text: "Derrière toi, le village. Tout droit, la suite. Ce qui bouge dans les hautes herbes ne mord pas : c'est juste très timide." },
+  ville: { n: "Ville n° 2", act: "Lire la pancarte", at: [9, 21], text: "Nom : à trouver. Habitants : aucun. Projets : plein." },
+  labo: { n: "Le laboratoire", act: "Lire le mot sur la porte", at: [5, 8], text: "« Je reviens dans cinq minutes. » Le papier est tout jauni." },
+  gare: { n: "La gare", act: "Lire les horaires", at: [16, 8], text: "Prochain train : bientôt. C'est écrit à la craie, et repassé plusieurs fois." },
+  hotel: { n: "Le grand hôtel", act: "Lire l'écriteau", at: [15, 16], text: "Complet. Pourtant, une seule fenêtre est allumée." },
 } as const satisfies Record<string, Plate>;
 export type PlateKey = keyof typeof PLATES;
 

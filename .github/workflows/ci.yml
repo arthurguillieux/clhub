@@ -120,6 +120,13 @@ jobs:
 
       - run: pnpm test:e2e "${{ matrix.only }}"
 
+      # What the failed pages showed, and what the server said then: read here, without downloading anything.
+      - name: Show the failed pages and the server
+        if: failure()
+        run: |
+          for f in test-results/*/error-context.md; do echo "=== $f"; head -c 3500 "$f"; done
+          echo "=== server"; grep -vE "^ *(GET|POST|HEAD) .* (200|204|304|307) in [0-9.]+m?s" e2e/.server.log | tail -n 200
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

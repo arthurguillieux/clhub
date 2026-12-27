@@ -14,6 +14,7 @@ import { AlbumBody, FoundCard } from "./Album";
 import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
 import { Decorate } from "./Decorate";
+import { BedtimeChoice } from "./Bedtime";
 import { HouseholdBody } from "./Household";
 import { LookEditor } from "./LookEditor";
 import { raise, RaiseBody, RaisedBody } from "./Plot";
@@ -843,11 +844,16 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
       <>
         <Head>Chut… {name} dort</Head>
         <div className="px-5 pb-6">
-          <p className="text-sm text-muted">{kid ? "Au village, les enfants suivent le rythme de la maison." : "Au village, on dort quand on n'est pas sur le CLHUB."}</p>
+          <p className="text-sm text-muted">{kid ? (kid.bed ? `Au lit de ${kid.bed[0]} h à ${kid.bed[1]} h.` : "Au village, les enfants suivent le rythme de la maison.") : "Au village, on dort quand on n'est pas sur le CLHUB."}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {panel.who && <LinkButton href={`/membres/${panel.who}`}>Voir son profil</LinkButton>}
             {kid?.mine && <Button onClick={() => onLook(kid.id)}>Changer son avatar</Button>}
           </div>
+          {kid?.mine && !kid.baby && (
+            <div className="mt-3">
+              <BedtimeChoice kid={kid} />
+            </div>
+          )}
         </div>
       </>
     );

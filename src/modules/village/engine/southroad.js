@@ -203,7 +203,7 @@ export function southScene() {
     for (const [u, v] of [[1, 0], [0, 1]]) if (signOf(x + u, y + v) == "=") b.cyl(x + 0.5 + u / 2, y + 0.5 + v / 2, -0.02, 0.64, 0.68, 0.043, dirt, "m", 14);
   }
   // On to the village, out of sight.
-  b.box(9.9, -9, -0.02, 2.2, 9.6, 0.04, dirt, "m", 0);
+  b.box(9.9, LONG - 0.6, -0.02, 2.2, 9.6, 0.04, dirt, "m", 0);
   for (const [x, y] of cells(",")) for (const [u, v] of [[0.28, 0.3], [0.72, 0.74], [0.7, 0.24], [0.26, 0.76]]) b.at(x + u + (rand() - 0.5) * 0.12, y + v + (rand() - 0.5) * 0.12, 0, 0, 0.92, () => blades(b, 7, green, 0.2));
   if (m.snow) for (const [x, y] of cells(",")) if (rand() < 0.4) b.sph(x + 0.2 + rand() * 0.6, y + 0.2 + rand() * 0.6, 0.02, 0.17, "#ffffff", "sn", 1.3, 1.1, 0.4, 7);
   // The banks: grass above, earth on the side one lands on.
@@ -217,10 +217,10 @@ export function southScene() {
       else b.cyl(u, v, 0, 0.015, 0.02, 0.24, "#4f9a4a", "m", 4).sph(u, v, 0.27, 0.085, ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0"][i], "m", 1, 1, 0.6, 6);
     }
   // The pond, frozen when the village's is.
-  b.at(14, 21, 0, 0, 1, () => b.mat(new T.Matrix4().makeScale(1, 1, 0.68), () => b.cyl(0, 0, -0.06, 3.3, 3.4, 0.09, shade(m.g, 1.06), "m", 36).cyl(0, 0, -0.02, 2.95, 2.95, 0.07, m.snow ? "#b8dcf0" : "#4f9fc4", "gl", 36)));
-  laboratory(b, 4, 36, m);
-  station(b, 14, 36, m);
-  hotel(b, 13, 44, m);
+  b.at(14, 32, 0, 0, 1, () => b.mat(new T.Matrix4().makeScale(1, 1, 0.68), () => b.cyl(0, 0, -0.06, 3.3, 3.4, 0.09, shade(m.g, 1.06), "m", 36).cyl(0, 0, -0.02, 2.95, 2.95, 0.07, m.snow ? "#b8dcf0" : "#4f9fc4", "gl", 36)));
+  laboratory(b, 4, 4, m);
+  station(b, 14, 4, m);
+  hotel(b, 13, 12, m);
   // The trees: whole ones where they hide nothing, bushes right below a path.
   const open = (x, y) => walkable(x, y) || /[A-C~w]/.test(signOf(x, y));
   const grown = [];
@@ -228,7 +228,7 @@ export function southScene() {
     const x = -7 + rand() * (WIDE + 14),
       y = -6 + rand() * (LONG + 11),
       [cx, cy] = [Math.floor(x), Math.floor(y)];
-    if (signOf(cx, cy) != "#" || (y < 1 && Math.abs(x - 11) < 2) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < 1.25)) continue;
+    if (signOf(cx, cy) != "#" || (y > LONG - 1 && Math.abs(x - 11) < 2) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < 1.25)) continue;
     if ([-0.45, 0.45].some((u) => open(Math.floor(x + u), cy) || open(cx, Math.floor(y + u)))) continue;
     grown.push([x, y]);
     let above = 9;
@@ -248,13 +248,13 @@ export function southScene() {
   rustle.visible = false;
   G.push(...shy, rustle);
   for (const [k, p] of Object.entries(PLATES)) acts.push({ x: p.at[0], y: p.at[1], t: "lire:" + k, n: p.act, rd: k == "route" ? 2.6 : 1.5 });
-  for (const [k, x, y, z] of [["labo", 6, 39, 4.3], ["gare", 16.5, 39, 4.6], ["hotel", 16, 47, 5.3]]) labs.push({ x, y, z, n: PLATES[k].n, t: "aller:lire:" + k, c: "zn", col: "#fff2c8" });
+  for (const [k, x, y, z] of [["labo", 6, 7, 4.3], ["gare", 16.5, 7, 4.6], ["hotel", 16, 15, 5.3]]) labs.push({ x, y, z, n: PLATES[k].n, t: "aller:lire:" + k, c: "zn", col: "#fff2c8" });
   return {
     w: WIDE, h: LONG, G, bl: new Set(), soft: new Set(), acts, labs, items: [], shy, rustle,
-    LT: m.lit ? [[16, 48, 2.4, "#ffcf8a"], [11, 41, 2.6, "#ffcf8a"]] : [],
+    LT: m.lit ? [[16, 16, 2.4, "#ffcf8a"], [11, 9, 2.6, "#ffcf8a"]] : [],
     snow: m.snow ? 1 : 0,
     name: "La route du sud",
-    exit: [10.5, 0], side: "n",
+    exit: [10.5, LONG - 1],
     ok: walkable, pass: steps, lift: hop,
     look: { a: 0, p: 0.86 },
   };

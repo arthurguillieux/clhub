@@ -10,6 +10,7 @@ import { MAX_DOGS, setDogs } from "../domain/edit";
 import { householdLabel } from "../domain/homes";
 import type { House } from "../domain/house";
 import type { VillageData, VillageHome } from "../types";
+import { BedtimeChoice } from "./Bedtime";
 import { changeHouse, reloadVillage } from "./store";
 
 /** Who lives with me: the children, the dogs, and whether we share a roof. */
@@ -21,15 +22,19 @@ export function HouseholdBody({ data, mine, onLook, onMoved }: { data: VillageDa
       {kids.length > 0 && (
         <ul className="divide-y divide-line-soft">
           {kids.map((k) => (
-            <li key={k.id} className="flex min-h-13 items-center gap-3 text-sm">
-              <b className="min-w-0 flex-1 truncate">{k.name}</b>
-              {k.baby ? (
-                <span className="text-xs text-muted">Encore au berceau</span>
-              ) : (
-                <Button variant="ghost" className="min-h-11" onClick={() => onLook(k.id)}>
-                  Changer son avatar
-                </Button>
-              )}
+            <li key={k.id} className="py-1 text-sm">
+              <div className="flex min-h-13 items-center gap-3">
+                <b className="min-w-0 flex-1 truncate">{k.name}</b>
+                {k.baby ? (
+                  <span className="text-xs text-muted">Encore au berceau</span>
+                ) : (
+                  <Button variant="ghost" className="min-h-11" onClick={() => onLook(k.id)}>
+                    Changer son avatar
+                  </Button>
+                )}
+              </div>
+              {!k.baby && <BedtimeChoice kid={k} />}
+              {k.bed && !mine.house.items.some((o) => o.k === "lit") && <p className="pb-2 text-xs text-muted">Il manque un lit chez vous : ajoute-le dans la déco pour l&apos;y voir dormir.</p>}
             </li>
           ))}
         </ul>

@@ -79,7 +79,7 @@ import { HALLWAY, HALLWAY_ENTRY, hallwayFrom, hallwayScene, TO_COME } from "./ha
 import { EMPTY_ENTRY, emptyRoomScene, inEmptyRoom, inShell, SHELL_ENTRY, shellOf, shellScene, shellWayOut } from "./shells";
 import { MUSEUM_ENTRY, museumScene } from "./museum";
 import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "./wing";
-import { online, world } from "./state";
+import { abed, online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { plantsOf } from "../domain/plants";
 import { beastGroups, beastNear, callWild, dismissWild, meetBeast, pinCry, wildLife } from "./wildlife";
@@ -458,6 +458,8 @@ function nameAgora() {
   }
 }
 const kidsOut = (h) => h.kids.filter((k) => !k.baby);
+/** Those who are up: their house is, and it isn't their bedtime. */
+const kidsUp = (h) => (awake(h) ? kidsOut(h).filter((k) => !abed(k)) : []);
 const awake = (h) => h.who.some(online);
 /** The way out of the Agora, onto the road; and the way in, seen from inside. */
 const AGORA_DOOR = [21, 28];
@@ -550,7 +552,7 @@ export function go(scene, at, evening = false) {
       const [x, y] = doorOf(i);
       const near = h.dogs[0] && masterOf(h.dogs[0]) == me ? [Math.round(me.x), Math.round(me.y)] : [x, y];
       if (h.dogs[0]) callDog(h.dogs[0], near[0] + 1, near[1] + 1);
-      kidsOut(h)
+      kidsUp(h)
         .slice(0, 3)
         .forEach((k, j) => enter(k, x + 2 + j, y));
     });
@@ -574,7 +576,7 @@ export function go(scene, at, evening = false) {
     const h = homes[scene.i];
     enter(me, ...(at ?? entryOf(h)));
     h.dogs.slice(0, 1).forEach((d) => callDog(d, ...somewhere()));
-    if (awake(h)) kidsOut(h).forEach((k) => enter(k, ...somewhere()));
+    kidsUp(h).forEach((k) => enter(k, ...somewhere()));
     // Those who live here, and those who have come to see them.
     others()
       .filter(belongs)
@@ -986,11 +988,19 @@ function getReady(t) {
 }
 /** The sun moves on; at dusk and at dawn, the lamps and the windows change. */
 let sunDue = 0;
+let latest = null;
+let napping = null;
 function daylightPasses(t) {
   if (t < sunDue) return;
   sunDue = t + 30_000;
   const before = airKey();
   world.sun = sunHeight(Date.now());
+  // Some child goes to bed, or gets up: like someone who comes or goes.
+  const naps = JSON.stringify(world.homes.map((h) => h.kids.map(abed)));
+  if (naps != napping) {
+    napping = naps;
+    if (latest) return update(latest);
+  }
   if (airKey() != before) build();
   else light();
 }
@@ -2043,6 +2053,7 @@ let known = "";
 let knownPlaces = "";
 /** Who lives there and who is here now (ui/types.ts › VillageWorld). Draws again only what has changed. */
 export function update(data) {
+  latest = data;
   const before = new Map(world.people.map((p) => [p.id, p]));
   world.people = data.people.map((p) =>
     Object.assign(before.get(p.id) ?? { id: p.id, x: 0, y: 0, a: 0 }, { n: p.name, o: p.look, on: p.online, doing: p.doing, corner: p.corner ?? (partying() ? before.get(p.id)?.corner : null) }),
@@ -2081,7 +2092,7 @@ export function update(data) {
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
     kids: h.kids.map((k) =>
-      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, o: k.look, home }),
+      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, bed: k.bed, o: k.look, home }),
     ),
     dogs: h.house.dogs.map((d, j) => {
       const id = `${h.id}-${j}`;
@@ -2095,7 +2106,7 @@ export function update(data) {
   // What the scenery is made of: the houses, who is in, the season. A look or a place that changes doesn't rebuild it.
   const now_ = JSON.stringify([
     airKey(),
-    data.homes.map((h) => [h.id, h.up, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name])]),
+    data.homes.map((h) => [h.id, h.up, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name, abed(k)])]),
     data.people
       .filter((p) => p.online)
       .map((p) => p.id)
@@ -2141,6 +2152,18 @@ export function update(data) {
   // Elsewhere I stay where I am; those who left go, those who came arrive.
   build();
   comeAndGo();
+  // The children too go to bed and get up.
+  world.homes.forEach((h, j) => {
+    if (t == "home" ? j != i : t != "village") return;
+    const [x, y] = doorOf(j);
+    kidsOut(h).forEach((k, n) => {
+      const here = world.cast.includes(k);
+      if (here && !kidsUp(h).includes(k)) {
+        leaveStage(k);
+        world.cast = world.cast.filter((z) => z != k);
+      } else if (!here && n < 3 && kidsUp(h).includes(k)) enter(k, ...(t == "home" ? somewhere() : [x + 2 + n, y]));
+    });
+  });
   // A dog that has just arrived comes out at once.
   world.homes.forEach((h, j) => {
     const dog = h.dogs[0];
