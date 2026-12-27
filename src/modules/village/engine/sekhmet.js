@@ -263,14 +263,12 @@ export function sekhmet(o) {
     return b.group();
   };
   const head = mk((b) => b.at(0, 0, H.z, 0, H.k, () => lioness(b, { ...o, v, seated: sit })));
-  I.add(
-    head,
-    mk((b) => {
-      DRESS[v.dress](b, sit);
-      collar(b);
-      if (!sit) tail(b);
-    }),
-  );
+  const torso = mk((b) => {
+    DRESS[v.dress](b, sit);
+    collar(b);
+    if (!sit) tail(b);
+  });
+  I.add(head, torso);
   for (const s of [-1, 1]) {
     const l = mk((b) => leg(b, v.dress, sit));
     l.position.set(s * (sit ? 0.08 : 0.068), 0.61, 0);
@@ -305,6 +303,6 @@ export function sekhmet(o) {
   P.add(I);
   G.add(P);
   I.scale.setScalar(1.12);
-  G.userData = { I, L, A, head, eye: [0.113 * H.k, 1.492 * H.k + H.z, 0.27 * H.k] };
+  G.userData = { I, L, A, torso, head, eye: [0.113 * H.k, 1.492 * H.k + H.z, 0.27 * H.k] };
   return G;
 }

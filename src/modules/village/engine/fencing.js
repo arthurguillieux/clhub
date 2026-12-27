@@ -110,7 +110,7 @@ function sheathe() {
   if (!gear) return;
   loosen(q);
   for (const g of [gear.blade, gear.trail, gear.rays]) {
-    g.removeFromParent();
+    g.parent?.remove(g);
     g.traverse((m) => m.geometry?.dispose());
   }
   gear.trail.material.dispose();
@@ -228,8 +228,20 @@ export function swing() {
   // Counted from here: the very first sound may take a while to come.
   swung = now();
 }
-/** What I do of my arms, after the rest of the body has moved. */
+let broken = false;
+/** What I do of my arms, after the rest of the body has moved. A body it can't move never stops the village: the sword is mine all the same. */
 export function swordArm(q, walking, t, dt) {
+  if (broken) return;
+  try {
+    fences(q, walking, t, dt);
+  } catch (e) {
+    broken = true;
+    console.error("village.sword:", e);
+    const gear = gearOf(q);
+    if (gear) gear.blade.visible = gear.trail.visible = gear.rays.visible = false;
+  }
+}
+function fences(q, walking, t, dt) {
   if (taking) return takes(q, t, dt);
   if (!armed()) return;
   const gear = draw(q),
