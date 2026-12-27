@@ -2,7 +2,7 @@ import * as T from "three";
 import { SEKHMET } from "../domain/look";
 import { PICTURES, VEILED } from "../domain/pictures";
 import { DG, DM, MAT, still } from "./bricks";
-import { corridorScene, LONG, spotOf } from "./corridor";
+import { album, corridorScene, LONG, spotOf } from "./corridor";
 import { dress, stand, turnTo } from "./actors";
 import { CAULDRON, furyScene, GRIMOIRE } from "./fury";
 import { WALLS } from "./greathall";
@@ -59,7 +59,7 @@ const ROOMS = {
     labs: { "La Fureur": "porte:" + FURY, "La Source": "porte:" + SPRING },
   },
   [FURY]: {
-    make: furyScene,
+    make: () => furyScene(album([...PICTURES, ...VEILED])),
     from: { [CORRIDOR]: [14, 4] },
     in: [15, 23],
     exit: [14.5, 26.9],

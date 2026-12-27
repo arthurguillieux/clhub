@@ -23,6 +23,29 @@ const fine = (url) => {
   i.src = url;
   return t;
 };
+/** All of them side by side, small: what one sees of the corridor through its door. */
+let strip = null;
+export function album(art) {
+  if (strip) return strip;
+  const [c, g] = canvas(art.length * 160, 120),
+    map = new T.CanvasTexture(c);
+  map.generateMipmaps = false;
+  map.minFilter = T.LinearFilter;
+  art.forEach((a, i) => {
+    for (let x = 0; x < 160; x += 2) {
+      g.fillStyle = shade("#7a2f96", 0.75 + 0.35 * sin(x * 0.2));
+      g.fillRect(i * 160 + x, 0, 2, 120);
+    }
+    if (!a.src) return;
+    const img = new Image();
+    img.onload = () => {
+      g.drawImage(img, i * 160, 0, 160, 120);
+      map.needsUpdate = true;
+    };
+    img.src = a.src;
+  });
+  return (strip = { map, n: art.length });
+}
 function wall(L, seed) {
   const k = 64,
     [c, g] = canvas(L * k, HIGH * k);

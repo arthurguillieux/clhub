@@ -10,6 +10,7 @@ import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
 import { answerProfessor, callProfessor, dismissProfessor, hearProfessor, led, metAtGate, professorLife } from "./professor";
 import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
+import { armourChoice, armourLife, dropArmour, inArmour, suiting, touchArmour } from "./armour";
 import { armed, justTaken, swing, swordArm, takingSword } from "./fencing";
 import { arriveBy, atEnd, CENTRE, clearWoods, lostScene, meetWoods, stepIn, woodsLife } from "./lostwoods";
 import {
@@ -451,6 +452,7 @@ export function go(scene, at, evening = false) {
   leaveParty();
   clearIce();
   clearWoods();
+  dropArmour();
   dismissProfessor();
   before = null;
   sky.material.color.setScalar(1);
@@ -707,11 +709,12 @@ function touch(t) {
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = world.homes[world.scene.i];
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword() || punished() || led()) return;
+  if (world.edit || shaking() || takingSword() || suiting() || punished() || led()) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
   if (k == "saule") return callProfessor();
   if (k == "lire") return on.onOpen?.({ kind: "plate", plate: a });
+  if (k == "armure" || (inArmour() && a.startsWith("armure"))) return touchArmour(+a || 0);
   if (k == "aller") return walkThrough(a);
   if (k == "coup") return swing();
   if (world.scene.t == "bois" && meetWoods(k)) return;
@@ -974,7 +977,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword() || punished() || led()) return false;
+  if (world.edit || takingSword() || suiting() || punished() || led()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -1209,6 +1212,10 @@ function aim(t, dt) {
   if (target.follow) {
     target.x = world.me.x + 0.5;
     target.y = world.me.y + 0.5;
+    // Along a corridor, never half a view of nothing beyond its ends.
+    const { along, w } = world.stage,
+      rim = along ? Math.min(w / 2, along[+isPhone()] * (isPhone() ? 0.1 : 0.3)) : 0;
+    if (along) target.x = clamp(target.x, rim, w - rim);
   }
   const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : 0.0065)),
     [ox, oy] = shift();
@@ -1417,7 +1424,8 @@ function lookAround() {
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   // With the sword in hand, it is always there to be used.
   if (armed() && !popping) best = best ? { t: best.t, n: best.n + "⚔", all: [...(best.all ?? [{ t: best.t, n: best.n }]), { t: "coup", n: "Donner un coup d'épée" }] } : { t: "coup", n: "Donner un coup d'épée" };
-  if (takingSword() || punished() || led()) best = null;
+  if (takingSword() || suiting() || punished() || led()) best = null;
+  best = armourChoice(best);
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
   lightUp();
@@ -1507,6 +1515,7 @@ function frame() {
   labels.style.opacity = round ? clamp(1 - round * 12, 0, 1) : "";
   wateringLife(t);
   woodsLife(t);
+  armourLife(t, dt, !!world.me?.path || byHand);
   southLife(t, dt, !!world.me?.path || byHand);
   professorLife();
   if (justTaken()) found(SWORD);
@@ -1786,7 +1795,7 @@ function release(e) {
   }
   if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
-  if (moved || e.type == "pointercancel" || popping || takingSword() || punished() || led()) return;
+  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led()) return;
   if (aloft()) return descend();
   // What was open closes, unless what is touched opens something else.
   on.onAway?.();

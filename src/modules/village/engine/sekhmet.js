@@ -305,6 +305,6 @@ export function sekhmet(o) {
   P.add(I);
   G.add(P);
   I.scale.setScalar(1.12);
-  G.userData = { I, L, A, head };
+  G.userData = { I, L, A, head, eye: [0.113 * H.k, 1.492 * H.k + H.z, 0.27 * H.k] };
   return G;
 }

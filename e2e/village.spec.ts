@@ -388,8 +388,8 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   await expect(page.locator(".vg-out", { hasText: "Retour à l'Agora" })).toHaveCount(1);
   await page.locator(".vg-out", { hasText: "Vers les salles" }).dispatchEvent("click");
   // The corridor of the halls: six doorways side by side, two of them still being built.
-  await expect(page.locator(".vg-engraved")).toHaveText(["Origins", "Minecraft", "Dessins d'enfants", "Souvenirs", "En construction", "En construction"], { timeout: 90_000 });
-  await page.locator(".vg-engraved", { hasText: "Dessins d'enfants" }).dispatchEvent("click");
+  await expect(page.locator(".vg-plate.vg-cut")).toHaveText(["Origins", "Minecraft", "Dessins d'enfants", "Souvenirs", "En construction", "En construction"], { timeout: 90_000 });
+  await page.locator(".vg-plate.vg-cut", { hasText: "Dessins d'enfants" }).dispatchEvent("click");
   await page.locator(".vg-lb", { hasText: "À nos artistes" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByText(/Les artistes de nos maisons/)).toBeVisible();
   await page.getByLabel("Panneau du village").getByRole("button", { name: "Accrocher un dessin" }).click();
@@ -414,7 +414,7 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   await expect(page.locator(".vg-lb", { hasText: "Accrocher un dessin" })).toHaveCount(1);
   // And back to the corridor.
   await page.locator(".vg-out", { hasText: "Retour au couloir" }).dispatchEvent("click");
-  await expect(page.locator(".vg-engraved")).toHaveCount(6, { timeout: 90_000 });
+  await expect(page.locator(".vg-plate.vg-cut")).toHaveCount(6, { timeout: 90_000 });
   // On foot, with the arrows, up to the next hall.
   await page.keyboard.down("ArrowRight");
   await expect(page.getByRole("button", { name: /Entrer dans « Souvenirs »/ })).toBeVisible({ timeout: 90_000 });

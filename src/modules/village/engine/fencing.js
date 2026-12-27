@@ -134,7 +134,7 @@ const DOWN = new T.Vector3(0, -1, 0),
   way = new T.Vector3();
 /** This hand goes there, seen from the feet; an arm may stretch a little, as in a drawing. */
 function reach(q, i, x, y, z) {
-  const { A, C } = q.g.userData,
+  const { A, torso: C } = q.g.userData,
     a = A[i];
   way.set(x, y, z).divide(C.scale).sub(a.position);
   const far = way.length();

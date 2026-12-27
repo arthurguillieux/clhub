@@ -288,3 +288,23 @@ export function playWrath(k) {
   }
   if (k == "flamme") noise(out, { at, last: 0.7, gain: 0.09, f: 500, f2: 1900, q: 0.7, attack: 0.12 });
 }
+
+/** The armours of the museum: a lid that creaks, a great clang, and each step one takes inside. */
+export function playArmour(k) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.02,
+    ring = (f, d, last, gain) => note(out, { type: "triangle", f, f2: f * 0.985, at: at + d, last, gain });
+  if (k == "lid") {
+    note(out, { type: "sawtooth", f: 310, f2: 520, at, last: 0.22, gain: 0.02, attack: 0.05 });
+    noise(out, { at, last: 0.24, gain: 0.03, f: 1800, f2: 2900, q: 7, attack: 0.05 });
+  }
+  if (k == "clang") {
+    noise(out, { at, last: 0.07, gain: 0.16, f: 2400, q: 1.2, attack: 0.002 });
+    for (const [f, last, gain] of [[392, 0.9, 0.12], [1043, 0.7, 0.07], [1688, 0.5, 0.05], [2710, 0.3, 0.03]]) ring(f, 0, last, gain);
+    for (const [f, d] of [[1240, 0.17], [980, 0.27]]) ring(f, d, 0.2, 0.03);
+  }
+  if (k == "step") {
+    ring(880 + Math.random() * 260, 0, 0.09, 0.022);
+    noise(out, { at, last: 0.04, gain: 0.03, f: 3000, q: 2, attack: 0.002 });
+  }
+}

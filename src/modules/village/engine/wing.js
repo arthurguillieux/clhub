@@ -1,7 +1,8 @@
 import * as T from "three";
 import { Batch, DG, shade, still } from "./bricks";
 import { wayOut } from "./exit";
-import { armour, candles, DARK, doorway, GOLD, HIGH, manor, SILL } from "./manor";
+import { armour, armourAct } from "./armour";
+import { candles, DARK, doorway, GOLD, HIGH, manor, plaque, SILL } from "./manor";
 import { closeSitting, paint } from "./oil";
 import { world } from "./state";
 
@@ -115,8 +116,8 @@ function watching() {
         float wide=max(.03,abs(eyes[1].x-eyes[0].x));
         vec2 mid=(eyes[0]+eyes[1])*.5+vec2(0.,-wide*.18);
         vec2 f=(vUv-mid)*vec2(1.,1.333);
-        float face=smoothstep(wide*2.1,wide*.3,length(f));
-        for(int i=0;i<2;i++){vec2 e=(vUv-eyes[i])*vec2(1.,1.333);face+=smoothstep(wide*.42,wide*.12,length(e))*.95;}
+        float face=smoothstep(wide*2.1,wide*.3,length(f))*.45;
+        for(int i=0;i<2;i++){vec2 e=(vUv-eyes[i])*vec2(1.,1.333);face+=smoothstep(wide*.60,wide*.16,length(e))*.75;}
         at-=gaze*face*wide*vec2(1.,.75);
         diffuseColor*=mapTexelToLinear(texture2D(map,at));
       #endif`,
@@ -126,15 +127,15 @@ function watching() {
 }
 /** Every moment: their eyes on whoever walks in front of them, without haste. */
 export function gazes(dt) {
-  if (still || world.scene.t != "musee" || world.scene.i != -1 || !world.me) return;
+  if (world.scene.t != "musee" || world.scene.i != -1 || !world.me) return;
   hung.forEach((h, i) => {
     if (!h.map) return;
     const { gaze } = h.m.userData.look,
       dx = world.me.x + 0.5 - placeOf(i, hung.length),
       far = Math.hypot(dx, world.me.y + 1.5),
       k = Math.min(1, dt * 0.005);
-    gaze.value.x += ((dx / far) * 0.15 - gaze.value.x) * k;
-    gaze.value.y += (-0.05 * (1 - Math.min(1, far / 9)) - gaze.value.y) * k;
+    gaze.value.x += (Math.max(-1, Math.min(1, (dx / far) * 1.25)) * 0.25 - gaze.value.x) * k;
+    gaze.value.y += (-0.16 * (1 - Math.min(1, far / 9)) - gaze.value.y) * k;
   });
 }
 let hung = [];
@@ -191,6 +192,8 @@ export function portraitOf(id) {
   return to;
 }
 
+/** Under each portrait: this wide, this high, its middle that far from the floor. */
+const PLATE = [2.5, 0.86, 0.5];
 /** The frame of a grand portrait: three mouldings, its shells at the corners, its crest. */
 function grandFrame(f, j) {
   const b = new Batch(),
@@ -214,12 +217,14 @@ function grandFrame(f, j) {
   b.sph(0, 0.23, z0 + t + 0.3, 0.085, ["#c22b3f", "#2f7fe0", "#2f9e6b", "#8f57c9"][j % 4], "gl", 1, 0.6, 1);
   // Its lamp, and the plate.
   b.box(-0.5, 0.12, z0 + t + 0.68, 1, 0.34, 0.09, GOLD, "me", 0.03).box(-0.44, 0.2, z0 + t + 0.655, 0.88, 0.22, 0.03, "#fff0c4", "on", 0).box(-0.03, 0.02, z0 + t + 0.55, 0.06, 0.12, 0.16, GOLD, "me", 0.01);
-  b.box(-0.55, 0.02, z0 - 0.62, 1.1, 0.05, 0.24, "#e6c56c", "me", 0.02);
+  b.box(-PLATE[0] / 2 - 0.05, 0.02, PLATE[2] - PLATE[1] / 2 - 0.05, PLATE[0] + 0.1, 0.09, PLATE[1] + 0.1, shade(GOLD, 0.7), "me", 0.03);
   const g = b.group(),
     m = new T.Mesh(DG, watching());
   m.scale.set(w, t, 1);
   m.position.set(0, z0 + t / 2, 0.135);
-  g.add(m);
+  const plate = plaque(f, PLATE);
+  plate.position.set(0, PLATE[2], 0.125);
+  g.add(m, plate);
   g.userData.t = "founder:" + f.id;
   hung.push({ look: f.look, j, m: m.material, id: f.id });
   return g;
@@ -267,7 +272,7 @@ export function wingScene() {
       g = grandFrame(f, f.seat);
     g.position.set(x, 0, 0.02);
     G.push(g);
-    labs.push({ x, y: 0.1, z: 0.62, n: f.n, by: f.motto && `« ${f.motto} »`, t: "founder:" + f.id, c: f.motto ? "plate motto" : "plate", al: `Regarder le portrait : ${f.n}` });
+    labs.push({ x, y: 0.1, z: 0.62, n: f.n, by: f.motto && `« ${f.motto} »`, t: "founder:" + f.id, c: "plate cut", al: `Regarder le portrait : ${f.n}` });
     acts.push({ x: x - 0.5, y: 0.8, t: "founder:" + f.id, n: `Regarder le portrait : ${f.n}`, rd: 1.6 });
     b.pool(x - 1.4, 0.2, 0.05, 2.8, 2.6, "#ffcf8a");
     LT.push([x, 2.2, 4.2, "#ffcf92"]);
@@ -276,7 +281,8 @@ export function wingScene() {
     const x = j == 0 ? placeOf(0, those.length) / 2 - 0.35 : j == those.length ? w - placeOf(0, those.length) / 2 + 0.35 : (placeOf(j - 1, those.length) + placeOf(j, those.length)) / 2;
     candles(b, x);
     if (j == 0 || j == those.length) {
-      armour(b, x, 0.75);
+      G.push(armour(x, 0.75, j && 1));
+      acts.push(armourAct(x, 0.75, j && 1));
     }
   }
   // At the top, the Agora one comes from; at the other end, the corridor of the halls.
@@ -288,5 +294,5 @@ export function wingScene() {
   acts.push({ x: w - 1, y: WING_DOOR[1] - 0.5, t: "vers:-6", n: "Entrer dans le couloir des salles", rd: 1.3, k: -0.4 });
   labs.push({ x: w / 2, y: 0.1, z: HIGH + 0.5, n: "L'aile des fondateurs", c: "big" });
   G.push(b.group());
-  return { w, h, G, bl, acts, labs, items: [], LT: LT.slice(0, 4), name: "Le musée", dark: DARK, exit: [0, WING_DOOR[1] - 0.5], side: "w", doors: [{ x: w - 1, y: WING_DOOR[1] - 0.5, side: "e", t: "vers:-6" }], ok: () => true, pass: () => true };
+  return { w, h, G, bl, acts, labs, items: [], LT: LT.slice(0, 4), name: "Le musée", look: { a: 0.16, p: 0.27, u: 0.5 }, along: [17, 17], dark: DARK, exit: [0, WING_DOOR[1] - 0.5], side: "w", doors: [{ x: w - 1, y: WING_DOOR[1] - 0.5, side: "e", t: "vers:-6" }], ok: () => true, pass: () => true };
 }

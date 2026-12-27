@@ -6,7 +6,8 @@ import { turkey } from "./creatures";
 import { emptyRoomAt } from "./shells";
 import { world } from "./state";
 import { barrier, emptyRoom } from "./worksite";
-import { armour, candles, DARK, doorway, GOLD, manor, SILL, WOOD } from "./manor";
+import { armour, armourAct } from "./armour";
+import { candles, DARK, doorway, GOLD, manor, plaque, SILL, WOOD } from "./manor";
 import { glimpse } from "./wing";
 
 /** The second corridor of the museum, behind the founders' wing: its halls open side by side on the wall one sees, each with its name on a golden plate, and one sees into all of them. */
@@ -19,7 +20,7 @@ const spot = (n) => FIRST + n * STEP;
 /** Those that wait for an idea: the colour of their walls. */
 export const TO_COME = ["#c9563c", "#3c8f86"];
 /** Where one stands coming from the founders' wing; or from a hall, in front of its door. */
-export const HALLWAY_ENTRY = [1, SILL - 0.5];
+export const HALLWAY_ENTRY = [1, 4];
 export const hallwayFrom = (room, empty = null) => {
   const n = empty != null ? HALLS.length + empty : HALLS.findIndex((h) => h.id == world.rooms[room]?.hall);
   return n < 0 ? HALLWAY_ENTRY : [Math.round(spot(n) - 0.5), 2];
@@ -94,8 +95,10 @@ function gateway(n, name, t, fill, more) {
   const g = b.group(),
     [w, h] = [WIDE / 2, TALL - 0.02],
     room = emptyRoom([[-w, 0.03], [w, 0.03], [w, h], [-w, h]], fill);
+  const plate = plaque({ n: name }, [2.16, 0.48]);
+  plate.position.set(0, TALL + 0.71, 0.16);
   room.position.z = o;
-  g.add(room);
+  g.add(room, plate);
   g.position.set(spot(n), 0, 0);
   g.userData.t = t;
   return g;
@@ -113,7 +116,7 @@ export function hallwayScene() {
     bl = new Set();
   const gaps = Array.from({ length: HALLS.length + TO_COME.length }, (_, n) => [spot(n) - WIDE / 2 - 0.35, spot(n) + WIDE / 2 + 0.35]);
   manor(b, W, H, { north: gaps, west: [[SILL - 1.4, SILL + 1.4]] });
-  const plate = (n, name, t, al) => labs.push({ x: spot(n), y: 0.2, z: TALL + 0.7, n: name, t, c: "plate engraved", al });
+  const plate = (n, name, t, al) => labs.push({ x: spot(n), y: 0.2, z: TALL + 0.7, n: name, t, c: "plate cut", al });
   HALLS.forEach((hall, n) => {
     const to = roomOfHall(world.rooms, hall.id);
     G.push(gateway(n, hall.name, "salle:" + to, seenIn(hall)));
@@ -154,7 +157,8 @@ export function hallwayScene() {
   bird.rotation.y = -Math.PI / 2 + 0.3;
   bird.scale.setScalar(1.3);
   G.push(bird);
-  armour(b, W - 0.9, 1);
+  G.push(armour(W - 0.9, 1, 0));
+  acts.push(armourAct(W - 0.9, 1, 0));
   for (const [u, v] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) bl.add(Math.floor(x + u + 0.5) + "," + Math.floor(y + v + 0.5));
   b.pool(x - 1.8, y - 1.8, 0.05, 3.6, 3.6, "#ffcf8a");
   labs.push({ x: 1.8, y: 0.1, z: 6.1, n: "Le musée", c: "big" });
@@ -162,7 +166,7 @@ export function hallwayScene() {
   return {
     w: W, h: H, G, bl, acts, labs, doors, items: [],
     LT: [0.5, 2, 3.5, 5].map((n) => [spot(n), 2.4, 3.8, "#ffcf92"]),
-    name: "Le musée", look: { a: 0.2, p: 0.3 }, along: true, dark: DARK, exit: [0, SILL - 0.5], side: "w", ok: () => true, pass: () => true,
+    name: "Le musée", look: { a: 0.2, p: 0.3 }, along: [25, 23], dark: DARK, exit: [0, SILL - 0.5], side: "w", ok: () => true, pass: () => true,
   };
 }
 const GILT = new T.MeshStandardMaterial({ color: "#f0b93a", metalness: 0.55, roughness: 0.32 });

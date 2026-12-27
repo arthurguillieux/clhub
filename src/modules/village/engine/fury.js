@@ -4,6 +4,7 @@ import { lionFace } from "./face";
 import { world } from "./state";
 import { flames, lava } from "./molten";
 import { canvas, glow, painted } from "./temple";
+import { emptyRoom } from "./worksite";
 
 /** The Fury: a cathedral of basalt, a cauldron whose fire goes up to the sky, and in the wall a lioness who roars at whoever looks away. */
 export const FURY = { w: 30, h: 28 };
@@ -176,7 +177,8 @@ const chain = (b, x, y, z, n, drift) => {
   }
 };
 
-export function furyScene() {
+/** `pics`: what hangs in the corridor behind (corridor.js › album). */
+export function furyScene(pics) {
   const { w, h } = FURY,
     b = new Batch(),
     G = [],
@@ -219,14 +221,17 @@ export function furyScene() {
     for (const t of [-1, 0, 1]) b.sph(cx + s * 2.5 + t * 0.37, 2.75, 0.38, 0.27, "#3b2c33", "gl", 0.9, 1.25, 1.1, 14).cyl(cx + s * 2.5 + t * 0.37, 3.08, 0.12, 0.001, 0.07, 0.24, GOLD, "me", 8);
     shut(cx + s * 2.5, 1.4, 1.2);
   }
-  // The way: violet, as what waits behind.
+  // The way: the corridor, seen from its threshold.
   {
     const a = [[1.55, 0]];
     for (let i = 0; i <= 12; i++) a.push([cos((PI * i) / 12) * 1.55, 2.6 + sin((PI * i) / 12) * 1.7]);
     a.push([-1.55, 0]);
-    b.poly(a.map(([x, z]) => [cx + x, 0.3, z]), "#7a3aa8", "on").poly(a.map(([x, z]) => [cx + x * 0.72, 0.32, z * 0.9]), "#b06ae0", "on").poly(a.map(([x, z]) => [cx + x * 0.42, 0.34, z * 0.78]), "#f0c8ff", "on");
+    const way = emptyRoom(a, { look: "WOMEN", w: 6.4, h: 5.6, d: 27, pics });
+    way.position.set(cx, 0, 0.3);
+    way.userData.t = "porte:-4";
+    G.push(way);
     for (let i = 0; i + 1 < a.length; i++) b.rod([cx + a[i][0], 0.36, a[i][1]], [cx + a[i + 1][0], 0.36, a[i + 1][1]], 0.11, GOLD, "me", 8);
-    b.halo(cx, 1.2, 2, 8, "#5a2a8a").pool(cx - 2, 0.4, 0.05, 4, 5, "#b06ae0");
+    b.pool(cx - 2, 0.4, 0.05, 4, 5, "#8a52b8");
   }
   // The moat: molten rock all along the walls, between two kerbs of black stone inlaid with gold, and the fire that stands in it.
   const fire = [];

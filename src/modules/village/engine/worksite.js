@@ -188,6 +188,48 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
           }
           #endif
           gl_FragColor=vec4(clamp(col,0.,1.),1.);
+        #elif defined(WOMEN)
+          // The corridor of the women, as one is about to walk into it: their pictures on both sides, lit one by one, the violet carpet, and the last frame at the very end.
+          vec3 gold=vec3(.86,.64,.24);
+          float step1=size.z/6.4,x=-p.z-step1*.2,i=clamp(floor(x/step1),0.,5.),at=x-(i+.5)*step1;
+          if(t==k.y&&v.y<0.){
+            float b=floor(p.x*3.)+floor(p.z*1.5)*7.;
+            col=vec3(.25,.14,.11)*(.85+.3*r1(b));
+            float c=abs(p.x);
+            col=mix(col,gold,step(c,1.22));
+            col=mix(col,vec3(.17,.06,.24),step(c,1.15));
+            col=mix(col,vec3(.38,.13,.46),step(c,.92));
+            col=mix(col,gold,step(abs(c-.95),.02));
+            vec2 m=vec2(p.x,mod(p.z,1.75)-.87);
+            col=mix(col,gold,step(length(m),.32)*step(.27,length(m-vec2(.14,0.))));
+          }else if(t==k.y)col=vec3(.11,.06,.15);
+          else{
+            float u=t==k.z?p.x:p.z;
+            col=mix(vec3(.13,.07,.21),vec3(.33,.16,.37),smoothstep(size.y,size.y*.45,p.y));
+            vec2 d=vec2(fract(u*1.2+.5*step(.5,fract(p.y*.7)))-.5,fract(p.y*1.4)-.5);
+            col+=vec3(.12,.08,.04)*step(abs(length(d)-.2),.035)*step(d.x,.08);
+            col=mix(col,vec3(.17,.08,.11)*(1.-.4*step(.93,fract(u*1.1))),step(p.y,1.));
+            col=mix(col,gold,step(abs(p.y-1.03),.035)+step(abs(p.y-size.y+.12),.10));
+            vec2 f=t==k.z?vec2(p.x,p.y-2.9):vec2(at,p.y-2.75),half2=t==k.z?vec2(1.05,1.4):vec2(1.32,.99);
+            float m=max(abs(f.x)-half2.x,abs(f.y)-half2.y);
+            if(m<0.){
+              if(t==k.z)col=vec3(.55,.21,.68)*(.72+.3*sin(p.x*24.+sin(p.y*3.)*.6));
+              else{
+                float r=step(0.,p.x),s=f.x/(2.*half2.x);
+                col=texture2D(pics,vec2((i*2.+r+mix(s,-s,r)+.5)/hung,f.y/(2.*half2.y)+.5)).rgb*1.25;
+              }
+            }else if(m<.2)col=gold*(m<.04?.5:.8+.5*smoothstep(.09,.0,abs(m-.11)));
+            else col*=.65+.35*smoothstep(.2,.55,m);
+          }
+          // A lamp above each picture, a candle between two.
+          vec3 to=vec3(size.x*.5-abs(p.x)-.4,3.9-p.y,at);
+          float lum=.46+.85/(1.+dot(to,to)*.42);
+          vec2 e=vec2(step1*.5-abs(at),p.y-2.75);
+          vec3 warm=t==k.x?vec3(1.,.60,.24)*(.035/(.03+dot(e,e))):vec3(0.);
+          vec3 last=vec3(0.,2.6,-size.z+1.)-p;
+          lum+=.9/(1.+dot(last,last)*.3);
+          col=(col*lum+min(warm,vec3(.8)))*mix(1.,.72,smoothstep(6.,size.z,-p.z));
+          gl_FragColor=vec4(clamp(col,0.,1.),1.);
         #elif defined(HALL)||defined(ROOM)
           float u=t==k.z?p.x:p.z;
           vec3 gold=vec3(.84,.62,.26);
@@ -294,6 +336,7 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
   o.onBeforeRender = (_, __, camera) => {
     const eye = m.uniforms.eye.value.copy(o.worldToLocal(spot.setFromMatrixPosition(camera.matrixWorld)));
     // A long corridor is seen as whoever is about to walk into it sees it: from up there, one would only see its carpet.
+    if (look == "WOMEN") eye.set(clamp(eye.x * 0.12, -0.9, 0.9), 2.3 + clamp(eye.y * 0.03, 0, 0.5), clamp(eye.z * 0.25, 2.8, 4.5));
     if (along) eye.set(clamp(eye.x * 0.12, -0.7, 0.7) + along * 0.5, 2.1 + clamp(eye.y * 0.03, 0, 0.5), clamp(eye.z * 0.25, 2.6, 4.5));
   };
   return o;

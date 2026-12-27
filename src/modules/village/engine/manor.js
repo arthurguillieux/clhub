@@ -1,4 +1,5 @@
-import { Batch, shade } from "./bricks";
+import * as T from "three";
+import { Batch, bend, shade } from "./bricks";
 import { emptyRoom } from "./worksite";
 
 /** What the founders' wing and the museum are made of: an old manor, damask above, dark panelling below, gold wherever it catches the light. */
@@ -50,29 +51,6 @@ export function doorway(x, y, left, look, t, more = {}, w = 1.8, high = 3) {
   return (g.position.set(left ? 0 : x, 0, left ? y : 0), (g.rotation.y = left ? Math.PI / 2 : 0), g);
 }
 
-export const armour = (b, x, y) => {
-  const c = "#8e99ab",
-    d = shade(c, 0.72);
-  b.box(x - 0.42, y - 0.36, 0, 0.84, 0.72, 0.16, WOOD, "wv", 0.03);
-  for (const s of [-1, 1])
-    b.cyl(x + s * 0.15, y, 0.24, 0.1, 0.12, 0.62, c, "me", 12)
-      .sph(x + s * 0.15, y + 0.06, 0.24, 0.13, d, "me", 0.9, 1.5, 0.6, 10)
-      .sph(x + s * 0.15, y + 0.03, 0.6, 0.12, d, "me")
-      .sph(x + s * 0.34, y, 1.36, 0.16, c, "me")
-      .cyl(x + s * 0.38, y + 0.02, 0.86, 0.085, 0.075, 0.46, d, "me", 10)
-      .sph(x + s * 0.38, y + 0.1, 0.84, 0.095, c, "me");
-  b.cyl(x, y, 0.82, 0.3, 0.2, 0.36, c, "me", 18)
-    .sph(x, y, 1.24, 0.31, c, "me", 1, 0.82, 0.85, 18)
-    .cyl(x, y, 0.78, 0.2, 0.29, 0.14, d, "me", 18)
-    .sph(x, y, 1.72, 0.22, c, "me", 0.95, 1, 1.12, 18)
-    .box(x - 0.15, y + 0.17, 1.71, 0.3, 0.06, 0.035, "#15131c", "m", 0)
-    .tor(x, y, 1.53, 0.17, 0.035, d, Math.PI / 2, "me");
-  for (let i = 0; i < 6; i++) b.sph(x, y - 0.02 - i * 0.07, 2 + Math.sin(i * 0.55) * 0.13, 0.085, i % 2 ? "#c22b3f" : "#a11f31", "m", 0.7, 1, 1, 8);
-  // The halberd.
-  b.cyl(x + 0.52, y + 0.14, 0.1, 0.025, 0.025, 2.35, WOOD, "m", 8)
-    .cyl(x + 0.52, y + 0.14, 2.42, 0, 0.05, 0.34, c, "me", 6)
-    .box(x + 0.52, y + 0.12, 2.12, 0.26, 0.03, 0.26, c, "me", 0.02);
-};
 export const candles = (b, x) => {
   b.box(x - 0.1, 0.02, 2.25, 0.2, 0.05, 0.62, GOLD, "me", 0.04).sph(x, 0.1, 2.25, 0.09, GOLD, "me");
   for (const s of [-1, 0, 1]) {
@@ -86,3 +64,59 @@ export const candles = (b, x) => {
       .halo(x + s * 0.3, y, z + 0.36, 0.5, "#a8601f");
   }
 };
+/** A name, and a motto under it, cut in brass: part of the wall, so that whoever stands in front of it hides it. `size`: how wide, how high. */
+export function plaque(f, size) {
+  const c = document.createElement("canvas"),
+    [w, h] = [1000, Math.round((1000 * size[1]) / size[0])];
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d"),
+    map = new T.CanvasTexture(c),
+    face = () => (getComputedStyle(document.documentElement).getPropertyValue("--font-bricolage") || "Georgia") + ", Georgia, serif";
+  map.encoding = T.sRGBEncoding;
+  map.anisotropy = 8;
+  const cut = (text, y) => {
+    g.fillStyle = "rgba(255,246,214,.8)";
+    g.fillText(text, w / 2, y + 2.5);
+    g.fillStyle = "#38230a";
+    g.fillText(text, w / 2, y);
+  };
+  const draw = () => {
+    const q = g.createLinearGradient(0, 0, w * 0.3, h);
+    q.addColorStop(0, "#f6dfa0");
+    q.addColorStop(0.5, "#dcb45a");
+    q.addColorStop(1, "#c4963c");
+    g.fillStyle = q;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "rgba(90,55,10,.55)";
+    g.lineWidth = 5;
+    g.strokeRect(14, 14, w - 28, h - 28);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    const lines = [];
+    let tall = h * 0.27;
+    if (f.motto) {
+      // As large as it can be on three lines at most.
+      for (tall = 86; tall > 34; tall -= 4) {
+        g.font = `700 ${tall}px ${face()}`;
+        lines.length = 0;
+        for (const word of `« ${f.motto} »`.replace(/« /, "«\u00a0").replace(/ »/, "\u00a0»").split(" ")) {
+          const last = lines.length - 1;
+          if (last >= 0 && g.measureText(lines[last] + " " + word).width < w - 80) lines[last] += " " + word;
+          else lines.push(word);
+        }
+        if (lines.length * tall * 1.08 < h - 128 && lines.every((l) => g.measureText(l).width < w - 70)) break;
+      }
+    }
+    let name = f.motto ? 60 : Math.min(150, h * 0.62);
+    for (; name > 40; name -= 4) if (((g.font = `800 ${name}px ${face()}`), g.measureText(f.n).width < w - 90)) break;
+    cut(f.n, f.motto ? 60 : h / 2);
+    g.font = `700 ${tall}px ${face()}`;
+    const mid = (104 + h - 22) / 2;
+    lines.forEach((l, i) => cut(l, mid + (i - (lines.length - 1) / 2) * tall * 1.08));
+    map.needsUpdate = true;
+  };
+  draw();
+  document.fonts?.ready.then(draw);
+  return new T.Mesh(new T.PlaneGeometry(size[0], size[1]), bend(new T.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0.1, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.28 })));
+}

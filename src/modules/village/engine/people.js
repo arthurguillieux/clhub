@@ -478,7 +478,9 @@ export function villager(o0) {
   G.add(I);
   const q = [0.9, 1, 1.09][o.ta];
   I.scale.set(q > 1 ? 1 : q, q, q > 1 ? 1 : q);
-  G.userData = { I, L, A, C, head };
+  // Where the right eye is, in the head: across, up, forward.
+  const eye = (o.es == 10 ? [0.15, 1.67, 0.2] : [0.115, 1.47, 0.262]).map((v, i) => v * HK + (i == 1 ? HZ : 0));
+  G.userData = { I, L, A, torso: C, head, eye };
   return G;
 }
 

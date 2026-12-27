@@ -148,9 +148,9 @@ function sitting(look, n) {
   r.render(scene, lens);
   // Where their eyes are on the canvas, for them to follow whoever walks by (wing.js).
   g.updateMatrixWorld(true);
-  const frog = look.es == 10 && look.es != SEKHMET;
   studio.eyes = [-1, 1].map((s) => {
-    const p = g.userData.head.localToWorld(new T.Vector3(s * (frog ? 0.15 : 0.115), frog ? 1.67 : look.es == SEKHMET ? 1.492 : 1.47, 0.28)).project(lens);
+    const [ex, ey, ez] = g.userData.eye,
+      p = g.userData.head.localToWorld(new T.Vector3(s * ex, ey, ez)).project(lens);
     return [(p.x + 1) / 2, (p.y + 1) / 2];
   });
   scene.remove(g);

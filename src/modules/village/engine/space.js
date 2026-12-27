@@ -91,7 +91,7 @@ export function fit() {
     return;
   }
   // A corridor too long to be seen whole: one walks along it.
-  if (world.stage.along) return void Object.assign(target, { d: isPhone() ? 17 : 19, x: world.me.x + 0.5, y: world.me.y + 0.5, follow: true });
+  if (world.stage.along) return void Object.assign(target, { d: world.stage.along[+isPhone()], x: world.me.x + 0.5, y: world.me.y + 0.5, follow: true });
   if (world.stage.eye) return void Object.assign(target, world.stage.eye(), { x: world.me.x + 0.5, y: world.me.y + 0.5, follow: true });
   if (world.scene.t == "agora" && !isPhone()) return void Object.assign(target, { d: hallDistance(), x: 13, y: 10 });
   const [x0, y0, x1, y1] = extent(),

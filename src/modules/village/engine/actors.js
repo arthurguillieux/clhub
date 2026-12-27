@@ -186,7 +186,8 @@ export const somewhere = () => {
 
 export const enter = (q, x, y) => {
   const { reach } = world.stage;
-  if (!free(x, y) || (reach?.size && !reach.has(x + "," + y))) [x, y] = somewhere();
+  const at = [Math.round(x), Math.round(y)];
+  if (!free(...at) || (reach?.size && !reach.has(at + ""))) [x, y] = somewhere();
   Object.assign(q, { x, y, a: 0.6, path: null, job: null, up: 0, rest: undefined, off: false });
   if (!world.cast.includes(q)) world.cast.push(q);
   dress(q);
