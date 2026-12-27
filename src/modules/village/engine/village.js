@@ -227,7 +227,7 @@ function light() {
   sun.target.position.set(c[0], 0, c[1]);
   sun.target.updateMatrixWorld();
   const s = sun.shadow.camera,
-    q = bd ? world.stage.w * 0.56 : south ? 32 : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : away ? 40 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
+    q = bd ? world.stage.w * 0.56 : south ? Math.max(32, world.stage.h / 2 + 2) : inn ? Math.max(world.stage.w, world.stage.h) * 0.62 + 2 : away ? 40 : Math.min(54, Math.hypot(world.bounds.x1 - world.bounds.x0, world.bounds.y1 - world.bounds.y0) / 2 + 2);
   s.left = s.bottom = -q;
   s.right = s.top = q;
   s.near = 1;
@@ -712,6 +712,8 @@ function lookUp(k) {
   found(k);
 }
 
+/** The road one went east by: one comes back by it. */
+let eastWay = WAYS[1];
 /** Something was touched, or chosen when near it: « enter:2 », « it:5 », « z:salon »… */
 function touch(t) {
   if (world.scene.t == "band" && t == "chest") return on.onOpen?.({ kind: "chest" });
@@ -722,6 +724,7 @@ function touch(t) {
   if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled()) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
+  if (k == "est" || k == "aura") eastWay = +a;
   if (k == "est") return go({ t: "est" });
   if (k == "aura") return repel(() => on.onOpen?.({ kind: "aura" }));
   if (k == "tour" || k == "plaque") return on.onOpen?.({ kind: k == "tour" ? "tower" : "stone" });
@@ -791,7 +794,7 @@ function touch(t) {
   if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
   if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
-  if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, WAYS[1]]);
+  if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, world.roads.includes(eastWay) ? eastWay : WAYS[1]]);
   if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0], world.bounds.y1 - 3]);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
@@ -2208,7 +2211,10 @@ export function walkTo(scene, homeId, enters = true) {
 }
 /** Up to a door of the room I am in, and through it. */
 function walkThrough(t) {
-  const door = world.stage.acts.find((a) => a.t == t);
+  // The nearest, when several lead there: « est » is any of the roads that go east.
+  const { me } = world,
+    far = (a) => Math.hypot(a.x - me.x, a.y - me.y),
+    door = world.stage.acts.filter((a) => a.t == t || a.t.startsWith(t + ":")).sort((a, b) => far(a) - far(b))[0];
   if (!door) return;
   obey();
   walk(world.me, Math.round(door.x), Math.max(0, Math.round(door.y)), true);

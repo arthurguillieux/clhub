@@ -21,7 +21,7 @@ const R = 3.7,
 /** The path, as a smooth line through its bends. */
 const path = (() => {
   const c = new T.CatmullRomCurve3(BENDS.map(([x, y]) => new T.Vector3(x, 0, y)), false, "centripetal");
-  return c.getSpacedPoints(110).map((p) => [p.x, p.z]);
+  return c.getSpacedPoints(160).map((p) => [p.x, p.z]);
 })();
 const offPath = (x, y) => Math.min(...path.map(([a, b]) => Math.hypot(a - x, b - y)));
 
@@ -204,7 +204,7 @@ export function forest() {
     b = new Batch(),
     G = [];
   world.seed = 77;
-  b.box(-110, -130, -0.2, 256, 220, 0.2, snow ? "#8e96c4" : "#2d3f3a", snow ? "sn" : "gr", 0);
+  b.box(-110, -130, -0.2, 256, 260, 0.2, snow ? "#8e96c4" : "#2d3f3a", snow ? "sn" : "gr", 0);
   path.forEach(([x, y], i) => {
     b.cyl(x, y, -0.03, 1.15 + rand() * 0.16, 1.3, 0.055, shade(snow ? "#6d668a" : "#54495a", 0.95 + rand() * 0.1), "m", 14);
     if (i % 2) b.at(x + (rand() - 0.5) * 1.5, y + (rand() - 0.5) * 1.3, 0.01, rand() * 4, 1, () => b.box(-0.3, -0.22, 0, 0.45 + rand() * 0.25, 0.4, 0.07, shade("#7d7894", 0.85 + rand() * 0.3), "m", 0.05));
@@ -224,12 +224,12 @@ export function forest() {
     if (snow && s > 0.3) b.sph(x, y, s * 1.05, s, "#dfe4ff", "sn", 1.05, 0.8, 0.25, 8);
   }
   const grown = [];
-  for (let i = 0; i < 2600 && grown.length < 260; i++) {
-    const x = -20 + rand() * (WIDE + 40),
-      y = -20 + rand() * (LONG + 24),
+  for (let i = 0; i < 4200 && grown.length < 370; i++) {
+    const x = -9 + rand() * (WIDE + 18),
+      y = -20 + rand() * (LONG + 30),
       o = offPath(x, y),
       far = Math.hypot(x - FOOT[0], y - FOOT[1]);
-    if (o < 2 || far < 10.4 || (Math.abs(x - 18) < 4.5 && y > 11 && y < 23) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < 1.6)) continue;
+    if (o < 2 || far < 10.4 || (Math.abs(x - 18) < 4.5 && y > 11 && y < 25) || grown.some((g) => Math.hypot(g[0] - x, g[1] - y) < 1.6)) continue;
     // Right in front of a path, nothing that would hide who walks there.
     const hides = [1, 2, 3, 4].some((k) => offPath(x, y - k) < 1.1);
     if (hides && rand() < 0.75) continue;
@@ -240,7 +240,7 @@ export function forest() {
     else pine(b, x, y, 1.05 + rand() * 0.75, snow, 0, ["#22484a", "#1f3f45", "#2a4f58"][i % 3], 0.92);
   }
   // Lanterns along the way, fewer and fewer.
-  for (const i of [8, 24, 42, 66]) {
+  for (const i of [24, 46, 68, 96]) {
     const [x, y] = path[i],
       [u, v] = path[i + 1],
       l = Math.hypot(u - x, v - y),
@@ -250,7 +250,7 @@ export function forest() {
   // The moon, right behind it.
   b.sph(FOOT[0] - 9, -34, 27, 7.5, "#e9e2ff", "on", 1, 0.2, 1, 40).halo(FOOT[0] - 9, -33, 27, 46, "#2f2a66");
   // Mist, low, between the trees.
-  for (let i = 0; i < 26; i++) b.halo(rand() * WIDE, 4 + rand() * 32, 0.5 + rand() * 0.6, 6 + rand() * 6, "#14122c");
+  for (let i = 0; i < 34; i++) b.halo(rand() * WIDE, 4 + rand() * 60, 0.5 + rand() * 0.6, 6 + rand() * 6, "#14122c");
   const acts = [
     { x: 17.5, y: 15.8, rd: 2.3, t: "tour", n: "Pousser la porte de la tour" },
     ...Object.entries(HEROES).map(([k, { name }], i) => ({ x: STATUES[i][0] - 0.5, y: STATUES[i][1] + 0.6, rd: 1.9, k: 0.3, t: "heros:" + k, n: `Regarder la statue de ${name}` })),
@@ -278,9 +278,8 @@ export function forest() {
       const far = Math.hypot(x + 0.5 - FOOT[0], y + 0.5 - FOOT[1]);
       return far < 4.8 ? 0.84 : far < 5.5 ? 0.56 : far < 6.2 ? 0.28 : 0;
     },
-    exit: [0, 34],
-    side: "w",
-    LT: [[15.7, 15.7, 2.6, "#ff9a3c"], [20.3, 15.7, 2.6, "#ff9a3c"], [18.6, 16.5, 7, "#8a5cff"], [path[42][0], path[42][1], 2, "#ffce7a"]],
+    exit: [17.5, 68],
+    LT: [[15.7, 15.7, 2.6, "#ff9a3c"], [20.3, 15.7, 2.6, "#ff9a3c"], [18.6, 16.5, 7, "#8a5cff"], [path[68][0], path[68][1], 2, "#ffce7a"]],
     mood: { sky: "#9a94dc", low: "#2a2347", day: 0.5, sun: "#b8b0ff", shine: 0.8, fog: "#241f4a", lamp: 2.4, far: 15 },
     dark: "#241f4a",
     name: "La forêt de l'est",

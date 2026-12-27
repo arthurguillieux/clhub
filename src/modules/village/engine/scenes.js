@@ -468,6 +468,8 @@ function plotModel(i, m) {
   return G;
 }
 
+/** What the end of that road does: it lets one into the forest, or the aura is there. */
+const eastDoor = (y) => (barred() ? "aura:" : "est:") + y;
 export function villageScene() {
   const m = air(),
     bl = new Set(),
@@ -606,18 +608,20 @@ export function villageScene() {
   const { x0, y0, x1, y1 } = world.bounds;
   // Two roads to the south: a few steps out of the village, on either, the professor comes running (professor.js).
   if (!world.edit) for (const x of WAYS) labs.push({ x: x + 1, y: y1 + 4, z: 2.7, n: SITES.sud.n, t: "walk:" + [x, y1 + 4], c: "far" });
-  // To the east, the tower over the trees, and across the road what keeps people away from it (data/east.ts).
+  // To the east, the tower over the trees, and across each road what keeps people away from it (data/east.ts).
   {
     const there = "aller:" + (barred() ? "aura" : "est");
     D(farWoods(), there);
     G.push(farTower());
     if (barred()) G.push(veil());
-    if (!world.edit) labs.push({ x: x1 + 0.4, y: WAYS[1] + 1, z: 3, n: "La forêt de l'est", t: there, c: "far" });
-    acts.push({ x: x1 - 1, y: WAYS[1], rd: 2.6, ...(barred() ? { t: "aura", n: "Avancer vers l'aura" } : { t: "est", n: "Entrer dans la forêt de l'est" }) });
-    G.push(threshold(x1 + 0.6, WAYS[1]));
+    for (const y of world.roads) {
+      if (!world.edit) labs.push({ x: x1 + 0.4, y: y + 1, z: 3, n: "La forêt de l'est", t: "aller:" + eastDoor(y), c: "far" });
+      acts.push({ x: x1 - 1, y, rd: 2.6, t: eastDoor(y), n: barred() ? "Avancer vers l'aura" : "Entrer dans la forêt de l'est" });
+      G.push(threshold(x1 + 0.6, y));
+    }
   }
   return {
-    doors: [{ x: x1 - 1, y: WAYS[1] + 0.5, side: "e", t: barred() ? "aura" : "est", wide: 1.6 }, ...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 0.5, y: y1 + 4, side: "s", t: "sud", wide: 1.6 })) : [])],
+    doors: [...world.roads.map((y) => ({ x: x1 - 1, y: y + 0.5, side: "e", t: eastDoor(y), wide: 1.6 })), ...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 0.5, y: y1 + 4, side: "s", t: "sud", wide: 1.6 })) : [])],
     x0: Math.min(x0, WILD.x0, EDGE.x0),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),

@@ -1,5 +1,4 @@
 import * as T from "three";
-import { WAYS } from "../domain/lots";
 import { Batch, bentVertex, clamp, now, rand, shade, still, uB, uG } from "./bricks";
 import { burst } from "./dust";
 import { playAura } from "./sound";
@@ -8,13 +7,16 @@ import { world } from "./state";
 import { air } from "./sun";
 
 /**
- * What everybody sees of the east from the village: over the trees, the tower; across the road, something violet that
+ * What everybody sees of the east from the village: over the trees, the tower; across each road that goes there, something violet that
  * lets nobody by (data/east.ts tells for whom it opens).
  */
 
 const TAU = Math.PI * 2;
-/** Where it stands across the road. */
-const veilAt = () => [world.bounds.x1 + 0.9, WAYS[1] + 1];
+/** Where it stands across the roads, one after the other; and the road I am on. */
+const veils = () => world.roads.map((y) => [world.bounds.x1 + 0.9, y + 1]);
+const wayOf = (y) => world.roads.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+/** The forest and its tower, seen from the village: at the end of its second road, or nearly. */
+const woodsAt = () => [world.bounds.x1 + 0.9, world.roads[1] + 1];
 export const barred = () => world.east?.way != "open";
 
 /** How far behind the gate it stands, and how small it looks from here. */
@@ -25,7 +27,7 @@ const HILL = 9;
 /** The dark tops of the forest it stands behind: with the rest of the scenery, in its mist. */
 export function farWoods() {
   const b = new Batch(),
-    [x0, y0] = veilAt(),
+    [x0, y0] = woodsAt(),
     snow = !!air().snow;
   world.seed = 77;
   for (let i = 0; i < 150; i++) {
@@ -93,7 +95,7 @@ export function farTower() {
   }
   b.sph(cx - 2.2, cy + 0.9, 19.6, 1.1, "#c79bff", "on", 1, 1, 1.3, 10).halo(cx - 2.6, cy + 1.1, 19.8, 17, "#6b3fc0").halo(cx - 2.6, cy + 1.1, 19.8, 8, "#a57bea");
   far = b.group();
-  const [x0, y0] = veilAt();
+  const [x0, y0] = woodsAt();
   far.position.set(x0 + FAR, 0, y0 - 24);
   far.scale.setScalar(SMALL);
   far.traverse((o) => {
@@ -159,19 +161,19 @@ const FLAMES = `
   }`;
 const uniforms = { uB, uG, t: { value: 0 }, force: { value: 0 } };
 let sheet = null;
-/** Two curtains of it, one behind the other, right across the road. */
+/** Two curtains of it, one behind the other, right across each road. */
 export function veil() {
-  const [x, y] = veilAt(),
-    g = new T.Group();
+  const g = new T.Group();
   sheet ??= new T.ShaderMaterial({ uniforms, vertexShader: bentVertex, fragmentShader: FLAMES, transparent: true, depthWrite: false, side: T.DoubleSide });
-  for (const [dx, w, h] of [[0, 10.4, 5.2], [1.5, 13, 6.6]]) {
-    const m = new T.Mesh(new T.PlaneGeometry(w, h), sheet);
-    m.rotation.y = Math.PI / 2 + (dx ? 0.12 : -0.08);
-    m.position.set(x + dx, h / 2 - 0.05, y);
-    m.renderOrder = 3 - dx;
-    m.userData.t = "aura";
-    g.add(m);
-  }
+  for (const [x, y] of veils())
+    for (const [dx, w, h] of [[0, 10.4, 5.2], [1.5, 13, 6.6]]) {
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), sheet);
+      m.rotation.y = Math.PI / 2 + (dx ? 0.12 : -0.08);
+      m.position.set(x + dx, h / 2 - 0.05, y);
+      m.renderOrder = 3 - dx;
+      m.userData.t = "aller:aura:" + (y - 1);
+      g.add(m);
+    }
   return g;
 }
 
@@ -186,14 +188,15 @@ export function repel(tell) {
   const { me } = world;
   if (shove) return;
   me.path = null;
-  const to = [world.bounds.x1 - 5.2, clamp(me.y, WAYS[1] - 0.4, WAYS[1] + 1.2)];
+  const way = wayOf(me.y),
+    to = [world.bounds.x1 - 5.2, clamp(me.y, way - 0.4, way + 1.2)];
   shove = { t0: now(), from: [me.x, me.y], to, tell };
   me.a = Math.PI / 2;
   playAura();
   burst(now(), me.x + 1.1, 1.1, me.y + 0.5, { n: 34, colors: ["#b98bff", "#7a4bd0", "#e2d3ff"], wide: 1.3, up: 0.8, fall: 1.4, life: 1.1, size: 0.2 });
   // One sees what is beyond.
   was ??= { a: target.a, p: target.p, d: target.d, u: target.u, scene: world.scene };
-  Object.assign(target, { a: -1.32, p: 0.12, d: isPhone() ? 24 : 21, u: isPhone() ? 4 : 5.2, follow: true });
+  Object.assign(target, { a: Math.atan2(me.y - woodsAt()[1] + 24, FAR) - Math.PI / 2, p: 0.12, d: isPhone() ? 24 : 21, u: isPhone() ? 4 : 5.2, follow: true });
 }
 export function auraLife(t) {
   const { me, scene } = world;
@@ -203,7 +206,7 @@ export function auraLife(t) {
     return;
   }
   if (!still) uniforms.t.value = (t / 1000) % 1000;
-  const near = clamp(1 - Math.hypot(me.x - world.bounds.x1, me.y - WAYS[1]) / 9, 0, 1);
+  const near = clamp(1 - Math.hypot(me.x - world.bounds.x1, me.y - wayOf(me.y)) / 9, 0, 1);
   uniforms.force.value += ((shove ? 1.6 : near) - uniforms.force.value) * 0.08;
   if (shove) {
     const u = clamp((t - shove.t0) / (still ? 1 : BACK), 0, 1),
@@ -217,7 +220,7 @@ export function auraLife(t) {
       me.up = 0;
       tell();
     }
-  } else if (was && Math.hypot(me.x - world.bounds.x1, me.y - WAYS[1]) > 9) {
+  } else if (was && Math.hypot(me.x - world.bounds.x1, me.y - wayOf(me.y)) > 9) {
     // Back towards the houses, one sees them as before.
     Object.assign(target, { a: was.a, p: was.p, d: was.d, u: was.u });
     was = null;

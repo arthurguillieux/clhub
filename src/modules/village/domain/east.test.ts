@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AT_GATE, FROM_VILLAGE, LONG, STATUES, WIDE, offWay, walkable } from "./east";
+import { AT_GATE, FOOT, FROM_VILLAGE, LONG, STATUES, WIDE, offWay, walkable } from "./east";
 import { HEROES } from "./tower";
 
 describe("the forest of the east", () => {
@@ -20,10 +20,13 @@ describe("the forest of the east", () => {
   it("keeps everybody on it, but at its very beginning", () => {
     for (const k of seen) {
       const [x, y] = k.split(",").map(Number) as [number, number];
-      expect(x >= 0 && x < WIDE && y > 0 && y < LONG - 1).toBe(true);
+      expect(x > 0 && x < WIDE - 1 && y > 0 && y < LONG).toBe(true);
     }
-    expect(offWay(10, 33.6)).toBeCloseTo(0);
+    expect(offWay(18, 60)).toBeCloseTo(0);
     expect(walkable(2, 20)).toBe(false);
+  });
+  it("goes straight ahead where one comes in, and where one comes up to the tower", () => {
+    for (const y of [66, 63, 60, 23, 20, 17]) expect(offWay(FOOT[0], y)).toBeLessThan(0.5);
   });
   it("lets one come close to each statue", () => {
     expect(STATUES).toHaveLength(Object.keys(HEROES).length);

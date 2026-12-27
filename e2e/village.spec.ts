@@ -379,7 +379,7 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
   // Everybody is stopped by the same aura; only some may go all the same.
   const upToTheAura = async () => {
     await page.goto("/village");
-    await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+    await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
     await expect(page.getByRole("heading", { name: "Une aura maléfique" })).toBeVisible({ timeout: 90_000 });
     // Dressed as the tower, though nothing of the tower is loaded yet.
     await expect(page.locator(".vg-panel")).toHaveCSS("background-color", "rgb(29, 26, 43)");
