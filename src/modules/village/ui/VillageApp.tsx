@@ -16,7 +16,8 @@ import { ChestBody } from "./Chest";
 import { Decorate } from "./Decorate";
 import { HouseholdBody } from "./Household";
 import { LookEditor } from "./LookEditor";
-import { raise, RaiseBody, RaisedBody, WaitingBody } from "./Plot";
+import { raise, RaiseBody, RaisedBody } from "./Plot";
+import { UNSENT, waved } from "./waved";
 import { PreviewBody } from "./Preview";
 import { clubNow, setClock } from "./clock";
 import { Night } from "./Night";
@@ -24,7 +25,7 @@ import { throwMine, useAwake, useConfetti, useTonight } from "./useNight";
 import { newYearNear } from "../domain/midnight";
 import { CORNERS, FURNITURE_PLACES, type Corner } from "./places";
 import { VillageStage } from "./Stage";
-import { loadEngine, patchVillage, reloadVillage, villageNow, useVillageData, useVillageFailed, useVillageWorld } from "./store";
+import { loadEngine, patchVillage, reloadVillage, useVillageData, useVillageFailed, useVillageWorld } from "./store";
 import { Titles } from "./Titles";
 import { TrophyArt } from "./TrophyArt";
 import { FounderBody } from "./Founder";
@@ -40,6 +41,7 @@ import { paintsMe } from "./myFace";
 import { Strike } from "./Strike";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { AURA } from "../domain/east";
+import { freeLots } from "../domain/lots";
 import { SITES } from "../domain/sites";
 import { PLATES } from "../domain/south";
 import { Talk, type Words } from "./Talk";
@@ -60,7 +62,7 @@ type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" 
 const TRIAL_MS = 40_000;
 
 /** The village, full screen. `night`: come for New Year's Eve; `tv`: on the living room's television, `qr` being the way in for the phones. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
-export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; work?: string | null }; discovered: boolean; trying?: string | null }) {
+export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
@@ -93,29 +95,43 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   }, [spot]);
   useEffect(() => () => beThere(null), []);
 
-  // Nobody of my home has come before: the plot is empty, and the first thing to do is to make the house appear.
+  // No house of mine yet: whoever wants one chooses its plot. Shown once, the first time; then a button waits, and says nothing.
   const bare = !!mine && !mine.up;
   const [casting, setCasting] = useState(false);
   const asked = useRef(false);
   const calm = shown && !revealing && !night && !trying;
   useEffect(() => {
-    if (!calm || !bare || asked.current) return;
+    if (!calm || !bare || asked.current || (discovered && !start.plot)) return;
     asked.current = true;
-    engine.current?.showPlot();
     setPanel({ kind: "raise" });
-  }, [calm, bare]);
+  }, [calm, bare, discovered, start.plot]);
+  const free_ = mine && data ? freeLots(data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))) : [];
+  // They shine as long as I am choosing.
+  const offered = panel?.kind === "raise" && !casting ? free_.join() : "";
+  useEffect(() => {
+    if (shown && !casting) engine.current?.offer(offered ? offered.split(",").map(Number) : []);
+  }, [shown, casting, offered]);
+  const picked = panel?.kind === "raise" ? panel.plot : undefined;
+  useEffect(() => {
+    if (picked !== undefined) engine.current?.showPlot(picked);
+  }, [picked]);
+  const askPlot = () => {
+    if (scene.t !== "village") engine.current?.goTo("village"); // changing place closes what was open: the panel comes after
+    setPanel({ kind: "raise" });
+  };
   // Someone I live with did it already: I have come too, that's all.
   const late = calm && !!mine?.up && !data?.people.find((p) => p.id === data.me)?.came;
   useEffect(() => {
     if (late) raiseHouseAction().catch(() => {});
   }, [late]);
-  const summon = async () => {
+  const summon = async (plot?: number) => {
     if (!mine || !data || casting) return;
     setPanel(null);
     setCasting(true);
-    const done = await raise(mine.id, data.me, engine.current);
+    const done = await raise(plot, engine.current, !bare);
     setCasting(false);
-    setPanel({ kind: done ? "raised" : "raise" });
+    setPanel(!done ? { kind: "raise" } : bare ? { kind: "raised" } : null);
+    if (done && !bare) toast("Ta maison est installée sur son nouveau terrain");
   };
 
   // The museum: its pictures come when one is in the Agora, or straight in front of one of them.
@@ -322,11 +338,9 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     drawn(data?.me).then((portrait) => waveAction(who, false, portrait)).then(
       (r) => {
         if (r === "now") awaitAnswer();
-        toast(
-          r === "now" ? `Coucou envoyé à ${name}` : r === "later" ? `${name} trouvera ton coucou dans sa cloche` : r === "again" ? `Tu viens de faire coucou à ${name}. Laisse passer quelques minutes.` : `${name} ne peut pas encore recevoir de coucou.`,
-        );
+        toast(waved(r, name));
       },
-      () => toast("Le coucou n'est pas parti. Réessaie."),
+      () => toast(UNSENT),
     );
   };
 
@@ -374,7 +388,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               setTimeout(() => e.surprise(trying), 1500);
             }
             if (!discovered) discoverVillageAction().catch(() => {});
-            else if (villageNow()?.homes.some((h) => !h.up && h.members.includes(villageNow()!.me))) return;
             else if (start.look) openLook(null);
             else if (start.chest) openChest(e);
             else if (start.note && start.home) setPanel({ kind: "piece", piece: "liege", who: null, home: start.home });
@@ -448,8 +461,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                   </button>
                 )}
                 {shown && bare && !panel && !casting && (
-                  <button type="button" onClick={() => { engine.current?.showPlot(); setPanel({ kind: "raise" }); }} className={CALL}>
-                    <span aria-hidden="true">✨</span> Ta maison t&apos;attend
+                  <button type="button" onClick={askPlot} className={`${PILL} gap-2`}>
+                    <span aria-hidden="true">🏡</span> Demander un terrain
                   </button>
                 )}
               </div>
@@ -483,7 +496,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               }}
             />
           )}
-          {lost && data && <FlatVillage data={data} onRaise={bare ? summon : null} />}
+          {lost && data && <FlatVillage data={data} free={free_} onRaise={bare ? summon : null} />}
           {lost && !data && (
             <div className="absolute inset-0 grid place-content-center gap-3 p-6 text-center">
               <p>Le village n&apos;a pas pu se charger.</p>
@@ -546,6 +559,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onLights={reloadLights}
                 onLight={(light) => setPanel({ kind: "light", light })}
                 engine={engine}
+                free={free_}
+                onPick={(plot) => setPanel({ kind: "raise", plot })}
                 onRaise={summon}
                 onMuseum={reloadMuseum}
                 onHang={(place) => setPanel({ kind: "hang", place })}
@@ -563,6 +578,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onCustom={openCustom}
                 onBag={openBag}
                 onAlbum={openAlbum}
+                onMove={askPlot}
                 onHousehold={() => setPanel({ kind: "household" })}
                 onNotes={(id) => setPanel({ kind: "piece", piece: "liege", who: null, home: id })}
                 onDates={() => setPanel({ kind: "corner", corner: "affiche" })}
@@ -626,8 +642,10 @@ interface BodyProps {
   lights: Light[] | null;
   onLights: () => Promise<void>;
   onLight: (id: string) => void;
-  /** Makes my house appear. */
-  onRaise: () => Promise<unknown>;
+  /** The plots I may settle on; choosing one; making my house appear there. */
+  free: number[];
+  onPick: (plot: number) => void;
+  onRaise: (plot: number) => Promise<unknown>;
   engine: React.RefObject<Engine | null>;
   onMuseum: () => Promise<void>;
   onHang: (place: string) => void;
@@ -648,12 +666,14 @@ interface BodyProps {
   onCustom: () => void;
   onBag: () => void;
   onAlbum: () => void;
+  /** Another plot for my house. */
+  onMove: () => void;
   onHousehold: () => void;
   onReplay: () => void;
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, onRaise, onMuseum, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -673,12 +693,8 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
       </>
     );
   }
-  if (panel.kind === "raise") return <RaiseBody onRaise={onRaise} />;
+  if (panel.kind === "raise") return <RaiseBody data={data} free={free} moving={data.homes.some((h) => h.up && h.members.includes(data.me))} plot={panel.plot} onPick={onPick} onRaise={(plot) => void onRaise(plot)} />;
   if (panel.kind === "raised") return <RaisedBody onEnter={() => onEnter(data.homes.find((h) => h.members.includes(data.me))!.id)} onLook={() => onLook(null)} />;
-  if (panel.kind === "home") {
-    const home = data.homes.find((h) => h.id === panel.home);
-    if (home && !home.up) return <WaitingBody home={home} data={data} onWave={onWave} />;
-  }
   if (panel.kind === "tower" || panel.kind === "hero") return <TowerGate me={data.me} hero={panel.kind === "hero" ? panel.hero : null} onClimb={(run) => void engine.current?.climb(run)} />;
   if (panel.kind === "aura")
     return (
@@ -971,6 +987,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
           <div className="mt-3 grid gap-2">
             <RowButton label="Mon avatar" onClick={() => onLook(null)} />
             <RowButton label="Le foyer" note={data.household.length ? "enfants, chiens, toit" : "enfants, chiens"} onClick={onHousehold} />
+            <RowButton label="Changer de terrain" note="la maison déménage" onClick={onMove} />
             <RowButton label="Revoir la découverte" onClick={onReplay} />
           </div>
         </div>
@@ -1077,7 +1094,7 @@ function CornerBody({ corner, ...at }: { corner: Corner; me: string; home?: stri
 }
 
 /** Where there is no 3D: who lives where, in words. */
-function FlatVillage({ data, onRaise }: { data: VillageData; onRaise: (() => Promise<unknown>) | null }) {
+function FlatVillage({ data, free, onRaise }: { data: VillageData; free: number[]; onRaise: ((plot: number) => Promise<unknown>) | null }) {
   const name = (id: string) => data.people.find((p) => p.id === id)?.name ?? "un membre";
   return (
     <div className="absolute inset-0 overflow-y-auto px-5 pt-20 pb-10">
@@ -1085,20 +1102,19 @@ function FlatVillage({ data, onRaise }: { data: VillageData; onRaise: (() => Pro
         <h2 className="font-display text-2xl font-extrabold">Le village</h2>
         <p className="mt-1 text-sm text-muted">Cet appareil n&apos;affiche pas la 3D : voici les maisons, en toutes lettres.</p>
         {onRaise && (
-          <Button className="mt-4" onClick={() => void onRaise()}>
+          <Button className="mt-4" onClick={() => void onRaise(free[0]!)}>
             <span aria-hidden="true">✨</span> Faire apparaître ma maison
           </Button>
         )}
         <ul className="mt-4 divide-y divide-line-soft">
-          {data.homes.map((h) => (
+          {data.homes.filter((h) => h.up).map((h) => (
             <li key={h.id} className="flex min-h-13 flex-wrap items-center gap-x-3 py-2 text-sm">
               {h.members.map((id) => (
                 <Link key={id} href={`/membres/${id}`} className="font-semibold hover:underline">
                   {name(id)}
                 </Link>
               ))}
-              {!h.up && <span className="text-muted">Terrain réservé, en attente d&apos;une première visite</span>}
-              {h.up && h.kids.length > 0 && <span className="text-muted">{h.kids.map((k) => k.name).join(", ")}</span>}
+              {h.kids.length > 0 && <span className="text-muted">{h.kids.map((k) => k.name).join(", ")}</span>}
             </li>
           ))}
         </ul>

@@ -9,7 +9,7 @@ import { db } from "@/core/db/client";
 import { arcadeScore, recipe, household, householdMember, member, notification, user, villageChest, villageMember, villageHome, villageSnowman } from "@/core/db/schema";
 import { addPiece, movePiece, turnHouse } from "../domain/edit";
 import { plots } from "../domain/homes";
-import { gateOf, lots, PLOT } from "../domain/lots";
+import { freeLots, gateOf, lotOf, PLOT } from "../domain/lots";
 import { WELCOME } from "../domain/chests";
 import { sendChest, withdrawChest } from "./chests";
 import { addNote, editNote, notesOf, removeNote } from "./notes";
@@ -41,7 +41,7 @@ describe("a house of the village", () => {
   let noe: string;
   let homeId: string;
   const home = async (me: string) => (await loadVillage(me)).homes.find((h) => h.members.includes(me))!;
-  const gate = (plot: number) => gateOf(lots(plot + 1)[plot]!);
+  const gate = (plot: number | null) => gateOf(lotOf(plot));
 
   beforeAll(async () => {
     const someone = async (name: string) => {
@@ -60,6 +60,58 @@ describe("a house of the village", () => {
     await db.delete(user).where(inArray(user.id, users));
   });
 
+  it("has no plot until someone who lives there chooses it, then stays there", async () => {
+    const seen = async (me: string) => {
+      const v = await loadVillage(me);
+      const { up, plot } = v.homes.find((h) => h.members.includes(me))!;
+      return { up, plot, came: v.people.find((p) => p.id === me)!.came, chests: v.chests.length };
+    };
+    expect(await seen(lea)).toEqual({ up: false, plot: null, came: false, chests: 0 });
+    const taken = (await loadVillage(lea)).homes.flatMap((h) => (h.plot === null ? [] : [h.plot]));
+    const [first, second, third] = freeLots(taken) as [number, number, number];
+    // Not one of those that are offered.
+    expect(await raiseHouse(lea, 5000)).toBe("taken");
+    expect((await seen(lea)).up).toBe(false);
+    expect(await raiseHouse(lea, second)).toBe("up");
+    expect(await seen(lea)).toMatchObject({ up: true, plot: second, came: true });
+    expect((await seen(lea)).chests).toBeGreaterThan(0);
+    expect(await seen(sam)).toMatchObject({ up: true, plot: second, came: false }); // under the same roof
+    expect(await seen(noe)).toMatchObject({ up: false, plot: null });
+    expect(await raiseHouse(noe, second)).toBe("taken");
+    // Once it stands, asking again moves nothing.
+    const at = (await db.select().from(villageMember).where(eq(villageMember.memberId, lea)))[0]!.raisedAt;
+    expect(await raiseHouse(lea, third)).toBe("up");
+    expect((await db.select().from(villageMember).where(eq(villageMember.memberId, lea)))[0]!.raisedAt).toEqual(at);
+    expect((await seen(lea)).plot).toBe(second);
+    // Unless they move, with all they have; the plot they leave is free again.
+    expect(await raiseHouse(lea, second, true)).toBe("taken");
+    expect(await raiseHouse(lea, third, true)).toBe("up");
+    expect(await seen(sam)).toMatchObject({ up: true, plot: third });
+    expect(await raiseHouse(lea, second, true)).toBe("up");
+    await raiseHouse(sam);
+    // Without a wish, the nearest to the Agora.
+    await raiseHouse(noe);
+    expect((await seen(noe)).plot).toBe(first);
+  });
+
+  it("gives a plot to one home only when two people want it at the same moment", async () => {
+    const more: string[] = [];
+    try {
+      const two = [];
+      for (const name of ["Nour", "Ali"]) {
+        const userId = randomUUID();
+        more.push(userId);
+        await db.insert(user).values({ id: userId, email: `village-${userId}@example.com`, name, emailVerified: true });
+        two.push((await db.insert(member).values({ userId }).returning())[0]!.id);
+      }
+      const [plot] = freeLots((await loadVillage(lea)).homes.flatMap((h) => (h.plot === null ? [] : [h.plot])));
+      expect((await Promise.all(two.map((id) => raiseHouse(id, plot)))).sort()).toEqual(["taken", "up"]);
+    } finally {
+      await db.delete(member).where(inArray(member.userId, more));
+      await db.delete(user).where(inArray(user.id, more));
+    }
+  });
+
   it("keeps its plot while others arrive and several visitors look at once", async () => {
     const { plot } = await home(lea);
     const more: string[] = [];
@@ -69,7 +121,8 @@ describe("a house of the village", () => {
         const userId = randomUUID();
         more.push(userId);
         await db.insert(user).values({ id: userId, email: `village-${userId}@example.com`, name: "Nour", emailVerified: true });
-        await db.insert(member).values({ userId });
+        const id = (await db.insert(member).values({ userId }).returning())[0]!.id;
+        looking.push(raiseHouse(id).then(() => loadVillage(id)));
         const seen = await Promise.all([...looking, loadVillage(sam), loadVillage(lea), loadVillage(noe)]);
         for (const v of seen) expect(v.homes.find((h) => h.id === homeId)!.plot).toBe(plot);
       }
@@ -132,23 +185,6 @@ describe("a house of the village", () => {
     const { house } = await home(lea);
     expect(house.wall).toBe(1);
     expect(house.items.filter((o) => o.k === "tableau").map((o) => o.w).sort()).toEqual([lea, sam].sort());
-  });
-
-  it("appears once someone who lives there has come, and stays", async () => {
-    const seen = async (me: string) => {
-      const v = await loadVillage(me);
-      return { up: v.homes.find((h) => h.members.includes(me))!.up, came: v.people.find((p) => p.id === me)!.came, chests: v.chests.length };
-    };
-    expect(await seen(lea)).toEqual({ up: false, came: false, chests: 0 });
-    await raiseHouse(lea);
-    expect(await seen(lea)).toMatchObject({ up: true, came: true });
-    expect((await seen(lea)).chests).toBeGreaterThan(0);
-    expect(await seen(sam)).toMatchObject({ up: true, came: false }); // under the same roof
-    expect(await seen(noe)).toMatchObject({ up: false });
-    const first = (await db.select().from(villageMember).where(eq(villageMember.memberId, lea)))[0]!.raisedAt;
-    await raiseHouse(lea);
-    expect((await db.select().from(villageMember).where(eq(villageMember.memberId, lea)))[0]!.raisedAt).toEqual(first);
-    await raiseHouse(noe);
   });
 
   it("is given what its chests hold, once one of its people has opened them", async () => {
@@ -368,6 +404,8 @@ describe("a house of the village", () => {
     const all = (await loadVillage(lea)).homes;
     // Which plot they get depends on who else has just left: domain/homes.test.ts.
     expect(all.filter((h) => h.members.includes(lea) || h.members.includes(noe)).map((h) => h.members.length)).toEqual([1, 1]);
-    expect(new Set(all.map((h) => h.plot)).size).toBe(all.length);
+    const plots = all.filter((h) => h.up).map((h) => h.plot);
+    expect(plots).not.toContain(null);
+    expect(new Set(plots).size).toBe(plots.length);
   });
 });

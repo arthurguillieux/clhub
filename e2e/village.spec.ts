@@ -73,7 +73,7 @@ test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, 
     await expect(page.getByRole("link", { name: "Entrer au village" })).toBeVisible();
 
     // Who has come, and who hasn't yet.
-    await expect(page.getByRole("region", { name: "Qui est venu" }).locator("div", { hasText: "Pas encore venus" })).toContainText("Voisin");
+    await expect(page.getByRole("region", { name: "Qui a sa maison" }).locator("div", { hasText: "Pas encore de maison" })).toContainText("Voisin");
 
     // Whose portraits hang in the founders' wing.
     const wing = page.getByRole("region", { name: "L'aile des fondateurs" });
@@ -170,18 +170,38 @@ test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, 
     await expect(late.getByRole("link", { name: /Minuit dans.*Rejoindre l'Agora/ })).toHaveAttribute("href", "/village?minuit=1");
     await late.close();
 
-    // My plot is empty: the first thing to do is to make my house appear. Then a bear, kept.
+    // No house of mine yet, nor any plot kept for me: I choose one, and it appears there. Then a bear, kept.
     const mineNow = async () => {
       const all = await (await page.request.get("/api/village")).json();
       return { up: all.homes.find((h: { members: string[] }) => h.members.includes(all.me)).up, chests: all.chests.length };
     };
     expect(await mineNow()).toEqual({ up: false, chests: 0 });
-    await page.goto("/village?avatar=1");
-    await page.getByRole("button", { name: "Faire apparaître ma maison" }).click({ timeout: 90_000 });
+    await page.goto("/village");
+    await page.getByRole("button", { name: "Demander un terrain" }).click({ timeout: 90_000 });
+    await expect(page.locator(".vg-lb", { hasText: "Libre" })).toHaveCount(6, { timeout: 90_000 });
+    await page.screenshot({ path: "test-results/village-terrains.png" });
+    await expect(page.getByRole("button", { name: "Faire apparaître ma maison ici" })).toBeDisabled();
+    await page.getByRole("radiogroup", { name: "Les terrains libres" }).getByRole("radio").nth(1).click();
+    await page.screenshot({ path: "test-results/village-terrain.png" });
+    await page.getByRole("button", { name: "Faire apparaître ma maison ici" }).click({ timeout: 90_000 });
     await expect(page.getByRole("heading", { name: "Te voilà chez toi !" })).toBeVisible({ timeout: 150_000 });
     expect((await mineNow()).up).toBe(true);
     expect((await mineNow()).chests).toBeGreaterThan(0);
-    await page.getByRole("button", { name: "Créer mon avatar" }).click();
+    // Another plot, all things considered: the house goes there.
+    const plotNow = async () => {
+      const all = await (await page.request.get("/api/village")).json();
+      return all.homes.find((h: { members: string[] }) => h.members.includes(all.me)).plot;
+    };
+    const before = await plotNow();
+    await page.getByRole("button", { name: "Fermer le panneau" }).click();
+    await page.getByRole("button", { name: "Personnaliser" }).click();
+    await page.getByRole("button", { name: /Changer de terrain/ }).click();
+    await page.getByRole("radiogroup", { name: "Les terrains libres" }).getByRole("radio").nth(2).click();
+    await page.getByRole("button", { name: "Installer ma maison ici" }).click();
+    await expect(page.getByText("Ta maison est installée sur son nouveau terrain")).toBeVisible({ timeout: 150_000 });
+    expect(await plotNow()).not.toBe(before);
+    await page.screenshot({ path: "test-results/village-demenage.png" });
+    await page.goto("/village?avatar=1");
     await page.getByRole("button", { name: "Ours" }).click({ timeout: 90_000 });
     // The choices stop above the bottom of the screen: beyond, nobody could reach the last ones.
     const choices = (await page.getByRole("tabpanel").boundingBox())!;

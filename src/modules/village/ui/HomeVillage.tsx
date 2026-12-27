@@ -80,7 +80,7 @@ function Reveal({ onClose }: { onClose: (seen: boolean) => void }) {
             {stuck
               ? "Vérifie ta connexion, puis réessaie. Si ça recommence, cet appareil n'affiche sans doute pas la 3D."
               : bare
-                ? "Un terrain t'y attend, avec ton nom sur la pancarte. À toi d'y faire apparaître ta maison."
+                ? "Tout le club s'y retrouve autour de l'Agora. Si tu veux y avoir ta maison, choisis ton terrain."
                 : "Tout le club y a sa place, et l'Agora est au milieu. Tu le retrouveras en haut de l'accueil."}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -94,9 +94,14 @@ function Reveal({ onClose }: { onClose: (seen: boolean) => void }) {
             ) : (
               <>
                 {bare ? (
-                  <LinkButton href="/village">
-                    <span aria-hidden="true">✨</span> Faire apparaître ma maison
-                  </LinkButton>
+                  <>
+                    <LinkButton href="/village?terrain=1">
+                      <span aria-hidden="true">🏡</span> Choisir mon terrain
+                    </LinkButton>
+                    <LinkButton href="/village" variant="ghost">
+                      Me promener
+                    </LinkButton>
+                  </>
                 ) : (
                   <>
                     <LinkButton href="/village?avatar=1">Créer mon avatar</LinkButton>

@@ -5,7 +5,7 @@ import { toast } from "@/core/ui/components/Toaster";
 import { addRoom, copyPiece, moveHouse, movePiece, nameOfPiece, removePiece, setWalls, turnHouse, turnPiece, type Change, type Where } from "../domain/edit";
 import { choicesOf, furniture } from "../domain/catalog";
 import { FINE, type House, type Line } from "../domain/house";
-import { gateOf, lots } from "../domain/lots";
+import { gateOf, lotOf } from "../domain/lots";
 import { paintFloor, paintWalls, type Face } from "../domain/paint";
 import type { VillageHome } from "../types";
 import { changeHouse, onCrossed, saveHouseNow, villageNow, type loadEngine } from "./store";
@@ -72,8 +72,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   const [grid, setGrid] = useState(true);
   const step = grid ? 1 : FINE;
   const [past, setPast] = useState<House[]>([]);
-  const plot = mine?.plot ?? 0;
-  const gate = gateOf(lots(plot + 1)[plot]!);
+  const gate = gateOf(lotOf(mine?.plot ?? null));
   const id = mine?.id;
   // Two arrows can be pressed before the page is drawn again: always the house as it is now.
   const house = () => villageNow()?.homes.find((h) => h.id === id)?.house;

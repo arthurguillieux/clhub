@@ -6,7 +6,7 @@ import { usePresence } from "@/core/presence/store";
 import { toast } from "@/core/ui/components/Toaster";
 import { mergeHouses } from "../domain/edit";
 import type { House } from "../domain/house";
-import { gateOf, lots } from "../domain/lots";
+import { gateOf, lotOf } from "../domain/lots";
 import { seasonOf } from "../domain/season";
 import { cornerOf } from "../domain/whereabouts";
 import type { VillageData, VillageWorld } from "../types";
@@ -59,7 +59,7 @@ export const villageNow = () => data;
 /** The house as the server has it: what I changed since is told from it. */
 let saved: { id: string; house: House } | null = null;
 const homeOfMine = () => data?.homes.find((h) => h.members.includes(data!.me)) ?? null;
-const gateAt = (plot: number) => gateOf(lots(plot + 1)[plot]!);
+const gateAt = (plot: number | null) => gateOf(lotOf(plot));
 
 /**
  * What isn't saved yet is also written on this device: the page may be closed, or loaded again for a new version of the
@@ -86,7 +86,7 @@ function dropDraft() {
     localStorage.removeItem(DRAFT);
   } catch {}
 }
-function recover(mine: { id: string; plot: number; house: House }) {
+function recover(mine: { id: string; plot: number | null; house: House }) {
   let draft: Draft | null = null;
   try {
     draft = JSON.parse(localStorage.getItem(DRAFT) ?? "null") as Draft | null;

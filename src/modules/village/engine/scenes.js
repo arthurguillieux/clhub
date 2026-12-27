@@ -31,7 +31,8 @@ import { NOTE_COLORS, stopsOne } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
 import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
-import { PLOT, WAYS } from "../domain/lots";
+import { gateOf, lotOf, PLOT, WAYS } from "../domain/lots";
+import { glade, gladeBlocks, gladesOf } from "./glades";
 import { onSouthRoad } from "../domain/south";
 import { barred, farTower, farWoods, veil } from "./aura";
 import { threshold } from "./easttower";
@@ -60,8 +61,6 @@ import { deName, nameOf, online, personOf, together, world } from "./state";
 const family = (h) => together([...h.names, ...h.kids.filter((k) => k.named).map((k) => k.n)]);
 const awake = (h) => h.who.some(online);
 const gate = (i) => world.gates[i];
-/** What a plot says while nobody has come. */
-const reserved = (h) => "Réservé : " + together(h.names);
 const isMine = (i) => i === mine();
 /** « Chez nous » or « chez moi ». */
 const ours = (h) => (h.who.length + h.kids.length > 1 ? "nous" : "moi");
@@ -236,7 +235,7 @@ function groundOf(k) {
   for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
   // To the west, the roads stop at the forest.
   for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
-  const near = (x, y, d) => world.lots.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
+  const near = (x, y, d) => world.ground.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
   const pond = [
     [-17, 41],
     [-36, 42],
@@ -244,8 +243,9 @@ function groundOf(k) {
   const LT0 = (x, y) => {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) b.box(x + i * 4, y + j * 4, -0.1, 4, 4, 0.18, m.lot, "gr", 0);
   };
-  world.lots.forEach(([x, y]) => LT0(x, y));
+  world.ground.forEach(([x, y]) => LT0(x, y));
   LT0(13, 13);
+  for (const g of gladesOf(world.ground)) glade(b, g, m);
   for (let i = 0; i < (coarse || world.width <= 640 ? 150 : 270); i++) {
     const x = -40 + rand() * 122,
       y = -40 + rand() * 122,
@@ -354,11 +354,11 @@ function squareTree(n, m, s) {
   return b.group();
 }
 
-/** A plot that waits for its house: four stakes, a string of pennants, a sign by the gate; on mine, something shimmers already. */
+/** A plot I may choose: four stakes, a string of pennants, a sign by the gate, and something that shimmers already. */
 function barePlot(i, m) {
-  const [ox, oy] = world.lots[i],
+  const { x: ox, y: oy } = lotOf(i),
     b = new Batch(),
-    g = gate(i),
+    g = gateOf(lotOf(i)),
     E = PLOT - 0.6,
     stakes = [
       [0.6, 0.6],
@@ -403,17 +403,15 @@ function barePlot(i, m) {
     b.box(-0.24, 0.07, 0.84, 0.48, 0.03, 0.34, "#fff6e2", "m", 0).poly([[-0.34, 0.09, 1.18], [0.34, 0.09, 1.18], [0, 0.09, 1.5]], "#d2524a").box(-0.06, 0.1, 0.84, 0.12, 0.02, 0.2, "#8a6244", "m", 0);
   });
   if (m.snow) b.box(sx - 0.74, sy - 0.08, 1.63, 1.48, 0.2, 0.07, "#ffffff", "sn");
-  if (isMine(i)) {
-    for (let k = 0; k < 26; k++) {
-      const a = k * 2.4,
-        r = 0.6 + (k % 7) * 0.62;
-      b.sph(PLOT / 2 + Math.cos(a) * r, PLOT / 2 + Math.sin(a) * r, 0.35 + ((k * 5) % 9) * 0.24, 0.06 + (k % 3) * 0.02, ["#ffe27a", "#ffffff", "#8ff5da"][k % 3], k % 2 ? "tw" : "tw2", 1, 1, 1, 6);
-    }
-    b.pool(PLOT / 2 - 4.5, PLOT / 2 - 4.5, 0.08, 9, 9, "#ffe08a").halo(PLOT / 2, PLOT / 2, 2.7, 4.4, "#6a5c26");
+  for (let k = 0; k < 26; k++) {
+    const a = k * 2.4,
+      r = 0.6 + (k % 7) * 0.62;
+    b.sph(PLOT / 2 + Math.cos(a) * r, PLOT / 2 + Math.sin(a) * r, 0.35 + ((k * 5) % 9) * 0.24, 0.06 + (k % 3) * 0.02, ["#ffe27a", "#ffffff", "#8ff5da"][k % 3], k % 2 ? "tw" : "tw2", 1, 1, 1, 6);
   }
+  b.pool(PLOT / 2 - 4.5, PLOT / 2 - 4.5, 0.08, 9, 9, "#ffe08a").halo(PLOT / 2, PLOT / 2, 2.7, 4.4, "#6a5c26");
   const G = b.group();
   G.position.set(ox, 0, oy);
-  G.userData.t = isMine(i) ? "raise" : "plot:" + i;
+  G.userData.t = "take:" + i;
   return G;
 }
 function plotModel(i, m) {
@@ -421,7 +419,7 @@ function plotModel(i, m) {
     [ox, oy] = world.lots[i],
     b = new Batch(),
     g = gate(i);
-  world.seed = i * 37 + 5;
+  world.seed = h.n * 37 + 5;
   for (const q of slabsOf(h, g)) b.at(q.x, q.y, 0.05, q.r, 1, () => b.box(-q.w / 2, -q.d / 2, 0, q.w, q.d, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05));
   if (h.fence) {
     const f = h.fence,
@@ -486,23 +484,23 @@ export function villageScene() {
   let stageChest = null;
   const smoke = [];
   const adB = (q, ox = 0, oy = 0, to = bl) => q.forEach(([x, y]) => to.add(x + ox + "," + (y + oy)));
+  for (const i of world.offer) {
+    // The one just chosen: its house is there.
+    if (world.homes.some((h) => h.plot == i)) continue;
+    G.push(barePlot(i, m));
+    const { x, y } = lotOf(i);
+    labs.push({ x: x + PLOT / 2, y: y + PLOT / 2, z: 2.6, n: "Libre", t: "take:" + i, c: "me" });
+  }
+  for (const c of gladesOf(world.ground).flatMap(gladeBlocks)) bl.add(c);
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
-    if (!h.up) {
-      G.push(barePlot(i, m));
-      const [u, v] = world.gates[i],
-        t = isMine(i) ? "raise" : "plot:" + i;
-      labs.push({ x: ox + PLOT / 2, y: oy + PLOT / 2, z: isMine(i) ? 2.6 : 1.4, n: isMine(i) ? "Ton terrain" : reserved(h), t, c: isMine(i) ? "me" : "kept" });
-      acts.push({ x: ox + u + 0.5, y: oy + (v ? v - 1 : 2), t, n: isMine(i) ? "Faire apparaître ma maison" : "Lire la pancarte", rd: isMine(i) ? 9 : 2.2 });
-      return;
-    }
     const shell = [h.rooms.map((a) => [a.x, a.y, a.t]), h.clad, h.wall, h.fr, h.win, h.lv, h.roof, h.sh, h.hr];
     D(
-      keep(() => plotModel(i, m), "plot", i, ox, oy, shell, h.hx, h.hy, h.fence, h.yard),
+      keep(() => plotModel(i, m), "plot", h.id, ox, oy, shell, h.hx, h.hy, h.fence, h.yard),
       "mail:" + i,
     );
     const g = D(
-      keep(() => ((world.seed = i + 3), houseModel(h, litH(h, m))), "house", i, shell, awake(h), h.lights),
+      keep(() => ((world.seed = h.n + 3), houseModel(h, litH(h, m))), "house", h.id, shell, awake(h), h.lights),
       "house:" + i,
     );
     g.position.set(ox + h.hx, 0, oy + h.hy);
@@ -516,7 +514,7 @@ export function villageScene() {
           return b.group();
         },
         "yard",
-        i,
+        h.id,
         j,
         o.k,
         o.c,

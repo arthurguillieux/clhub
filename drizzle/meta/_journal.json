@@ -1758,6 +1758,13 @@
       "when": 1798397359174,
       "tag": "0250_tour_est",
       "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1798405826767,
+      "tag": "0251_nouveautes_terrains",
+      "breakpoints": true
     }
   ]
 }

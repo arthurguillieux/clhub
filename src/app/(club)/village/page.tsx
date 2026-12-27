@@ -10,13 +10,13 @@ import { VillageApp } from "@/modules/village/ui/VillageApp";
 
 export const metadata: Metadata = { title: "Le village" };
 
-export default async function VillagePage({ searchParams }: { searchParams: Promise<{ chez?: string; avatar?: string; coffre?: string; mot?: string; essai?: string; minuit?: string; tele?: string; cadre?: string }> }) {
+export default async function VillagePage({ searchParams }: { searchParams: Promise<{ chez?: string; avatar?: string; coffre?: string; mot?: string; essai?: string; minuit?: string; tele?: string; cadre?: string; terrain?: string }> }) {
   const session = await getSession();
   if (!session) return null; // guarded by (club)/layout.tsx
   if (!(await mayVisit(session.member))) redirect("/");
-  const { chez, avatar, coffre, mot, essai, minuit, tele, cadre } = await searchParams;
+  const { chez, avatar, coffre, mot, essai, minuit, tele, cadre, terrain } = await searchParams;
   const [row] = await db.select({ at: villageMember.discoveredAt }).from(villageMember).where(eq(villageMember.memberId, session.member.id));
   const tv = tele === "1";
   const night = tv || minuit === "1" || (essai === "reveillon" && session.member.role === "admin") ? { tv, qr: tv ? await buzzerQrSvg(`${process.env.APP_URL ?? "http://localhost:3000"}/village?minuit=1`) : undefined } : null;
-  return <VillageApp night={night} start={{ home: chez ?? null, look: avatar === "1", chest: coffre === "1", note: mot === "1", work: cadre ?? null }} discovered={!!row?.at || (await villageMode()) !== "open"} trying={session.member.role === "admin" ? (essai ?? null) : null} />;
+  return <VillageApp night={night} start={{ home: chez ?? null, look: avatar === "1", chest: coffre === "1", note: mot === "1", plot: terrain === "1", work: cadre ?? null }} discovered={!!row?.at || (await villageMode()) !== "open"} trying={session.member.role === "admin" ? (essai ?? null) : null} />;
 }

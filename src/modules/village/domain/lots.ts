@@ -36,6 +36,23 @@ export function lots(n: number): Lot[] {
   return all;
 }
 
+/** The plots one may choose from: the nearest to the Agora that nobody lives on. */
+export function freeLots(taken: number[], most = 6): number[] {
+  const out: number[] = [];
+  for (let n = 0; out.length < most; n++) if (!taken.includes(n)) out.push(n);
+  return out;
+}
+/** Plot number `n`; without one yet, a house is thought out for the first. */
+export const lotOf = (n: number | null) => lots((n ?? 0) + 1)[n ?? 0]!;
+/** Where a plot is, seen from the Agora: « au sud-est de l'Agora ». */
+export function whereIs({ x, y }: Lot): string {
+  const [a, b] = [y < 13 ? "nord" : y > 13 ? "sud" : "", x < 13 ? "ouest" : x > 13 ? "est" : ""];
+  const way = a && b ? `${a}-${b}` : a || b;
+  return `${Math.max(Math.abs(x - 13), Math.abs(y - 13)) > STEP ? "plus loin " : ""}${/^[eo]/.test(way) ? "à l'" : "au "}${way} de l'Agora`;
+}
+/** Those that share a side, a road at most between them. */
+export const nextTo = (a: Lot, b: Lot) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === STEP;
+
 /** Plots south of the Agora open to the north, the others to the south: always onto a road. */
 export const opensNorth = (lot: Lot) => lot.y >= 31;
 /** The first of the two cells of a plot's gate. */

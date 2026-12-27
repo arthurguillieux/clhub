@@ -34,6 +34,7 @@ export default async function VillageAdminPage() {
   const session = await requireAdmin();
   const [mode, chests, those] = await Promise.all([villageMode(), chestsForAdmin(), women()]);
   const { homes, people, founders } = mode === "closed" ? { homes: [], people: [], founders: [] } : await loadVillage(session.member.id);
+  const housed = (id: string) => homes.some((h) => h.up && h.members.includes(id));
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? "un membre";
   const members = people.map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return (
@@ -54,13 +55,13 @@ export default async function VillageAdminPage() {
         />
       )}
       {mode !== "closed" && (
-        <section aria-label="Qui est venu" className="mt-8">
-          <h2 className="font-display text-lg font-extrabold">Qui est venu</h2>
-          <p className="mt-1 text-sm text-muted">Au village, une maison n&apos;apparaît qu&apos;à la première visite. Avant, c&apos;est un terrain vide avec un nom sur la pancarte.</p>
+        <section aria-label="Qui a sa maison" className="mt-8">
+          <h2 className="font-display text-lg font-extrabold">Qui a sa maison</h2>
+          <p className="mt-1 text-sm text-muted">Au village, chacun choisit son terrain et y fait apparaître sa maison, s&apos;il le souhaite. Ceux qui n&apos;en ont pas s&apos;y promènent comme les autres.</p>
           <dl className="mt-3 space-y-3 text-sm">
             {[
-              { title: "Déjà venus", list: people.filter((p) => p.came) },
-              { title: "Pas encore venus", list: people.filter((p) => !p.came) },
+              { title: "Ont leur maison", list: people.filter((p) => housed(p.id)) },
+              { title: "Pas encore de maison", list: people.filter((p) => !housed(p.id)) },
             ].map((g) => (
               <div key={g.title}>
                 <dt className="font-semibold">

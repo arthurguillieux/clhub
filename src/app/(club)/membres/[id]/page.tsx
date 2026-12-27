@@ -22,6 +22,8 @@ import { SectionTile } from "@/core/ui/components/SectionIcon";
 import { POLES } from "@/core/ui/sections";
 import { MemberTops } from "../../recos/MemberTops";
 import { membersWithShelves } from "@/modules/recos/data/library";
+import { mayVisit, villageMode } from "@/modules/village/data/access";
+import { WaveButton } from "@/modules/village/ui/WaveButton";
 import type { Metadata } from "next";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -44,6 +46,7 @@ export default async function MemberProfilePage({
 
   const isAdmin = await isAdminModeActive();
   const self = profile.id === session.member.id;
+  const mayWave = !self && (await villageMode()) === "open" && (await mayVisit(session.member));
   // Their Bibliothèque, when there's something in it one may see.
   const hasShelves = self || (await membersWithShelves(session.member.id)).some((m) => m.id === profile.id);
   // One's own page syncs the badges (a freshly earned one shows at once) and lists those still to earn.
@@ -87,6 +90,11 @@ export default async function MemberProfilePage({
             <span aria-hidden="true">🧸 </span>
             {children.map((c) => `${c.label}${c.age ? ` (${c.age})` : ""}`).join(", ")}
           </p>
+        )}
+        {mayWave && (
+          <div className="mt-3">
+            <WaveButton to={profile.id} name={profile.name || "ce membre"} />
+          </div>
         )}
         {self && (
           // Discreet on purpose: the loans and borrowings have their own page, one tap away.

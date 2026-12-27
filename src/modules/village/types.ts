@@ -27,10 +27,10 @@ export interface VillageHome {
   /** The household's id, or the member's. */
   id: string;
   members: string[];
-  /** The house stands: someone who lives there has come and made it appear. Otherwise the plot waits, empty. */
+  /** The house stands: someone who lives there has chosen its plot. Otherwise it is nowhere in the village. */
   up: boolean;
-  /** Which plot it stands on (domain/lots.ts). */
-  plot: number;
+  /** Which plot it stands on (domain/lots.ts); null until it stands. */
+  plot: number | null;
   house: House;
   /** How many times the house was saved: sent back with the next change. */
   rev: number;
@@ -155,8 +155,8 @@ export type Opened =
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
   | { kind: "corner"; corner: string }
   | { kind: "chest" }
-  /** My plot, still empty. */
-  | { kind: "raise" }
+  /** The plots one may choose from; one of them. */
+  | { kind: "raise"; plot?: number }
   /** The sign of what is being built (domain/sites.ts). */
   | { kind: "site"; site: SiteKey }
   /** What is written on a sign or a door of the southern road (domain/south.ts). */

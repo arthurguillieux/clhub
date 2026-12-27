@@ -59,10 +59,12 @@ export function spots(list: Record<string, Spot | null>, all?: boolean): void;
 export function exhibit(rooms: Room[]): void;
 /** What was written in the grimoire goes into the fire: it leaves this page for nowhere. Resolves once it is ashes. */
 export function burn(text: string): Promise<void>;
-/** In front of my plot, to make my house appear. */
-export function showPlot(): void;
-/** Sparks gather over my plot, then `show` is called: whatever it puts there comes out of the ground. Resolves once it stands. */
-export function conjure(show: () => void): Promise<void>;
+/** The plots I may choose from, by their number: they shine, and each can be touched. An empty list: no more. */
+export function offer(plots: number[]): void;
+/** In front of that plot. */
+export function showPlot(plot: number): void;
+/** Sparks gather over that plot, then `show` is called: whatever it puts there comes out of the ground. Resolves once it stands. */
+export function conjure(plot: number, show: () => void): Promise<void>;
 /** A copy of that founder's portrait, painted now if it wasn't yet. */
 export function portraitOf(id: string): HTMLCanvasElement | null;
 /** Goes in front of that frame; false: it hangs no more. */

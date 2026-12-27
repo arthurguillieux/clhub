@@ -1,47 +1,68 @@
 "use client";
 
-import { useState } from "react";
-import { Button, LinkButton } from "@/core/ui/components/Button";
+import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import { raiseHouseAction } from "../actions";
 import { householdLabel } from "../domain/homes";
-import type { VillageData, VillageHome } from "../types";
-import { patchVillage, reloadVillage, type loadEngine } from "./store";
+import { lotOf, nextTo, whereIs } from "../domain/lots";
+import type { VillageData } from "../types";
+import { reloadVillage, type loadEngine } from "./store";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 
-/** Kept, then shown: the house of this home stands from now on. */
-export async function raise(home: string, me: string, engine: Engine | null): Promise<boolean> {
-  if (!(await raiseHouseAction().then(() => true, () => false))) {
-    toast("La magie n'a pas pris. Vérifie ta connexion, puis réessaie.");
+/** Its plot is mine, then it is shown: the house of this home stands there from now on. */
+export async function raise(plot: number | undefined, engine: Engine | null, move = false): Promise<boolean> {
+  // What I was still changing at home is kept first.
+  if (move) await reloadVillage();
+  const done = await raiseHouseAction(plot, move).catch(() => null);
+  if (done !== "up") {
+    toast(done ? "Quelqu'un vient de s'installer là. Choisis un autre terrain." : "La magie n'a pas pris. Vérifie ta connexion, puis réessaie.");
+    if (done) await reloadVillage();
     return false;
   }
-  const show = () => {
-    patchVillage((d) => ({ ...d, homes: d.homes.map((h) => (h.id === home ? { ...h, up: true } : h)), people: d.people.map((p) => (p.id === me ? { ...p, came: true } : p)) }));
-    void reloadVillage(); // the welcome chest is at the door now
-  };
-  if (engine) await engine.conjure(show);
-  else show();
+  // The house, and the welcome chest at its door.
+  if (engine && plot !== undefined) await engine.conjure(plot, () => void reloadVillage());
+  else await reloadVillage();
   return true;
 }
 
-/** My plot, still empty: the first thing to do in the village. */
-export function RaiseBody({ onRaise }: { onRaise: () => Promise<unknown> }) {
-  const [busy, setBusy] = useState(false);
+/** « au sud de l'Agora, à côté de Léa et Sam » */
+function Place({ plot, data }: { plot: number; data: VillageData }) {
+  const lot = lotOf(plot);
+  const name = (id: string) => data.people.find((p) => p.id === id)?.name ?? "un membre";
+  const beside = data.homes.filter((h) => h.up && h.plot !== null && nextTo(lot, lotOf(h.plot))).map((h) => householdLabel(h.members.map(name)));
+  const where = whereIs(lot);
   return (
-    <div className="overflow-y-auto px-5 pt-5 pb-6 text-center">
-      <h2 className="px-10 font-display text-2xl font-extrabold text-balance">Ce terrain est à toi</h2>
-      <p className="mx-auto mt-2 max-w-[34ch] text-balance text-muted">On te l&apos;a gardé. Il ne lui manque que ta maison.</p>
-      <Button
-        className="mt-5 min-h-13 px-6 text-base"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          void onRaise().finally(() => setBusy(false));
-        }}
-      >
-        <span aria-hidden="true">✨</span> Faire apparaître ma maison
-      </Button>
+    <span className="min-w-0">
+      <span className="block font-semibold">{where.charAt(0).toUpperCase() + where.slice(1)}</span>
+      <span className="block text-sm text-muted">{beside.length ? `À côté de chez ${beside.slice(0, 2).join(", et de chez ")}` : "Au calme, sans voisin pour l'instant"}</span>
+    </span>
+  );
+}
+
+/** Where to settle: the plots that shine in the village, and the same ones in words. */
+export function RaiseBody({ data, free, moving, plot, onPick, onRaise }: { data: VillageData; free: number[]; moving: boolean; plot: number | undefined; onPick: (plot: number) => void; onRaise: (plot: number) => void }) {
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="px-5 pt-4">
+        <h2 className="pr-10 font-display text-2xl font-extrabold">{moving ? "Changer de terrain" : "Choisis ton terrain"}</h2>
+        <p className="mt-1 text-muted">Touche un terrain qui brille, ou prends-le dans la liste. {moving ? "Ta maison s'y installe avec son jardin et ses meubles." : "Ta maison y apparaît tout de suite. Tu pourras changer de terrain plus tard."}</p>
+      </div>
+      <div role="radiogroup" aria-label="Les terrains libres" className="mt-3 min-h-0 flex-1 overflow-y-auto border-y border-line-soft px-3 py-1">
+        {free.map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={n === plot} onClick={() => onPick(n)} className={`flex min-h-13 w-full items-center gap-3 rounded-xl px-2 py-2 text-left ${n === plot ? "bg-primary/20" : "hover:bg-surface-raised"}`}>
+            <span aria-hidden="true" className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 ${n === plot ? "border-primary bg-primary text-primary-ink" : "border-line"}`}>
+              {n === plot ? "✓" : ""}
+            </span>
+            <Place plot={n} data={data} />
+          </button>
+        ))}
+      </div>
+      <div className="px-5 pt-3 pb-5">
+        <Button className="min-h-13 w-full px-6 text-base" disabled={plot === undefined} onClick={() => plot !== undefined && onRaise(plot)}>
+          <span aria-hidden="true">✨</span> {moving ? "Installer ma maison ici" : "Faire apparaître ma maison ici"}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -56,28 +77,6 @@ export function RaisedBody({ onEnter, onLook }: { onEnter: () => void; onLook: (
         <Button variant="ghost" onClick={onLook}>
           Créer mon avatar
         </Button>
-      </div>
-    </div>
-  );
-}
-/** Someone else's, who hasn't come yet. */
-export function WaitingBody({ home, data, onWave }: { home: VillageHome; data: VillageData; onWave: (who: string) => void }) {
-  const those = home.members.map((id) => ({ id, name: data.people.find((p) => p.id === id)?.name ?? "un membre" }));
-  return (
-    <div className="overflow-y-auto px-5 pt-4 pb-6">
-      <h2 className="pr-10 font-display text-xl font-extrabold break-words">Terrain réservé : {householdLabel(those.map((t) => t.name))}</h2>
-      <p className="mt-2 text-sm text-muted">On attend encore la première visite. La maison apparaîtra ce jour-là.</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {those.map((t) => (
-          <span key={t.id} className="flex flex-wrap gap-2">
-            <Button onClick={() => onWave(t.id)}>
-              <span aria-hidden="true">👋</span> Faire coucou à {t.name}
-            </Button>
-            <LinkButton variant="ghost" href={`/membres/${t.id}`}>
-              Voir sa fiche
-            </LinkButton>
-          </span>
-        ))}
       </div>
     </div>
   );

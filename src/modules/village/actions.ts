@@ -33,9 +33,9 @@ export async function discoverVillageAction(): Promise<void> {
   if ((await villageMode()) === "open") await markDiscovered(member.id);
 }
 
-/** The first thing one does there: my house appears on the plot that was kept for me. */
-export async function raiseHouseAction(): Promise<void> {
-  await raiseHouse((await villager()).member.id);
+/** My house appears on the plot I have chosen, or moves there; « taken » when someone was quicker. */
+export async function raiseHouseAction(plot?: number, move?: boolean): Promise<"up" | "taken"> {
+  return raiseHouse((await villager()).member.id, typeof plot === "number" ? plot : undefined, move === true);
 }
 
 /** « Coucou ! » to someone, wherever they are in the club. */

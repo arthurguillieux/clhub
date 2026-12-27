@@ -17,6 +17,9 @@ export const world = {
   homes: [],
   /** One plot per house, [x, y]; its gate, [x, y] within the plot; the roads; the whole ground. */
   lots: [],
+  /** The plots offered to me, by their number, while I choose mine; every plot of the ground, those included. */
+  offer: [],
+  ground: [],
   gates: [],
   roads: [],
   bounds: { x0: -6, y0: -6, x1: 48, y1: 48 },

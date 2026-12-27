@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { today } from "@/core/date";
 import { decorOn } from "@/core/decor/decors";
 import { decorMode } from "@/core/decor/server";
@@ -12,7 +12,7 @@ import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
 import { defaultHouse, isBare, kitOf, settle, welcome, type House } from "../domain/house";
 import { defaultChildLook, defaultLook, readLook, type Look } from "../domain/look";
 import { thirsty } from "../domain/plants";
-import { gateOf, lots } from "../domain/lots";
+import { freeLots, gateOf, lotOf } from "../domain/lots";
 import { isWon, prizeOf } from "../domain/prizes";
 import { readHouse, readSoundHouse } from "../domain/read";
 import { bringSeason, festivityOf, putAwaySeason } from "../domain/seasonal";
@@ -78,35 +78,50 @@ interface Saved {
   /** A home that comes back after having gone counts from 0 again: its number alone wouldn't tell the two apart. */
   updatedAt: Date;
 }
-/** Every home on its plot. The new ones are given theirs here, one visitor at a time. */
-async function settled(all: Roof[]): Promise<Map<string, Saved>> {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+interface Living extends Roof {
+  /** Someone who lives there has made it appear. */
+  up: boolean;
+}
+const standing = (people: { id: string; householdId: string | null; ownHouse: boolean | null; raisedAt: Date | null }[]): Living[] =>
+  roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse }))).map((r) => ({ ...r, up: people.some((p) => p.raisedAt && r.members.includes(p.id)) }));
+/** Who lives where, once it's our turn to give plots: someone may have come or left since. */
+async function whoLivesWhere(tx: Tx): Promise<Living[]> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('village_home'))`);
+  return standing(
+    await tx
+      .select({ id: member.id, ownHouse: villageMember.ownHouse, raisedAt: villageMember.raisedAt, householdId: householdMember.householdId })
+      .from(member)
+      .leftJoin(villageMember, eq(villageMember.memberId, member.id))
+      .leftJoin(householdMember, eq(householdMember.memberId, member.id))
+      .orderBy(asc(member.memberNumber))
+      .for("key share", { of: member }),
+  );
+}
+/** On these plots from now on. Whoever left one of them finds another if they come back. */
+async function give(tx: Tx, homes: Living[], at: Map<string, number>) {
+  await tx.update(villageHome).set({ plot: null }).where(inArray(villageHome.plot, [...at.values()]));
+  for (const [id, plot] of at)
+    await tx
+      .insert(villageHome)
+      .values({ id, plot, ...ownerOf(id, homes.find((r) => r.id === id)!.members) })
+      .onConflictDoUpdate({ target: villageHome.id, set: { plot } });
+}
+/** A home goes with those whose id it has. */
+const ownerOf = (id: string, members: string[]) => (members.includes(id) ? { memberId: id } : { householdId: id });
+
+/** Every house that stands, on its plot. A plot is chosen when the house appears (`raiseHouse`); who takes a house of their own later is given one here. */
+async function settled(all: Living[]): Promise<Map<string, Saved>> {
   const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, house: villageHome.house, rev: villageHome.rev, updatedAt: villageHome.updatedAt }).from(villageHome);
-  const ids = all.map((r) => r.id);
+  const up = (list: Living[]) => list.filter((r) => r.up).map((r) => r.id);
   const known = (rows: Saved[]) => new Map(rows.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
   let rows = await read();
-  if (plots(ids, known(rows)).changed.size) {
+  if (plots(up(all), known(rows)).changed.size) {
     await db.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('village_home'))`);
+      const homes = await whoLivesWhere(tx);
       const now = await tx.select({ id: villageHome.id, plot: villageHome.plot }).from(villageHome);
-      // Who lives where, read again now that it's our turn: someone may have come or left since, and their plot isn't ours to give.
-      const people = await tx
-        .select({ id: member.id, ownHouse: villageMember.ownHouse, householdId: householdMember.householdId })
-        .from(member)
-        .leftJoin(villageMember, eq(villageMember.memberId, member.id))
-        .leftJoin(householdMember, eq(householdMember.memberId, member.id))
-        .orderBy(asc(member.memberNumber))
-        .for("key share", { of: member });
-      const isMember = (id: string) => people.some((p) => p.id === id);
-      const homes = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse }))).map((r) => r.id);
-      const { changed } = plots(homes, new Map(now.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const]))));
-      if (!changed.size) return;
-      // Whoever left a plot that is taken again finds another one if they come back.
-      await tx.update(villageHome).set({ plot: null }).where(inArray(villageHome.plot, [...changed.values()]));
-      for (const [id, plot] of changed)
-        await tx
-          .insert(villageHome)
-          .values({ id, plot, ...(isMember(id) ? { memberId: id } : { householdId: id }) })
-          .onConflictDoUpdate({ target: villageHome.id, set: { plot } });
+      const { changed } = plots(up(homes), new Map(now.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const]))));
+      if (changed.size) await give(tx, homes, changed);
     });
     rows = await read();
   }
@@ -137,7 +152,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     wateredIn(),
     founders(),
   ]);
-  const all = roofs(people.map((p) => ({ id: p.id, householdId: p.householdId, ownHouse: !!p.ownHouse })));
+  const all = standing(people);
   const kidsAt = new Map<string, (VillageKid & { girl: boolean })[]>();
   for (const k of kids) {
     const theirs = parents.filter((p) => p.childId === k.id).map((p) => p.memberId);
@@ -149,17 +164,16 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
   }
   const feast = festivityOf(decorOn(await decorMode(), now));
   const saved = await settled(all);
-  const ground = lots(1 + Math.max(0, ...all.map((r) => saved.get(r.id)?.plot ?? 0)));
   const homes = all.flatMap((r) => {
     const children = kidsAt.get(r.id) ?? [];
     const own = saved.get(r.id);
-    const plot = own?.plot;
+    const plot = r.up ? own?.plot ?? null : null;
     // They left the club while the village was being read: no plot, so no house, rather than one on top of the first.
-    if (plot == null) return [];
+    if (r.up && plot === null) return [];
     // Two people move in together: they start from the house one of them had made.
     const from = own?.house ? own : r.members.map((id) => saved.get(id)).find((s) => s?.house);
-    const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(ground[plot]!), children, feast, from);
-    return { id: r.id, members: r.members, up: people.some((p) => p.raisedAt && r.members.includes(p.id)), plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
+    const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(lotOf(plot)), children, feast, from);
+    return { id: r.id, members: r.members, up: r.up, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, look, mine }) => ({ id, name, named, baby, look, mine })) };
   });
   const mine = people.find((p) => p.id === me);
   const at = homes.find((h) => h.members.includes(me));
@@ -190,9 +204,29 @@ const put = (memberId: string, set: Partial<typeof villageMember.$inferInsert>) 
 
 export const saveLook = (memberId: string, look: Look) => put(memberId, { look });
 export const markDiscovered = (memberId: string) => put(memberId, { discoveredAt: new Date() });
-/** Their house appears, for good; once it stands, nothing changes. */
-export const raiseHouse = (memberId: string) =>
-  db.insert(villageMember).values({ memberId, raisedAt: new Date() }).onConflictDoUpdate({ target: villageMember.memberId, set: { raisedAt: sql`coalesce(${villageMember.raisedAt}, now())` } });
+/**
+ * Their house appears on the plot they have chosen, or the first free one; once it stands, asking again changes nothing,
+ * unless they `move`: it settles on that plot, with all it holds, and leaves the other. « taken »: someone else has just settled there, or it can't be chosen.
+ */
+export async function raiseHouse(memberId: string, wish?: number, move = false): Promise<"up" | "taken"> {
+  return db.transaction(async (tx) => {
+    const homes = await whoLivesWhere(tx);
+    const mine = homes.find((r) => r.members.includes(memberId));
+    if (mine && (!mine.up || (move && wish !== undefined))) {
+      const theirs = homes.filter((r) => r.up).map((r) => r.id);
+      const rows = theirs.length ? await tx.select({ plot: villageHome.plot }).from(villageHome).where(inArray(villageHome.id, theirs)) : [];
+      const free = freeLots(rows.flatMap((r) => (r.plot === null ? [] : [r.plot])));
+      const plot = wish ?? free[0]!;
+      if (!free.includes(plot)) return "taken";
+      await give(tx, homes, new Map([[mine.id, plot]]));
+    }
+    await tx
+      .insert(villageMember)
+      .values({ memberId, raisedAt: new Date() })
+      .onConflictDoUpdate({ target: villageMember.memberId, set: { raisedAt: sql`coalesce(${villageMember.raisedAt}, now())` } });
+    return "up";
+  });
+}
 export const saveOwnHouse = (memberId: string, ownHouse: boolean) => put(memberId, { ownHouse });
 const prizesIn = (h: House | null) => (h ? [...[...h.items, ...h.store].map((o) => prizeOf("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => prizeOf("out", o.k))].filter((p) => !!p) : []);
 
@@ -203,9 +237,12 @@ const prizesIn = (h: House | null) => (h ? [...[...h.items, ...h.store].map((o) 
 export async function saveHouse(memberId: string, homeId: string, raw: unknown, rev: number): Promise<number | "stale" | "refused"> {
   const mine = await homeOf(memberId);
   if (homeId !== mine?.id) return "refused";
+  // Made before it stands anywhere (`loadPlan`): it is kept, and will settle on the plot they choose.
+  await db.insert(villageHome).values({ id: homeId, ...ownerOf(homeId, mine.members) }).onConflictDoNothing();
   const [home] = await db.select({ plot: villageHome.plot, house: villageHome.house }).from(villageHome).where(eq(villageHome.id, homeId));
-  if (!home || home.plot === null) return "refused";
-  const house = readSoundHouse(raw, gateOf(lots(home.plot + 1)[home.plot]!));
+  if (!home) return "refused";
+  const [up] = await db.select({ id: villageMember.memberId }).from(villageMember).where(and(inArray(villageMember.memberId, mine.members), isNotNull(villageMember.raisedAt))).limit(1);
+  const house = readSoundHouse(raw, gateOf(lotOf(up ? home.plot : null)));
   if (!house) return "refused";
   // A prize that wasn't there yet must have been won.
   const before = prizesIn(readHouse(home.house));
@@ -244,7 +281,7 @@ export async function loadPlan(memberId: string, raw: unknown): Promise<boolean>
     const w = home.members[Number(o.w) - 1];
     return w ? [{ ...o, w }] : [];
   });
-  const gate = gateOf(lots(home.plot + 1)[home.plot]!);
+  const gate = gateOf(lotOf(home.plot));
   if (!settle(plan, gate)) return false;
   return typeof (await saveHouse(memberId, home.id, withoutUngiven(plan, granted), home.rev)) === "number";
 }
@@ -268,7 +305,7 @@ export async function openChest(memberId: string, id: string): Promise<boolean> 
     const home = homes.find((h) => h.members.includes(memberId));
     if (id === WELCOME && home && isBare(home.house)) {
       const [eldest] = await db.select({ number: member.memberNumber }).from(member).where(eq(member.id, home.members[0]!));
-      const kit = kitOf(home.house, gateOf(lots(home.plot + 1)[home.plot]!), home.kids.length > 0, eldest?.number ?? 0);
+      const kit = kitOf(home.house, gateOf(lotOf(home.plot)), home.kids.length > 0, eldest?.number ?? 0);
       const house = { ...home.house, store: [...home.house.store, ...kit.items], ystore: [...home.house.ystore, ...kit.yard] };
       // Someone else at home was changing it: once more, from what it has become.
       if ((await saveHouse(memberId, home.id, house, home.rev)) === "stale") continue;
