@@ -10,7 +10,8 @@ import { PLANTED, sword } from "./sword";
 
 /**
  * The sword in the hands of my villager: taken out of its rock and held up high, facing whoever plays, as in the old
- * games seen from above; then carried on the back, and swung in a wide arc of light.
+ * games seen from above; then carried on the back, and swung in a wide arc of light. Held down, it gathers its strength:
+ * let go, it goes all the way round.
  */
 
 const ease = (u) => ((v) => v * v * (3 - 2 * v))(clamp(u, 0, 1)),
@@ -86,6 +87,8 @@ export const justTaken = () => {
 /** Another scene. */
 export function leaveSword() {
   taking = null;
+  held = 0;
+  spun = swung = -9999;
   legend(null);
   sheathe();
 }
@@ -129,6 +132,7 @@ function loosen(q) {
   if (!gear) return;
   I.scale.copy(gear.size);
   gear.trail.visible = gear.rays.visible = false;
+  gear.trail.scale.set(1, 1, 1);
 }
 const DOWN = new T.Vector3(0, -1, 0),
   way = new T.Vector3();
@@ -166,7 +170,7 @@ function rays() {
   m.visible = false;
   return m;
 }
-const CUTS = 22;
+const CUTS = 32;
 /** The crescent of light that follows the blade. */
 function trail() {
   const g = new T.BufferGeometry(),
@@ -205,10 +209,41 @@ const READY = 50,
 let swung = -9999,
   side = 1,
   again = false;
+/** Held down this long, it is ready to go round. */
+const FULL = 850,
+  SPIN = 560,
+  WIDE = 2.6;
+let held = 0,
+  full = false,
+  spun = -9999,
+  round = 0;
+/** The button, or the space bar: a stroke at once; kept down, the sword fills with light; let go then, all the way round. */
+export function press(down) {
+  if (down) {
+    if (!armed() || now() - spun < SPIN) return;
+    swing();
+    held = now();
+    full = false;
+    return;
+  }
+  const go = held && full && armed();
+  held = 0;
+  full = false;
+  if (!go) return;
+  spun = now();
+  round = 0;
+  again = false;
+  swung = -9999;
+  playWoods("tour");
+}
+function mow(c, t, n) {
+  c.g.visible = false;
+  burst(t, c.x + 0.5, c.y + 0.5, 0.35, { n, colors: ["#6fc070", "#8fdc80", "#4f9a54"], from: 0.15, wide: 1.1, up: 2.2, fall: 5, life: 0.9, size: 0.14 });
+}
 /** A stroke in front of me: the tall grass flies. Pressed again meanwhile, the next one goes the other way. */
 export function swing() {
   const t = now();
-  if (!armed()) return;
+  if (!armed() || t - spun < SPIN) return;
   if (t - swung < HELD - 40) {
     again = true;
     return;
@@ -222,8 +257,7 @@ export function swing() {
       dy = c.y - me.y,
       d = Math.hypot(dx, dy);
     if (!c.g.visible || d > 1.9 || (d > 0.7 && dx * Math.sin(me.a) + dy * Math.cos(me.a) < d * 0.1)) continue;
-    c.g.visible = false;
-    burst(t, c.x + 0.5, c.y + 0.5, 0.35, { n: 16, colors: ["#6fc070", "#8fdc80", "#4f9a54"], from: 0.15, wide: 1.1, up: 2.2, fall: 5, life: 0.9, size: 0.14 });
+    mow(c, t, 16);
   }
   // Counted from here: the very first sound may take a while to come.
   swung = now();
@@ -248,8 +282,10 @@ function fences(q, walking, t, dt) {
     { blade, trail: light } = gear,
     { I, L } = q.g.userData,
     s = t - swung;
+  if (t - spun < SPIN) return turnsRound(q, t);
   if (s >= HELD && again) return swing();
   loosen(q);
+  if (held && s >= HELD) return gathers(q, t);
   if (s >= BACK) {
     // On the back, the grip above the shoulder.
     blade.scale.setScalar(0.95);
@@ -285,6 +321,70 @@ function fences(q, walking, t, dt) {
   light.visible = s > READY;
   light.position.set(0, high, 0.06);
   if (light.visible) sweep(light, mix(from, a, clamp(part(s, READY + 70, BACK - 40), 0, 0.85)), a, 1 - ease(part(s, ACROSS, BACK - 40)));
+}
+/** Held back, low, at my side: it trembles, and light runs up the blade. */
+function gathers(q, t) {
+  const { gear } = q.g.userData,
+    { blade, trail: light } = gear,
+    u = part(t - held, HELD, FULL),
+    shake = still ? 0 : Math.sin(t * 0.07) * 0.012 * (1 + u),
+    [x, y, z] = [0.46, 0.7 + shake, -0.12];
+  light.visible = false;
+  reach(q, 1, x, y, z);
+  blade.position.set(x, y, z);
+  blade.rotation.set(Math.PI / 2 + 0.12, BEHIND + shake * 2, 0, "YXZ");
+  blade.scale.setScalar(1.1 + 0.2 * u);
+  squash(q, 1 - 0.07 * u);
+  q.g.userData.I.rotation.x = 0.08 * u;
+  const spark = (n, wide, up) => {
+    const a = q.a + BEHIND,
+      far = 0.5 + Math.random() * 1.1;
+    burst(t, q.x + 0.5 + Math.sin(a) * far, q.y + 0.5 + Math.cos(a) * far, 0.75, { n, colors: ["#8ff0c8", "#fff3c0", "#ffffff"], from: 0.12, wide, up, fall: 0.6, life: 0.7, size: 0.13 });
+  };
+  if (!full && u == 1) {
+    full = true;
+    playWoods("pret");
+    spark(26, 1.3, 1.2);
+  } else if (t - (gear.spark ?? 0) > (full ? 90 : 170)) {
+    gear.spark = t;
+    spark(full ? 3 : 1, 0.4, 0.5);
+  }
+}
+/** Where the blade points while it waits, seen from my own front. */
+const BEHIND = 2.1;
+/** All the way round, and a little more: whatever stands near is mown as the blade goes by. */
+function turnsRound(q, t) {
+  const { I, L, gear } = q.g.userData,
+    { blade, trail: light } = gear,
+    u = part(t - spun, 0, SPIN),
+    turn = (1 - (1 - u) ** 2.4) * Math.PI * 2,
+    // Without movement asked for, only the blade goes round.
+    a = still ? BEHIND + turn : BEHIND,
+    high = 0.8;
+  loosen(q);
+  I.rotation.y = still ? 0 : turn;
+  I.rotation.x = 0;
+  I.position.y += still ? 0 : Math.sin(u * Math.PI) * 0.16;
+  reach(q, 1, Math.sin(a) * 0.55, high, Math.cos(a) * 0.55);
+  reach(q, 0, -0.5, 0.8, 0.1);
+  blade.position.set(Math.sin(a) * 0.55, high, Math.cos(a) * 0.55);
+  blade.rotation.set(Math.PI / 2, a, 0, "YXZ");
+  blade.scale.setScalar(1.45);
+  squash(q, 1 + 0.06 * Math.sin(u * Math.PI));
+  L[0].rotation.x = -0.35;
+  L[1].rotation.x = 0.35;
+  light.visible = true;
+  light.scale.set(1.25, 1, 1.25);
+  light.position.set(0, high, 0);
+  sweep(light, a - Math.min(turn, Math.PI * 1.9), a, 1 - ease(part(u, 0.72, 1)));
+  for (const c of world.stage.tufts) {
+    const dx = c.x - q.x,
+      dy = c.y - q.y;
+    if (!c.g.visible || Math.hypot(dx, dy) > WIDE) continue;
+    const at = (((Math.atan2(dx, dy) - q.a - BEHIND) % 6.2832) + 6.2832) % 6.2832;
+    if (at <= turn) mow(c, t, 10);
+  }
+  if (!round++) burst(t, q.x + 0.5, q.y + 0.5, 0.8, { n: 34, colors: ["#8ff0c8", "#ffffff", "#fff3c0"], from: 1.5, wide: 1.6, up: 0.6, fall: 1.4, life: 0.8, size: 0.15 });
 }
 function takes(q, t, dt) {
   const s = t - taking.t0,

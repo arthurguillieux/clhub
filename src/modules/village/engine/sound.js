@@ -245,6 +245,13 @@ export function playWoods(k) {
   const at = audio.currentTime + 0.02,
     hz = (n) => 440 * 2 ** (n / 12);
   if (k == "coup") return noise(out, { at, last: 0.2, gain: 0.09, f: 1200, f2: 5200, q: 1.1, attack: 0.04 });
+  // Full of light; and all the way round.
+  if (k == "pret") for (const [n, d] of [[19, 0], [26, 0.07]]) note(out, { type: "triangle", f: hz(n), at: at + d, last: 0.3, gain: 0.09 });
+  if (k == "tour") {
+    noise(out, { at, last: 0.5, gain: 0.12, f: 700, f2: 5600, q: 1, attack: 0.06 });
+    noise(out, { at: at + 0.22, last: 0.3, gain: 0.06, f: 5200, f2: 1500, q: 1.2, attack: 0.04 });
+    return note(out, { type: "triangle", f: hz(2), f2: hz(14), at, last: 0.42, gain: 0.07 });
+  }
   if (k == "toc") for (const d of [0, 0.16, 0.42]) note(out, { f: 330, f2: 190, at: at + d, last: 0.09, gain: 0.2, type: "triangle" });
   // A key in an old lock, and the door that shuts.
   if (k == "cle") for (const [d, f] of [[0, 2600], [0.14, 1900], [0.4, 900]]) noise(out, { at: at + d, last: 0.05, gain: 0.09, f, q: 5, attack: 0.004 });

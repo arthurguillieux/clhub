@@ -72,7 +72,7 @@ function hello(h: Hello) {
   if (mine) void step();
 }
 
-const EVENTS = ["here", "beat", "voices", "line", "unsaid", "spot"];
+const EVENTS = ["here", "beat", "voices", "line", "face", "unsaid", "spot"];
 function open() {
   clearTimeout(timer);
   source?.close();

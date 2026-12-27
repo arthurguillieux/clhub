@@ -6,15 +6,16 @@ import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import type { Voice } from "../data/voices";
 import { ChatLog } from "./ChatLog";
+import { keptFace, newFace } from "./myFace";
 
 export type Voices = Record<string, Voice>;
 const MAX = 80;
 const URL = "/api/village/paroles";
 
-/** Sends one line; `to`: this member alone, and `portrait`, my villager, to say it on their screen. What is heard afterwards, or null when it didn't leave. */
+/** Sends one line; `to`: this member alone, and `portrait`, my villager, to say it on their screen (its head when it is for all). What is heard afterwards, or null when it didn't leave. */
 export async function say(text: string, to: { id: string; name: string } | null = null, portrait: string | null = null): Promise<Voices | null> {
   try {
-    const res = await fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(to ? { text, to: to.id, ...(portrait && { portrait }) } : { text }) });
+    const res = await fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, ...(to && { to: to.id }), ...(portrait && { portrait }) }) });
     if (!res.ok) throw new Error(String(res.status));
     const { voices, sent } = (await res.json()) as { voices: Voices; sent: "now" | "later" | "no" };
     if (to) toast(sent === "now" ? `Message envoyé à ${to.name}` : sent === "later" ? `${to.name} vient de partir : ton message l'attend dans sa cloche` : `${to.name} ne peut pas encore recevoir de message.`);
@@ -25,8 +26,18 @@ export async function say(text: string, to: { id: string; name: string } | null 
   }
 }
 
+/** To the whole village: it leaves at once, and my head follows if it had to be drawn. */
+export async function sayToAll(me: string, text: string): Promise<Voices | null> {
+  const heard = await say(text, null, text ? keptFace(me) : null);
+  if (heard && text)
+    void newFace(me)
+      .then((portrait) => (portrait ? fetch(URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ portrait }) }) : null))
+      .catch(() => {}); // my photo, or my initial
+  return heard;
+}
+
 /** What is said to me in the village: told at once by the club, asked for on arrival and whenever its line was cut. `tv`: a whole room is reading, so only what is meant for all, asked for now and then. */
-export function useVoices(on: boolean, tv = false): [Voices, (text: string, to?: { id: string; name: string } | null, portrait?: string | null) => Promise<boolean>] {
+export function useVoices(on: boolean, me = "", tv = false): [Voices, (text: string, to?: { id: string; name: string } | null, portrait?: string | null) => Promise<boolean>] {
   const [voices, setVoices] = useState<Voices>({});
   useEffect(() => {
     if (!on) return;
@@ -56,7 +67,7 @@ export function useVoices(on: boolean, tv = false): [Voices, (text: string, to?:
     };
   }, [on, tv]);
   const speak = async (text: string, to: { id: string; name: string } | null = null, portrait: string | null = null) => {
-    const heard = await say(text, to, portrait);
+    const heard = to ? await say(text, to, portrait) : await sayToAll(me, text);
     if (heard) setVoices(heard);
     return !!heard;
   };

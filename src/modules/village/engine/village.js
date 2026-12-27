@@ -11,7 +11,7 @@ import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
 import { answerProfessor, callProfessor, dismissProfessor, hearProfessor, led, metAtGate, professorLife } from "./professor";
 import { SOUTH_ENTRY, southLife, southScene } from "./southroad";
 import { armourChoice, armourLife, dropArmour, inArmour, suiting, touchArmour } from "./armour";
-import { armed, justTaken, swing, swordArm, takingSword } from "./fencing";
+import { armed, justTaken, press, swing, swordArm, takingSword } from "./fencing";
 import { arriveBy, atEnd, CENTRE, clearWoods, lostScene, meetWoods, stepIn, woodsLife } from "./lostwoods";
 import {
   animate,
@@ -1876,14 +1876,17 @@ function keydown(e) {
     keys.add(k);
   } else if (e.key == " " && armed() && !at?.closest?.("button, a")) {
     e.preventDefault();
-    if (!e.repeat) swing();
+    if (!e.repeat) press(true);
   } else if (e.key == "Enter" && at == document.body && near) {
     e.preventDefault();
     act();
   }
 }
 addEventListener("keydown", keydown);
-addEventListener("keyup", (e) => keys.delete(ARROWS[e.key]));
+addEventListener("keyup", (e) => {
+  keys.delete(ARROWS[e.key]);
+  if (e.key == " ") press(false);
+});
 addEventListener("blur", () => {
   keys.clear();
   letLead();
@@ -2198,6 +2201,8 @@ export function goTo(scene, homeId) {
   go(scene == "home" ? { t: "home", i } : { t: scene });
 }
 /** Does what the « near » button says. */
+/** The sword's button, down then up. */
+export { press };
 export function act(t) {
   if (near) touch(t ?? near.t);
 }

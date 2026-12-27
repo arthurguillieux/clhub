@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { ChatFace } from "./ChatFace";
 import { takeBack, useChat } from "./useChat";
 
 const hour = (at: number) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" });
@@ -17,7 +18,8 @@ export function ChatLog({ me, className = "" }: { me: string; className?: string
   return (
     <ol ref={list} aria-label="Ce qui s'est dit depuis ton arrivée" tabIndex={0} className={`flex flex-col gap-2.5 overflow-y-auto ${className}`}>
       {lines.map((l) => (
-        <li key={l.id} className="flex items-start gap-2 text-sm">
+        <li key={l.id} className="flex items-start gap-2.5 text-sm">
+          <ChatFace line={l} className="h-10 w-10 text-base" />
           <span className="min-w-0 flex-1">
             <span className="text-xs text-muted">
               <b className="text-sm text-ink">{l.by === me ? "Toi" : l.name}</b>, {hour(l.at)}

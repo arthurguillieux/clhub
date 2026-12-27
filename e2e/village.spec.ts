@@ -584,19 +584,26 @@ test("the village: at the same time as someone else", async ({ page, browser, ba
   await friend.goto("/recos");
 
   const line = `Qui est là ? ${Date.now() % 10_000}`;
+  // The first time takes this server a while: not what is looked at here.
+  await page.request.get("/api/village/visage/personne");
   await page.goto("/village");
   await page.getByRole("button", { name: "Dire quelque chose" }).click({ timeout: 120_000 });
   await page.getByLabel(/au-dessus de ta tête/).fill(line);
   await page.getByRole("button", { name: "Afficher la bulle" }).click();
   // It goes by at the top of their page; a touch opens all that was said, and there one answers.
   const passing = friend.getByRole("button", { name: line });
-  await expect(passing).toBeVisible({ timeout: 5000 });
+  await expect(passing).toBeVisible({ timeout: 15_000 });
   await passing.click();
   const talk = friend.getByRole("dialog", { name: "La discussion du village" });
-  await expect(talk.getByRole("listitem").filter({ hasText: line })).toBeVisible();
+  const first = talk.getByRole("listitem").filter({ hasText: line });
+  await expect(first).toBeVisible();
+  // With the head of whoever says it: drawn by their page, it follows, and it is really there.
+  await expect.poll(() => first.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth, undefined, { timeout: 1000 }).catch(() => 0), { timeout: 20_000 }).toBe(96);
+  if (process.env.SHOTS) await friend.screenshot({ path: `${process.env.SHOTS}/discussion.png` });
   await talk.getByLabel("Ta phrase, pour tout le village").fill("J'arrive !");
   await talk.getByRole("button", { name: "Envoyer" }).click();
   await expect(page.getByRole("button", { name: /J'arrive !/ })).toBeVisible({ timeout: 5000 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/passe.png` });
   // Under the field where one writes, all of it, for whoever was away.
   await page.getByRole("button", { name: "Dire quelque chose" }).click();
   const past = page.getByRole("list", { name: "Ce qui s'est dit depuis ton arrivée" });
@@ -622,6 +629,13 @@ test("the village: at the same time as someone else", async ({ page, browser, ba
   await stands({ s: "village", x: 21, y: 28, a: 0, up: 0, pose: null });
   await expect(name).toHaveCount(1, { timeout: 5000 });
   await stands(null);
+  if (process.env.SHOTS) {
+    // What goes by, once my head is known.
+    await friend.keyboard.press("Escape");
+    await page.request.post("/api/village/paroles", { data: { text: "On joue à quoi ce soir ?" } });
+    await friend.waitForTimeout(1500);
+    await friend.screenshot({ path: `${process.env.SHOTS}/recos.png` });
+  }
   await other.close();
 });
 

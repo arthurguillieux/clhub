@@ -1744,6 +1744,13 @@
       "when": 1798388955245,
       "tag": "0248_panneaux_admins",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1798395484165,
+      "tag": "0249_nouveautes_visages",
+      "breakpoints": true
     }
   ]
 }

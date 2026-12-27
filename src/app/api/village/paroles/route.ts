@@ -1,13 +1,16 @@
 import type { NextRequest } from "next/server";
 import { getSession } from "@/core/auth/session";
 import { mayVisit } from "@/modules/village/data/access";
-import { chat, lastOf, unsay } from "@/modules/village/data/chat";
+import { chat, lastOf, reface, unsay } from "@/modules/village/data/chat";
+import { faceUrl, keepFace } from "@/modules/village/data/faces";
 import { listens, speak, voices } from "@/modules/village/data/voices";
 import { whisper } from "@/modules/village/data/waves";
 
 /**
- * What is being said to me in the village right now (GET), and my own line (POST { text, to?, portrait? }; empty: taken back). `to`:
- * the only member who will be told; without it, the line also goes by on every screen (data/chat.ts), and `unsay` takes that one back; then `sent` says whether they see it now, or later in their bell.
+ * What is being said to me in the village right now (GET), and my own line (POST { text, to?, portrait? }; empty: taken back).
+ * `to`: the only member who will be told, and `sent` says whether they see it now, or later in their bell. Without it, the
+ * line also goes by on every screen (data/chat.ts), and `unsay` takes that one back. `portrait`: my villager as my page
+ * draws it, whole for one member, the head for all; that one alone when it was still being drawn as I spoke.
  */
 export const dynamic = "force-dynamic";
 
@@ -36,7 +39,13 @@ export async function POST(request: NextRequest) {
     unsay(member.id, body.unsay);
     return new Response(null, { status: 204 });
   }
-  if (typeof body?.text !== "string") return new Response(null, { status: 400 });
+  if (typeof body?.text !== "string") {
+    if (!body?.portrait) return new Response(null, { status: 400 });
+    keepFace(member.id, body.portrait);
+    const face = faceUrl(member.id);
+    if (face) reface(member.id, face);
+    return new Response(null, { status: 204 });
+  }
   const text = body.text.slice(0, 1000);
   let sent = "now";
   if (typeof body.to === "string") sent = await whisper({ id: member.id, name: user.name, image: user.image ?? null }, body.to, text, typeof body.portrait === "string" ? body.portrait : null);
@@ -44,7 +53,8 @@ export async function POST(request: NextRequest) {
     const over = voices(null)[member.id];
     const last = lastOf(member.id);
     speak(member.id, text);
-    if (!chat(member.id, user.name, text) && last && over?.text === last.text) unsay(member.id, last.id);
+    keepFace(member.id, body.portrait);
+    if (!chat(member.id, user.name, text, faceUrl(member.id) ?? user.image ?? null) && last && over?.text === last.text) unsay(member.id, last.id);
   }
   return Response.json({ voices: voices(member.id), sent }, fresh);
 }

@@ -65,6 +65,8 @@ export function portraitOf(id: string): HTMLCanvasElement | null;
 /** Goes in front of that frame; false: it hangs no more. */
 export function showWork(id: string): boolean;
 export function act(choice?: string): void;
+/** The sword: a stroke at once; kept down then let go, all the way round. */
+export function press(down: boolean): void;
 export function answer(choice: string): void;
 export function zoom(k: number): void;
 export function turnView(a: number): void;

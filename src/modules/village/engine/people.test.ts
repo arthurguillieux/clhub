@@ -26,7 +26,7 @@ it("gives every villager, whatever they look like, the parts that move", () => {
 
 /** Taken, swung, put away on leaving: whoever holds it, in the version of three we have. */
 it("lets every villager take the sword, swing it and leave with it", async () => {
-  const { armed, justTaken, leaveSword, swing, swordArm, takeSword, takingLife, takingSword } = await import("./fencing");
+  const { armed, justTaken, leaveSword, press, swing, swordArm, takeSword, takingLife, takingSword } = await import("./fencing");
   const { world } = (await import("./state")) as unknown as { world: Record<string, unknown> };
   const wrong = vi.spyOn(console, "error").mockImplementation(() => {});
   const clock = vi.spyOn(performance, "now");
@@ -55,6 +55,22 @@ it("lets every villager take the sword, swing it and leave with it", async () =>
       swordArm(me, false, t, 60);
     }
     expect(me.g.userData.gear).toBeDefined();
+    // Kept down until it shines, then let go: all the way round, and what stands behind is mown too.
+    const tufts = [[9, 10.5], [9, 7.5], [11, 9], [13, 9]].map(([x, y]) => ({ x, y, g: { visible: true } }));
+    Object.assign(world.stage as object, { tufts });
+    Object.assign(me, { x: 9, y: 9, a: 0 });
+    press(true);
+    for (let i = 0; i < 20; i++) {
+      at(60);
+      swordArm(me, false, t, 60);
+    }
+    expect(tufts.map((c) => c.g.visible)).toEqual([false, true, true, true]);
+    press(false);
+    for (let i = 0; i < 12; i++) {
+      at(60);
+      swordArm(me, false, t, 60);
+    }
+    expect(tufts.map((c) => c.g.visible)).toEqual([false, false, false, true]);
     leaveSword();
     expect(me.g.userData.gear).toBeUndefined();
   }

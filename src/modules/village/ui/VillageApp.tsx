@@ -35,6 +35,8 @@ import { LayLightBody, LightBody, LightsBody, useLights } from "./Lights";
 import { HallBody, HangBody, useMuseum, WorkBody } from "./Museum";
 import { iAm, onTold } from "@/core/presence/link";
 import type { Spot } from "../domain/spot";
+import { paintsMe } from "./myFace";
+import { Strike } from "./Strike";
 import { SayBody, useVoices, type Voices } from "./Say";
 import { SITES } from "../domain/sites";
 import { PLATES } from "../domain/south";
@@ -221,12 +223,14 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   useConfetti(!!partying && !trying, tv ? 1200 : 4000, (by) => by !== data?.me && engine.current?.confetti(by));
 
   const nameOf = (id: string) => data?.people.find((p) => p.id === id)?.name ?? "un membre";
-  const drawn = async (id?: string): Promise<string | null> => {
+  const drawn = async (id?: string, options: { size: number; head?: boolean } = { size: 220 }): Promise<string | null> => {
     const p = data?.people.find((q) => q.id === id);
-    return p ? import("../engine/portraits").then((m) => m.portrait(p.look, { size: 220 })).catch(() => null) : null;
+    return p ? import("../engine/portraits").then((m) => m.portrait(p.look, options)).catch(() => null) : null;
   };
+  const drawMe = useEffectEvent(() => drawn(data?.me, { head: true, size: 96 }));
+  useEffect(() => paintsMe(() => drawMe()), []);
   // What is written over the heads: only what people really wrote. On the television, what is meant for all.
-  const [voices, speak] = useVoices(shown && !trying, tv);
+  const [voices, speak] = useVoices(shown && !trying, data?.me, tv);
   const heard = useRef(new Set<string>());
   const hear = useEffectEvent(() => {
     const all: Record<string, string> = {},
@@ -483,11 +487,15 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                   {untold && !talk && <p className="rounded-full bg-[#0c0c14]/85 px-4 py-2 text-sm font-semibold text-white">Glisse ton doigt pour te promener</p>}
                   {near && (
                     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
-                      {near.map((c) => (
-                        <Button key={c.t} className="min-h-12 px-6 text-base shadow-xl" onClick={() => engine.current?.act(c.t)}>
-                          {c.n}
-                        </Button>
-                      ))}
+                      {near.map((c) =>
+                        c.t === "coup" ? (
+                          <Strike key={c.t} name={c.n} engine={engine} />
+                        ) : (
+                          <Button key={c.t} className="min-h-12 px-6 text-base shadow-xl" onClick={() => engine.current?.act(c.t)}>
+                            {c.n}
+                          </Button>
+                        ),
+                      )}
                     </div>
                   )}
                 </div>

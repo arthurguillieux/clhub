@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { listen } from "@/core/presence/ears";
 import { spotFrom, type Spot } from "../domain/spot";
-import { chat, chatSince, unsay } from "./chat";
+import { chat, chatSince, reface, unsay } from "./chat";
+import { faceOf, faceUrl, keepFace } from "./faces";
 import { holdsLine, isInVillage, keyFor, LINGERS_MS, moveTo, showSpot, spotsFor } from "./spots";
 import { speak } from "./voices";
 
@@ -89,11 +90,22 @@ it("passes what is said on at once: to all, or to the one it is for", () => {
   expect(heard.sam!.map(([e]) => e)).toEqual(["voices"]);
   expect(heard.nour).toEqual([]);
   const start = Date.now();
-  const line = chat("lea", "Léa", "  Qui joue\n ce soir ? ")!;
+  expect(faceUrl("lea")).toBeNull();
+  for (const bad of [null, "data:image/svg+xml;base64,PHN2Zz4=", "data:image/png;base64,PHN2Zz4=", "https://ailleurs.test/a.png"]) keepFace("lea", bad);
+  expect(faceUrl("lea")).toBeNull();
+  keepFace("lea", "data:image/png;base64,iVBORw0KGgo=");
+  expect(faceOf("lea")).toHaveLength(8);
+  const line = chat("lea", "Léa", "  Qui joue\n ce soir ? ", faceUrl("lea"))!;
+  expect(line.face).toMatch(/^\/api\/village\/visage\/lea\?v=\w{10}$/);
   expect(line.text).toBe("Qui joue ce soir ?");
   for (const id of ["lea", "sam", "nour"]) expect(heard[id]!.at(-1)).toEqual(["line", line]);
   expect(chatSince(start)).toEqual([line]);
   expect(chatSince(start + 1)).toEqual([]);
+  reface("sam", "/visage-de-sam");
+  expect(heard.nour!.at(-1)).toEqual(["line", line]);
+  reface("lea", "/autre-visage");
+  expect(heard.nour!.at(-1)).toEqual(["face", { by: "lea", face: "/autre-visage" }]);
+  expect(chatSince(start)).toEqual([{ ...line, face: "/autre-visage" }]);
   expect(unsay("sam", line.id)).toBe(false);
   expect(unsay("lea", line.id)).toBe(true);
   expect(heard.nour!.at(-1)).toEqual(["unsaid", line.id]);

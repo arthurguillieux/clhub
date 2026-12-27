@@ -9,6 +9,8 @@ export interface ChatLine {
   id: string;
   by: string;
   name: string;
+  /** The address of their picture (data/faces.ts, else their photo). */
+  face: string | null;
   text: string;
   at: number;
 }
@@ -17,11 +19,11 @@ const LASTS_MS = 12 * 3600_000;
 const holder = globalThis as typeof globalThis & { __clhubChat?: { lines: ChatLine[]; count: number } };
 const memory = () => (holder.__clhubChat ??= { lines: [], count: 0 });
 
-export function chat(by: string, name: string, line: string, now = Date.now()): ChatLine | null {
+export function chat(by: string, name: string, line: string, face: string | null = null, now = Date.now()): ChatLine | null {
   const m = memory();
   const text = line.replace(/\s+/g, " ").trim().slice(0, VOICE_MAX);
   if (!text) return null;
-  const said: ChatLine = { id: `${now.toString(36)}-${++m.count}`, by, name, text, at: now };
+  const said: ChatLine = { id: `${now.toString(36)}-${++m.count}`, by, name, face, text, at: now };
   m.lines = [...m.lines.filter((l) => now - l.at < LASTS_MS), said].slice(-KEPT);
   tellEach("line", () => said, true);
   return said;
@@ -34,6 +36,13 @@ export function unsay(by: string, id: string): boolean {
   m.lines = m.lines.filter((l) => l.id !== id);
   tellEach("unsaid", () => id, true);
   return true;
+}
+/** Their picture came after what they said, or they changed their look. */
+export function reface(by: string, face: string): void {
+  const m = memory();
+  if (!m.lines.some((l) => l.by === by && l.face !== face)) return;
+  m.lines = m.lines.map((l) => (l.by === by ? { ...l, face } : l));
+  tellEach("face", () => ({ by, face }), true);
 }
 /** The last thing they said to all, when their bubble is wiped out. */
 export const lastOf = (by: string): ChatLine | undefined => memory().lines.findLast((l) => l.by === by);

@@ -3,9 +3,10 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/core/ui/components/Button";
+import { ChatFace } from "./ChatFace";
 import { ChatLog } from "./ChatLog";
 import { hearChat, keepQuiet, readChat, useChat } from "./useChat";
-import { say } from "./Say";
+import { sayToAll } from "./Say";
 
 /** What is said to the whole village goes by at the top of the screen, wherever one is in the club; a touch opens all of it. */
 export function ChatLines() {
@@ -22,9 +23,12 @@ export function ChatLines() {
             type="button"
             onClick={() => readChat(true)}
             title="Lire toute la discussion"
-            className="pointer-events-auto max-w-[min(34rem,calc(100vw-1.5rem))] rounded-2xl bg-[#14141d]/90 px-3.5 py-2 text-left text-sm leading-snug text-white shadow-lg [overflow-wrap:anywhere] hover:bg-[#14141d]"
+            className="pointer-events-auto flex max-w-[min(34rem,calc(100vw-1.5rem))] items-center gap-2.5 rounded-2xl bg-[#14141d]/90 py-1.5 pr-3.5 pl-2 text-left text-sm leading-snug text-white shadow-lg [overflow-wrap:anywhere] hover:bg-[#14141d]"
           >
-            <b className="text-[#ffe2a0]">{l.name}</b> <span className="sr-only">à tout le village :</span> {l.text}
+            <ChatFace line={l} className="h-10 w-10 text-base" />
+            <span className="min-w-0">
+              <b className="text-[#ffe2a0]">{l.name}</b> <span className="sr-only">à tout le village :</span> {l.text}
+            </span>
           </button>
         </li>
       ))}
@@ -70,7 +74,7 @@ export function ChatWindow({ me }: { me: string }) {
             e.preventDefault();
             if (!text.trim() || pending) return;
             setPending(true);
-            const sent = await say(text);
+            const sent = await sayToAll(me, text);
             setPending(false);
             if (sent) setText("");
           }}

@@ -52,6 +52,10 @@ export function hearChat(): () => void {
       set({ lines: [...state.lines, line] });
       passes(line);
     }),
+    onTold<{ by: string; face: string }>("face", ({ by, face }) => {
+      const drawn = (l: ChatLine) => (l.by === by ? { ...l, face } : l);
+      set({ lines: state.lines.map(drawn), fresh: state.fresh.map(drawn) });
+    }),
     onTold<string>("unsaid", (id) => set({ lines: state.lines.filter((l) => l.id !== id), fresh: state.fresh.filter((l) => l.id !== id) })),
   ];
   return () => stops.forEach((stop) => stop());
