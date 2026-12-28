@@ -284,7 +284,7 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await expect(down).toHaveCount(0);
 
   // The board of the club, on the square: one goes there on foot.
-  await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.locator(".vg-lb", { hasText: /^(Le panneau|Du nouveau)/ }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
   // First the news of the club, then everyone's words, then the dates.
   await expect(page.getByRole("tabpanel", { name: "Nouveautés" }).getByRole("listitem").first()).toBeVisible();

@@ -562,7 +562,7 @@ export function villageScene() {
     acts.push({ ...at, ...board, all: [board, { t: "mots", n: "Lire les petits mots" }, { t: "dates", n: "Les dates du club" }] });
     const { word, news } = world.board;
     if (news && word && !world.edit) labs.push({ x: 25, y: 21.3, z: 3.5, n: "Du nouveau !", t: "z:affiche", c: "far", al: "Lire les nouveautés sur le panneau" });
-    if (word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
+    if (word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, t: "mots", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
     if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, n: news ? "Du nouveau au panneau" : "Le panneau", t: "z:affiche", c: "far" });
   }
   SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
