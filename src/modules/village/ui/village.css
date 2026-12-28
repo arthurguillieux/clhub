@@ -203,6 +203,7 @@ button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; f
 .vg-bubbles { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 6px; }
 .vg-bubble { pointer-events: auto; position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgb(12 12 20 / 0.5); color: #fff; font-size: 19px; line-height: 1; backdrop-filter: blur(3px); transition: background 0.15s, scale 0.15s; }
 .vg-bubble:is(:hover, :focus-visible) { background: rgb(12 12 20 / 0.86); }
+.vg-bubble.vg-pressed { background: #ffc933; }
 .vg-bubble:active { scale: 0.92; }
 .vg-bubble > span { display: flex; align-items: center; gap: 5px; }
 .vg-bubble b { font: 700 15px/1 var(--font-sans); text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }

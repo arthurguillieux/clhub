@@ -5,6 +5,8 @@ import { doorstep, entryOf } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
 import { SITES } from "../domain/sites";
+import { ride as mountBike, speedOf } from "./bike";
+import { AGORA_DOOR, NOTICES, OUTSIDE, SEATS } from "../domain/square";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
@@ -50,7 +52,7 @@ import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prepa
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
 import { anticsOf } from "./antics";
-import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn } from "./life";
+import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn, takeSeat } from "./life";
 import { PIECES } from "./furniture";
 import { clearSky, skyLife, skyNear, trySky } from "./heavens";
 import { end as endShake, shakeLife, shaking, startShake } from "./shake";
@@ -410,7 +412,7 @@ function build() {
 const others = () =>
   partying() ? world.people.filter((q) => q != world.me).sort((a, b) => Number(!!b.on) - Number(!!a.on)) : world.people.filter((q) => q != world.me && q.on);
 /** Whoever is busy somewhere in the club is in the matching corner of the Agora, and so neither in the streets nor at home. */
-const inside = (q) => q != world.me && q.on && !!cornerOf(q) && cornerOf(q) != AT_HOME;
+const inside = (q) => q != world.me && q.on && !!cornerOf(q) && cornerOf(q) != AT_HOME && !OUTSIDE.includes(cornerOf(q));
 /** In their own house: neither in the streets nor in the band. */
 const housed = (q) => q != world.me && q.on && cornerOf(q) == AT_HOME;
 /** Out of the village, on the ways that lead elsewhere. */
@@ -429,11 +431,18 @@ const belongs = (q) => {
 };
 /** The middle of someone's corner, in cells. */
 const cornerAt = (q) => {
-  const [, , x, y] = CORNERS[q.corner] ?? CORNERS.arene;
+  const [, , x, y] = CORNERS[q.corner] ?? CORNERS.fete;
   return [Math.floor(x), Math.floor(y)];
 };
+/** Whoever plays or reads elsewhere in the club sits at a table of the square; those who look at the dates stand before the board. */
+function sitOut(q, there) {
+  if (OUTSIDE.includes(q.corner) && world.scene.t == "village" && !partying()) {
+    if (q.corner == "affiche") return there ? enter(q, NOTICES.at[0] + (q.n.length % 2), NOTICES.at[1]) : walk(q, ...NOTICES.at);
+    for (const s of SEATS) if (s.z == q.corner && takeSeat(q, s, there)) return;
+  }
+}
 /** That night they are a little everywhere. */
-const anyCorner = (n) => Object.keys(CORNERS)[(n * 3 + 1) % 7];
+const anyCorner = (n) => Object.keys(CORNERS)[n % Object.keys(CORNERS).length];
 /** The children and the dogs come too, as long as this device can draw them. */
 function callFamilies() {
   const room = guestsMost() - world.cast.length;
@@ -463,7 +472,6 @@ const kidsOut = (h) => h.kids.filter((k) => !k.baby);
 const kidsUp = (h) => (awake(h) ? kidsOut(h).filter((k) => !abed(k)) : []);
 const awake = (h) => h.who.some(online);
 /** The way out of the Agora, onto the road; and the way in, seen from inside. */
-const AGORA_DOOR = [21, 28];
 /** The cells in front of a house's door, in the village. */
 const doorOf = (i) => {
   const [x, y] = doorstep(world.homes[i])[0];
@@ -490,6 +498,7 @@ export function go(scene, at, evening = false) {
   if (world.scene.t != scene.t) settleSnowman();
   world.evening = evening;
   world.scene = scene;
+  if (scene.t != "village") ride(false);
   since = stirred = now();
   unseen = true;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
@@ -547,7 +556,7 @@ export function go(scene, at, evening = false) {
     others()
       .filter(belongs)
       .slice(0, coarse ? 7 : 12)
-      .forEach((q, i) => come(q, () => enter(q, ...spots[i % spots.length])));
+      .forEach((q, i) => come(q, () => (enter(q, ...spots[i % spots.length]), sitOut(q, true))));
     homes.forEach((h, i) => {
       if (!awake(h)) return;
       const [x, y] = doorOf(i);
@@ -836,6 +845,12 @@ function touch(t) {
     if (!busyWith(world.me, piece, how) && how?.seat) say(world.me, "Plus de place !");
     return;
   }
+  if (k == "chaise") {
+    ride(false);
+    obey();
+    if (!takeSeat(world.me, SEATS[+a])) say(world.me, "C'est pris !");
+    return;
+  }
   if (k == "debout") return getUp(world.me);
   if (k == "it") return on.onOpen?.({ kind: "piece", piece: home.items[+a].k, who: home.items[+a].w ?? null, home: home.id });
   if (k == "dort")
@@ -848,7 +863,6 @@ function touch(t) {
   if (t == "z:affiche") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: AGORA_BOARD });
   if (k == "dates") return on.onOpen?.({ kind: "corner", corner: "affiche" });
   if (k == "z") return on.onOpen?.({ kind: "corner", corner: a });
-  if (k == "borne") return on.onOpen?.({ kind: "corner", corner: "borne" });
   if (k == "chest") return on.onOpen?.({ kind: "chest" });
   if (k == "wave" || k == "who") return on.onOpen?.({ kind: "person", who: a, wave: k == "wave" });
   const friend = world.cast.find((q) => q.id == a);
@@ -905,6 +919,15 @@ hearProfessor({
   fit: () => fit(),
   // Where he stands, where I stand, what we look at.
   place(at) {
+    // On the square, before the Agora: he in front of the thing, I a step behind.
+    const out = {
+      place: { x: 21, y: 24, d: 26, him: [20, 25], me: [21, 27] },
+      affiche: { x: 24.4, y: 21.6, d: 15, him: [23, 23], me: [25, 23] },
+      the: { x: 16.5, y: 23.5, d: 15, him: [17, 23], me: [19, 23] },
+      bar: { x: 16.5, y: 26.5, d: 15, him: [17, 25], me: [19, 25] },
+      velos: { x: 16, y: 20.5, d: 15, him: [17, 20], me: [18, 21] },
+    }[at];
+    if (out) return { p: 0.6, ...out };
     if (at == "musee") // On a phone, from under the great chandelier.
     return { x: MID, y: 3, d: isPhone() ? 11 : 17, p: 0.8, him: [11, 4], me: [14, 5] };
     if (at == "ailes") return { x: 3.5, y: MID, d: 18, him: [5, 11], me: [6, 14] };
@@ -1047,7 +1070,7 @@ function steer(dt) {
   }
   me.path = null;
   const [dx, dy] = wanted(),
-    v = dt * asked[2] * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 : scene.t == "home" ? 0.0027 : 0.0044);
+    v = dt * asked[2] * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 * speedOf(me) : scene.t == "home" ? 0.0027 : 0.0044);
   if (me.job) getUp(me);
   me.byHand = true;
   const moved = push(me, dx * v, dy * v);
@@ -1080,7 +1103,7 @@ function pop(t) {
 function stroll(t) {
   if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois" || isAway()) return;
   nextLife = t + 2600;
-  const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.npc && !q.off && !(q.tag > t));
+  const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.npc && !q.off && !q.job && !(q.tag > t));
   const q = those[turn++ % those.length];
   if (!q) return;
   // One arrives, and stays there a moment.
@@ -1456,6 +1479,12 @@ function lookAround() {
     lightUp();
     return on.onNear?.([near]);
   }
+  if (scene.t == "village" && me.job?.on) {
+    if (near?.n == "terrasse") return;
+    near = { t: "debout", n: "terrasse" };
+    lightUp();
+    return on.onNear?.([{ t: "debout", n: "Me lever" }]);
+  }
   // Lying in someone's bed, in the bath…: up again, or something else to do there.
   if (scene.t == "home" && me.job?.on && me.job.how.stay && !world.edit) {
     const { o, how } = me.job,
@@ -1551,8 +1580,8 @@ function frame() {
     }
     else {
       const { t: scene } = world.scene;
-      const lives = scene == "home" || (scene == "agora" && q != world.me && !q.npc);
-      if (lives && !led) liveAtHome(q, walking, t, dt, q != world.me || leftAlone(t));
+      const lives = scene == "home" || (scene == "agora" && q != world.me && !q.npc) || (scene == "village" && q.job?.how);
+      if (lives && !led) liveAtHome(q, walking, t, dt, scene != "village" && (q != world.me || leftAlone(t)));
       if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
       gestures(q, walking, t);
@@ -1581,6 +1610,12 @@ function frame() {
   if (!holding() && !loose && slide(dt)) shadowsDue = true;
   if (settle(t, pointers.size)) slowUntil = t + 2200;
   revealLife(dt);
+  // New Year: the ball turns, and its spots with it. At midnight there is another one, larger still (party.js).
+  const { ball } = world.stage;
+  if (ball) {
+    ball.visible = !partying();
+    if (!still) ball.rotation.y += dt * 0.00025;
+  }
   aim(t, dt);
   drift(t);
   chestLife(t);
@@ -2227,6 +2262,11 @@ function comeAndGo() {
     if (belongs(q)) {
       // Another corner: they walk there.
       if (t == "agora" && q != world.me && !isLed(q) && q.job && q.job.o.z != q.corner) settleIn(q, cornerAt(q), [Math.round(q.x), Math.round(q.y)]);
+      if (t == "village" && q != world.me && !isLed(q) && !q.kid && !q.dog) {
+        const sat = q.job?.o.k == "terrasse" ? q.job.o.z : null;
+        if (sat && sat != q.corner) getUp(q);
+        if (!sat || sat != q.corner) sitOut(q);
+      }
       q.off = false;
       continue;
     }
@@ -2243,7 +2283,7 @@ function comeAndGo() {
   others()
     .filter((q) => belongs(q) && !world.cast.includes(q))
     .slice(0, 12)
-    .forEach((q) => (isLed(q) && !partying() ? appear(q) : t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : enter(q, ...somewhere())));
+    .forEach((q) => (isLed(q) && !partying() ? appear(q) : t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : (enter(q, ...somewhere()), sitOut(q))));
 }
 
 /** The door one is walking to, to go through it. */
@@ -2268,7 +2308,7 @@ export function walkTo(scene, homeId, enters = true) {
   const door = world.stage.acts.find((a) => a.t == (scene == "agora" ? "go" : "enter:" + i));
   if (!door) return goTo(scene, homeId);
   obey();
-  walk(me, ...(scene == "agora" ? [21, 27] : [door.x, door.y]), true);
+  walk(me, ...(scene == "agora" ? AGORA_DOOR : [door.x, door.y]), true);
   // A garden that leaves no way to its door doesn't lock anyone out.
   if (!me.path && !atDoor(door)) return goTo(scene, homeId);
   target.d = Math.min(target.d, 40);
@@ -2354,6 +2394,13 @@ export const comeDown = () => inTower() && go({ t: "est" }, TOWER_GATE);
 export { press };
 export function act(t) {
   if (near) touch(t ?? near.t);
+}
+/** On my bicycle, or off it: the page hears of it, whoever decided. */
+export function ride(yes) {
+  const was = !!world.me?.bike;
+  if (yes && world.me?.job) getUp(world.me);
+  const is = mountBike(yes);
+  if (is != was) on.onRide?.(is);
 }
 /** What I answer to who is speaking to me (onTalk). */
 export const answer = answerProfessor;

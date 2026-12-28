@@ -47,9 +47,9 @@ export function dismissWonders() {
 }
 const act = (x, y, t, n, more) => world.stage.acts.push({ x: x - 0.5, y: y - 0.5, t, n, ...more });
 
-/** Where the bell hangs, and where the snowman grows: on either side of the door of the Agora. */
+/** Where the bell hangs, and where the snowman grows: on either side of the square of the Agora. */
 export const BELL = [23, 27];
-export const SNOWMAN = [18, 27];
+export const SNOWMAN = [25, 25];
 const PARTS = ["Rouler une grosse boule de neige", "Rouler la deuxième boule", "Rouler la tête", "Lui faire un visage", "Lui trouver un chapeau"];
 
 function bell() {

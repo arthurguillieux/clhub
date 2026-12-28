@@ -1,3 +1,4 @@
+import { pedal, speedOf } from "./bike";
 import * as T from "three";
 import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
@@ -330,7 +331,7 @@ export const paceOf = (q) => {
   if (q == world.me && world.soft) return 0.0024;
   // A dog trots (1.15) or dashes (2); neither it nor a child goes so fast that one can't follow them.
   const dash = q.dog ? Math.min(q.vif || 1.15, 1.6) : 1;
-  if (world.scene.t == "village") return q.dog ? 0.0036 * dash : q.kid ? 0.0042 : 0.0056;
+  if (world.scene.t == "village") return q.dog ? 0.0036 * dash : q.kid ? 0.0042 : 0.0056 * speedOf(q);
   if (world.scene.t != "home") return q.dog ? 0.0024 * dash : 0.0036;
   return q.dog ? 0.0016 * dash : q.kid ? 0.0024 : q.byHand ? 0.0025 : 0.0017;
 };
@@ -360,6 +361,7 @@ export function follow(q, dt) {
 }
 /** Legs, arms and breath. */
 export function animate(q, walking, t, k, dt) {
+  if (q.bike) return pedal(q, walking, dt);
   const { I, L, A } = q.g.userData;
   // Out of the wardrobe.
   I.visible = true;

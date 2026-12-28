@@ -364,9 +364,9 @@ test("the village: the professor of the southern road", async ({ page }) => {
   await saule.getByRole("button", { name: "Suite" }).click();
   await saule.getByRole("button", { name: "Suite" }).click();
   await saule.getByRole("button", { name: "Suivre le professeur" }).click();
-  // Up the avenue, into the Agora, and round it: one may stop listening at any time.
+  // Up the avenue, round the square, then into the Agora: one may stop listening at any time.
   await saule.getByRole("button", { name: "D'accord" }).click({ timeout: 120_000 });
-  await expect(saule).toContainText("l'espace fête", { timeout: 150_000 });
+  await expect(saule).toContainText("Le panneau de la place", { timeout: 150_000 });
   await saule.getByRole("button", { name: "Passer la visite" }).click();
   await expect(saule).toHaveCount(0);
 
@@ -841,4 +841,21 @@ test("the village: my album and my birthday", async ({ page }) => {
   await page.goto("/village");
   await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Passer derrière le panneau" }).waitFor({ timeout: 150_000 });
+});
+
+/** The square before the Agora: a shop says what it opens, one sits down outside, and the admins have a bicycle. */
+test("the village: the square, a table outside and a bicycle", { tag: "@v2" }, async ({ page }) => {
+  test.setTimeout(240_000);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.locator(".vg-lb", { hasText: "Le bar à jeux" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Voir le bar à jeux" }).click({ timeout: 150_000 });
+  await expect(page.getByRole("heading", { name: "Le bar à jeux" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "La borne d'arcade" })).toHaveAttribute("href", "/jeux/arcade");
+  await page.keyboard.press("Escape");
+
+  const bike = page.getByRole("button", { name: "Prendre mon vélo" });
+  await bike.click();
+  await page.getByRole("button", { name: "Ranger mon vélo" }).click();
+  await expect(bike).toBeVisible();
 });

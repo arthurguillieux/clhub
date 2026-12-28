@@ -1,4 +1,5 @@
 import { AGAIN, BYE, HALT, HELLO, HURRY, PROFESSOR, STILL_HERE, VISIT, YOU_MAY, atSouthGate, roadOf } from "../domain/south";
+import { AGORA_DOOR } from "../domain/square";
 import { enter, leaveStage, say, walk } from "./actors";
 import { now } from "./bricks";
 import { professor } from "./people";
@@ -89,22 +90,32 @@ function* meets() {
     return part(HURRY);
   }
   // Up the avenue, he ahead, I behind him.
-  walk(him, 20, 28);
+  walk(him, ...page.place("place").him);
   yield after(500);
-  walk(me, 21, 29);
+  walk(me, ...page.place("place").me);
   yield arrived(him, me);
-  moving = true;
-  page.go({ t: "agora" });
-  moving = false;
-  enter(him, 12, 21);
-  frame(15);
+  frame(page.place("place").d, page.place("place"));
   face();
-  yield after(700);
+  yield after(500);
   const skip = { t: "passer", n: "Passer la visite" };
   let on = (yield* asks(HELLO, { t: "suite", n: "D'accord" }, skip)) != "passer";
-  for (const { at, text } of on ? VISIT : []) {
-    const p = page.place(at);
+  for (const { at, text, out } of on ? VISIT : []) {
     page.talk(null);
+    if (!out && world.scene.t == "village") {
+      // The square is done: up the steps, and in.
+      walk(him, AGORA_DOOR[0] - 1, AGORA_DOOR[1]);
+      yield after(300);
+      walk(me, ...AGORA_DOOR);
+      yield arrived(him, me);
+      moving = true;
+      page.go({ t: "agora" });
+      moving = false;
+      enter(him, 12, 21);
+      frame(15);
+      face();
+      yield after(700);
+    }
+    const p = page.place(at);
     walk(him, p.him[0], p.him[1]);
     yield after(300);
     walk(me, p.me[0], p.me[1]);

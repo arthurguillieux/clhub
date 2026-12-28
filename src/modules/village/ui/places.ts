@@ -1,4 +1,4 @@
-/** What the corners of the Agora, and the furniture at home, open in the club. */
+/** What the corners of the Agora, the shops of its square and the furniture at home open in the club. */
 export interface Corner {
   name: string;
   text: string;
@@ -22,9 +22,9 @@ export const CORNERS: Record<string, Corner> = {
     ],
     links: [{ label: "Aller dans Célébrer", href: "/celebrer" }],
   },
-  salon: {
-    name: "Le salon", look: "cosy",
-    text: "Les jeux tranquilles, au coin du feu.",
+  the: {
+    name: "Le salon de thé", look: "cosy",
+    text: "La salle est encore en travaux, mais on sert déjà en terrasse : les jeux tranquilles, et de quoi lire.",
     list: [
       { label: "La pelote de laine", href: "/jeux/salon/pelote", icon: "🧶" },
       { label: "Rubik's Clhub", href: "/jeux/salon/rubik", icon: "🧊" },
@@ -33,17 +33,32 @@ export const CORNERS: Record<string, Corner> = {
       { label: "Le solitaire", href: "/jeux/salon/solitaire", icon: "🃏" },
       { label: "Le sudoku", href: "/jeux/salon/sudoku", icon: "✏️" },
     ],
-    links: [{ label: "Aller au salon", href: "/jeux/salon" }],
-  },
-  media: {
-    name: "La médiathèque", look: "shelf",
-    text: "Ce que le club conseille.",
     preview: "media",
     links: [
       { label: "Aller aux recos", href: "/recos" },
       { label: "Les bibliothèques", href: "/bibliotheque" },
       { label: "Les recettes", href: "/recettes" },
     ],
+  },
+  bar: {
+    name: "Le bar à jeux", look: "felt",
+    text: "La salle est encore en travaux, mais les jeux sont déjà sortis.",
+    list: [
+      { label: "La borne d'arcade", href: "/jeux/arcade", icon: "🕹️" },
+      { label: "L'arène : les duels", href: "/jeux/arene", icon: "⚔️" },
+      { label: "Quiz et buzzer", href: "/jeux/quiz", icon: "🔔" },
+      { label: "Les dés", href: "/jeux/des", icon: "🎲" },
+      { label: "Les scores", href: "/jeux/points", icon: "🏅" },
+      { label: "Loups-garous", href: "/jeux/loups", icon: "🐺" },
+      { label: "Killer", href: "/jeux/killer", icon: "🕵️" },
+    ],
+    preview: "arene",
+    links: [{ label: "Voir tous les jeux", href: "/jeux" }],
+  },
+  velos: {
+    name: "Les vélos", look: "store",
+    text: "La boutique est en travaux, mais les prix sont déjà en vitrine. Le vélo de ville : 1 000 000 €. La sonnette est en option. Tu fouilles tes poches : deux boutons et un ticket de caisse.",
+    links: [],
   },
   pret: {
     name: "La Prêtothèque", look: "store",
@@ -52,26 +67,6 @@ export const CORNERS: Record<string, Corner> = {
     links: [
       { label: "Aller à la Prêtothèque", href: "/pretotheque" },
       { label: "Les cabanes à dons", href: "/dons" },
-    ],
-  },
-  table: {
-    name: "La table de jeux", look: "felt",
-    text: "Pour s'installer à plusieurs.",
-    list: [
-      { label: "Les dés", href: "/jeux/des", icon: "🎲" },
-      { label: "Les scores", href: "/jeux/points", icon: "🏅" },
-      { label: "Loups-garous", href: "/jeux/loups", icon: "🐺" },
-      { label: "Killer", href: "/jeux/killer", icon: "🕵️" },
-    ],
-    links: [{ label: "Voir tous les jeux", href: "/jeux" }],
-  },
-  arene: {
-    name: "L'arène", look: "ring",
-    text: "Duels, quiz et buzzer, devant les gradins.",
-    preview: "arene",
-    links: [
-      { label: "Aller à l'arène", href: "/jeux/arene" },
-      { label: "Quiz et buzzer", href: "/jeux/quiz" },
     ],
   },
   affiche: {
@@ -84,12 +79,11 @@ export const CORNERS: Record<string, Corner> = {
       { label: "La caisse commune", href: "/caisse" },
     ],
   },
-  borne: { name: "La borne d'arcade", look: "arcade", text: "Tes records à toi, où que tu joues.", preview: "borne", links: [{ label: "Jouer sur la borne", href: "/jeux/arcade" }] },
 };
 
 /** The furniture that is good for something (the trophy board and the cork board have their own panel). */
 export const FURNITURE_PLACES: Record<string, Corner> = {
-  borne: CORNERS.borne!,
+  borne: { name: "La borne d'arcade", look: "arcade", text: "Tes records à toi, où que tu joues.", preview: "borne", links: [{ label: "Jouer sur la borne", href: "/jeux/arcade" }] },
   recettes: { name: "Le livre de recettes", look: "book", text: "", preview: "recettes", links: [{ label: "Aller aux recettes", href: "/recettes" }] },
   ardoise: { name: "L'ardoise", look: "slate", text: "", preview: "ardoise", links: [{ label: "Aller aux potlucks", href: "/repas" }] },
   biblio: { name: "La bibliothèque", look: "shelf", text: "", preview: "biblio", links: [{ label: "Aller dans cette bibliothèque", href: "/bibliotheque" }] },

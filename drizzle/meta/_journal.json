@@ -1786,6 +1786,13 @@
       "when": 1798413218415,
       "tag": "0254_nouveautes_chez_les_autres",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1798414920131,
+      "tag": "0255_nouveautes_grande_place",
+      "breakpoints": true
     }
   ]
 }

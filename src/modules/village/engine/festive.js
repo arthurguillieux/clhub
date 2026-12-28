@@ -206,12 +206,11 @@ const overRoad = (b, x, y, r, hall) =>
 
 /** Where something stands around the Agora during the festivities: nobody walks through it. */
 export const STREET_CELLS = [
-  [15, 17],
-  [15, 23],
-  [26, 17],
-  [26, 23],
-  [17, 15],
-  [24, 15],
+  [20, 28],
+  [23, 28],
+  [27, 24],
+  [26, 28],
+  [28, 20],
 ];
 /** The streets, dressed: strings of lights over the roads, and the square of the Agora. */
 export function dressStreets(b, dec, roads, free) {
@@ -225,9 +224,9 @@ export function dressStreets(b, dec, roads, free) {
     else pumpkin(b, x + 0.5, y + 0.5, 1.3);
   });
   if (!hall) {
-    gift(b, 15.6, 25.9, 0.55, RED, GOLD);
-    gift(b, 16.3, 26.2, 0.4, "#2f9e6b", "#ffffff");
-    gift(b, 15.4, 25.2, 0.38, "#3f7fe0", GOLD);
+    gift(b, 26.9, 20.5, 0.5, RED, GOLD);
+    gift(b, 26.4, 20.2, 0.38, "#2f9e6b", "#ffffff");
+    gift(b, 28, 20.9, 0.36, "#3f7fe0", GOLD);
   }
 }
 /** The same along the road of the band. */

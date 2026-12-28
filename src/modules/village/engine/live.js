@@ -1,3 +1,4 @@
+import { park } from "./bike";
 import { AT_HOME } from "../domain/whereabouts";
 import { dress, leaveStage, stand, turnTo } from "./actors";
 import { HOWS } from "../domain/spot";
@@ -20,11 +21,14 @@ export const isHere = (q) => spotOf(q)?.s == sceneName();
 /** The place that goes with it, for those who only look at the village from afar. */
 export const cornerOf = (q) => {
   const s = spotOf(q)?.s;
-  return s ? (s.startsWith("home:") ? AT_HOME : /^(agora|musee)/.test(s) ? "arene" : null) : q.corner;
+  return s ? (s.startsWith("home:") ? AT_HOME : /^(agora|musee)/.test(s) ? "fete" : null) : q.corner;
 };
 
 /** What they are doing on the spot: sitting, reading. */
 const settleAs = (q, { pose, how, a, up }) => {
+  if (how == "velo") pose = null;
+  if (q.bike && how != "velo") park(q);
+  q.bike = how == "velo";
   q.job = pose ? { o: { k: "" }, how: { pose: how ?? pose }, cell: [Math.round(q.x), Math.round(q.y)], a, on: true, until: Infinity } : null;
   q.up = up;
 };
@@ -93,6 +97,7 @@ export function shadow(q, dt) {
       trail.shift();
       d -= l;
       if (!trail.length) settleAs(q, p);
+      else if ((p.how == "velo") != !!q.bike) settleAs(q, { ...p, pose: null });
     } else {
       q.x += (dx / l) * d;
       q.y += (dy / l) * d;
@@ -115,7 +120,7 @@ let told = "";
 export function mySpot(t) {
   if (t < next || !world.me || world.scene.t == "band") return null;
   const { x, y, a, up, job } = world.me,
-    how = job?.on ? job.how.pose : null,
+    how = world.me.bike ? "velo" : job?.on ? job.how.pose : null,
     r = (v, n) => Math.round(v * n) / n,
     spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: r(a % (Math.PI * 2), 10), up: r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}) },
     key = JSON.stringify(spot);

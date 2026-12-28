@@ -1,3 +1,5 @@
+import { centre, palace } from "./centre";
+import { catIsOut } from "./wonders";
 import { weld } from "./weld";
 import { heightOf } from "../domain/heights";
 import { floorAt, floorColor, wallAt } from "../domain/paint";
@@ -41,21 +43,21 @@ import { threshold } from "./easttower";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
+import { AGORA_DOOR, NOTICES, SEATS, SHOPS, WALLED } from "../domain/square";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
 import { STREET_CELLS, dressBand, dressStreets } from "./festive";
 import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
-import { lampPost, leafyTree, pine, pumpkin } from "./nature";
+import { lampPost, leafyTree, pine } from "./nature";
 import { villager } from "./people";
 import { HALL, MID, within } from "../domain/hall";
 import { agoraTree, drop, greatHall, greens, hallFloor, prepareHall, WALLS } from "./greathall";
 import { wings } from "./portals";
 import { wayOut } from "./exit";
-import { air, airKey, glassOf, nightOf, windowSky } from "./sun";
+import { air, airKey, nightOf, windowSky } from "./sun";
 import { wildGround } from "./wild";
 import { woodsEdge } from "./woods";
-import { catIsOut } from "./wonders";
 import { GARDEN_PIECES, buildGardenPiece } from "./yard";
 import { anticsOf } from "./antics";
 import { abed, deName, nameOf, online, personOf, together, world } from "./state";
@@ -132,84 +134,6 @@ export const bfs = (s, g, ok, near) => {
 /* ---- la ville ---- */
 export const mine = () => world.homes.findIndex((h) => h.who.includes(world.me.id));
 
-function buildAgora(b, m) {
-  const v = "#fff4e2";
-  b.cyl(0, 0, 0, 5.9, 5.95, 0.07, m.rd, "pv", 48)
-    .cyl(0, 0, 0.05, 5.3, 5.4, 0.16, "#d9d0c2", "st", 48)
-    .cyl(0, 0, 0.2, 5, 5.1, 0.16, "#e6ded0", "st", 48)
-    .cyl(0, 0, 0.35, 4.7, 4.8, 0.14, "#efe8da", "m", 48)
-    .cyl(0, 0, 0.45, 4, 4, 2.6, v, "pl", 48);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2,
-      cx = Math.cos(a),
-      cy = Math.sin(a);
-    b.at(cx * 4.45, cy * 4.45, 0.47, 0, 1, () =>
-      b.cyl(0, 0, 0, 0.19, 0.2, 0.12, v).cyl(0, 0, 0.1, 0.125, 0.155, 2.25, v, "m", 14).cyl(0, 0, 2.33, 0.21, 0.14, 0.16, v),
-    );
-    const t = a + Math.PI / 16;
-    b.at(Math.cos(t) * 4.0, Math.sin(t) * 4.0, 0.45, ((t - Math.PI / 2) * 2) / Math.PI, 1, () => {
-      const door = Math.abs(t - Math.PI / 2) < 0.3;
-      b.box(-0.5, -0.03, 0.12, 1, 0.08, 2.12, door ? "#7a4a2c" : "#e0d2ba", "m", 0.02);
-      if (m.lit || door) b.pane(-0.42, 0.06, 0.18, 0.84, 1.98);
-      else b.pane(-0.42, 0.06, 0.18, 0.84, 1.98, "gl", "#8fb8d4");
-      b.box(-0.02, 0.05, 0.18, 0.04, 0.05, 1.98, door ? "#7a4a2c" : "#e0d2ba", "m", 0).box(
-        -0.42,
-        0.05,
-        1.3,
-        0.84,
-        0.05,
-        0.04,
-        door ? "#7a4a2c" : "#e0d2ba",
-        "m",
-        0,
-      );
-      if (!door && i % 2 == 0) b.box(-0.22, 0.42, 0.95, 0.44, 0.03, 1.2, ["#ff7a29", "#c04dff", "#ffcc29", "#ff3ec9"][(i / 2) % 4], "pl", 0.01);
-      if (m.lit) b.pool(-1.2, 0.6, 0.0, 2.4, 3, "#a8622a");
-    });
-  }
-  b.cyl(0, 0, 2.98, 4.75, 4.65, 0.3, v, "m", 48)
-    .cyl(0, 0, 3.26, 4.55, 4.75, 0.12, m.snow ? "#ffffff" : "#e6dcc8", m.snow ? "sn" : "m", 48)
-    .cyl(0, 0, 3.36, 3.3, 3.4, 0.42, v, "pl", 48)
-    .cap(0, 0, 3.76, 3.2, glassOf(m), 0.5, 0, "dm");
-  for (let i = 0; i < 8; i++)
-    b.mat(
-      new T.Matrix4().compose(
-        new T.Vector3(0, 3.76, 0),
-        new T.Quaternion().setFromEuler(new T.Euler(0, (i * Math.PI) / 8, 0)),
-        new T.Vector3(1, 1, 1),
-      ),
-      () => b.tor(0, 0, 0, 3.22, 0.045, v, 0, "m", Math.PI),
-    );
-  b.tor(0, 0, 3.8, 3.24, 0.07, v)
-    .cyl(0, 0, 6.9, 0.42, 0.5, 0.35, v, "m", 16)
-    .cyl(0, 0, 7.22, 0, 0.46, 0.5, "#d9a93a", "me", 16)
-    .cyl(0, 0, 7.6, 0.02, 0.02, 0.9, "#d9a93a", "me", 6)
-    .poly(
-      [
-        [0, 0, 8.45],
-        [0.75, 0, 8.3],
-        [0, 0, 8.1],
-      ],
-      "#39ffb0",
-    );
-  if (m.lit) b.halo(0, 0, 4.8, 7, "#5a4a30").halo(0, 4.2, 1.5, 4, "#8a5420");
-  if (m.dec)
-    for (let i = 0; i < 72; i++) {
-      const a = (i / 72) * 6.283;
-      b.bulb(
-        Math.cos(a) * 4.8,
-        Math.sin(a) * 4.8,
-        2.92 - Math.abs(Math.sin(a * 8)) * 0.2,
-        i,
-        0.065,
-        m.dec == "hall" ? (i % 2 ? "#ff8a2a" : "#a85be0") : 0,
-      );
-    }
-  if (m.ny) {
-    b.sph(0, 0, 5.4, 0.75, "#aeb6cc", "me");
-    b.halo(0, 0, 5.4, 5, "#6a6aa8");
-  }
-}
 
 const soil = (b, x, y, c) => {
   const g = base("sol", () => {
@@ -225,12 +149,9 @@ const soil = (b, x, y, c) => {
 export const grounds = {};
 
 /** The corners of the square around the Agora. */
-const SQUARE = [
-  [13, 13],
-  [28, 13],
-  [13, 28],
-  [28, 28],
-];
+const SQUARE = [[28, 28]];
+/** The tall tree of the square, by the palace. */
+const TALL = [27.6, 20];
 
 function groundOf(k) {
   if (grounds[k]) return grounds[k];
@@ -319,9 +240,7 @@ function groundOf(k) {
     [48.6, 10.4],
   ])
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
-  b.at(21, 21, 0.06, 0, 1, () => buildAgora(b, m));
-  // The walk from the road to its door,.
-  for (const y of [27.1, 28.1]) for (const x of [20.15, 21.15]) b.box(x, y, 0.05, 0.8, 0.8, 0.06, m.snow ? "#c3c7d6" : "#cfc4ae", "st", 0.05);
+  b.at(21, 21, 0.08, 0, 1, () => centre(b, m));
   if (m.dec)
     dressStreets(
       b,
@@ -329,14 +248,6 @@ function groundOf(k) {
       world.roads.filter((y) => y < 30),
       (x, y) => !near(x, y, 0),
     );
-  if (m.dec == "hall") for (let i = 0; i < 5; i++) pumpkin(b, 16.2 + (i % 3) * 0.7, 25.2 + (i > 1) * 0.7, 1 + (i % 2) * 0.5);
-  b.at(25.7, 25.7, 0.07, 0, 1, () =>
-    b
-      .cyl(0, 0, 0, 0.95, 1, 0.32, "#d9d0c2", "st", 24)
-      .cyl(0, 0, 0.2, 0.82, 0.82, 0.13, m.snow ? "#cfe8f6" : "#5fb4d8", "gl", 24)
-      .cyl(0, 0, 0.2, 0.1, 0.16, 0.75, "#d9d0c2")
-      .cyl(0, 0, 0.9, 0.42, 0.12, 0.14, "#d9d0c2"),
-  );
   const G = new T.Group();
   // Apart, so that one isn't drawn while only the other is seen.
   G.add(b.group(), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
@@ -354,11 +265,11 @@ function groundOf(k) {
 }
 
 /** The trees of the square, apart from its ground: they can be shaken. The last one is the tall one, by the door. */
-const squareTrees = (m) => [...SQUARE.map(([x, y]) => [x + 0.5, y + 0.5, 1.05]), ...(m.dec == "hall" ? [] : [[16.5, 25.6, m.snow ? 1.75 : 1.6]])];
+const squareTrees = (m) => [...SQUARE.map(([x, y]) => [x + 0.5, y + 0.5, 1.05]), ...(m.dec == "hall" ? [] : [[...TALL, m.snow ? 1.6 : 1.4]])];
 function squareTree(n, m, s) {
   const b = new Batch();
   world.seed = n * 17 + 3;
-  if (m.snow) pine(b, 0, 0, s, m.snow, n == 4 && m.dec == "noel", n == 4 ? undefined : "#3f7a55");
+  if (m.snow) pine(b, 0, 0, s, m.snow, n == SQUARE.length && m.dec == "noel", n == SQUARE.length ? undefined : "#3f7a55");
   else leafyTree(b, 0, 0, s, m.leaf);
   return b.group();
 }
@@ -586,9 +497,7 @@ export function villageScene() {
       smoke.push([ox + h.hx + W / 2 + a, oy + h.hy + DD / 2 + c, 0.7 + ST * (h.lv == 2 ? 2 : 1) + Math.min(q.w, q.d) * OUTSIDE * 0.46 + 0.1]);
     }
   });
-  for (let x = 15; x < 27; x++)
-    for (let y = 15; y < 27; y++)
-      if ((Math.hypot(x - 20.5, y - 20.5) < 5 && !((x == 20 || x == 21) && y > 25)) || (x < 17 && y > 24) || (x > 24 && y > 24)) bl.add(x + "," + y);
+  for (const c of WALLED) bl.add(c + "");
   adB(SQUARE, 0, 0, soft);
   if (m.dec) adB(STREET_CELLS, 0, 0, soft);
   squareTrees(m).forEach(([x, y, s], n) => {
@@ -599,13 +508,35 @@ export function villageScene() {
     g.position.set(x, 0.05, y);
     g.rotation.set(0, 0, 0);
     g.userData.tall = s * 2.3;
-    acts.push({ x: x - 0.5, y: y - 0.5, t: "shake:" + n, n: m.snow ? "Secouer le sapin" : "Secouer l'arbre", rd: n == 4 ? 2.4 : 1.7, k: 0.3 });
+    acts.push({ x: x - 0.5, y: y - 0.5, t: "shake:" + n, n: m.snow ? "Secouer le sapin" : "Secouer l'arbre", rd: n == SQUARE.length ? 2.4 : 1.7, k: 0.3 });
   });
-  const ag = new T.Mesh(new T.CylinderGeometry(4.8, 5.3, 6.5, 16), new T.MeshBasicMaterial({ visible: false }));
-  ag.position.set(21, 3.2, 21);
-  D(ag, "agora");
-  acts.push({ x: 20.5, y: 26, t: "go", n: "Entrer dans l'Agora", k: -0.5 });
-  labs.push({ x: 21, y: 21, z: 9, n: "L'Agora", t: "agora", c: "big", inside: 1 });
+  /** What is touched of a building: a plain box around it. */
+  const whole = (x, y, w, d, h, t) => {
+    const g = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ visible: false }));
+    g.position.set(x, h / 2, y);
+    D(g, t);
+  };
+  whole(21, 16.2, 14.4, 5.4, 4.4, "agora");
+  whole(21, 16, 5, 5, 9.6, "agora");
+  acts.push({ x: AGORA_DOOR[0] - 0.5, y: AGORA_DOOR[1], t: "go", n: "Entrer dans l'Agora", k: -0.5 });
+  labs.push({ x: 21, y: 16, z: 10, n: "L'Agora", t: "agora", c: "big", inside: 1 });
+  for (const [k, s] of Object.entries(SHOPS)) {
+    whole(14.5, s.at[1] + 0.4, 2.7, 3.2, 3.6, "walk:" + s.at);
+    if (!world.edit) labs.push({ x: 14.6, y: s.at[1] + 0.4, z: s.z, n: s.n, t: "walk:" + s.at, c: "far" });
+    acts.push({ x: s.at[0], y: s.at[1], t: "z:" + k, n: "Voir " + s.n.toLowerCase(), rd: 1.6, k: -0.2 });
+  }
+  // The notice board of the town, and its last words, readable from afar.
+  {
+    const g = D(pieceModel({ k: "panneau", x: 0, y: 0, r: 1, notes: world.board.notes }), "z:affiche");
+    g.position.set(NOTICES.x, 0.1, NOTICES.y);
+    g.scale.setScalar(NOTICES.s);
+    const words = { t: "z:affiche", n: "Lire les petits mots" };
+    acts.push({ x: NOTICES.at[0], y: NOTICES.at[1] - 0.5, ...words, rd: 1.7, all: [words, { t: "dates", n: "Les dates du club" }] });
+    const { word } = world.board;
+    if (word && !world.edit) labs.push({ x: 25, y: 21.3, z: 3.1, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
+    if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.9, n: "Le panneau", t: "z:affiche", c: "far" });
+  }
+  SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
   treeCells().forEach((c) => soft.add(c));
   if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: m.snow && p.n == "La mare" ? "La patinoire" : p.n, t: "walk:" + p.at, c: "far" });
@@ -643,6 +574,7 @@ export function villageScene() {
     acts,
     labs,
     smoke,
+    seats: SEATS,
     name: "Le village",
     ok: (x, y) => (x >= x0 && x < x1 && y >= y0 && y < y1) || inWild(x, y) || onEdge(x, y) || onSouthRoad(x, y, y1),
     pass: () => true,
@@ -680,7 +612,7 @@ export function bandScene() {
   world.seed = 31;
   soil(b, cx, 6, m.g);
   b.box(-90, 8.4, -0.2, w + 180, 3, 0.23, m.rd, "pv", 0.02);
-  b.at(cx, 2.6, 0, 0, 1, () => buildAgora(b, m));
+  b.at(cx, 5.4, 0, 0, 0.72, () => palace(b, m));
   for (let i = 0; i < (ph ? 70 : 150); i++) {
     const x = -50 + rand() * (w + 100),
       y = -4 - rand() * 24,
@@ -1080,74 +1012,29 @@ export function homeScene(i) {
 /** The corners of the Agora: their name, colour and place. What they open is the page's business (ui/places.ts). */
 export const CORNERS = {
   fete: ["L'espace fête", "#39ffb0", 13, 15.5],
-  salon: ["Le salon", "#ffcc29", 9.5, 4],
-  media: ["La médiathèque", "#ff9a5a", 6, 10],
-  pret: ["La Prêtothèque", "#ff9a5a", 17, 3.5],
-  table: ["La table de jeux", "#ffcc29", 7, 19],
-  arene: ["L'arène", "#ffcc29", 19, 18.5],
-  affiche: ["Le panneau", "#d58bff", 20.5, 9.5],
+  pret: ["La Prêtothèque", "#ff9a5a", 16.5, 3],
 };
 
-/** What stands in the hall, and where. `s`: larger than anywhere else. */
+/** What stands in the hall, and where: little, against the walls, so that there is room to dance. `s`: larger than anywhere else. */
 function furnished(m) {
   const hall = world.season == "hall",
     all = [],
-    a = (k, x, y, z, c = 0, r = 0, g) => all.push({ k, x, y, c, r, g, z: k == "borne" ? k : z, notes: k == "panneau" ? world.board.notes : undefined });
-  a("chem", 8, 1, "salon");
-  a("canape", 8, 5, "salon", 1, 2);
-  a("fauteuil", 10, 3, "salon", 4, 1);
-  a("table", 8, 3, "salon");
-  // At night it sleeps at someone's: only its cushion is left.
-  a(catIsOut() ? "pouf" : "chat", 10, 2, "salon", catIsOut() ? 1 : 0);
-  a("outils", 15, 1, "pret");
-  a("outils", 17, 1, "pret");
-  a("comptoir", 16, 4, "pret");
-  a("ecran", 4, 8, "media");
-  a("fauteuil", 4, 11, "media", 0, 2);
-  a("fauteuil", 6, 11, "media", 3, 2);
-  a("presentoir", 7, 8, "media");
-  a("panneau", 19, 8, "affiche", 0, 1);
-  a("biblio", 2, 16, "table", 0, 3);
-  a("manger", 6, 18, "table");
-  a("pouf", 6, 17, "table", 1);
-  a("pouf", 7, 17, "table", 4);
-  a("pouf", 4, 19, "table", 2);
-  a("duel", 18, 18, "arene");
-  a("gradin", 17, 15, "arene");
-  a("borne", 16, 16, "arene", 2, 3, "dindon");
-  a("borne", 16, 17, "arene", 3, 3, "pigeon");
-  /** Something of the feast, larger than anywhere else. */
-  const large = (k, x, y, s) => {
-    a(k, x, y, "fete");
-    all[all.length - 1].s = s;
-  };
+    a = (k, x, y, z, c = 0, r = 0, s) => all.push({ k, x, y, c, r, z, s });
+  a("chem", 8, 1, "fete");
+  a("canape", 8, 4, "fete", 1, 2);
+  // The cat, by the fire; at night it sleeps at someone's, and only its cushion is left.
+  a(catIsOut() ? "pouf" : "chat", 10, 2, "fete", catIsOut() ? 1 : 0);
+  a("comptoir", 15, 2, "pret");
+  // To sit down and look at the others.
+  for (const [x, y, c] of [[5, 15, 1], [5, 18, 4], [20, 15, 2], [20, 18, 3]]) a("pouf", x, y, "fete", c);
   if (hall) {
     a("chaud", 13, 12, "fete");
-    for (const [x, y] of [
-      [11, 11],
-      [15, 14],
-      [11, 14],
-    ])
-      a("citr", x, y, "fete");
+    for (const [x, y] of [[11, 11], [15, 14], [11, 14]]) a("citr", x, y, "fete");
     a("fant", 15, 11, "fete");
-    a("squel", 9, 9, "salon");
-    a("toile", 19, 11, "pret");
   } else if (m.dec) {
-    large("grand", 12, 12, 1.2);
-    a(m.ny ? "champ" : "bonh", 15, 12, "fete");
-    a(m.ny ? "champ" : "lutin", 10, 12, "fete");
-    a("train", 14, 14, "fete");
-    a("cadeaux", 11, 14, "fete");
-    if (m.ny) a("boule26", 13, 15, "fete");
-  } else {
-    // To sit down under the tree.
-    for (const [x, y, c] of [
-      [9, 14, 1],
-      [11, 16, 4],
-      [15, 15, 2],
-      [16, 11, 3],
-    ])
-      a("pouf", x, y, "fete", c);
+    a("grand", 12, 12, "fete", 0, 0, 1.35);
+    a(m.ny ? "champ" : "bonh", 16, 12, "fete");
+    a(m.ny ? "champ" : "cadeaux", 10, 13, "fete");
   }
   return all;
 }
@@ -1157,15 +1044,37 @@ function floorOf(m, items) {
   return hallFloor(m.lit, {
     cloth: hall ? "#3d2158" : m.ny ? "#1f2553" : "#7d1f2e",
     tree: m.dec ? fc : null,
-    rugs: [
-      [7.6, 3.1, 3.7, 3.6, "#2f5f48"],
-      [15.1, 2.6, 3.6, 3.2, "#34486f"],
-      [3.1, 8.2, 5.2, 4.6, "#7d2f2e"],
-      [4.6, 16.4, 5.4, 5, "#4b3a6c"],
-      [16.2, 16, 5.4, 5.4, "#5d1c30"],
-    ],
+    rugs: [[7.4, 2.9, 3.8, 3, "#2f5f48"]],
     under: items.map((o) => [o.x, o.y, ...sizeOf(o)]),
   });
+}
+/** New Year: a great mirror ball over the dance floor, and its spots of light that turn with it (village.js turns it). */
+const BALL = [MID, 15, 8.4];
+function discoBall() {
+  const b = new Batch(),
+    C = ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff", "#ffffff"],
+    N = coarse ? 90 : 170,
+    R = 1.05;
+  b.sph(0, 0, 0, R, "#aeb6cc", "me", 1, 1, 1, 22);
+  for (let i = 0; i < N; i++) {
+    const z = 1 - (2 * (i + 0.5)) / N,
+      q = Math.sqrt(1 - z * z),
+      a = i * 2.4;
+    b.box(Math.cos(a) * q * R - 0.075, Math.sin(a) * q * R - 0.075, z * R - 0.075, 0.15, 0.15, 0.15, C[i % 5], i % 2 ? "tw" : "tw2", 0.02);
+  }
+  b.cyl(0, 0, R - 0.05, 0.02, 0.02, 11, "#c9ced8").halo(0, 0, 0, 7, "#6a5aa0");
+  // On the floor, in two rings.
+  for (let i = 0; i < 30; i++) {
+    const n = (i / 10) | 0,
+      a = i * 0.628 + n * 0.3,
+      r = [3.2, 5.4, 7.4][n],
+      w = [1.5, 1.8, 2.1][n];
+    for (let k = 0; k < 2; k++) b.pool(Math.cos(a) * r - w / 2, Math.sin(a) * r - w / 2, 0.13 + k * 0.01 - BALL[2], w, w, C[i % 4]);
+  }
+  const g = b.group();
+  g.position.set(BALL[0], BALL[2], BALL[1]);
+  g.userData.ball = true;
+  return g;
 }
 /** The hall's furniture as it stands, from one visit to the next: { key, G, steps }. */
 let stood = null;
@@ -1182,30 +1091,6 @@ function* install(m, all, G) {
     g.scale.setScalar(1.05);
     G.push(g);
   }
-  if (m.ny) {
-    b.sph(17, 9, 4.1, 0.6, "#aeb6cc", "me", 1, 1, 1, 20);
-    for (let i = 0; i < 60; i++) {
-      const z = 1 - (2 * (i + 0.5)) / 60,
-        q = Math.sqrt(1 - z * z),
-        a = i * 2.4;
-      b.box(
-        17 + Math.cos(a) * q * 0.58 - 0.06,
-        9 + Math.sin(a) * q * 0.58 - 0.06,
-        4.1 + z * 0.58 - 0.06,
-        0.12,
-        0.12,
-        0.12,
-        ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"][i % 4],
-        i % 2 ? "tw" : "tw2",
-        0.02,
-      );
-    }
-    b.cyl(17, 9, 4.65, 0.015, 0.015, 9, "#c9ced8").halo(17, 9, 4.1, 5, "#6a5aa0");
-    for (let i = 0; i < 9; i++) {
-      const a = i * 0.7 + 0.4;
-      b.pool(MID + Math.cos(a) * 4.6 - 0.7, MID + Math.sin(a) * 3.8 - 0.7, 0.07, 1.4, 1.4, ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"][i % 4]);
-    }
-  }
   G.push(b.group());
   yield;
   for (const o of all) {
@@ -1218,11 +1103,13 @@ function* install(m, all, G) {
       q.scale.setScalar(s);
       q.position.set(x + u / 2 - (u / 2) * s, 0, y + v / 2 - (v / 2) * s);
     }
-    q.userData.t = k == "borne" ? "borne" : "z:" + z;
+    q.userData.t = "z:" + z;
     G.push(q);
     yield;
   }
   G.push(weld(G, 6000));
+  // It turns: apart from the rest.
+  if (m.ny) G.push(discoBall());
   for (const g of G) g.userData.kept = true;
 }
 /** Starts again only when something has changed: the hour, the season, a note on the board. */
@@ -1281,14 +1168,13 @@ export function agoraScene() {
     labs.push({
       x: z[2],
       y: z[3],
-      z: k == "fete" ? (m.dec == "noel" ? 5 : 2.4) : k == "affiche" ? 2.6 : 2.9,
+      z: k == "fete" ? (m.dec == "noel" ? 5 : 2.4) : 2.9,
       n: z[0],
       t: "z:" + k,
       c: "zn",
       col: z[1],
     });
-    const words = { t: "z:" + k, n: "Lire les petits mots" };
-    acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, ...(k == "affiche" ? { ...words, rd: 2, all: [words, { t: "dates", n: "Les dates du club" }] } : { t: "z:" + k, n: z[0] + " : regarder", rd: 3 }) });
+    acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, t: "z:" + k, n: z[0] + " : regarder", rd: 3 });
   }
   // The last word for everyone, readable from afar.
   const { word } = world.board;
@@ -1306,9 +1192,6 @@ export function agoraScene() {
     if (to) ways.push({ x: x + u * 0.7 - 0.5, y: y + v * 0.7 - 0.5, side: [-u, -v], t: to });
     acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: to ?? read, n, ...(to?.startsWith("temple") && { all: [{ t: to, n }, { t: read, n: "Lire le panneau" }] }), rd: o.open ? 1.3 : 1.8, k: -0.6 });
   }
-  acts.push(
-    { x: 17, y: 16.4, t: "borne", n: "Ouvrir la borne d'arcade", rd: 1.6, k: -2 },
-  );
   return {
     w,
     h,
@@ -1325,6 +1208,7 @@ export function agoraScene() {
       [19, 18, 4.6, hall ? "#9aff6a" : "#ffb870"],
     ],
     name: "L'Agora",
+    ball: rest.G.find((g) => g.userData.ball),
     exit: [13, 25],
     doors: ways,
     walls,

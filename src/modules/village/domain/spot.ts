@@ -9,8 +9,8 @@ export interface Spot {
   /** More precisely, for what older pages don't know: they go by `pose`. */
   how?: string | null;
 }
-/** What one does for fun (engine/antics.js), and what it looks like on a page that doesn't know it. */
-export const HOWS: Record<string, string> = { lie: "sit", bath: "sit", curl: "sit", jump: "look", bend: "look", hide: "look", shower: "look", dance: "look" };
+/** What one does for fun (engine/antics.js), or on their bicycle (engine/bike.js), and what it looks like on a page that doesn't know it. */
+export const HOWS: Record<string, string> = { lie: "sit", bath: "sit", curl: "sit", jump: "look", bend: "look", hide: "look", shower: "look", dance: "look", velo: "look" };
 /** A house by its home, a room of the museum by its name: every page must mean the same one. */
 const SCENE = /^(village|agora|bois|sud|est|tour|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
 const POSES = ["sit", "hands", "warm", "read", "look"];

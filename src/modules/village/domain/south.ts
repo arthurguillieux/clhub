@@ -118,22 +118,21 @@ export const atSouthGate = (x: number, y: number, south: number) => y > south + 
 export const HALT = [
   "Halte ! Pas un pas de plus !",
   "Professeur Saule, spécialiste de ce qui bouge dans l'herbe. Au sud, c'est plein de monstres. Enfin, j'en ai vu un. De dos. Il faisait nuit.",
-  "On ne part pas sur cette route sans préparation. Allez, je te ramène à l'Agora, et j'en profite pour te faire visiter.",
+  "On ne part pas sur cette route sans préparation. Allez, je te ramène sur la grande place, et j'en profite pour te faire visiter.",
 ];
 /** To whoever leads the works: nothing is closed to them. */
 export const YOU_MAY = "Ah, tu es admin ! Je te laisse le choix, alors : écouter mon interminable discours, ou aller quand même vers la route du sud.";
 /** To whoever has had the visit already. */
 export const AGAIN = "Encore toi ! Mes monstres sont toujours là, et la route est toujours fermée. On fait quoi ?";
 export const HELLO = "Nous y voilà. Suis-moi, ce sera rapide. J'ai dit ça aussi au dernier visiteur.";
-/** The visit: from one corner of the Agora to the next (engine/scenes.js › CORNERS), then its doors. */
-export const VISIT: { at: string; text: string }[] = [
-  { at: "fete", text: "Au milieu, l'espace fête : anniversaires, Nouvel An, potlucks. Quand quelqu'un prépare quelque chose, c'est ici que ça commence." },
-  { at: "table", text: "La table de jeux, pour jouer ensemble. Tout commence par « une petite partie et on y va ». J'ai des notes là-dessus, elles font peur." },
-  { at: "media", text: "La médiathèque : les livres, les recos, les recettes. J'y ai appris que les champignons ne mordent pas." },
-  { at: "salon", text: "Le salon, avec les cartes et le sudoku. Le chat est là pour surveiller. Il triche." },
+/** The visit: round the square first (`out`; domain/square.ts), then the Agora, from one corner to the next (engine/scenes.js › CORNERS), and its doors. */
+export const VISIT: { at: string; text: string; out?: true }[] = [
+  { at: "affiche", out: true, text: "Le panneau de la place : les petits mots du club et les dates à retenir. Laisses-en un, ça fait toujours plaisir." },
+  { at: "velos", out: true, text: "Le magasin de vélos. J'ai regardé le prix. J'ai regardé mes chaussures. Je suis reparti à pied." },
+  { at: "the", out: true, text: "Le salon de thé : les livres, les recos, les recettes, et les jeux tranquilles. Un sudoku, un gâteau, et on ne me revoit plus de la journée." },
+  { at: "bar", out: true, text: "Le bar à jeux : la table de jeux, les duels, les quiz et la borne d'arcade. Un dindon m'a battu. N'en parlons plus." },
+  { at: "fete", text: "Et voici l'Agora. Au milieu, l'espace fête : anniversaires, Nouvel An, potlucks. Quand quelqu'un prépare quelque chose, c'est ici que ça commence." },
   { at: "pret", text: "La Prêtothèque : on y emprunte ce que les autres prêtent. Si tu croises mon échelle, préviens-moi." },
-  { at: "affiche", text: "Le panneau : les petits mots du club et les dates à retenir. Laisses-en un, ça fait toujours plaisir." },
-  { at: "arene", text: "L'arène : les duels, les quiz et la borne d'arcade. Un dindon m'a battu. N'en parlons plus." },
   { at: "musee", text: "Tout au fond, le musée. Dans le couloir, les portraits te suivent du regard. J'ai vérifié trois fois, puis je suis parti en courant." },
   { at: "ailes", text: "Et derrière les autres arches, les ailes des fondateurs. Certaines sont encore en travaux : on regarde, on ne touche pas." },
 ];

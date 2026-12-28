@@ -43,6 +43,8 @@ export interface Listeners {
   onTalk?(words: Words | null): void;
   /** In the tower, a foe was pointed at, or a door (its number). */
   onFoe?(id: string | number): void;
+  /** I got on my bicycle, or off it. */
+  onRide?(yes: boolean): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -70,6 +72,8 @@ export function portraitOf(id: string): HTMLCanvasElement | null;
 /** Goes in front of that frame; false: it hangs no more. */
 export function showWork(id: string): boolean;
 export function act(choice?: string): void;
+/** On my bicycle, or off it: in the village, and for the admins only. */
+export function ride(yes: boolean): void;
 /** The sword: a stroke at once; kept down then let go, all the way round. */
 export function press(down: boolean): void;
 export function answer(choice: string): void;

@@ -1,5 +1,6 @@
 import { isLed } from "./live";
 import { sizeOf } from "../domain/house";
+import { besideSeat } from "../domain/square";
 import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
 import { enter, reached, somewhere, turnTo, walk } from "./actors";
@@ -58,6 +59,7 @@ const BUSY = {
 const around = (q) => {
   const { t, i } = world.scene;
   if (t == "home") return world.homes[i].items;
+  if (t == "village") return world.stage.seats;
   return t == "agora" && q.corner ? world.stage.items.filter((o) => o.z == q.corner) : [];
 };
 const samePiece = (a, b) => a.k == b.k && a.x == b.x && a.y == b.y && a.r == b.r;
@@ -106,6 +108,25 @@ export function busyWith(q, o, how) {
   begin(q, free.sort((a, b) => far(a) - far(b))[0]);
   return true;
 }
+const ORDERS = {
+  the: ["Un thé à la menthe, s'il vous plaît.", "On est bien, là.", "Encore une petite part de gâteau ?", "Je lis juste la fin du chapitre."],
+  bar: ["Une grenadine !", "Qui fait une partie ?", "À la vôtre !", "C'est ma tournée. Enfin, la prochaine."],
+};
+/** Sits down at a table of the square (domain/square.ts), at once if `there`; false when someone has that chair. */
+export function takeSeat(q, s, there) {
+  const seat = [s.tx - 0.5 + s.side * 0.62, s.ty - 0.5],
+    how = { pose: "sit", seat: 0.56, stay: true, lines: ORDERS[s.z] };
+  const free = besideSeat(s)
+    .filter(reached)
+    .map((cell) => ({ o: s, how, cell, a: (-s.side * Math.PI) / 2, seat }))
+    .filter(() => !world.cast.some((z) => z != q && ((z.job?.o.k == "terrasse" && samePiece(z.job.o, s)) || (z.job?.on && Math.hypot(z.x - seat[0], z.y - seat[1]) < 0.6))));
+  if (!free.length) return false;
+  const far = (p) => Math.hypot(p.cell[0] - q.x, p.cell[1] - q.y);
+  const p = free.sort((a, b) => far(a) - far(b))[0];
+  if (!there) begin(q, p);
+  else Object.assign(q, { x: seat[0], y: seat[1], a: p.a, path: null, up: how.seat - (q.kid ? 0.29 : 0.42), job: { ...p, on: true, until: Infinity, again: now() + Math.random() * 20_000 } });
+  return true;
+}
 /** Gets up at once: where the piece was may not be there any more. */
 export function getUp(q) {
   if (q.job?.on && q.job.seat) [q.x, q.y] = q.job.cell;
@@ -151,7 +172,7 @@ export function settleIn(q, middle, from) {
   else if (from) walk(q, ...middle);
 }
 
-/** One moment of someone at home, or in their corner of the Agora. `alone`: they decide for themselves. */
+/** One moment of someone at home, in their corner of the Agora, or at a table of the square. `alone`: they decide for themselves. */
 export function liveAtHome(q, walking, t, dt, alone) {
   const j = q.job;
   if (j?.on) {

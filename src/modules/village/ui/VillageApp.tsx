@@ -45,6 +45,7 @@ import { AURA } from "../domain/east";
 import { freeLots } from "../domain/lots";
 import { SITES } from "../domain/sites";
 import { PLATES } from "../domain/south";
+import { OUTSIDE } from "../domain/square";
 import { Talk, type Words } from "./Talk";
 import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
@@ -70,6 +71,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const engine = useRef<Engine | null>(null);
   const [flat, setFlat] = useState(false);
   const [shown, setShown] = useState(false);
+  /** On my bicycle: the admins only, for now. */
+  const [riding, setRiding] = useState(false);
   const [near, setNear] = useState<Near>(null);
   const [talk, setTalk] = useState<Words | null>(null);
   const [scene, setScene] = useState<{ t: Scene; home: string | null; part: string | null }>({ t: "village", home: null, part: null });
@@ -410,6 +413,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onSpot={(spot) => !trying && !tv && iAm(spot)}
           onTalk={setTalk}
           onAway={leave}
+          onRide={setRiding}
           onScene={(s) => {
             setScene(s);
             setPanel(null);
@@ -444,6 +448,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 {free && (
                   <Bubble label="Dire quelque chose" hint="Dire quelque chose (M)" onClick={() => setPanel({ kind: "say" })}>
                     💬
+                  </Bubble>
+                )}
+                {free && data?.builder && scene.t === "village" && (
+                  <Bubble label={riding ? "Ranger mon vélo" : "Prendre mon vélo"} hint={riding ? "Descendre du vélo" : "Vélo"} pressed={riding} onClick={() => engine.current?.ride(!riding)}>
+                    🚲
                   </Bubble>
                 )}
                 {free && (
@@ -571,7 +580,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 }}
                 portraits={portraits}
                 onEnter={(id) => go("home", id, id === mine?.id)}
-                onSee={(corner) => go(corner ? "agora" : "village")}
+                onSee={(corner) => go(corner && !OUTSIDE.includes(corner) ? "agora" : "village")}
                 onLook={openLook}
                 onWave={wave}
                 onTalk={(who) => setPanel({ kind: "say", to: who })}
@@ -615,9 +624,9 @@ const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full
 const CALL = "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 text-sm font-bold text-primary-ink shadow-xl";
 
 /** What can be done anywhere: a small round thing with its sign; its name comes under the mouse. */
-function Bubble({ label, hint, onClick, children }: { label: string; hint: string; onClick: () => void; children: React.ReactNode }) {
+function Bubble({ label, hint, pressed, onClick, children }: { label: string; hint: string; pressed?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} data-hint={hint} onClick={onClick} className="vg-bubble">
+    <button type="button" aria-label={label} data-hint={hint} onClick={onClick} className={`vg-bubble${pressed ? " vg-pressed" : ""}`}>
       <span aria-hidden="true">{children}</span>
     </button>
   );
@@ -1088,7 +1097,7 @@ function CornerBody({ corner, ...at }: { corner: Corner; me: string; home?: stri
         )}
         {corner.preview && <PreviewBody what={corner.preview} {...at} />}
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2 border-t border-line-soft px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="flex shrink-0 flex-wrap gap-2 border-t border-line-soft px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] empty:border-0">
         {corner.links.map((l, i) => (
           <LinkButton key={l.href} href={l.href} variant={i ? "ghost" : "primary"}>
             {l.label}
