@@ -57,8 +57,11 @@ const mixed = (s: string) => {
   h = Math.imul(h, 2246822507);
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
-/** The one that belongs to everybody: it has its own little house in the children's park (playground.ts). */
-export const VILLAGE_CAT = { id: "chat-du-village", n: "Le chat du village", c: 6 };
+/** The one that belongs to everybody, a she-cat, and the mayor: she has her own little house in the children's park (playground.ts). */
+export const VILLAGE_CAT = { id: "chat-du-village", n: "Mme la Maire", c: 6 };
+/** She can't say her s. */
+export const MOTTO = "La République, ch'est moi.";
+export const SPEECHES = [MOTTO, "Ch'est noté. Ch'est claché.", "Votez pour moi. Ch'est obligatoire.", "Che village est à moi. Vous pouvez rechter.", "La chieste est un droit.", "Churtout, ne changez rien.", "Mrrr. La chéance est levée."];
 /** How long a cat stays somewhere before it changes its mind. */
 export const CAT_STAYS = 11 * 60_000;
 /**

@@ -51,7 +51,7 @@ import { parkActs, parkGround, parkSeats, parkWalls } from "./park";
 import { edgeWithLight } from "./newslight";
 import { playActs, playGround } from "./playground";
 import { isRoom } from "../domain/rooms";
-import { Batch, base, pick, rand, shade } from "./bricks";
+import { Batch, base, handOver, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
 import { STREET_CELLS, dressBand, dressStreets } from "./festive";
@@ -284,16 +284,7 @@ function groundOf(k) {
   // Apart, so that one isn't drawn while only the other is seen.
   Object.assign(G.userData, { crown: crown.group(), loft: loft.group() });
   G.add(G.userData.crown, G.userData.loft, ...[b, square, park, play, ...trees].map((q) => q.group()), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
-  G.traverse((o) => {
-    if (o.geometry) {
-      o.geometry.computeBoundingSphere();
-      o.geometry.computeBoundingBox();
-      for (const a of Object.values(o.geometry.attributes))
-        a.onUpload(function () {
-          this.array = null;
-        });
-    }
-  });
+  handOver(G);
   return (grounds[k] = G);
 }
 

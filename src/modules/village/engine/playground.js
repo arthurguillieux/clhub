@@ -1,5 +1,6 @@
+import * as T from "three";
 import { PLOT } from "../domain/lots";
-import { HOLE, LADDER, MARELLE, SAND, SEESAW, SLIDE, SPIN, SWINGS, TREE, WIRE, CAT_HOUSE, GAMES, PARENTS, isGate, playAt } from "../domain/playground";
+import { HOLE, LADDER, MARELLE, SAND, SEESAW, SLIDE, SPIN, SWINGS, TREE, WIRE, CAT_HOUSE, GAMES, PARENTS, PORTRAIT, isGate, playAt } from "../domain/playground";
 import { shade } from "./bricks";
 import { string } from "./festive";
 import { lampPost } from "./nature";
@@ -229,6 +230,7 @@ export function playGround(b, m) {
   swings(b);
   sand(b, m);
   catHouse(b, m);
+  easel(b, m);
   // Hopscotch, chalked on the way in: earth, eight squares, heaven.
   MARELLE.forEach(([x, y], i) => {
     b.box(x - 0.31, y - 0.31, 0.1, 0.62, 0.62, 0.012, m.snow ? "#ffffff" : GAY[i % 5], "m", 0.005);
@@ -239,6 +241,21 @@ export function playGround(b, m) {
   HOLE.forEach(([x, y, r], i) => b.cyl(x, y, 0.05, r * 0.42, r * 0.5, 0.2, "#fff6e6", "m", 10).cap(x, y, 0.22, r, [REDS, SUN, GRAPE][i % 3], 0.62));
   for (const [x, y] of [[5.4, 14.9], [14.9, 8.2], [1.1, 7.2]]) lampPost(b, x, y, m.lit);
   return apart;
+}
+
+/** The portrait of the mayor: posts, a gilded frame, a little roof against the rain. The picture itself comes with playthings.js. */
+function easel(b, m) {
+  b.at(PORTRAIT.x, PORTRAIT.y, 0.08, 0, 1, () => {
+    const g = new T.Vector2(Math.cos(PORTRAIT.a), -Math.sin(PORTRAIT.a)),
+      at = (u, v) => [u * g.x + v * -g.y, u * g.y + v * g.x];
+    for (const s of [-1, 1]) b.rod([...at(s * 0.68, -0.06), 0], [...at(s * 0.68, -0.06), 2.5], 0.05, DARK, "m", 8);
+    const P = [[-0.6, 0.38], [0.6, 0.38], [0.6, 2.2], [-0.6, 2.2]].map(([u, z]) => [...at(u, 0), z]);
+    P.forEach((p, i) => b.rod(p, P[(i + 1) % 4], 0.06, "#d9ac4c", "me", 8).sph(...p, 0.09, "#e6c56c", "me", 1, 1, 1, 10));
+    b.poly([[-0.6, -0.05], [0.6, -0.05], [0.6, -0.05], [-0.6, -0.05]].map(([u, v], i) => [...at(u, v), i > 1 ? 2.2 : 0.42]), "#4a3527", "m");
+    const c = m.snow ? "#ffffff" : "#e07a5f";
+    for (const s of [-1, 1]) b.poly([[-0.9, 0], [0.9, 0], [0.9, s * 0.42], [-0.9, s * 0.42]].map(([u, v], i) => [...at(u, v), i > 1 ? 2.45 : 2.75]), c, m.snow ? "sn" : "m");
+    if (m.lit) b.sph(...at(0, 0.3), 2.42, 0.05, "#ffd98a", "on", 1, 1, 1, 8).halo(...at(0, 0.34), 2.35, 1.1, "#6a4418");
+  });
 }
 
 /** What one does there, and what can be touched; `whole`: a plain box around something. */
@@ -254,6 +271,9 @@ export function playActs(acts, labs, whole) {
     if (k == "wire") continue;
     acts.push({ x: o.x + g.at[0], y: o.y + g.at[1], rd: 1.35, k: 0.2, ...act, ...(k == "tree0" ? { all: [act, { t: "jeu:wire", n: GAMES.wire.n }] } : {}) });
   }
+  const portrait = { t: "maire", n: "Admirer Mme la Maire" };
+  acts.push({ x: o.x + PORTRAIT.x + 0.3, y: o.y + PORTRAIT.y + 0.6, rd: 1.2, k: 0.1, ...portrait });
+  whole(o.x + PORTRAIT.x, o.y + PORTRAIT.y, 1.4, 0.7, 2.6, "maire");
   const f = TREE.floor;
   whole(o.x + (f.x0 + f.x1) / 2, o.y + (f.y0 + f.y1) / 2, f.x1 - f.x0, f.y1 - f.y0, 4.6, "jeu:tree0");
   whole(o.x + SLIDE.x, o.y + SLIDE.y + 0.8, 1.4, 4, 2.6, "jeu:slide");

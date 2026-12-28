@@ -1,8 +1,9 @@
 import * as T from "three";
 import { PLOT } from "../domain/lots";
-import { BY_THEMSELVES, GAMES, glideOf, isUpThere, placesOf, playAt, rockOf, SEESAW, SEESAW_LIE, SPIN, SPRING_WAY, SPRINGS, SWINGS, swingAt, swingOf, tiltOf, turnOf, WIRE, WIRE_FROM, wireAt } from "../domain/playground";
+import { MOTTO } from "../domain/pets";
+import { BY_THEMSELVES, GAMES, glideOf, isUpThere, placesOf, playAt, PORTRAIT, rockOf, SEESAW, SEESAW_LIE, SPIN, SPRING_WAY, SPRINGS, SWINGS, swingAt, swingOf, tiltOf, turnOf, WIRE, WIRE_FROM, wireAt } from "../domain/playground";
 import { enter, reached, say, stand, walk } from "./actors";
-import { Batch, now, pick, shade, still } from "./bricks";
+import { bas, Batch, blank, now, pick, shade, still } from "./bricks";
 import { beside } from "./friends";
 import { space } from "./space";
 import { world } from "./state";
@@ -89,6 +90,30 @@ export function dismissPlay() {
   set = null;
 }
 /** Set out again with the village. */
+let painted = null;
+const oils = () => {
+  painted ??= bas({ toneMapped: false, color: "#3a2a1c" });
+  if (!painted.map) new T.TextureLoader().load("/village/parc/mme-la-maire.webp", (map) => {
+    map.encoding = T.sRGBEncoding;
+    map.anisotropy = 4;
+    Object.assign(painted, { map, needsUpdate: true }).color.setScalar(world.sun > 1 ? 0.95 : 0.72);
+  });
+  else painted.color.setScalar(world.sun > 1 ? 0.95 : 0.72);
+  return painted;
+};
+/** Before her portrait: one stands beside it, not to hide it, and she has something to say if she is around. */
+export function admire(look) {
+  const o = playAt(world.play),
+    { me } = world,
+    [x, y] = [o.x + 5, o.y + 8];
+  beside(null, () => {
+    me.a = Math.atan2(o.x + PORTRAIT.x - x - 0.5, o.y + PORTRAIT.y - y - 0.5);
+    look({ x: o.x + PORTRAIT.x, y: o.y + PORTRAIT.y, z: 0.72, a: PORTRAIT.a });
+    const her = world.strays?.[0];
+    if (her && world.cast.includes(her) && Math.hypot(her.x - x, her.y - y) < 12) say(her, pick([MOTTO, "Très rechemblant."]), 5000);
+  });
+  if (Math.hypot(me.x - x, me.y - y) > 0.5) walk(me, x, y);
+}
 export function callPlay() {
   dismissPlay();
   if (world.scene.t != "village") return;
@@ -110,6 +135,12 @@ export function callPlay() {
     springs: SPRINGS.map((s) => (put("coil", s.x, s.y, 0, "jeu:spring" + s.k), put(s.k ? "snail" : "duck", s.x, s.y, 0.36, "jeu:spring" + s.k))),
     handle: put("handle", ...WIRE.from, "jeu:wire"),
   };
+  // Her portrait, in its frame (playground.js); by night, by the light of its lamp.
+  const picture = new T.Mesh(blank(new T.PlaneGeometry(1.16, 1.74)), oils());
+  picture.position.set(x + PORTRAIT.x + Math.sin(PORTRAIT.a) * 0.01, 0.08 + 1.31, y + PORTRAIT.y + Math.cos(PORTRAIT.a) * 0.01);
+  picture.rotation.y = PORTRAIT.a;
+  picture.userData.t = "maire";
+  all.push(picture);
   set.seesaw.rotation.set(0, SEESAW_LIE, 0.2, "YXZ");
   set.foot.rotation.y = SEESAW_LIE;
   set.springs.forEach((g, i) => (g.rotation.y = SPRING_WAY[i]));
@@ -166,7 +197,8 @@ function start(q, g) {
   [q.x, q.y] = [x, y];
 }
 /** « jeu:swing0 », « jeu:wire »: I go there and play. False when it is none of that. */
-export function meetPlay(k, a) {
+export function meetPlay(k, a, look) {
+  if (k == "maire") return admire(look), true;
   if (k != "jeu") return false;
   const { me } = world;
   // Up in the hut, one is there already.

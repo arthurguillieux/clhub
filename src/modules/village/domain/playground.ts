@@ -32,6 +32,8 @@ export const SPRINGS: { x: number; y: number; k: 0 | 1 }[] = [
   { x: 11.1, y: 6.5, k: 1 },
 ];
 export const CAT_HOUSE = { x: 1.6, y: 8 } as const;
+/** Her portrait, next to it; `a`: which way it looks. */
+export const PORTRAIT = { x: 3.35, y: 7.75, a: 0.4 } as const;
 /** Where the cat of the village curls up, before its door; on the ground of the village. */
 export const denOf = (plot: number): [number, number] => [lotOf(plot).x + 2, lotOf(plot).y + 9];
 export const PARENTS = [{ x: 6.2, y: 13.2, a: -Math.PI / 2 }, { x: 10.2, y: 12.2, a: Math.PI / 2 }] as const;
@@ -260,6 +262,7 @@ export function playCells(): Spot[] {
         near(x, y, SEESAW, 0.95) ||
         SPRINGS.some((s) => near(x, y, s, 0.6)) ||
         near(x, y, CAT_HOUSE, 0.95) ||
+        near(x, y, PORTRAIT, 0.6) ||
         PARENTS.some((p) => near(x, y, p, 0.8)) ||
         (x === 13 && y === 4)
       )

@@ -1,7 +1,7 @@
 import { clamp, now, pick, still } from "./bricks";
 import { enter, free, leaveStage, reached, say, somewhere, stand, walk } from "./actors";
 import { world } from "./state";
-import { catWhere } from "../domain/pets";
+import { catWhere, SPEECHES } from "../domain/pets";
 import { sizeOf } from "../domain/house";
 
 /**
@@ -148,7 +148,7 @@ export function catMind(q, t) {
   if (r < 0.75) {
     q.mode = r < 0.68 ? "assis" : "dodo";
     q.till = t + 6000 + Math.random() * 9000;
-    if (Math.random() < 0.3) say(q, pick(["Miaou", "Mrrr ?", "Miaou ?"]), 1800);
+    if (Math.random() < 0.3) say(q, pick(q.den ? SPEECHES : ["Miaou", "Mrrr ?", "Miaou ?"]), q.den ? 3600 : 1800);
     return;
   }
   q.till = t + 1500;

@@ -753,7 +753,7 @@ function admire() {
 
 /** Where one was looking from, before the sky or the view: a button brings it back, as long as nobody has turned the view by hand. */
 let before = null;
-const remember = (n) => (before = { n, p: null, was: before?.was ?? { x: target.x, y: target.y, d: target.d, a: target.a, p: target.p, follow: target.follow } });
+const remember = (n) => (before = { n, p: null, was: before?.was ?? { x: target.x, y: target.y, d: target.d, a: target.a, p: target.p, u: target.u, follow: target.follow } });
 function lookBack() {
   if (!before) return null;
   before.p ??= target.p;
@@ -765,6 +765,12 @@ function comeBack() {
   const { was } = before ?? {};
   before = null;
   if (was) Object.assign(target, was);
+}
+/** Nearer, right before a picture. */
+function lookClose({ x, y, z, a }) {
+  remember("Reprendre la balade");
+  target.follow = false;
+  Object.assign(target, { x, y, d: 6.4, a, p: 0.1, u: z });
 }
 /** The eye goes up: a wish for the star, a while for the rest. */
 function lookUp(k) {
@@ -818,7 +824,7 @@ function touch(t) {
     return unlace();
   }
   if (k == "trick") return trick(a);
-  if (meetWonder(k, a) || meetPlay(k, a) || meetPark(k, ride)) return;
+  if (meetWonder(k, a) || meetPlay(k, a, lookClose) || meetPark(k, ride)) return;
   if (k == "soft") {
     world.soft = true;
     return say(world.me, "🤫 Chut…");

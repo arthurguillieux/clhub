@@ -655,6 +655,18 @@ export class Batch {
 }
 
 export const DG = new T.PlaneGeometry(1, 1);
+/** Once on the graphics card, the shapes of `G` aren't kept here as well; but for the sheet all decals lie on, which serves again. */
+export function handOver(G) {
+  G.traverse((o) => {
+    if (!o.geometry || o.geometry == DG) return;
+    o.geometry.computeBoundingSphere();
+    o.geometry.computeBoundingBox();
+    for (const a of Object.values(o.geometry.attributes))
+      a.onUpload(function () {
+        this.array = null;
+      });
+  });
+}
 
 export const DM = {};
 
