@@ -57,6 +57,9 @@ export const FURNITURE = {
   bureau: { n: "Bureau", w: 2, d: 1, tint: ["#2b2b3a"], wood: true, sty: true },
   chem: { n: "Cheminée", w: 2, d: 1, l: [1, 1, 0.7], tint: ["#d9c9b5", "#c9b8a4"], wood: true },
   lampe: { n: "Lampe", w: 1, d: 1, l: [0.5, 0.5, 1.7], tint: ["#ffe3a0", "#ffe08a"], sty: true },
+  // One climbs it: at r = 0 its first step is to the south, and it comes out to the north. Upstairs, the well it comes out of (domain/storey.ts).
+  escalier: { n: "Escalier", w: 1, d: 4, use: true, one: true, wood: true },
+  tremie: { w: 1, d: 4, use: true, one: true, wood: true },
   plante: { n: "Plante verte", w: 1, d: 1, tint: ["#e08a5a"] },
   monstera: { n: "Monstera", w: 1, d: 1, tint: ["#d8b483"] },
   figuier: { n: "Figuier lyre", w: 1, d: 1, tint: ["#c9a070"] },

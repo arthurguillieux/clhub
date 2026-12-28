@@ -3,7 +3,7 @@ import { Batch, shade } from "./bricks";
 import { pumpkin } from "./nature";
 
 /** The material of each cladding, in the order of CLADDINGS. */
-const CLAD_MATERIAL = ["pl", "wv", "wh", "br", "st", "to"];
+export const CLAD_MATERIAL = ["pl", "wv", "wh", "br", "st", "to"];
 
 export const ST = 1.75;
 

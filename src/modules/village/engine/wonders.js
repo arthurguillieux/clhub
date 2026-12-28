@@ -1,13 +1,12 @@
 import { letterboxOf } from "../domain/path";
 import * as T from "three";
-import { FOOTSTEPS, catHome, lying } from "../domain/souvenirs";
+import { FOOTSTEPS, lying } from "../domain/souvenirs";
 import { JETTY, along, rise } from "../domain/wild";
 import { Batch, MAT, clamp, now, pick, still, uO } from "./bricks";
 import { reached, say } from "./actors";
 import { pigeon, turkey } from "./creatures";
 import { burst } from "./dust";
 import { beside, hail } from "./friends";
-import { pieceModel } from "./furniture";
 import { lyingThing } from "./keepsakes";
 import { bellAt, snowmanAt } from "./park";
 import { ring } from "./sound";
@@ -101,21 +100,13 @@ function footprints() {
   });
   return b.group();
 }
-/** Homes in an order that is the same on everybody's screen. */
-const sleepsAt = () => {
-  const ids = world.homes.filter((h) => h.up).map((h) => h.id).sort(),
-    n = catHome(Date.now(), new Date().getHours(), ids.length);
-  return n == null ? -1 : world.homes.findIndex((h) => h.id == ids[n]);
-};
-export const catIsOut = () => sleepsAt() >= 0;
-
 let grown = 0;
 /** Sets out what there is to come across in this scene, at this hour. */
 export function callWonders() {
   const runner = find("turkey");
   props = props.filter((p) => p != runner);
   dismissWonders();
-  const { t, i } = world.scene,
+  const { t } = world.scene,
     m = air();
   if (runner) {
     props.push(runner);
@@ -134,14 +125,6 @@ export function callWonders() {
     if (!reached([x, y])) continue;
     put("keep:" + s.k, lyingThing(s.k), x + 0.5, y + 0.5, (t == "village" ? 0.08 : 0.02) + (t != "village" ? 0 : wood ? 0.16 : rise(x + 0.5, y + 0.5)), { t: "keep:" + s.k, a0: x * 1.3 });
     act(x + 0.5, y + 0.5, "keep:" + s.k, "Ramasser", { k: -0.6, rd: 1.6 });
-  }
-  if (t == "home" && sleepsAt() == i) {
-    const spots = [...(world.stage.reach ?? [])].map((c) => c.split(",").map(Number)).filter(([x, y]) => Math.hypot(x - world.me.x, y - world.me.y) > 1.5).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-    const at = spots[Math.floor(spots.length * 0.4)];
-    if (at) {
-      put("cat", pieceModel({ k: "chat", x: 0, y: 0, c: 3, r: 0 }), at[0], at[1], 0.01, { t: "cat" });
-      act(at[0] + 0.5, at[1] + 0.5, "cat", "Caresser le chat", { k: -0.4, rd: 1.6 });
-    }
   }
   if (t != "village") return;
   const [g, hung] = bell(),
@@ -377,7 +360,6 @@ export function wondersLife(t, dt) {
     else if (p.k == "pigeon") pigeonLife(p, t, k);
     else if (p.k == "balloons") p.g.rotation.set(Math.sin(t * 0.0011 + p.x) * 0.06 * k, 0, Math.sin(t * 0.0016 + p.y) * 0.09 * k);
     else if (p.k == "bell") p.hung.rotation.x = p.rung ? Math.sin((t - p.rung) * 0.0085) * 0.75 * Math.max(0, 1 - (t - p.rung) / 3400) * k : 0;
-    else if (p.k == "cat") p.g.scale.y = 1 + Math.sin(t * 0.0017) * 0.025 * k;
     else if (p.k == "snowman" && p.from) {
       const u = clamp((t - p.from) / 420, 0, 1),
         w = u - 1;
@@ -448,13 +430,6 @@ export function meetWonder(k, a) {
       world.me.pat = now() + 1100;
       burst(now(), x, y, 0.3 + n * 0.3, { n: 30, colors: ["#ffffff", "#e6eeff"], wide: 0.9, up: 1.5, fall: 4, size: 0.17 });
       tell.build(n + 1);
-    });
-  else if (k == "cat")
-    beside({ x: find("cat")?.x + 0.5, y: find("cat")?.y + 0.5 }, () => {
-      const p = find("cat");
-      if (!p) return;
-      world.me.pat = now() + 2200;
-      shout({ x: p.x + 0.5, y: p.y + 0.5, up: -0.2 }, pick(["Rrrr… rrrr…", "Mrrr ? 💤", "Rrrr… ❤️"]), 2600);
     });
   else if (k == "turkey" || k == "pigeon") {
     const p = find(k);

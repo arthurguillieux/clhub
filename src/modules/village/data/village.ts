@@ -10,7 +10,7 @@ import type { Festivity } from "../domain/catalog";
 import { readBedtime, type Bedtime } from "../domain/bedtime";
 import { chestPiecesIn, opensToo, pendingChests, WELCOME, withoutUngiven } from "../domain/chests";
 import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
-import { defaultHouse, isBare, kitOf, settle, welcome, type House } from "../domain/house";
+import { defaultHouse, isBare, kitOf, piecesOf, settle, welcome, type House } from "../domain/house";
 import { defaultChildLook, defaultLook, readLook, type Look } from "../domain/look";
 import { thirsty } from "../domain/plants";
 import { freeLots, gateOf, lotOf } from "../domain/lots";
@@ -204,7 +204,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     snowman,
     birthdays,
     founders: wing.filter((f) => people.some((p) => p.id === f.id)),
-    thirsty: Object.fromEntries(homes.flatMap((h) => { const some = thirsty(h.house.items, watered[h.id] ?? {}, now); return some.length ? [[h.id, some]] : []; })),
+    thirsty: Object.fromEntries(homes.flatMap((h) => { const some = thirsty(h.house, watered[h.id] ?? {}, now); return some.length ? [[h.id, some]] : []; })),
   };
 }
 
@@ -238,7 +238,7 @@ export async function raiseHouse(memberId: string, wish?: number, move = false):
   });
 }
 export const saveOwnHouse = (memberId: string, ownHouse: boolean) => put(memberId, { ownHouse });
-const prizesIn = (h: House | null) => (h ? [...[...h.items, ...h.store].map((o) => prizeOf("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => prizeOf("out", o.k))].filter((p) => !!p) : []);
+const prizesIn = (h: House | null) => (h ? [...[...piecesOf(h), ...h.store].map((o) => prizeOf("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => prizeOf("out", o.k))].filter((p) => !!p) : []);
 
 /**
  * Saves the house of the home this member lives in. « stale »: someone else there changed it meanwhile; « refused »:
@@ -287,11 +287,14 @@ export async function loadPlan(memberId: string, raw: unknown): Promise<boolean>
   const { homes, granted } = await loadVillage(memberId);
   const home = homes.find((h) => h.members.includes(memberId));
   if (!home) return false;
-  plan.items = plan.items.flatMap((o) => {
-    if (o.k !== "tableau") return [o];
-    const w = home.members[Number(o.w) - 1];
-    return w ? [{ ...o, w }] : [];
-  });
+  const theirs = (list: House["items"]) =>
+    list.flatMap((o) => {
+      if (o.k !== "tableau") return [o];
+      const w = home.members[Number(o.w) - 1];
+      return w ? [{ ...o, w }] : [];
+    });
+  plan.items = theirs(plan.items);
+  if (plan.top) plan.top = { ...plan.top, items: theirs(plan.top.items) };
   const gate = gateOf(lotOf(home.plot));
   if (!settle(plan, gate)) return false;
   return typeof (await saveHouse(memberId, home.id, withoutUngiven(plan, granted), home.rev)) === "number";
@@ -302,7 +305,8 @@ export async function planOf(memberId: string): Promise<House | null> {
   const home = (await loadVillage(memberId)).homes.find((h) => h.members.includes(memberId));
   if (!home) return null;
   const numbered = (list: House["items"]) => list.map((o) => (o.k === "tableau" && o.w ? { ...o, w: String(home.members.indexOf(o.w) + 1) } : o));
-  return { ...home.house, items: numbered(home.house.items), store: numbered(home.house.store) };
+  const { items, store, top } = home.house;
+  return { ...home.house, items: numbered(items), store: numbered(store), ...(top ? { top: { ...top, items: numbered(top.items) } } : {}) };
 }
 
 /**

@@ -99,7 +99,10 @@ export function zoom(k: number): void;
 export function look(yes: boolean): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;
-export function setEdit(mode: "in" | "out" | null): void;
+/** I am on the floor above of a house. */
+export function isUp(): boolean;
+/** `up`: on the floor above. */
+export function setEdit(mode: "in" | "out" | null, up?: boolean): void;
 export function setGrowing(yes: boolean): void;
 export function setGrid(yes: boolean): void;
 export function setWalling(yes: boolean): void;

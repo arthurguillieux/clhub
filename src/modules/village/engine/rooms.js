@@ -12,7 +12,6 @@ import { around, BRASS, CREAM, cup, DARK_WOOD, lamplight, onWest, sash, seat, sh
 import { playHome } from "./sound";
 import { world } from "./state";
 import { air } from "./sun";
-import { catIsOut } from "./wonders";
 import { handTool, workshop } from "./workshop";
 
 /** Behind the doors of the square: the tea room and its second-hand books, the games bar, and L'Atelier (workshop.js; domain/rooms.ts says what stands where). */
@@ -400,7 +399,7 @@ export function roomScene(k) {
   LOOK[k].draw(b, m, covers.length > 0);
   for (const c of room.chairs) if (c.x || k != "the") seat(b, c, LOOK[k].chair);
   G.push(b.group());
-  const items = room.items.map((o) => (o.k == "chat" && catIsOut() ? { ...o, k: "pouf", c: 2 } : o.k == "borne" ? { ...o, g: ["dindon", "casse-briques", "serpent"][o.x - 8] } : o));
+  const items = room.items.map((o) => (o.k == "borne" ? { ...o, g: ["dindon", "casse-briques", "serpent"][o.x - 8] } : o));
   items.forEach((o, i) => {
     const g = pieceModel(o),
       [u, v] = sizeOf(o);

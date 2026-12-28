@@ -7,6 +7,7 @@ import { pour } from "./sound";
 import { space } from "./space";
 import { scrubTank } from "./tanks";
 import { shout } from "./wildlife";
+import { homeHere } from "./stairs";
 import { world } from "./state";
 import { PLANTS } from "../domain/plants";
 import { sizeOf } from "../domain/house";
@@ -44,7 +45,7 @@ export const waterThere = (at, up, then) => beside(at, () => can || tilt(at, up,
 
 /** The plant `j` of the home I am in: watered when it is thirsty, admired when it isn't. False when it is no plant. */
 export function tendPlant(j) {
-  const h = world.homes[world.scene.i],
+  const h = homeHere(),
     o = h?.items[j];
   if (!o || !PLANTS[o.k]) return false;
   if (PLANTS[o.k].does) return scrubTank(j);
@@ -54,7 +55,7 @@ export function tendPlant(j) {
   beside(at, () => {
     if (can) return;
     const { me } = world;
-    if (!id || !world.homes[world.scene.i]?.dry.has(j)) return say(me, pick(["Quelle belle plante 🌿", "Elle se plaît, ici.", "Tiens, une nouvelle feuille !"]), 2600);
+    if (!id || !homeHere()?.dry.has(j)) return say(me, pick(["Quelle belle plante 🌿", "Elle se plaît, ici.", "Tiens, une nouvelle feuille !"]), 2600);
     const up = o.k == "pothos" ? 1.95 : { monstera: 1.35, figuier: 1.45, oiseau: 1.3, palmier: 1.3 }[o.k] ?? 1.05;
     tilt(at, up, () => {
       shout({ ...at, up: Math.max(0, up - 0.75) }, pick(["🌿 Ahhh…", "🌱 Merci !", "💚"]), 2600);
@@ -92,7 +93,7 @@ export function wateringLife(t) {
   }
   if (perked) {
     const s = (t - perked.t) / 1000,
-      j = world.homes[world.scene.i]?.items.findIndex((o) => PLANTS[o.k] && Math.abs(o.x + sizeOf(o)[0] / 2 - 0.5 - perked.x) < 0.1 && Math.abs(o.y + sizeOf(o)[1] / 2 - 0.5 - perked.y) < 0.1),
+      j = homeHere()?.items.findIndex((o) => PLANTS[o.k] && Math.abs(o.x + sizeOf(o)[0] / 2 - 0.5 - perked.x) < 0.1 && Math.abs(o.y + sizeOf(o)[1] / 2 - 0.5 - perked.y) < 0.1),
       g = world.scene.t == "home" && world.stage.G?.find((q) => q.userData.t == "it:" + j);
     if (g) g.scale.y = still || s > 1.4 ? 1 : 1 + Math.sin(s * 9) * 0.07 * Math.exp(-s * 2.6);
     if (s > 1.4) perked = null;

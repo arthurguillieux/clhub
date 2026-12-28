@@ -1,5 +1,6 @@
 import { clamp, now, pick, still } from "./bricks";
 import { enter, free, leaveStage, reached, say, somewhere, stand, walk } from "./actors";
+import { homeHere, onThisFloor } from "./stairs";
 import { world } from "./state";
 import { catWhere, SPEECHES } from "../domain/pets";
 import { sizeOf } from "../domain/house";
@@ -19,7 +20,7 @@ const placeOf = (q) => catWhere(q.id, q.homeId, world.homes.map((h) => h.id), Da
 const isHere = (q) => {
   const { t, i } = world.scene,
     at = placeOf(q);
-  return t == "village" ? at == "out" : t == "home" && at == world.homes[i]?.id;
+  return t == "village" ? at == "out" : t == "home" && at == world.homes[i]?.id && onThisFloor(q.id);
 };
 const doorstep = (q) => {
   // The cat of the village has a door of its own, in the children's park.
@@ -40,7 +41,7 @@ let checked = 0,
   scene = "";
 /** Who comes, who goes. */
 export function catsLife(t) {
-  const here = world.scene.t + world.scene.i;
+  const here = world.scene.t + world.scene.i + !!world.scene.up;
   if (scene != here) checked = 0;
   if (t > checked) {
     checked = t + 5000;
@@ -102,7 +103,7 @@ export function down(q, then) {
 }
 /** A place to lie down here, that nobody uses, and the cell from which one jumps on it. */
 function findPerch(q) {
-  const items = world.homes[world.scene.i]?.items ?? [];
+  const items = homeHere()?.items ?? [];
   const taken = (o) => world.cast.some((z) => z != q && ((z.job?.o && z.job.o.k == o.k && z.job.o.x == o.x && z.job.o.y == o.y) || z.perch?.o == o));
   const o = pick(items.filter((o) => PERCHES[o.k] != null && !taken(o)));
   if (!o) return null;

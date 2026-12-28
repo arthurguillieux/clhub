@@ -3,6 +3,7 @@ import { furniture, garden, type Festivity } from "./catalog";
 import { addPiece } from "./edit";
 import { nearestItem, nearestYard, ROOM, spanOf, type House, type Placed } from "./house";
 import { PLOT } from "./lots";
+import { upstairs } from "./storey";
 
 export const festivityOf = (decor: DecorId | null): Festivity | null => (decor === "noel" ? "noel" : decor === "halloween" ? "hall" : null);
 
@@ -15,6 +16,11 @@ export const asleep = (dec: Festivity | undefined, now: Festivity | null) => !!d
 export function putAwaySeason(h: House, now: Festivity | null): void {
   const gone = h.items.filter((o) => asleep(inside(o), now));
   const outGone = h.yard.filter((o) => asleep(outside(o), now));
+  const above = (h.top?.items ?? []).filter((o) => asleep(inside(o), now));
+  if (h.top && above.length) {
+    h.top = { ...h.top, items: h.top.items.filter((o) => !above.includes(o)) };
+    h.store = [...h.store, ...above.map((o) => ({ ...o, u: 1 as const }))];
+  }
   if (gone.length) [h.items, h.store] = [h.items.filter((o) => !gone.includes(o)), [...h.store, ...gone]];
   if (outGone.length) [h.yard, h.ystore] = [h.yard.filter((o) => !outGone.includes(o)), [...h.ystore, ...outGone]];
 }
@@ -23,8 +29,13 @@ export function putAwaySeason(h: House, now: Festivity | null): void {
 export function bringSeason(h: House, now: Festivity | null, gate: [number, number]): void {
   if (!now) return;
   for (const o of h.store.filter((p) => inside(p) === now)) {
-    const q = nearestItem(o, h);
-    if (q) [h.items, h.store] = [[...h.items, q], h.store.filter((p) => p !== o)];
+    const v = o.u ? upstairs(h) : null;
+    const { u: _u, ...piece } = o;
+    const q = nearestItem(piece, v ?? h);
+    if (!q) continue;
+    h.store = h.store.filter((p) => p !== o);
+    if (v) h.top = { ...h.top!, items: [...h.top!.items, q] };
+    else h.items = [...h.items, q];
   }
   for (const o of h.ystore.filter((p) => outside(p) === now)) {
     const q = nearestYard(o, h, gate);

@@ -7,6 +7,7 @@ import { choicesOf, furniture } from "../domain/catalog";
 import { FINE, type House, type Line } from "../domain/house";
 import { gateOf, lotOf } from "../domain/lots";
 import { paintFloor, paintWalls, type Face } from "../domain/paint";
+import { heldAbove, onStorey, upstairs } from "../domain/storey";
 import type { VillageHome } from "../types";
 import { changeHouse, onCrossed, saveHouseNow, villageNow, type loadEngine } from "./store";
 
@@ -30,6 +31,13 @@ export type Tool = "style" | "color" | null;
 
 export interface Decorating {
   where: Where | null;
+  /** Inside, on the floor above. */
+  up: boolean;
+  /** Goes and decorates the other floor. */
+  climb: (up: boolean) => void;
+  /** What was just asked would leave the floor above without a staircase: how many pieces would be put away, and whether to go on. */
+  warning: number;
+  answer: (yes: boolean) => void;
   sel: string | null;
   tool: Tool;
   setTool: (tool: Tool) => void;
@@ -56,6 +64,8 @@ export interface Decorating {
   select: (tag: string | null) => void;
   /** Shows a change, keeps it, and remembers what was there before. False when there was none. */
   apply: (make: (house: House) => Change | null, why?: string) => Change | null;
+  /** The same, on both floors at once. */
+  applyWhole: (make: (house: House) => Change | null, why?: string) => Change | null;
   undo: () => void;
   turn: (way?: 1 | -1) => void;
   remove: () => void;
@@ -66,6 +76,8 @@ export interface Decorating {
 /** Decorating my home, inside and outside: what is chosen, each gesture, and the way back. */
 export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHome | null): Decorating {
   const [where, setWhere] = useState<Where | null>(null);
+  const [above, setAbove] = useState(false);
+  const [sweeping, setSweeping] = useState<Change | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>(null);
   const [growing, setGrowing] = useState(false);
@@ -75,7 +87,14 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   const gate = gateOf(lotOf(mine?.plot ?? null));
   const id = mine?.id;
   // Two arrows can be pressed before the page is drawn again: always the house as it is now.
-  const house = () => villageNow()?.homes.find((h) => h.id === id)?.house;
+  const whole = () => villageNow()?.homes.find((h) => h.id === id)?.house;
+  // Someone else at home may have taken the staircase away.
+  const up = above && where === "in" && !!mine && !!upstairs(mine.house);
+  /** The floor one decorates. */
+  const house = () => {
+    const h = whole();
+    return (h && up && upstairs(h)) || h;
+  };
 
   const grow = (yes: boolean) => {
     if (yes) select(null);
@@ -97,18 +116,37 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     setTool(null);
     engine.current?.select(tag);
   };
-  const apply: Decorating["apply"] = (make, why = NO_ROOM) => {
-    const before = house();
+  const apply: Decorating["apply"] = (make, why) => applyWhole(onStorey(up, make), why);
+  const applyWhole: Decorating["apply"] = (make, why = NO_ROOM) => {
+    const before = whole();
     const change = before && id ? make(before) : null;
     if (!change || !id) {
       toast(why);
       engine.current?.putBack();
       return null;
     }
-    if (change.house !== before) setPast((p) => [...p.slice(-59), before!]);
-    if (change.house !== before) changeHouse(id, change.house);
-    if (change.note) toast(change.note);
+    if (change.house !== before && heldAbove(before!) && !upstairs(change.house)) {
+      setSweeping(change);
+      engine.current?.putBack();
+      return null;
+    }
+    keep(change);
     return change;
+  };
+  const keep = (change: Change) => {
+    const before = whole();
+    if (before && id && change.house !== before) {
+      setPast((p) => [...p.slice(-59), before]);
+      changeHouse(id, change.house);
+    }
+    if (change.note) toast(change.note);
+  };
+  const answer = (yes: boolean) => {
+    if (yes && sweeping) {
+      select(null);
+      keep(sweeping);
+    }
+    setSweeping(null);
   };
   const undo = () => {
     const last = past.at(-1);
@@ -134,10 +172,14 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     const done = apply((h) => copyPiece(h, where, numberOf(sel), gate, step), "Il n'y a plus de place pour un autre.");
     if (done) select(`${where === "in" ? "it" : "yard"}:${done.at}`);
   };
-  const start = (w: Where) => {
+  const start = (w: Where, floor?: boolean) => {
+    // Where one is, unless another floor is asked for.
+    const on = w === "in" && (floor ?? (!!engine.current?.isUp() && !!mine && !!upstairs(mine.house)));
     engine.current?.setGrid(grid);
-    engine.current?.setEdit(w);
+    engine.current?.setEdit(w, on);
     setWhere(w);
+    setAbove(on);
+    setSweeping(null);
     setSel(null);
     setTool(null);
     setGrowing(false);
@@ -147,6 +189,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     setWhere(null);
     setSel(null);
     setGrowing(false);
+    setSweeping(null);
     setPast([]);
     void saveHouseNow();
   };
@@ -221,5 +264,5 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
   };
   const nudge: Decorating["nudge"] = (way) => engine.current?.nudge(way);
 
-  return { where, sel, tool, setTool, growing, grow, wall, brush, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, undo, turn, remove, listeners };
+  return { where, up, climb: (yes) => start("in", yes), warning: sweeping ? heldAbove(whole()!) : 0, answer, sel, tool, setTool, growing, grow, wall, brush, grid, setGrid: chooseGrid, step, nudge, copy, undoable: past.length > 0, gate, start, stop, select, apply, applyWhole, undo, turn, remove, listeners };
 }

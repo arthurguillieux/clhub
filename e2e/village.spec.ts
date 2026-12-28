@@ -640,6 +640,67 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   await expect.poll(poufs).toBe(before + 1);
 });
 
+/** A staircase, then a floor above: furnished, put away only once one has been told, and climbed on foot. */
+test("the village: the floor above", { tag: "@v1" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.getByRole("button", { name: "Personnaliser" }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: "La maison" }).click();
+  const tray = page.getByRole("complementary", { name: "Décorer" });
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const shelf = (name: string) => tray.getByRole("tab", { name, exact: true }).click();
+  const kept = async () => {
+    const v = await (await page.request.get("/api/village")).json();
+    return v.homes.find((o: { members: string[] }) => o.members.includes(v.me)).house;
+  };
+  const kinds = (items: { k: string }[] = []) => items.map((o) => o.k);
+  const above = async () => kinds((await kept()).top?.items);
+
+  await press("Autres réglages");
+  await press("Tout ranger dedans");
+  await shelf("Étage");
+  const storey = tray.getByRole("button", { name: "Ajouter un étage" });
+  if (await storey.isVisible()) await storey.click();
+  await press("Escalier");
+  await expect(page.getByRole("group", { name: "Escalier", exact: true })).toBeVisible();
+  await press("Décorer l'étage");
+  await shelf("Salon");
+  await press("Pouf");
+  await expect.poll(above).toEqual(["tremie", "pouf"]);
+  await page.screenshot({ path: "test-results/etage.png" });
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.screenshot({ path: "test-results/etage-tel.png" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // Without the staircase, nobody goes up any more: said first, done only then, and undone.
+  await press("Rez-de-chaussée");
+  const clear = async () => {
+    await press("Autres réglages");
+    await press("Tout ranger dedans");
+  };
+  await clear();
+  const told = page.getByRole("alertdialog", { name: "Ranger l'étage" });
+  await expect(told).toContainText("Le meuble de l'étage ira dans « À placer », et reviendra là-haut avec l'escalier.");
+  await page.screenshot({ path: "test-results/etage-ranger.png" });
+  await told.getByRole("button", { name: "Garder l'étage" }).click();
+  await expect(told).toHaveCount(0);
+  expect(await above()).toEqual(["tremie", "pouf"]);
+  await clear();
+  await told.getByRole("button", { name: "Ranger l'étage" }).click();
+  await expect.poll(async () => (await kept()).store.some((o: { k: string; u?: number }) => o.k === "pouf" && o.u === 1)).toBe(true);
+  expect(await above()).not.toContain("pouf");
+  await press("Annuler");
+  await expect.poll(above).toEqual(["tremie", "pouf"]);
+  await press("Terminer");
+
+  const label = (name: string) => page.locator(".vg-lb", { hasText: name });
+  await label("À l'étage").dispatchEvent("click");
+  await expect(label("En bas")).toBeVisible({ timeout: 60_000 });
+  await label("En bas").dispatchEvent("click");
+  await expect(label("À l'étage")).toBeVisible({ timeout: 60_000 });
+});
+
 /** A cat and a fish of my own, adopted and never placed like a chair; and the view led by the mouse. */
 test("the village: my animals, and the mouse that looks around", async ({ page }) => {
   test.setTimeout(300_000);
@@ -726,11 +787,18 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
     JSON.stringify([{ k: "lit", x, y: y - (ROOM - 3), r: 0, c: 2 }]),
   ]);
   // In a page of its own: with chance frozen as above, two copies of React take each other's name, and its buttons are dead.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // One village at a time: without a graphics card, two of them starve each other.
+  await page.goto("about:blank");
   const bed = await page.context().newPage();
   await bed.setViewportSize({ width: 375, height: 740 });
   await bed.goto(`/village?chez=${after.home.id}`);
   const doing = (name: string) => bed.getByRole("button", { name, exact: true });
-  await doing("M'allonger").click({ timeout: 120_000 });
+  await doing("M'allonger")
+    .click({ timeout: 120_000 })
+    .catch(async (e: Error) => {
+      throw new Error(`${e.message}\nWhat there was instead:\n${await bed.locator("main").ariaSnapshot()}`);
+    });
   // Once there: a slow machine takes its time to walk to the bed.
   await doing("Sauter sur le lit").click({ timeout: 90_000 });
   await expect(bed.getByText(/^(Youhou !|Boing !|Encore plus haut !)$/)).toBeVisible({ timeout: 90_000 });
@@ -738,7 +806,6 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
   await doing("Me lever").click();
   await expect(doing("M'allonger")).toBeVisible();
   await bed.close();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 /** Two of us at the same time: what one says to all reaches the other at once, wherever they are, and each sees where the other really stands. */

@@ -46,6 +46,15 @@ export interface Placed {
   s?: number;
   /** A garden gnome: what it looks like (domain/gnomes.ts). */
   n?: string;
+  /** Put away from upstairs: it goes back there. */
+  u?: 1;
+}
+/** The floor above: its rooms are over the main block of the house (`mainBlock`), at the same cells; the first of its pieces is where the staircase arrives. */
+export interface Storey {
+  rooms: Room[];
+  items: Placed[];
+  walls?: string[];
+  gaps?: string[];
 }
 
 export interface Dog {
@@ -83,6 +92,10 @@ export interface House {
   /** Low walls of its own inside, « v,3,0 »: west of cell (3,0), « h,3,6 »: north of it; and what was opened in those between rooms, written the same (« 6,1 », without a letter: « v »). */
   walls?: string[];
   gaps?: string[];
+  /** Upstairs, once a staircase leads there (domain/storey.ts). */
+  top?: Storey;
+  /** Never saved: this is the floor above, seen as a house; the pieces of the ground floor. */
+  over?: Placed[];
 }
 
 export const WALL_COLORS = ["#f1ece0", "#322f30", "#565b69", "#b98350", "#7fb0dd", "#ea98a6", "#8fc1a9", "#ecd27a", "#a99be0", "#c76b4a", "#8a3d34", "#2f5d50"];
@@ -153,6 +166,34 @@ export const PLANS: [name: string, rooms: [number, number][]][] = [
 ];
 
 export type Cell = [number, number];
+
+/** The largest rectangle of rooms, the first one found: the main block, which alone has a storey. */
+export function mainBlock(rooms: Pick<Room, "x" | "y">[]): { x: number; y: number; w: number; d: number } {
+  const all = new Set(rooms.map((a) => `${a.x},${a.y}`));
+  let best = { x: rooms[0]!.x, y: rooms[0]!.y, w: 1, d: 1 };
+  const whole = (x: number, y: number, w: number, d: number) => Array.from({ length: w * d }, (_, n) => all.has(`${x + (n % w)},${y + Math.floor(n / w)}`)).every(Boolean);
+  for (const { x, y } of rooms) for (let w = 1; w < 6; w++) for (let d = 1; d < 4; d++) if (w * d > best.w * best.d && whole(x, y, w, d)) best = { x, y, w, d };
+  return best;
+}
+
+// ───────── The staircase ─────────
+
+/** The staircase, and what is seen of it upstairs: the well one comes out of. */
+export const STAIRS = "escalier";
+export const WELL = "tremie";
+/** Which way it climbs, for each quarter turn. */
+export const CLIMBS: Cell[] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+/** Its cells, from the first step to the landing; the landing is upstairs. */
+export function stairCells(i: Placed): Cell[] {
+  const [dx, dy] = CLIMBS[i.r % 4]!;
+  return [...cellsOf(i)].sort((a, b) => a[0] * dx + a[1] * dy - b[0] * dx - b[1] * dy);
+}
+/** The cell in front of its first step, that stays free. */
+export function footOf(i: Placed): Cell {
+  const [[x, y]] = stairCells(i) as [Cell];
+  const [dx, dy] = CLIMBS[i.r % 4]!;
+  return [x - dx, y - dy];
+}
 const key = (c: Cell) => `${c[0]},${c[1]}`;
 
 // ───────── Inside ─────────
@@ -220,8 +261,10 @@ export function doorRoom(h: Pick<House, "rooms">): Room {
   const row = h.rooms.filter((a) => a.y === south);
   return row.find((a) => a.t === "entree") ?? row.find((a) => a.t === "salon") ?? row[0]!;
 }
-/** The cell one comes in by. */
-export function entryOf(h: Pick<House, "rooms">): Cell {
+/** The cell one comes in by; upstairs, the landing. */
+export function entryOf(h: Pick<House, "rooms"> & { items?: Placed[] }): Cell {
+  const well = h.items?.find((o) => o.k === WELL);
+  if (well) return stairCells(well).at(-1)!;
   const a = doorRoom(h);
   return [a.x * ROOM + 1, a.y * ROOM + 5];
 }
@@ -239,6 +282,8 @@ const hung = (i: Placed, h: Pick<House, "rooms">, cells: Cell[]) => {
  * else, off the doormat. `kept`: it stood there before one could build walls, and may well lie across one.
  */
 export function fits(i: Placed, h: House, kept = false): boolean {
+  // It is where the staircase is: domain/storey.ts sees to it.
+  if (i.k === WELL) return true;
   const cells = cellsOf(i);
   if (cells.some((c) => !roomOf(h, c))) return false;
   const across = acrossOf(i);
@@ -253,7 +298,19 @@ export function fits(i: Placed, h: House, kept = false): boolean {
   const [low, high] = [furniture(i.k)?.over ?? 0, heightOf("in", i.k, i.s, i.n)];
   const inTheWay = (o: Placed) => !furniture(o.k)?.flat && low < heightOf("in", o.k, o.s, o.n) && (furniture(o.k)?.over ?? 0) < high;
   const taken = new Set(h.items.filter((o) => o !== i && inTheWay(o)).flatMap((o) => cellsOf(o).map(key)));
-  return cells.every((c) => (wall || key(c) !== entry) && !taken.has(key(c)));
+  if (cells.some((c) => (!wall && key(c) === entry) || taken.has(key(c)))) return false;
+  if (i.k === STAIRS) return climbs(i, h);
+  // Whoever comes down needs somewhere to put a foot.
+  const stairs = wall ? undefined : h.items.find((o) => o !== i && o.k === STAIRS);
+  return !stairs || !cells.some((c) => key(c) === key(footOf(stairs)));
+}
+/** A staircase needs a floor above, and a free cell before its first step. */
+function climbs(i: Placed, h: House): boolean {
+  if (h.lv !== 2 || h.over) return false;
+  const b = mainBlock(h.rooms);
+  if (!cellsOf(i).every(([x, y]) => x >= b.x * ROOM && y >= b.y * ROOM && x < (b.x + b.w) * ROOM && y < (b.y + b.d) * ROOM)) return false;
+  const foot = footOf(i);
+  return !!roomOf(h, foot) && !takenInside({ ...h, items: h.items.filter((o) => o !== i) }).has(key(foot)) && !walling(h)(lineOf(foot, stairCells(i)[0]!));
 }
 
 /** The line between two cells: « v », west of cell (x, y); « h », north of it. */
@@ -265,7 +322,7 @@ export function readLine(s: string): Line {
 }
 /** The two cells it stands between. */
 export const sidesOf = ([o, x, y]: Line): [Cell, Cell] => [o === "v" ? [x - 1, y] : [x, y - 1], [x, y]];
-const lineOf = (a: Cell, b: Cell): Line => [a[0] !== b[0] ? "v" : "h", Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+export const lineOf = (a: Cell, b: Cell): Line => [a[0] !== b[0] ? "v" : "h", Math.max(a[0], b[0]), Math.max(a[1], b[1])];
 /** Between two rooms that don't run into one another there is a wall, and a door in its middle. */
 export function walledFirst(h: Pick<House, "rooms">, line: Line): boolean {
   const [p, q] = sidesOf(line).map((c) => roomOf(h, c));
@@ -273,12 +330,14 @@ export function walledFirst(h: Pick<House, "rooms">, line: Line): boolean {
   const along = (line[0] === "v" ? line[2] : line[1]) % ROOM;
   return along !== 2 && along !== 3;
 }
-const opened = (h: Pick<House, "gaps">) => new Set((h.gaps ?? []).map((g) => lineKey(readLine(g))));
+type Walled = Pick<House, "rooms" | "walls" | "gaps"> & { items?: Placed[] };
+/** By hand, or because the staircase comes out there. */
+const opened = (h: Walled) => new Set([...(h.gaps ?? []).map((g) => lineKey(readLine(g))), ...(h.items ?? []).filter((o) => o.k === WELL).flatMap((o) => acrossOf(o).map(lineKey))]);
 /** Is there a wall on this line, by the plan or by hand. */
-export function walling(h: Pick<House, "rooms" | "walls" | "gaps">): (line: Line) => boolean {
+export function walling(h: Walled): (line: Line) => boolean {
   const walls = new Set(h.walls);
   const gaps = opened(h);
-  return (line) => walls.has(lineKey(line)) || (!gaps.has(lineKey(line)) && walledFirst(h, line));
+  return (line) => !gaps.has(lineKey(line)) && (walls.has(lineKey(line)) || walledFirst(h, line));
 }
 /** Every line of the house where a wall may stand: between two of its cells. */
 export const innerLines = (h: Pick<House, "rooms">): Line[] =>
@@ -598,7 +657,7 @@ export function defaultHouse(id: string, family = false, turn = seedOf(id)): Hou
 const BASICS = ["borne", "biblio", "recettes", "ardoise"];
 const colours = (h: House) => seedOf(h.items.find((i) => i.k === "tableau")?.w ?? "") % 997;
 /** Nobody has furnished it or planted anything yet. */
-export const isBare = (h: House) => !h.yard.length && !h.ystore.length && [...h.items, ...h.store].every((i) => [...BASICS, "liege", "tableau", "lit", "berceau", "panier"].includes(i.k));
+export const isBare = (h: House) => !h.yard.length && !h.ystore.length && !h.top?.items.length && [...h.items, ...h.store].every((i) => [...BASICS, "liege", "tableau", "lit", "berceau", "panier"].includes(i.k));
 /** What is needed to furnish this house and plant its garden, each piece where it would go. */
 export function kitOf(h: House, gate: Cell, family: boolean, turn: number): Pick<House, "items" | "yard"> {
   const full: House = { ...h, items: [...h.items], yard: [] };
@@ -625,27 +684,31 @@ export function welcome(h: House, members: string[], children: Dweller[] = []): 
   const theirs = (i: Placed) => i.k !== "tableau" || (!!i.w && members.includes(i.w));
   h.items = h.items.filter(theirs);
   h.store = h.store.filter(theirs);
+  if (h.top?.items.some((i) => !theirs(i))) h.top = { ...h.top, items: h.top.items.filter(theirs) };
   // What someone put away stays away: it counts as being there.
-  const owned = [...h.items, ...h.store];
+  const owned = [...piecesOf(h), ...h.store];
   const [first] = h.rooms.filter((a) => a.t === "salon");
   const rooms = [...(first ? [first] : []), ...h.rooms.filter((a) => a !== first)];
   for (const id of members) if (!owned.some((i) => i.k === "tableau" && i.w === id)) place(h, "tableau", rooms, 0, { w: id });
   // A house just built gets what opens something once the boards have their wall, each in its own room or else in another.
   if (!owned.some((i) => i.k !== "tableau")) {
     h.rooms.forEach((a, j) => furnish(h, a, colours(h) + j, BASICS));
-    for (const k of BASICS) if (!h.items.some((i) => i.k === k)) place(h, k, rooms, colours(h) + 2, k === "borne" ? { g: "dindon" } : {});
+    for (const k of BASICS) if (!piecesOf(h).some((i) => i.k === k)) place(h, k, rooms, colours(h) + 2, k === "borne" ? { g: "dindon" } : {});
   }
   // The cork board, where those who come by leave a note.
   if (!owned.some((i) => i.k === "liege")) place(h, "liege", rooms);
   const bedrooms = h.rooms.filter((a) => a.t === "chambre");
   const nearBed = [...bedrooms, ...h.rooms.filter((a) => a.t !== "chambre")];
-  const count = (k: string) => [...h.items, ...h.store].filter((i) => i.k === k).length;
+  const count = (k: string) => [...piecesOf(h), ...h.store].filter((i) => i.k === k).length;
   const babies = children.filter((k) => k.baby);
   for (let n = count("berceau"); n < babies.length; n++) if (!place(h, "berceau", nearBed, babies[n]!.girl ? 7 : 8)) break;
   const beds = 1 + children.filter((k) => !k.baby).length;
   for (let n = count("lit"); n < beds; n++) if (!place(h, "lit", [...bedrooms].reverse(), 4 + n)) break;
   if (h.dogs.length && !count("panier")) place(h, "panier", rooms, 9);
 }
+
+/** What stands on both floors, whichever this one is. */
+export const piecesOf = (h: Pick<House, "items" | "top" | "over">): Placed[] => (h.top || h.over ? [...h.items, ...(h.top?.items ?? []), ...(h.over ?? [])] : h.items);
 
 /** Is this a house we could draw, and that follows the rules? For what comes from a browser. */
 export function soundHouse(h: House, gate: Cell): boolean {

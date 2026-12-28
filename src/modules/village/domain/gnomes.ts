@@ -91,10 +91,11 @@ interface Holder<P extends Holding> {
   yard: P[];
   store: P[];
   ystore: P[];
+  top?: { items: P[] };
 }
 /** In a house, wherever they stand or wait: those that look like `from` now look like `to`; null: they go. */
 export function changeGnomes<P extends Holding, H extends Holder<P>>(h: H, from: string, to: string | null): H {
   const each = (all: P[]) => all.flatMap((o) => (o.k !== "nain" || o.n !== from ? [o] : to === null ? [] : [{ ...o, n: to }]));
-  return { ...h, items: each(h.items), yard: each(h.yard), store: each(h.store), ystore: each(h.ystore) };
+  return { ...h, ...(h.top ? { top: { ...h.top, items: each(h.top.items) } } : {}), items: each(h.items), yard: each(h.yard), store: each(h.store), ystore: each(h.ystore) };
 }
-export const holdsGnome = <P extends Holding>(h: Holder<P>, code: string): boolean => [h.items, h.yard, h.store, h.ystore].some((all) => all.some((o) => o.k === "nain" && o.n === code));
+export const holdsGnome = <P extends Holding>(h: Holder<P>, code: string): boolean => [h.items, h.top?.items ?? [], h.yard, h.store, h.ystore].some((all) => all.some((o) => o.k === "nain" && o.n === code));

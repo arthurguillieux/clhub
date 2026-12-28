@@ -6,6 +6,7 @@ import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
 import { enter, reached, somewhere, turnTo, walk } from "./actors";
 import { goOn } from "./antics";
+import { homeHere } from "./stairs";
 import { world } from "./state";
 
 /**
@@ -58,8 +59,8 @@ const BUSY = {
 
 /** What there is to do: all that is at home, or what is in one's corner of the Agora. */
 const around = (q) => {
-  const { t, i } = world.scene;
-  if (t == "home") return world.homes[i].items;
+  const { t } = world.scene;
+  if (t == "home") return homeHere().items;
   if (t == "village") return world.stage.seats;
   if (t == "salle") return world.stage.items;
   return t == "agora" && q.corner ? world.stage.items.filter((o) => o.z == q.corner) : [];

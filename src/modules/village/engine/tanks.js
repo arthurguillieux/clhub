@@ -7,6 +7,7 @@ import { fishModel } from "./pets";
 import { pour } from "./sound";
 import { space } from "./space";
 import { shout } from "./wildlife";
+import { homeHere } from "./stairs";
 import { world } from "./state";
 import { sizeOf } from "../domain/house";
 import { isTank, shoals } from "../domain/pets";
@@ -43,15 +44,19 @@ const clear = () => {
   tanks = [];
 };
 function fill() {
-  const h = world.scene.t == "home" && !world.edit ? world.homes[world.scene.i] : null;
-  const key = h ? JSON.stringify([h.id, h.items.map((o, j) => (isTank(o.k) ? [j, o.k, o.x, o.y, o.r, h.dry.has(j)] : 0)).filter(Boolean), h.fish]) : "";
+  const h = world.edit ? null : homeHere();
+  const key = h ? JSON.stringify([h.id, !!h.over, h.items.map((o, j) => (isTank(o.k) ? [j, o.k, o.x, o.y, o.r, h.dry.has(j)] : 0)).filter(Boolean), h.fish]) : "";
   if (key == made) return;
   const was = new Map(tanks.map((k) => [k.j, k.murk]));
-  const same = made && h && made.startsWith(`["${h.id}"`);
+  const same = made && h && made.startsWith(`["${h.id}",${!!h.over}`);
   made = key;
   clear();
   if (!h) return;
-  for (const [j, fish] of shoals(h.items, h.fish)) {
+  // The fish are shared out between all the tanks of the house: those of the other floor swim there.
+  const [all, first] = h.over ? [[...h.over, ...h.items], h.over.length] : [[...h.items, ...(h.top?.items ?? [])], 0];
+  for (const [n, fish] of shoals(all, h.fish)) {
+    const j = n - first;
+    if (!h.items[j]) continue;
     const o = h.items[j],
       W = WATER[o.k],
       [w, d] = sizeOf(o),
@@ -141,7 +146,7 @@ export function feed(o) {
 }
 /** The tank `j`, when its water is green: false when there is nothing to clean. */
 export function scrubTank(j) {
-  const h = world.homes[world.scene.i],
+  const h = homeHere(),
     o = h?.items[j],
     id = h?.dry.get(j);
   if (!o || !isTank(o.k) || !id) return false;
@@ -174,6 +179,6 @@ function scrubbing(t) {
   scrub = null;
   burst(t, k.at.x + 0.5, k.at.y + 0.5, k.W.z[1], { n: 18, colors: ["#bfeaff", "#ffffff", "#fff3a8"], from: 0.2, wide: 0.5, up: 0.9, fall: 0.9, life: 1.6, size: 0.08 });
   shout({ ...k.at, up: k.W.z[1] - 0.6 }, pick(["On y voit clair !", "✨", "Oh, il y a un dehors !"]), 2600);
-  world.homes[world.scene.i].dry.delete(k.j);
+  homeHere()?.dry.delete(k.j);
   done(home, id);
 }

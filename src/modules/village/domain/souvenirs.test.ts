@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catHome, FOOTSTEPS, lying, momentAt, SOUVENIRS } from "./souvenirs";
+import { FOOTSTEPS, lying, momentAt, SOUVENIRS } from "./souvenirs";
 import { inWild, wildBlocks } from "./wild";
 
 const HOUR = 3_600_000;
@@ -41,12 +41,5 @@ describe("the rare moments", () => {
     expect(count("arc", 30, true)).toBe(0);
     expect(count("arc", -20)).toBe(0);
     expect(count("aurore", 10)).toBe(0);
-  });
-  it("sends the cat to another home from night to night, and back by day", () => {
-    const nights = Array.from({ length: 30 }, (_, i) => catHome(start + i * 24 * HOUR + 21 * HOUR, 21, 8));
-    expect(new Set(nights).size).toBeGreaterThan(4);
-    expect(catHome(start + 45 * HOUR, 21, 8)).toBe(catHome(start + 50 * HOUR, 2, 8));
-    expect(catHome(start + 36 * HOUR, 12, 8)).toBeNull();
-    expect(catHome(start, 23, 0)).toBeNull();
   });
 });

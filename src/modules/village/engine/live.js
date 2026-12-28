@@ -12,8 +12,8 @@ import { world } from "./state";
 
 /** This scene, named the same way on every page. */
 export function sceneName() {
-  const { t, i } = world.scene;
-  if (t == "home") return "home:" + world.homes[i]?.id;
+  const { t, i, up } = world.scene;
+  if (t == "home") return "home:" + world.homes[i]?.id + (up ? ":1" : "");
   // A room by its name: there may be one more of them on another page.
   if (t == "salle") return "salle:" + i;
   return t == "musee" ? "musee:" + (i < 0 ? i : world.rooms[i]?.id) : t;

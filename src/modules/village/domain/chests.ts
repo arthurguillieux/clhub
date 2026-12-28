@@ -1,6 +1,6 @@
 import { FURNITURE, furniture, GARDEN, garden, type Festivity, type Piece } from "./catalog";
 import { addPiece, installStore, type Change, type Where } from "./edit";
-import { doorstep, houseCells, partsOf, ROOM, yardCellsOf, type House, type Placed } from "./house";
+import { doorstep, houseCells, partsOf, piecesOf, ROOM, yardCellsOf, type House, type Placed } from "./house";
 import { overlaps, slimmer } from "./shape";
 import { PLOT } from "./lots";
 import { asleep, firstSeason } from "./seasonal";
@@ -62,7 +62,7 @@ export function grantedBy(opened: string[], sent: Chest[]): string[] {
 /** The pieces of a house that only come from a chest. */
 export function chestPiecesIn(h: House | null): string[] {
   if (!h) return [];
-  const all = [...[...h.items, ...h.store].map((o) => pieceKey("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => pieceKey("out", o.k))];
+  const all = [...[...piecesOf(h), ...h.store].map((o) => pieceKey("in", o.k)), ...[...h.yard, ...h.ystore].map((o) => pieceKey("out", o.k))];
   return [...new Set(all)].filter((key) => pieceOfKey(key)?.gift || pieceOfKey(key)?.dec);
 }
 /** The same house without what this home was never given. */
@@ -71,7 +71,7 @@ export function withoutUngiven(h: House, granted: string[]): House {
     const key = pieceKey(where, o.k);
     return granted.includes(key) || !(pieceOfKey(key)?.gift || pieceOfKey(key)?.dec);
   };
-  return { ...h, items: h.items.filter(given("in")), store: h.store.filter(given("in")), yard: h.yard.filter(given("out")), ystore: h.ystore.filter(given("out")) };
+  return { ...h, ...(h.top ? { top: { ...h.top, items: h.top.items.filter(given("in")) } } : {}), items: h.items.filter(given("in")), store: h.store.filter(given("in")), yard: h.yard.filter(given("out")), ystore: h.ystore.filter(given("out")) };
 }
 
 /** The cell where the chest stands: by the door, never before it, and where nothing else does if possible. */
@@ -100,7 +100,7 @@ export function installAll(before: House, gate: [number, number], pieces: string
   const room = h.rooms.find((a) => a.t === "salon") ?? h.rooms[0]!;
   for (const key of pieces) {
     const [where, k] = fromKey(key);
-    if (!pieceOfKey(key)?.gift || h[where === "in" ? "items" : "yard"].some((o) => o.k === k)) continue;
+    if (!pieceOfKey(key)?.gift || (where === "in" ? piecesOf(h) : h.yard).some((o) => o.k === k)) continue;
     const near: [number, number] = where === "in" ? [(room.x + 0.5) * ROOM, (room.y + 0.5) * ROOM] : k === "paillasson" ? [doorstep(h)[0][0] + 0.5, doorstep(h)[0][1] + 0.5] : [chestSpot(h, gate)[0] + 0.5, chestSpot(h, gate)[1] + 0.5];
     h = addPiece(h, where, k, near, gate)?.house ?? h;
   }

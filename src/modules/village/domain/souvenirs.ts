@@ -67,5 +67,3 @@ export function momentAt(ms: number, sun: number, snow: boolean): Moment | null 
   }
   return sun > 5 && !snow && draw(Math.floor(ms / DAY) + 3) % 3 === 0 && minute >= 30 && minute < 45 ? "arc" : null;
 }
-/** Where the cat sleeps tonight, among so many homes; null by day: it is in the Agora. `hour`: here. */
-export const catHome = (ms: number, hour: number, homes: number): number | null => (homes && (hour >= 20 || hour < 9) ? draw(Math.floor((ms - DAY / 2) / DAY) + 11) % homes : null);

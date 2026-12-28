@@ -21,25 +21,30 @@ export const PLANTS: Record<string, { the: string; days: number; does?: "Nettoye
   aqua: { the: "l'aquarium", days: 7, does: "Nettoyer" },
   grandaqua: { the: "le grand aquarium", days: 9, does: "Nettoyer" },
 };
+/** What stands in a house, on both floors. */
+type Held = Pick<Placed, "k">[] | { items: Pick<Placed, "k">[]; top?: { items: Pick<Placed, "k">[] } };
 export const isPlant = (k: string) => Object.hasOwn(PLANTS, k);
 
-/** Each plant of a house: « monstera#1 » is its second monstera, wherever it is moved. */
-export function plantsOf(items: Pick<Placed, "k">[]): Map<string, number> {
+/** Each plant of a floor: « monstera#1 » is its second monstera, wherever it is moved; « monstera#u1 », the second one upstairs. */
+export function plantsOf(items: Pick<Placed, "k">[], floor: "" | "u" = ""): Map<string, number> {
   const seen: Record<string, number> = {};
   const out = new Map<string, number>();
   items.forEach(({ k }, j) => {
-    if (isPlant(k)) out.set(`${k}#${(seen[k] = (seen[k] ?? -1) + 1)}`, j);
+    if (isPlant(k)) out.set(`${k}#${floor}${(seen[k] = (seen[k] ?? -1) + 1)}`, j);
   });
   return out;
 }
+
+/** Those of the whole house. */
+export const plantIds = (h: Held): string[] => (Array.isArray(h) ? [...plantsOf(h).keys()] : [...plantsOf(h.items).keys(), ...plantsOf(h.top?.items ?? [], "u").keys()]);
 
 /** Never more a day in one house, however many it has and however long nobody came: a gesture, not a chore. */
 export const A_DAY = 3;
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
 /** Which plants would like some water today; `watered`: the last day of each. The one that has waited longest first. */
-export function thirsty(items: Pick<Placed, "k">[], watered: Record<string, string>, day: string): string[] {
+export function thirsty(held: Held, watered: Record<string, string>, day: string): string[] {
   const today = dayNumber(day);
-  const ids = [...plantsOf(items).keys()];
+  const ids = plantIds(held);
   const done = ids.filter((id) => watered[id] === day).length;
   return ids
     .map((id) => {

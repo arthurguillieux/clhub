@@ -3,10 +3,11 @@ import { furniture } from "../domain/catalog";
 import { withHouse, yardAt } from "../domain/edit";
 import { PLOT } from "../domain/lots";
 import { heightOf } from "../domain/heights";
-import { FINE, ROOM, fits, houseFits, houseShapes, innerLines, lineKey, partsOf, risen, roomAt, sizeOf, walling, yardFits } from "../domain/house";
+import { FINE, ROOM, fits, houseFits, houseShapes, innerLines, lineKey, partsOf, risen, roomAt, sizeOf, walling, WELL, yardFits } from "../domain/house";
 import { bas } from "./bricks";
 import { mine } from "./scenes";
 import { space } from "./space";
+import { homeHere } from "./stairs";
 import { world } from "./state";
 import { air } from "./sun";
 
@@ -22,7 +23,7 @@ const FLAT = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const marks = new T.Group();
 marks.renderOrder = 3;
 
-export const home = () => world.homes[mine()];
+export const home = () => (world.edit == "in" && homeHere()) || world.homes[mine()];
 /** The cells on the ground: seen under everything that stands there. */
 const ON_SNOW = tint("#1f4a86", { opacity: 0.42, depthTest: true });
 const ON_GRASS = tint("#ffffff", { opacity: 0.5, depthTest: true });
@@ -245,7 +246,8 @@ export const letGo = () => {
 export function touched(tag, ground) {
   const h = home();
   if (tag == "house:" + mine()) return "house";
-  if (tag && /^(yard|it|new):/.test(tag)) return tag;
+  // The well upstairs is the staircase: it is moved from below.
+  if (tag && /^(yard|it|new):/.test(tag) && !(tag.startsWith("it:") && h?.items[+tag.slice(3)]?.k == WELL)) return tag;
   if (!ground || !h) return null;
   const [ox, oy] = origin();
   if (world.edit == "out") {

@@ -6,6 +6,7 @@ import { SEKHMET } from "../domain/look";
 import { rise } from "../domain/wild";
 import { parkLift } from "./park";
 import { rideOn } from "./playthings";
+import { homeHere } from "./stairs";
 import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
 import { knit, unravel } from "./knit";
 import { dogModel, villager } from "./people";
@@ -422,7 +423,7 @@ const basketOf = (h) => {
 export function callDog(q, x, y) {
   Object.assign(q, { but: null, mode: "", till: now() + 900, seg: 5, heels: false, pace: 0 });
   enter(q, x, y);
-  const bed = world.scene.t == "home" && basketOf(world.homes[world.scene.i]);
+  const bed = world.scene.t == "home" && basketOf(homeHere());
   if (bed) {
     Object.assign(q, { x: bed.x, y: bed.y, lit: bed, mode: "dodo", till: now() + 5000, a: Math.PI / 2 });
     stand(q);
@@ -543,7 +544,7 @@ export function dogLife(q, w, t, k, dt) {
     q.but = n % 3 ? "flaire" : "salut";
     return walk(q, ...somewhere());
   }
-  const h = world.homes[world.scene.i],
+  const h = homeHere(),
     g = h.items.find((o) => o.k == "gamelle"),
     hum = pick(world.cast.filter((a) => !a.dog));
   if (n == 0 && (q.lit = basketOf(h))) {

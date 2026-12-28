@@ -7,14 +7,15 @@ import { toast } from "@/core/ui/components/Toaster";
 import { prizesAction } from "../actions";
 import { choicesOf, FURNITURE, furniture, garden, GARDEN, PIECE_COLOR_NAMES, PIECE_COLORS, STYLE_NAMES, WOOD_NAMES, WOODS, type Festivity, type Piece } from "../domain/catalog";
 import { pieceKey } from "../domain/chests";
-import { addPiece, dress, emptyStore, firstWalls, furnishRoom, installStore, nameOfPiece, paintPiece, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
+import { addPiece, dress, emptyStore, firstWalls, furnishRoom, nameOfPiece, paintPiece, putBackAll, removeRoom, restyle, restyleRoom, setRoom, setRooms, tidy, tintPiece, type Where } from "../domain/edit";
 import {
-  CLADDINGS, FENCES, FLOORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, INSIDE_NAMES, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, ROOM_KINDS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
+  CLADDINGS, FENCES, FLOORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, INSIDE_NAMES, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, piecesOf, ROOM_KINDS, STAIRS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
 } from "../domain/house";
 import { allCells, facesOf, paintFloor, paintWalls } from "../domain/paint";
 import { isWon, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 import { asleep } from "../domain/seasonal";
 import { opensTo } from "../domain/sites";
+import { upstairs } from "../domain/storey";
 import type { HomeGnome, VillageHome } from "../types";
 import { useSaveTrouble, useVillageData, type loadEngine } from "./store";
 import { useDrawn } from "./useDrawn";
@@ -37,7 +38,7 @@ const SHELVES: [name: string, kinds: string][] = [
   ["Animaux", "panier gamelle bocal aqua grandaqua"],
 ];
 const shelved = new Set(SHELVES.flatMap(([, k]) => k.split(" ")));
-const named = (where: Where) => Object.entries(catalogOf(where)).flatMap(([k, p]) => (p.n && !p.dec && !p.prize && !p.gift && !p.made && k !== "tableau" ? [k] : []));
+const named = (where: Where) => Object.entries(catalogOf(where)).flatMap(([k, p]) => (p.n && !p.dec && !p.prize && !p.gift && !p.made && k !== "tableau" && k !== STAIRS ? [k] : []));
 /** What the catalogue shows all year, inside or in the garden: whatever isn't on a shelf goes to the last one. */
 const CATALOGUE: Record<Where, [string, string[]][]> = {
   in: [...SHELVES.map(([n, k]): [string, string[]] => [n, k.split(" ")]), ["Et aussi", named("in").filter((k) => !shelved.has(k))] as [string, string[]]].filter(([, k]) => k.length),
@@ -52,6 +53,7 @@ const FACADE = "Façade";
 const ROOF = "Toit";
 const PAINT = "Peinture";
 const WALLS = "Murs";
+const ABOVE = "Étage";
 
 interface Props {
   decor: Decorating;
@@ -76,19 +78,21 @@ export function Decorate({ decor, engine, mine, portraits, festivity, granted, t
   const [fresh, setFresh] = useState(true);
   if (sel && fresh) setFresh(false);
   if (!where) return null;
-  const { house } = mine;
+  const house = (decor.up && upstairs(mine.house)) || mine.house;
   const piece = sel && /^(yard|it):/.test(sel) ? house[where === "in" ? "items" : "yard"][numberOf(sel)] : undefined;
   const room = sel?.startsWith("room:") ? house.rooms[numberOf(sel)] : undefined;
 
   return (
     <>
       <TopBar decor={decor} house={house} where={where} festivity={festivity} engine={engine} />
+      {where === "in" && upstairs(mine.house) && <Floors decor={decor} />}
       {trouble && (
         <p role="status" className="absolute inset-x-0 top-17 mx-auto w-fit max-w-[92%] rounded-full bg-[#0c0c14]/85 px-4 py-2 text-xs text-white">
           Pas encore enregistré : le CLHUB ne répond pas. Nouvel essai dans un instant.
         </p>
       )}
-      {fresh && !decor.growing && (
+      {decor.warning > 0 && <Farewell decor={decor} />}
+      {fresh && !decor.growing && !decor.warning && (
         <p className="pointer-events-none absolute inset-x-0 bottom-[calc(15rem+0.75rem)] mx-auto w-fit max-w-[92%] rounded-2xl bg-white px-4 py-2 text-center text-sm font-semibold text-[#0c0c14] shadow-xl">Touche un objet pour le changer, garde le doigt dessus pour le déplacer.</p>
       )}
       {(piece || room || sel === "house") && <Bubble key={sel} decor={decor} engine={engine} where={where} piece={piece} house={house} />}
@@ -128,6 +132,37 @@ const MenuRow = ({ onClick, children }: { onClick: () => void; children: ReactNo
     {children}
   </button>
 );
+
+/** Which floor one decorates. */
+const Floors = ({ decor }: { decor: Decorating }) => (
+  <div role="group" aria-label="Quel niveau" className={`absolute top-16 left-2 flex rounded-full p-0.5 text-sm md:top-17 md:left-3 ${DARK}`}>
+    {([false, true] as const).map((up) => (
+      <button key={String(up)} type="button" aria-pressed={decor.up === up} onClick={() => decor.up !== up && decor.climb(up)} className={`min-h-10 rounded-full px-3 font-semibold ${decor.up === up ? "bg-white text-[#0c0c14]" : ""}`}>
+        {up ? "Étage" : "Rez-de-chaussée"}
+      </button>
+    ))}
+  </div>
+);
+
+/** Without a staircase nobody goes up any more: said before, never after. */
+function Farewell({ decor }: { decor: Decorating }) {
+  const n = decor.warning;
+  return (
+    <div role="alertdialog" aria-label="Ranger l'étage" className="absolute inset-x-0 bottom-[calc(15rem+0.75rem)] z-10 mx-auto flex w-[min(92%,26rem)] flex-col gap-3 rounded-2xl bg-white p-4 text-sm text-[#0c0c14] shadow-xl">
+      <p>
+        Sans escalier, on ne peut plus monter. {n === 1 ? "Le meuble de l'étage ira" : `Les ${n} meubles de l'étage iront`} dans « {TO_PLACE} », et {n === 1 ? "reviendra là-haut" : "reviendront là-haut"} avec l&apos;escalier.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button className="min-h-11" autoFocus onClick={() => decor.answer(false)}>
+          Garder l&apos;étage
+        </Button>
+        <button type="button" onClick={() => decor.answer(true)} className="min-h-11 rounded-full border border-[#0c0c14]/25 px-4 font-semibold">
+          Ranger l&apos;étage
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function TopBar({ decor, house, where, festivity, engine }: { decor: Decorating; house: House; where: Where; festivity: Festivity | null; engine: RefObject<Engine | null> }) {
   const [more, setMore] = useState(false);
@@ -173,8 +208,8 @@ function TopBar({ decor, house, where, festivity, engine }: { decor: Decorating;
           </button>
           {more && (
             <div className={`absolute top-13 right-0 z-10 flex w-64 flex-col rounded-2xl bg-[#0c0c14] p-1.5 text-white shadow-xl`}>
-              {where === "in" && house.rooms.length < MAX_ROOMS && <MenuRow onClick={then(() => decor.grow(true))}>Agrandir la maison</MenuRow>}
-              {house[where === "in" ? "items" : "yard"].length > 0 && <MenuRow onClick={then(() => decor.apply((h) => tidy(h, where)))}>{where === "in" ? "Tout ranger dedans" : "Tout ranger dehors"}</MenuRow>}
+              {where === "in" && !decor.up && house.rooms.length < MAX_ROOMS && <MenuRow onClick={then(() => decor.grow(true))}>Agrandir la maison</MenuRow>}
+              {house[where === "in" ? "items" : "yard"].length > 0 && <MenuRow onClick={then(() => decor.apply((h) => tidy(h, where)))}>{decor.up ? "Tout ranger à l'étage" : where === "in" ? "Tout ranger dedans" : "Tout ranger dehors"}</MenuRow>}
               <MenuRow onClick={then(() => engine.current?.turnView(Math.PI / 4))}>Tourner la vue</MenuRow>
               {where === "out" && (
                 <div role="group" aria-label="Placement" className="m-1.5 flex rounded-full bg-white/10 p-0.5">
@@ -265,7 +300,7 @@ function Bubble({ decor, engine, where, piece, house }: { decor: Decorating; eng
             <BubbleButton sign="📦" label="Tout ranger dans la pièce" onClick={() => decor.apply((h) => tidy(h, "in", n), "Cette pièce est déjà vide.")}>
               Tout ranger
             </BubbleButton>
-            {house.rooms.length > 1 && (
+            {house.rooms.length > 1 && !decor.up && (
               <BubbleButton
                 sign="✕"
                 label="Retirer la pièce"
@@ -467,7 +502,7 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
     ...(gifts.length ? [["Reçus", gifts] as [string, string[]]] : []),
     ...(festivity && feast.length ? [[FEASTS[festivity].name, feast] as [string, string[]]] : []),
     ...CATALOGUE[where].slice(0, 1),
-    ...(where === "in" ? [PAINT, WALLS].map((n): [string, string[]] => [n, []]) : []),
+    ...(where === "in" ? [PAINT, WALLS, ABOVE].map((n): [string, string[]] => [n, []]) : []),
     ...CATALOGUE[where].slice(1),
     ...(gnomes.length ? [[GNOMES, []] as [string, string[]]] : []),
     ...(where === "out" ? [HOUSE, FACADE, ROOF].map((n): [string, string[]] => [n, []]) : []),
@@ -476,7 +511,7 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
   const [name, kinds] = shelves.find(([n]) => n === chosen) ?? shelves[0]!;
   const styled = kinds.some((k) => pieceOf(where, k)?.sty);
   const add = (k: string, stored?: number, n?: string) => {
-    if (where === "in" && furniture(k)?.one && house.items.some((o) => o.k === k)) return toast(`${furniture(k)?.n} : une seule par maison.`);
+    if (where === "in" && furniture(k)?.one && piecesOf(house).some((o) => o.k === k)) return toast(`${furniture(k)?.n} : une seule par maison.`);
     const why = pieceOf(where, k)?.wall && where === "in" ? "Il n'y a plus de place sur les murs du fond." : where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.";
     const like = { ...(style && pieceOf(where, k)?.sty ? { s: style } : {}), ...(n ? { n } : {}) };
     const done = decor.apply((h) => addPiece(h, where, k, engine.current?.spot() ?? [6, 6], decor.gate, stored, decor.step, like), why);
@@ -511,6 +546,8 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
         <Gnomes gnomes={gnomes} portraits={portraits} onAdd={(code) => add("nain", undefined, code)} />
       ) : kinds.length ? (
         <Objects key={name + (styled ? style : "")} {...props} name={name} kinds={kinds} style={style} onAdd={add} />
+      ) : name === ABOVE ? (
+        <Above {...props} onAdd={() => add(STAIRS)} />
       ) : name === WALLS ? (
         <Walls decor={decor} house={house} />
       ) : where === "in" ? (
@@ -547,6 +584,39 @@ function Gnomes({ gnomes, portraits, onAdd }: { gnomes: HomeGnome[]; portraits: 
       {gnomes.map((g, i) => (
         <Card key={g.id} name={g.name} src={portraits && i < drawn ? portraits.gnomeThumb(g.code) : null} onClick={() => onAdd(g.code)} />
       ))}
+    </Strip>
+  );
+}
+
+/** The way to a floor above: a storey, its staircase, then going up to furnish it. */
+function Above({ decor, house, portraits, onAdd }: ShelfProps & { onAdd: () => void }) {
+  if (decor.up)
+    return (
+      <div className="flex flex-1 flex-col items-start gap-3 overflow-y-auto px-4 pt-2 pb-3 text-sm">
+        <p>Tu décores l&apos;étage. L&apos;escalier se déplace depuis le rez-de-chaussée, et les pièces d&apos;ici suivent celles d&apos;en bas.</p>
+        <Word onClick={() => decor.climb(false)}>Décorer le rez-de-chaussée</Word>
+      </div>
+    );
+  if (house.items.some((o) => o.k === STAIRS))
+    return (
+      <div className="flex flex-1 flex-col items-start gap-3 overflow-y-auto px-4 pt-2 pb-3 text-sm">
+        <p>L&apos;escalier est posé : l&apos;étage est à toi. Il se meuble et se peint comme le reste.</p>
+        <Word onClick={() => decor.climb(true)}>Décorer l&apos;étage</Word>
+      </div>
+    );
+  return (
+    <Strip label={ABOVE}>
+      {house.lv === 2 ? (
+        <>
+          <Card name="Escalier" src={portraits?.pieceThumb("in", STAIRS) ?? null} onClick={onAdd} />
+          <p className="w-64 shrink-0 text-sm text-muted">Pose l&apos;escalier où tu veux dans la partie la plus large de la maison : il mène à un étage vide, à meubler comme le reste.</p>
+        </>
+      ) : (
+        <div className="flex w-72 shrink-0 flex-col items-start gap-3 text-sm">
+          <p>Ta maison est de plain-pied. Avec un étage, elle grandit aussi dehors, et tu pourras poser un escalier.</p>
+          <Word onClick={() => decor.apply((h) => dress(h, { lv: 2 }))}>Ajouter un étage</Word>
+        </div>
+      )}
     </Strip>
   );
 }
@@ -601,7 +671,7 @@ function Paint({ decor }: Pick<ShelfProps, "decor">) {
           <Choice on={whole} onClick={() => setWhole(true)}>Une pièce</Choice>
           <Choice on={!whole} onClick={() => setWhole(false)}>{what === "walls" ? "Bout par bout" : "Case par case"}</Choice>
         </div>
-        <Word onClick={() => decor.apply((h) => ({ house: what === "floor" ? paintFloor(h, allCells(h), color) : paintWalls(h, facesOf(allCells(h)), color) }))}>Peindre toute la maison</Word>
+        <Word onClick={() => decor.apply((h) => ({ house: what === "floor" ? paintFloor(h, allCells(h), color) : paintWalls(h, facesOf(allCells(h)), color) }))}>{decor.up ? "Peindre tout l'étage" : "Peindre toute la maison"}</Word>
       </div>
       <p className="shrink-0 px-4 pt-1.5 text-xs text-muted">
         Choisis une couleur, puis {whole ? "touche une pièce : elle se remplit jusqu'à ses murs." : what === "walls" ? "touche un mur, ou glisse le long." : "touche une case, ou glisse sur le sol."}
@@ -632,7 +702,7 @@ function Store({ decor, where, portraits, store, drowsy, onAdd }: ShelfProps & {
   return (
     <Strip label={TO_PLACE}>
       <div className="flex shrink-0 flex-col gap-1.5">
-        <Word onClick={() => decor.apply((h) => installStore(h, where, decor.gate, drowsy), "Il n'y a plus de place pour le reste.")}>Tout remettre en place</Word>
+        <Word onClick={() => decor.applyWhole((h) => putBackAll(h, where, decor.up, decor.gate, drowsy), "Il n'y a plus de place pour le reste.")}>Tout remettre en place</Word>
         <Word onClick={() => decor.apply((h) => emptyStore(h, where, drowsy), "Ce qui reste ici est toujours gardé.")}>Vider la réserve</Word>
       </div>
       {heaps.map(([o, ...more]) => (
@@ -710,6 +780,7 @@ function Outside({ decor, house, tab, portraits, festivity }: ShelfProps & { tab
         ))}
       </Group>
       <Words title="Niveaux" names={["Plain-pied", "Avec un étage"]} value={house.lv - 1} onPick={(v) => set({ lv: v + 1 })} />
+      {house.lv === 2 && !house.items.some((o) => o.k === STAIRS) && <p className="w-48 shrink-0 self-center text-sm text-muted">L&apos;escalier t&apos;attend dedans, dans « {ABOVE} ».</p>}
       <Words title="Clôture" names={FENCES} value={house.fence} onPick={(fence) => set({ fence })} />
       {festivity === "noel" && <Words title="Guirlandes de Noël" names={["Sans", "Avec"]} value={house.lights === false ? 0 : 1} onPick={(v) => set({ lights: v === 1 })} />}
     </Strip>

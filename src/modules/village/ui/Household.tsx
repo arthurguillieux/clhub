@@ -8,7 +8,7 @@ import { chooseHouseAction } from "../actions";
 import { COAT_NAMES, COATS } from "../domain/catalog";
 import { MAX_DOGS, setCats, setDogs, setFish } from "../domain/edit";
 import { householdLabel } from "../domain/homes";
-import type { House } from "../domain/house";
+import { piecesOf, type House } from "../domain/house";
 import { CAT_COATS, CAT_NAMES, FISH, FISH_NAMES, MAX_CATS, MAX_FISH, type Pet } from "../domain/pets";
 import type { VillageData, VillageHome } from "../types";
 import { BedtimeChoice } from "./Bedtime";
@@ -35,7 +35,7 @@ export function HouseholdBody({ data, mine, onLook, onMoved }: { data: VillageDa
                 )}
               </div>
               {!k.baby && <BedtimeChoice kid={k} />}
-              {k.bed && !mine.house.items.some((o) => o.k === "lit") && <p className="pb-2 text-xs text-muted">Il manque un lit chez vous : ajoute-le dans la déco pour l&apos;y voir dormir.</p>}
+              {k.bed && !piecesOf(mine.house).some((o) => o.k === "lit") && <p className="pb-2 text-xs text-muted">Il manque un lit chez vous : ajoute-le dans la déco pour l&apos;y voir dormir.</p>}
             </li>
           ))}
         </ul>

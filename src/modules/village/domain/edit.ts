@@ -1,11 +1,12 @@
 import { choicesOf, furniture, garden, PIECE_COLORS } from "./catalog";
 import {
-  acrossOf, cellsOf, FINE, fits, furnish, houseFits, houseShapes, innerLines, FIRST_INSIDE, lineKey, MAX_ROOMS, nearestItem, nearestYard, onFloor, openRooms, readLine, ROOM, roomAt, settle, shapeOf,
-  shutCells, sidesOf, sizeOf, spanOf, walledFirst, walling, yardSizeOf,
-  type Dog, type House, type Line, type Placed, type Room,
+  acrossOf, cellsOf, FINE, fits, furnish, houseFits, houseShapes, innerLines, FIRST_INSIDE, footOf, lineKey, lineOf, MAX_ROOMS, nearestItem, nearestYard, onFloor, piecesOf, readLine, ROOM, roomAt, settle, shapeOf,
+  shutCells, sidesOf, sizeOf, spanOf, STAIRS, stairCells, walledFirst, walling, WELL, yardSizeOf,
+  type Dog, type House, type Line, type Placed, type Room, type Storey,
 } from "./house";
 import { PLOT } from "./lots";
 import { mergePaint } from "./paint";
+import { KEPT, onStorey, reseat, stash, storey, upstairs } from "./storey";
 import { isTank, MAX_CATS, MAX_FISH, type Pet } from "./pets";
 import { holds, overlaps, type Shape } from "./shape";
 
@@ -26,13 +27,17 @@ export const GRID: Cell = [5, 3];
 export const MAX_ITEMS = 120;
 export const MAX_YARD = 60;
 export const MAX_DOGS = 3;
-/** Put away rather than thrown out: the house would bring them back by itself. */
-const KEPT = ["tableau", "liege", "lit", "berceau", "panier"];
-
 const listOf = (where: Where) => (where === "in" ? "items" : "yard") as "items" | "yard";
 const storeOf = (where: Where) => (where === "in" ? "store" : "ystore") as "store" | "ystore";
 const pieceOf = (where: Where, k: string) => (where === "in" ? furniture(k) : garden(k));
 export const nameOfPiece = (where: Where, k: string) => pieceOf(where, k)?.n ?? "Objet";
+/** As it stands again: it no longer matters where it had been put away from. */
+const back = (o: Placed): Placed => {
+  if (!o.u) return o;
+  const q = { ...o };
+  delete q.u;
+  return q;
+};
 const many = (n: number, one: string, more: string) => (n === 1 ? one : more.replace("%", String(n)));
 
 const swap = (h: House, where: Where, j: number, q: Placed): Change => ({ house: { ...h, [listOf(where)]: h[listOf(where)].map((o, i) => (i === j ? q : o)) }, at: j });
@@ -40,7 +45,7 @@ const swap = (h: House, where: Where, j: number, q: Placed): Change => ({ house:
 /** To the place asked for, or the nearest one that is free. */
 export function movePiece(h: House, where: Where, j: number, to: Cell, gate: Cell, step = FINE): Change | null {
   const o = h[listOf(where)][j];
-  if (!o) return null;
+  if (!o || o.k === WELL) return null;
   const q = where === "in" ? nearestItem(o, h, to) : nearestYard(o, h, gate, to, step);
   return q && swap(h, where, j, q);
 }
@@ -48,7 +53,7 @@ export function movePiece(h: House, where: Where, j: number, to: Cell, gate: Cel
 /** Around its own centre: a quarter turn inside and on the grid, an eighth in a garden without it. */
 export function turnPiece(h: House, where: Where, j: number, gate: Cell, way: 1 | -1 = 1, step = FINE): Change | null {
   const o = h[listOf(where)][j];
-  if (!o) return null;
+  if (!o || o.k === WELL) return null;
   // On a wall, a turn is the other wall.
   if (where === "in" && furniture(o.k)?.wall) {
     const q = nearestItem({ ...o, r: 3 - o.r }, { ...h, items: h.items.filter((p) => p !== o) }, [o.x, o.y], true);
@@ -112,9 +117,9 @@ export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Ce
   const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k && (o.s ?? 0) === (like.s ?? 0) && o.n === like.n) : stored;
   const kept = h[storeOf(where)][from];
   if (!kept && (!pieceOf(where, k)?.n || k === "tableau")) return null;
-  const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0, ...like };
+  const o: Placed = kept ? back(kept) : { k, x: 0, y: 0, c: 0, r: 0, ...like };
   const [w, d] = where === "in" ? sizeOf(o) : yardSizeOf(o);
-  if (where === "in" && furniture(k)?.one && h.items.some((i) => i.k === k)) return null;
+  if (where === "in" && furniture(k)?.one && piecesOf(h).some((i) => i.k === k)) return null;
   const at: Cell = [near[0] - w / 2, near[1] - d / 2];
   const q = where === "in" ? nearestItem(o, h, at) : nearestYard(o, h, gate, at, step);
   if (!q) return null;
@@ -131,38 +136,39 @@ export function copyPiece(h: House, where: Where, j: number, gate: Cell, step = 
 
 export function removePiece(h: House, where: Where, j: number): Change | null {
   const o = h[listOf(where)][j];
-  if (!o) return null;
+  if (!o || o.k === WELL) return null;
   const house = { ...h, [listOf(where)]: h[listOf(where)].filter((p) => p !== o) };
   return where === "in" && KEPT.includes(o.k) ? { house: { ...house, store: [...h.store, o] } } : { house };
 }
 
-/** Put away more than this, and the oldest go: the catalogue has them all. */
-const MAX_STORE = 150;
-const stash = (store: Placed[], more: Placed[]) => {
-  const all = [...store, ...more];
-  let over = all.length - MAX_STORE;
-  return all.filter((o) => KEPT.includes(o.k) || over-- <= 0);
-};
 /** Puts everything away, in the garden, in the house or in one of its rooms: each piece remembers its place. */
 export function tidy(h: House, where: Where, room?: number): Change | null {
   const a = room === undefined ? null : h.rooms[room];
-  const goes = (o: Placed) => !a || (Math.floor(o.x / ROOM) === a.x && Math.floor(o.y / ROOM) === a.y);
+  const goes = (o: Placed) => o.k !== WELL && (!a || (Math.floor(o.x / ROOM) === a.x && Math.floor(o.y / ROOM) === a.y));
   const gone = h[listOf(where)].filter(goes);
   if (!gone.length) return null;
   return { house: { ...h, [listOf(where)]: h[listOf(where)].filter((o) => !goes(o)), [storeOf(where)]: stash(h[storeOf(where)], gone) } };
 }
 /** What had been put away, back where it was or beside; `asleep`: what stays put away for now. */
-export function installStore(h: House, where: Where, gate: Cell, asleep: (k: string) => boolean = () => false): Change | null {
+export function installStore(h: House, where: Where, gate: Cell, asleep: (k: string, o: Placed) => boolean = () => false): Change | null {
   let house = h;
   // Largest first, rugs and terraces before what stands on them.
   const size = (o: Placed) => (pieceOf(where, o.k)?.flat ? 100 : 0) + (pieceOf(where, o.k)?.w ?? 1) * (pieceOf(where, o.k)?.d ?? 1);
-  for (const o of h[storeOf(where)].filter((p) => !asleep(p.k)).sort((a, b) => size(b) - size(a))) {
-    if (where === "in" && furniture(o.k)?.one && house.items.some((i) => i.k === o.k)) continue;
+  for (const o of h[storeOf(where)].filter((p) => !asleep(p.k, p)).sort((a, b) => size(b) - size(a))) {
+    if (where === "in" && furniture(o.k)?.one && piecesOf(house).some((i) => i.k === o.k)) continue;
     if (house[listOf(where)].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) break;
-    const q = where === "in" ? nearestItem(o, house) : nearestYard(o, house, gate);
+    const q = where === "in" ? nearestItem(back(o), house) : nearestYard(o, house, gate);
     if (q) house = { ...house, [listOf(where)]: [...house[listOf(where)], q], [storeOf(where)]: house[storeOf(where)].filter((p) => p !== o) };
   }
   return house === h ? null : { house };
+}
+/** The same for the whole house: what comes from upstairs goes back there, once the staircase is back. Without one, it stays here. */
+export function putBackAll(h: House, where: Where, up: boolean, gate: Cell, asleep: (k: string) => boolean): Change | null {
+  if (where === "out") return installStore(h, where, gate, asleep);
+  const here = onStorey(up, (v) => installStore(v, where, gate, (k, o) => asleep(k) || !!o.u))(h);
+  const house = here?.house ?? h;
+  const rest = onStorey(!!upstairs(house), (v) => installStore(v, where, gate, (k, o) => asleep(k) || !o.u))(house);
+  return rest ?? here;
 }
 /** Forgets what is put away, but for what the house would bring back by itself and the feasts to come. */
 export function emptyStore(h: House, where: Where, asleep: (k: string) => boolean = () => false): Change | null {
@@ -240,30 +246,6 @@ export function turnHouse(h: House, gate: Cell): Change | null {
   return null;
 }
 
-/** What no longer stands anywhere after the walls have moved: the nearest place, or put away. */
-function reseat(h: House): number {
-  let away = 0;
-  const all = h.items;
-  h.items = [];
-  // Those that still fit where they are come first, so that they stay.
-  const still = all.filter((o) => fits(o, { ...h, items: all }));
-  const open = h.rooms.length;
-  const back = new Map<Placed, Placed>();
-  for (const o of [...still, ...all.filter((p) => !still.includes(p))]) {
-    const here = fits(o, h) && (!onFloor(o.k) || openRooms(h, o) >= Math.min(open, openRooms(h)));
-    const q = here ? o : nearestItem(o, h);
-    if (q && Math.hypot(q.x - o.x, q.y - o.y) <= ROOM) {
-      back.set(o, q);
-      h.items = [...h.items, q];
-    } else {
-      h.store = [...h.store, o];
-      away++;
-    }
-  }
-  h.items = all.flatMap((o) => back.get(o) ?? []);
-  return away;
-}
-
 /**
  * Other rooms: those that stay keep their place, or move with what they hold; the furniture of the others is put
  * away. Outside, the rooms that stay don't move: `stood` is where each of them stands now, in the order of `before.rooms`.
@@ -323,6 +305,22 @@ function less(a: string[], b: string[]): string[] {
     return i < 0;
   });
 }
+/** The rooms and the walls of a floor, as `mine` and `theirs` changed them. */
+function mergeFloor(base: Storey, mine: Storey, theirs: Storey): Pick<Storey, "rooms" | "walls" | "gaps"> {
+  const h: Pick<Storey, "rooms" | "walls" | "gaps"> = {
+    rooms: theirs.rooms.map((a) => {
+      const [was, is] = [roomAt(base, a.x, a.y), roomAt(mine, a.x, a.y)];
+      return is ? mergePaint(was, is, { ...a, t: is.t === was?.t ? a.t : is.t }) : a;
+    }),
+  };
+  for (const k of ["walls", "gaps"] as const) {
+    const lines = (x: Storey) => (x[k] ?? []).map((c) => lineKey(readLine(c)));
+    const gone = less(lines(base), lines(mine));
+    const all = [...new Set([...lines(theirs), ...less(lines(mine), lines(base))])].filter((c) => !gone.includes(c));
+    if (all.length || theirs[k]) h[k] = all;
+  }
+  return h;
+}
 /**
  * Two people of the same home decorated at once, or what one did couldn't be saved in time: `mine` and `theirs` both
  * started from `base`. What each of them changed is kept; where they touched the same thing, mine stays.
@@ -331,25 +329,22 @@ export function mergeHouses(base: House, mine: House, theirs: House, gate: Cell)
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   if (same(base, theirs)) return mine;
   if (same(base, mine)) return theirs;
-  const plan = (h: House) => h.rooms.map((a) => `${a.x},${a.y}`).sort();
+  const plan = (h: Storey) => h.rooms.map((a) => `${a.x},${a.y}`).sort();
   // The furniture is counted from the first room: with other rooms, the two can't be told apart piece by piece.
   if (!same(plan(mine), plan(theirs))) return same(plan(base), plan(mine)) ? theirs : mine;
   const h: House = { ...theirs };
   for (const k of ["clad", "wall", "fr", "win", "lv", "roof", "sh", "fence", "lights", "dogs", "cats", "fish"] as const) if (!same(base[k], mine[k])) Object.assign(h, { [k]: mine[k] });
   if (base.hx !== mine.hx || base.hy !== mine.hy || base.hr !== mine.hr) Object.assign(h, { hx: mine.hx, hy: mine.hy, hr: mine.hr });
-  h.rooms = theirs.rooms.map((a) => {
-    const [was, is] = [roomAt(base, a.x, a.y), roomAt(mine, a.x, a.y)!];
-    return mergePaint(was, is, { ...a, t: is.t === was?.t ? a.t : is.t });
-  });
-  for (const k of ["walls", "gaps"] as const) {
-    const lines = (x: House) => (x[k] ?? []).map((c) => lineKey(readLine(c)));
-    const gone = less(lines(base), lines(mine));
-    const all = [...new Set([...lines(theirs), ...less(lines(mine), lines(base))])].filter((c) => !gone.includes(c));
-    if (all.length || h[k]) h[k] = all;
+  Object.assign(h, mergeFloor(base, mine, theirs));
+  if (mine.top || theirs.top) {
+    const none: Storey = { rooms: [], items: [] };
+    const [b, m, o] = [base.top ?? none, mine.top ?? none, theirs.top ?? none];
+    h.top = { items: [], ...mergeFloor(b, m, same(plan(m), plan(o)) ? o : m.rooms.length ? { ...o, rooms: m.rooms } : o) };
   }
   // What is out and what is put away together: a piece put away by one and moved by the other is still one piece.
   for (const [out, away] of [["items", "store"], ["yard", "ystore"]] as const) {
-    const tagged = (x: House) => [...x[out].map((o) => "o" + JSON.stringify(o)), ...x[away].map((o) => "s" + JSON.stringify(o))];
+    const above = (x: House) => (out === "items" ? (x.top?.items ?? []).filter((o) => o.k !== WELL) : []);
+    const tagged = (x: House) => [...x[out].map((o) => "o" + JSON.stringify(o)), ...above(x).map((o) => "u" + JSON.stringify(o)), ...x[away].map((o) => "s" + JSON.stringify(o))];
     const [b, m, t] = [tagged(base), tagged(mine), tagged(theirs)];
     const list = [...t];
     const theirsOwn = less(t, b);
@@ -361,9 +356,10 @@ export function mergeHouses(base: House, mine: House, theirs: House, gate: Cell)
     list.push(...less(m, b));
     h[out] = list.filter((s) => s[0] === "o").map(pieceOf);
     h[away] = list.filter((s) => s[0] === "s").map(pieceOf);
+    if (out === "items" && h.top) h.top = { ...h.top, items: list.filter((s) => s[0] === "u").map(pieceOf) };
   }
   reseat(h);
-  return settle(h, gate) ? h : mine;
+  return settle(h, gate) ? storey(h).house : mine;
 }
 
 /** Everything one room to the east, or to the south: to build to the west or to the north of the first ones. */
@@ -379,6 +375,7 @@ function pushed(h: House, dx: number, dy: number): House {
     items: h.items.map((o) => ({ ...o, x: o.x + dx * ROOM, y: o.y + dy * ROOM })),
     ...(h.walls ? { walls: h.walls.map(along) } : {}),
     ...(h.gaps ? { gaps: h.gaps.map(along) } : {}),
+    ...(h.top ? { top: { rooms: h.top.rooms.map((a) => ({ ...a, x: a.x + dx, y: a.y + dy })), items: h.top.items.map((o) => ({ ...o, x: o.x + dx * ROOM, y: o.y + dy * ROOM })), ...(h.top.walls ? { walls: h.top.walls.map(along) } : {}), ...(h.top.gaps ? { gaps: h.top.gaps.map(along) } : {}) } } : {}),
   };
 }
 
@@ -423,7 +420,8 @@ export function setRoom(before: House, n: number, t: Room["t"], gate: Cell): Cha
   const h: House = { ...before, rooms: before.rooms.map((a, i) => (i === n ? { ...a, t } : a)) };
   if (t === before.rooms[n].t) return { house: h, at: n };
   const lost = reseat(h);
-  if (!settle(h, gate)) return null;
+  // Upstairs, nothing moves on the plot.
+  if (!h.over && !settle(h, gate)) return null;
   return { house: h, at: n, note: lost ? many(lost, "Un meuble n'a plus de place : il t'attend dans « Rangés ».", "% meubles n'ont plus de place : ils t'attendent dans « Rangés ».") : undefined };
 }
 /** As many as a house may keep (domain/read.ts). */
@@ -434,7 +432,8 @@ const MAX_WALLS = 300;
  */
 export function setWalls(before: House, lines: Line[], up: boolean): Change | null {
   const all = new Set(innerLines(before).map(lineKey));
-  const across = new Set(before.items.filter((o) => onFloor(o.k)).flatMap((o) => acrossOf(o).map(lineKey)));
+  const stairs = before.items.find((o) => o.k === STAIRS);
+  const across = new Set([...before.items.filter((o) => onFloor(o.k)).flatMap(acrossOf), ...(stairs ? [lineOf(footOf(stairs), stairCells(stairs)[0]!)] : [])].map(lineKey));
   let h = before;
   let note: string | undefined;
   for (const line of lines) {
@@ -480,7 +479,7 @@ export const dress = (h: House, set: Partial<Style>): Change => ({ house: { ...h
 /** The dogs of the house. The first one gets its basket. */
 export function setDogs(before: House, dogs: Dog[]): Change {
   const h: House = { ...before, dogs: dogs.slice(0, MAX_DOGS) };
-  if (h.dogs.length && ![...h.items, ...h.store].some((o) => o.k === "panier")) {
+  if (h.dogs.length && ![...piecesOf(h), ...h.store].some((o) => o.k === "panier")) {
     const [w, d] = [Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM, Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM];
     const q = nearestItem({ k: "panier", x: 0, y: 0, c: 9, r: 0 }, h, [w / 2, d / 2]);
     if (q) h.items = [...h.items, q];
@@ -492,7 +491,7 @@ export const setCats = (h: House, cats: Pet[]): Change => ({ house: { ...h, cats
 /** The fish of the house. The first ones get their aquarium, or a bowl when there is only room for that. */
 export function setFish(before: House, fish: Pet[]): Change | null {
   const h: House = { ...before, fish: fish.slice(0, MAX_FISH) };
-  if (h.fish!.length && !h.items.some((o) => isTank(o.k))) {
+  if (h.fish!.length && !piecesOf(h).some((o) => isTank(o.k))) {
     const [w, d] = [Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM, Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM];
     const q = ["aqua", "bocal"].map((k) => nearestItem({ k, x: 0, y: 0, c: 0, r: 0 }, h, [w / 2, d / 2])).find(Boolean);
     if (!q || h.items.length >= MAX_ITEMS) return null;

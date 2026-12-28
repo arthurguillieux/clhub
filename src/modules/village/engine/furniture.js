@@ -11,6 +11,7 @@ import { Batch, lightness, shade } from "./bricks";
 import { gift, pine, pumpkin, snowman } from "./nature";
 import { PLANT_DRAWINGS, drawPlant } from "./plants";
 import { buildVillager } from "./people";
+import { drawStairs, drawWell } from "./stairs";
 import { drawStyled, ownColor } from "./styles";
 import { EXAMPLE, PLACES, standAt, trophiesMesh } from "./trophies";
 
@@ -35,6 +36,8 @@ const BK = ["#d9443f", "#e8b33a", "#4a90d9", "#8f57c9", "#4fae76", "#f0e2c4"];
 const trophiesOf = (i) => (i.w ? (world.trophies[i.w] ?? []) : EXAMPLE);
 
 export const PIECES = {
+  escalier: { b: () => [] },
+  tremie: { b: () => [] },
   canape: {
     b: (f) => [
       [0, 0, 0, 2, 0.28, 0.95, f],
@@ -424,6 +427,8 @@ const bowl = (b) => {
 };
 
 const DETAILS = {
+  escalier: (b) => drawStairs(b),
+  tremie: (b) => drawWell(b),
   chat: (b) =>
     b
       .sph(0.5, 0.5, 0.32, 0.26, "#e8a04a", "m", 1.25, 0.85, 0.75)

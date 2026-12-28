@@ -1,7 +1,7 @@
 import * as T from "three";
 import { chestSpot } from "../domain/chests";
 import { AGORA_BOARD } from "../domain/catalog";
-import { doorstep, entryOf } from "../domain/house";
+import { doorstep, entryOf, STAIRS, WELL } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
 import { VILLAGE_CAT } from "../domain/pets";
@@ -97,6 +97,7 @@ import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "
 import { abed, online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { catMind, catsLife } from "./cats";
+import { climbing, homeHere, offStairs, onThisFloor, takeStairs, topOf } from "./stairs";
 import { hearScrubbing, tanksLife } from "./tanks";
 import { plantsOf } from "../domain/plants";
 import { callCommons, commonsGroups, commonsLife, commonsNear, dismissCommons, doCommons, hearCommons } from "./commons";
@@ -364,13 +365,13 @@ function build() {
       grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
       delete grounds[k];
     }
-  const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i));
+  const { t, i, up } = world.scene;
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i, up));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(homeHere()) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band" && !isLed(q)) bringBack(q);
@@ -447,6 +448,7 @@ const belongs = (q) => {
   if (t == "salle") return q.on && !partying() && cornerOf(q) == i;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
+  if (world.scene.up) return false;
   if (housed(q)) return t == "home" && world.homes[i].who.includes(q.id);
   return t == "band" || (t == "agora" ? inside(q) : !inside(q) && (t != "home" || world.homes[i].who.includes(q.id)));
 };
@@ -510,7 +512,9 @@ const partOf = () => (world.scene.t != "musee" ? null : isHers() ? "sekhmet" : i
 
 export function go(scene, at, evening = false) {
   if (scene.t == "home" && !world.homes[scene.i]?.up) scene = { t: "village" };
+  if (scene.up && !topOf(world.homes[scene.i])) scene = { t: "home", i: scene.i };
   obey();
+  offStairs();
   getUpAgain(false);
   endShake(true);
   leaveParty();
@@ -618,9 +622,10 @@ export function go(scene, at, evening = false) {
     if (partying()) callFamilies();
   } else {
     const h = homes[scene.i];
-    enter(me, ...(at ?? entryOf(h)));
-    h.dogs.slice(0, 1).forEach((d) => callDog(d, ...somewhere()));
-    kidsUp(h).forEach((k) => enter(k, ...somewhere()));
+    enter(me, ...(at ?? entryOf(homeHere())));
+    // A dog climbs the stairs behind its master, nobody else.
+    h.dogs.slice(0, 1).forEach((d) => (!scene.up || masterOf(d) == me) && callDog(d, ...somewhere()));
+    kidsUp(h).forEach((k) => onThisFloor(k.id) && enter(k, ...somewhere()));
     // Those who live here, and those who have come to see them.
     others()
       .filter(belongs)
@@ -655,10 +660,10 @@ function stopEditing() {
   labels.classList.remove("vg-editing");
 }
 /** « out »: my plot; « in »: my rooms; null: done. Goes there first. */
-export function setEdit(mode) {
+export function setEdit(mode, up = !!world.scene.up) {
   const { t, i } = world.scene;
   if (mode == "out" && t != "village") go({ t: "village" });
-  if (mode == "in" && (t != "home" || i != mine())) go({ t: "home", i: mine() });
+  if (mode == "in" && (t != "home" || i != mine() || up != !!world.scene.up)) go({ t: "home", i: mine(), up });
   stopEditing();
   world.edit = mode;
   labels.classList.toggle("vg-editing", !!mode);
@@ -669,6 +674,7 @@ export function setEdit(mode) {
   target.p = mode == "out" ? 0.82 : mode ? 0.86 : world.scene.t == "village" ? 0.52 : 0.66;
   fit();
 }
+export const isUp = () => !!world.scene.up;
 /** Shows where a room can be added. */
 export function setGrowing(yes) {
   world.growing = yes;
@@ -790,9 +796,9 @@ function touch(t) {
   if (world.scene.t == "band" && t == "chest") return on.onOpen?.({ kind: "chest" });
   if (world.scene.t == "band") return on.onEnter?.(t.startsWith("enter:") ? world.homes[+t.slice(6)].id : null);
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
-  const home = world.homes[world.scene.i];
+  const home = homeHere();
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled()) return;
+  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled() || climbing()) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
   if (k == "est" || k == "aura") eastWay = +a;
@@ -804,6 +810,7 @@ function touch(t) {
   if (k == "armure" || (inArmour() && a.startsWith("armure"))) return touchArmour(+a || 0);
   if (k == "aller") return walkThrough(a);
   if (k == "coup") return swing();
+  if (k == "marches") return takeStairs(go);
   if (world.scene.t == "bois" && meetWoods(k)) return;
   if (k != "pose") getUpAgain();
   if (k == "stand") return;
@@ -886,6 +893,7 @@ function touch(t) {
   if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
   if (k == "note") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: world.homes[+a].id });
   // What opens nothing is for my villager: they go and sit there, or see to it.
+  if (k == "it" && [STAIRS, WELL].includes(home.items[+a]?.k)) return takeStairs(go);
   if (k == "it" && tendPlant(+a)) return;
   if (k == "farce" || (k == "it" && !PIECES[home.items[+a].k].use)) {
     const [j, n = 0] = a.split(":").map(Number),
@@ -1118,7 +1126,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword() || suiting() || punished() || led() || repelled() || inTower()) return false;
+  if (world.edit || takingSword() || suiting() || punished() || led() || repelled() || climbing() || inTower()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -1580,7 +1588,7 @@ function lookAround() {
   // Lying in someone's bed, in the bath…: up again, or something else to do there.
   if (scene.t == "home" && me.job?.on && me.job.how.stay && !world.edit) {
     const { o, how } = me.job,
-      j = world.homes[scene.i].items.indexOf(o),
+      j = homeHere().items.indexOf(o),
       n = "Me lever" + j + how.n;
     if (near?.n == n) return;
     near = { t: "debout", n };
@@ -1596,6 +1604,7 @@ function lookAround() {
       }
     }
   // Beside someone, one says hello.
+  const place = best;
   if (!world.edit && !popping && scene.t != "band")
     for (const q of world.cast) {
       // My dog at my heels is always there: one touches it to stroke it.
@@ -1604,6 +1613,8 @@ function lookAround() {
       if (d >= 1.7 || d - 1 >= least) continue;
       least = d - 1;
       best = meet(q);
+      // An animal lies where it likes, on the bed too: what the place offers stays within reach.
+      if (q.dog && place && scene.t != "village") best = { t: best.t, n: best.n + place.n, all: [...best.all, ...(place.all ?? [{ t: place.t, n: place.n }])] };
     }
   if (!world.edit && !popping && scene.t == "village") {
     const wild = beastNear();
@@ -1623,7 +1634,7 @@ function lookAround() {
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   // With the sword in hand, it is always there to be used.
   if (armed() && !popping) best = best ? { t: best.t, n: best.n + "⚔", all: [...(best.all ?? [{ t: best.t, n: best.n }]), { t: "coup", n: "Donner un coup d'épée" }] } : { t: "coup", n: "Donner un coup d'épée" };
-  if (takingSword() || suiting() || punished() || led() || repelled()) best = null;
+  if (takingSword() || suiting() || punished() || led() || repelled() || climbing()) best = null;
   best = armourChoice(best);
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
@@ -1848,7 +1859,7 @@ canvas.addEventListener("pointermove", (e) => {
   const who = personAt(e.clientX, e.clientY);
   // In the village, the houses are many and speak for themselves: only the people.
   const t = who ? "who:" + who.id : world.scene.t == "village" ? null : (hit(e.clientX, e.clientY)?.userData.t ?? null);
-  const good = t && (!t.startsWith("it:") || (PIECES[world.homes[world.scene.i].items[+t.slice(3)]?.k]?.use || world.homes[world.scene.i].dry.has(+t.slice(3)))) ? t : null;
+  const good = t && (!t.startsWith("it:") || (PIECES[homeHere().items[+t.slice(3)]?.k]?.use || homeHere().dry.has(+t.slice(3)))) ? t : null;
   if (good == pointed) return;
   pointed = good;
   canvas.style.cursor = good ? "pointer" : "";
@@ -2080,7 +2091,7 @@ function release(e) {
   }
   if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
-  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led() || repelled()) return;
+  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led() || repelled() || climbing()) return;
   if (aloft()) return descend();
   // In the tower, one only points at a foe; or one hurries them along.
   if (inTower()) {
@@ -2325,6 +2336,8 @@ export function update(data) {
     notes: data.notes[h.id] ?? [],
     // Which of its things would like some water: where they are in `items`.
     dry: new Map((data.thirsty[h.id] ?? []).flatMap((id) => (plantsOf(h.house.items).has(id) ? [[plantsOf(h.house.items).get(id), id]] : []))),
+    // The same upstairs.
+    dryAbove: new Map((data.thirsty[h.id] ?? []).flatMap((id) => { const all = plantsOf(h.house.top?.items ?? [], "u"); return all.has(id) ? [[all.get(id), id]] : []; })),
     word: data.words[h.id] ?? null,
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
@@ -2384,6 +2397,8 @@ export function update(data) {
   }
   // A fight is not interrupted by who comes and goes in the village.
   if (t == "tour") return dress(world.me);
+  // Someone took the staircase away: down again.
+  if (t == "home" && world.scene.up && world.homes[i] && !topOf(world.homes[i])) return go({ t: "home", i });
   if ((t == "home" && !world.homes[i]) || (t == "est" && world.east.way == "shut")) return go({ t: "village" });
   if (t == "musee" && i == -1 && !world.founders.length) return go({ t: "agora" });
   if (t == "band") {
@@ -2406,13 +2421,13 @@ export function update(data) {
       if (here && !kidsUp(h).includes(k)) {
         leaveStage(k);
         world.cast = world.cast.filter((z) => z != k);
-      } else if (!here && n < 3 && kidsUp(h).includes(k)) { if (Math.random() >= 0.5 || !goPlay(k, true)) enter(k, ...(t == "home" ? somewhere() : [x + 2 + n, y])); }
+      } else if (!here && n < 3 && kidsUp(h).includes(k) && (t != "home" || onThisFloor(k.id))) { if (Math.random() >= 0.5 || !goPlay(k, true)) enter(k, ...(t == "home" ? somewhere() : [x + 2 + n, y])); }
     });
   });
   // A dog that has just arrived comes out at once.
   world.homes.forEach((h, j) => {
     const dog = h.dogs[0];
-    if (!dog || world.cast.includes(dog) || !awake(h) || (t == "home" ? j != i : t != "village")) return;
+    if (!dog || world.cast.includes(dog) || !awake(h) || (t == "home" ? j != i || (world.scene.up && masterOf(dog) != world.me) : t != "village")) return;
     const [x, y] = t == "home" ? somewhere() : doorOf(j);
     callDog(dog, x, y);
   });

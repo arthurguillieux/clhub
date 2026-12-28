@@ -27,6 +27,11 @@ import {
   spanOf,
   walling,
   yardCellsOf,
+  footOf,
+  stairCells,
+  STAIRS,
+  WALL_COLORS,
+  WELL,
 } from "../domain/house";
 import { NOTE_COLORS, stopsOne } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
@@ -55,7 +60,8 @@ import { Batch, base, handOver, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
 import { STREET_CELLS, dressBand, dressStreets } from "./festive";
-import { ST, buildHouse, footprint, houseModel, rects } from "./houses";
+import { CLAD_MATERIAL, ST, buildHouse, footprint, houseModel, rects } from "./houses";
+import { HIGH, stairLift, topOf } from "./stairs";
 import { lampPost, leafyTree, pine } from "./nature";
 import { villager } from "./people";
 import { HALL, MID, within } from "../domain/hall";
@@ -753,6 +759,8 @@ const surroundings = (b, m, w, h) => {
 /** The mark of each, and how high it floats. */
 const MARKS = { borne: ["🕹️", 2.35], recettes: ["📖", 1.75], ardoise: ["🍽️", 2.3], biblio: ["📚", 2.6], tableau: ["🏆", 2.95], liege: ["📌", 2.65] };
 function useOf(o) {
+  if (o.k == STAIRS) return "Monter à l'étage";
+  if (o.k == WELL) return "Descendre au rez-de-chaussée";
   if (o.k == "liege") return "Lire les petits mots";
   if (o.k == "borne") return "Jouer à la borne d'arcade";
   if (o.k == "recettes") return "Ouvrir le livre de recettes";
@@ -761,10 +769,33 @@ function useOf(o) {
   return o.w == world.me.id ? "Voir mes trophées" : "Voir les trophées " + deName(nameOf(o.w));
 }
 
+/** Upstairs, one sees the front of the ground floor below: its walls, its windows, alight in the evening. */
+const OUT = 0.05;
+function facadeBelow(b, h, m) {
+  const c = WALL_COLORS[h.wall],
+    k = CLAD_MATERIAL[h.clad],
+    f = FRAMES[h.fr],
+    glass = (x, y, east) => b.at(x, y, 0, east ? 3 : 0, 1, () => b.box(-0.75, 0, -2.3, 1.5, 0.06, 1.3, f, "m", 0.02).pane(-0.66, 0.08, -2.21, 0.62, 1.12, "on", m.lit ? "#ffd98a" : "#a9cfe6").pane(0.04, 0.08, -2.21, 0.62, 1.12, "on", m.lit ? "#ffd98a" : "#a9cfe6"));
+  for (const a of h.rooms) {
+    const [X, V] = [a.x * ROOM, a.y * ROOM];
+    if (!roomAt(h, a.x, a.y + 1)) {
+      // Just outside the floor: the shaft of the staircase may run along it.
+      const w = ROOM + (roomAt(h, a.x + 1, a.y) ? 0 : OUT);
+      b.box(X, V + ROOM, -HIGH, w, OUT, HIGH - 0.3, c, k, 0).box(X, V + ROOM, -0.32, w, OUT + 0.06, 0.2, f, "m", 0.01);
+      for (const j of [1.6, 4.4]) glass(X + j, V + ROOM + OUT, false);
+    }
+    if (!roomAt(h, a.x + 1, a.y)) {
+      b.box(X + ROOM, V, -HIGH, OUT, ROOM, HIGH - 0.3, shade(c, 0.94), k, 0).box(X + ROOM, V, -0.32, OUT + 0.06, ROOM, 0.2, f, "m", 0.01);
+      for (const j of [1.6, 4.4]) glass(X + ROOM + OUT, V + j, true);
+    }
+  }
+}
+
 /** What each kind of floor is made of (bricks.js › MAT). */
 const GROUND = { wood: "pq", tiles: "mb", carpet: "sn" };
-export function homeScene(i) {
-  const h = world.homes[i],
+export function homeScene(i, up = false) {
+  const home = world.homes[i],
+    h = (up && topOf(home)) || home,
     m = air(),
     b = new Batch(),
     mx = Math.min(...h.rooms.map((a) => a.x)),
@@ -787,15 +818,18 @@ export function homeScene(i) {
     const o = h.items.find((c) => c.k == "rideaux" && c.r == r && Math.floor(c.x / ROOM) * ROOM == X && Math.floor(c.y / ROOM) * ROOM == V);
     return o ? (r ? o.y - V : o.x - X) : null;
   };
-  G.push(
-    keep(() => {
-      const q = new Batch();
-      surroundings(q, m, ROOM * 5, ROOM);
-      return q.group();
-    }, "around"),
-  );
+  const around = keep(() => {
+    const q = new Batch();
+    surroundings(q, m, ROOM * 5, ROOM);
+    return q.group();
+  }, "around");
+  around.position.y = up ? -HIGH : 0;
+  G.push(around);
+  const stairs = h.items.find((o) => o.k == (up ? WELL : STAIRS)),
+    // Where the floor above stops: the steps come up there.
+    well = new Set(up ? stairCells(stairs).slice(0, 3).map(String) : []);
   const e = entryOf(h),
-    dr = doorRoom(h),
+    dr = up ? null : doorRoom(h),
     Hh = 2.9,
     xm = m.dec == "noel" && h.lights;
   const wallColor = (x, y, side) => INSIDE_COLORS[wallAt(h, [x, y, side])];
@@ -819,12 +853,12 @@ export function homeScene(i) {
     const X = a.x * ROOM,
       V = a.y * ROOM;
     // The floor, in the largest rectangles of one colour, on its slab.
-    b.box(X, V, -0.3, ROOM, ROOM, 0.28, FLOORS[a.f].c, "m", 0);
+    if (!up) b.box(X, V, -0.3, ROOM, ROOM, 0.28, FLOORS[a.f].c, "m", 0);
     const under = (x, y) => {
         const f = FLOORS[floorAt(h, [x, y])];
         return GROUND[f.of] + floorColor(f, [x, y]);
       },
-      laid = new Set();
+      laid = new Set(well);
     for (let y = V; y < V + ROOM; y++)
       for (let x = X; x < X + ROOM; x++) {
         const k = under(x, y),
@@ -836,6 +870,7 @@ export function homeScene(i) {
         while (Array.from({ length: w }, (_, i) => x + i).every((u) => free(u, y + d))) d++;
         for (let u = x; u < x + w; u++) for (let v = y; v < y + d; v++) laid.add(u + "," + v);
         b.box(x, y, -0.02, w, d, 0.02, k.slice(2), k.slice(0, 2), 0);
+        if (up) b.box(x, y, -0.3, w, d, 0.28, FLOORS[a.f].c, "m", 0);
       }
     const N = roomAt(h, a.x, a.y - 1),
       W = roomAt(h, a.x - 1, a.y);
@@ -891,7 +926,7 @@ export function homeScene(i) {
       n2 = roomAt(h, a.x, a.y + 1);
     if (!n2) {
       const fc = FRAMES[h.fr];
-      if (h.win == 2) {
+      if (h.win == 2 && !up) {
         for (let j = 0; j < 3; j++) {
           if (a == dr && j == 0) continue;
           b.box(X + j * 2 + 0.02, V + ROOM - 0.04, 0, 1.96, 0.04, 2.3, "#cfe8f6", "gs", 0).box(
@@ -911,8 +946,11 @@ export function homeScene(i) {
     }
     if (!n1) stretches((j) => wallColor(X + ROOM - 1, V + j, "e"), (j, n, c) => b.box(X + ROOM - 0.08, V + j, 0, 0.08, n, 0.2, shade(c, 0.94), "pl", 0));
   });
-  b.box(e[0] - 0.4, e[1] + 0.3, 0.01, 1.3, 0.56, 0.04, "#8a5a35", "pl", 0.01);
-  G.push(wayOut("home", e[0] + 0.25, e[1] + 1).group());
+  if (up) facadeBelow(b, h, m);
+  else {
+    b.box(e[0] - 0.4, e[1] + 0.3, 0.01, 1.3, 0.56, 0.04, "#8a5a35", "pl", 0.01);
+    G.push(wayOut("home", e[0] + 0.25, e[1] + 1).group());
+  }
   // Between the rooms and wherever one was built; those in a row are drawn as one.
   const shut = walling(h),
     colors = (l) => sidesOf(l).map(([x, y], n) => wallColor(x, y, l[0] == "v" ? (n ? "w" : "e") : n ? "n" : "s")),
@@ -938,7 +976,8 @@ export function homeScene(i) {
     g.position.set(o.x, PIECES[o.k].flat ? ++rugs * 0.024 : 0, o.y);
     g.userData.t = "it:" + j;
     G.push(g);
-    if (onFloor(o.k)) cellsOf(o).forEach((q) => (stopsOne("in", o.k) ? bl : soft).add(q + ""));
+    if (o.k == WELL) stairCells(o).slice(0, 3).forEach((q) => bl.add(q + ""));
+    else if (onFloor(o.k)) cellsOf(o).forEach((q) => (stopsOne("in", o.k) ? bl : soft).add(q + ""));
     const f = PIECES[o.k],
       [w, d] = sizeOf(o);
     if (f.l) {
@@ -951,6 +990,16 @@ export function homeScene(i) {
           [v, -u],
         ][o.r || 0];
       LT.push([o.x + w / 2 + x, o.y + d / 2 + y, f.l[2], o.k == "chem" ? "#ff8a3a" : "#ffc27a"]);
+    }
+    if (o == stairs) {
+      const [x, y] = up ? e : footOf(o),
+        t = "marches",
+        n = useOf(o);
+      if (!world.edit) {
+        acts.push({ x, y, t, n, rd: 1.5 });
+        labs.push({ x: o.x + w / 2, y: o.y + d / 2, z: up ? 1.35 : HIGH + 1.25, n: up ? "En bas" : "À l'étage", t, c: "zn", col: "#fff2c8", al: n });
+      }
+      return;
     }
     if (f.use)
       acts.push({
@@ -973,10 +1022,13 @@ export function homeScene(i) {
     const fresh = isMine(i) ? world.unread : 0;
     labs.push({ ...at, z: 2.5, n: h.word.text, by: fresh ? `${h.word.author} · ${fresh > 1 ? fresh + " nouveaux mots" : "nouveau"}` : h.word.author, paper: NOTE_COLORS[h.word.color], c: "word" + (fresh ? " new" : ""), al: `${useOf(o)}. Le dernier, de ${h.word.author} : ${h.word.text}` });
   });
-  const lits = world.edit ? [] : h.items.filter((o) => o.k == "lit"),
+  // The beds of the whole house, those below first; only those of this floor are drawn.
+  const beds = (k) => [...home.items, ...(topOf(home)?.items ?? [])].filter((o) => o.k == k),
+    lits = world.edit ? [] : beds("lit"),
     lit = lits[0],
     /* dans un lit : l'avatar, le matelas et la couette ; s, la taille du dormeur */
     couche = (l, o, dx, s, tag, n) => {
+      if (!h.items.includes(l)) return;
       const [w, d] = sizeOf(l),
         bb = l.k == "berceau",
         c = new T.Group(),
@@ -1009,7 +1061,7 @@ export function homeScene(i) {
     if (!online(n) && lit && h.came.includes(n)) couche(lit, personOf(n).o, h.who.length > 1 ? (j ? 0.5 : -0.5) : 0, 1, n, nameOf(n));
   });
   if (!world.edit) {
-    const ber = h.items.filter((o) => o.k == "berceau"),
+    const ber = beds("berceau"),
       nuit = !awake(h);
     let nb = 0,
       ng = 0;
@@ -1019,7 +1071,7 @@ export function homeScene(i) {
       if (l) couche(l, k.o, 0, k.baby ? 0.9 : 0.78, "kid:" + j, k.n);
     });
   }
-  if (world.edit && world.growing)
+  if (world.edit && world.growing && !up)
     roomSpots(h).forEach(([x, y]) => {
       const b = new Batch();
       b.box(x * ROOM + 0.2, y * ROOM + 0.2, -0.2, ROOM - 0.4, ROOM - 0.4, 0.08, "#1f6b4f", "m", 0.03);
@@ -1044,11 +1096,12 @@ export function homeScene(i) {
     acts,
     labs,
     LT,
-    name: "Chez " + (isMine(i) ? ours(h) : together(h.names)),
-    exit: e,
+    name: "Chez " + (isMine(i) ? ours(h) : together(h.names)) + (up ? ", à l'étage" : ""),
+    exit: up ? null : e,
+    lift: stairs && stairLift(stairs, up),
     ok: (x, y) => !!roomAt(h, (x / ROOM) | 0, (y / ROOM) | 0),
     pass: passage(h),
-    big: world.edit && world.growing ? roomSpots(h) : [],
+    big: world.edit && world.growing && !up ? roomSpots(h) : [],
   };
 }
 

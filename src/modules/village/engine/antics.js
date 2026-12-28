@@ -1,6 +1,7 @@
 import { dance, say } from "./actors";
 import { now, pick } from "./bricks";
 import { playHome } from "./sound";
+import { homeHere } from "./stairs";
 import { world } from "./state";
 import { feed } from "./tanks";
 
@@ -76,7 +77,7 @@ export function goOn(q, j, t) {
 /** Someone else has just begun, on their own page: what they do is said by where they are and how they stand. */
 export function overheard(q, { x, y, how }) {
   if (world.scene.t != "home") return;
-  const near = world.homes[world.scene.i].items
+  const near = homeHere().items
     .map((o) => ({ o, how: anticsOf(o).find((w) => w.pose == how), d: Math.hypot(o.x + 0.5 - x, o.y + 0.5 - y) }))
     .filter((c) => c.how && c.d < 3)
     .sort((a, b) => a.d - b.d)[0];
