@@ -691,7 +691,8 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
   await bed.goto(`/village?chez=${after.home.id}`);
   const doing = (name: string) => bed.getByRole("button", { name, exact: true });
   await doing("M'allonger").click({ timeout: 120_000 });
-  await doing("Sauter sur le lit").click();
+  // Once there: a slow machine takes its time to walk to the bed.
+  await doing("Sauter sur le lit").click({ timeout: 90_000 });
   await expect(bed.getByText(/^(Youhou !|Boing !|Encore plus haut !)$/)).toBeVisible({ timeout: 90_000 });
   if (process.env.SHOTS) await bed.screenshot({ path: `${process.env.SHOTS}/lit.png` });
   await doing("Me lever").click();
