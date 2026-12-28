@@ -403,7 +403,7 @@ function AboutPart({ view, run, pending, guest: g, self, onGone }: P & { guest: 
         (confirm && chosen ? (
           <div className="flex flex-col gap-2 rounded-2xl border border-line p-3 text-sm">
             <p>
-              {chosen.name} retrouvera ce Nouvel an dans son compte et ouvrira la page de {g.name}. Les autres continuent de voir « {g.name} », et ses mails partiront à l&apos;adresse du compte.
+              {chosen.name} retrouvera ce Nouvel an dans son compte et ouvrira la page de {g.name}. Les autres continuent de voir « {g.name}{" "}», et ses mails partiront à l&apos;adresse du compte.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button type="button" disabled={pending} onClick={async () => (await run({ type: "linkMember", guestId: g.id, memberId })) && setConfirm(false)}>

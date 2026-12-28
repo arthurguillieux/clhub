@@ -340,7 +340,7 @@ export function AnnounceForm({ members, mailable, villageOpen }: { members: { id
         )}
         {state.status === "started" && (
           <p className="text-sm text-primary">
-            Envoi lancé à {state.recipients} membre{state.recipients > 1 ? "s" : ""}.{state.channel !== "notif" ? " Il part un mail toutes les secondes ;" : ""} une notification sur l&apos;accueil te dira quand c&apos;est fini.
+            Envoi lancé à {state.recipients} membre{state.recipients > 1 ? "s" : ""}.{state.channel !== "notif" ? " Il part un mail toutes les secondes ;" : ""}{" "}une notification sur l&apos;accueil te dira quand c&apos;est fini.
           </p>
         )}
 

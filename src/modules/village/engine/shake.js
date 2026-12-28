@@ -1,4 +1,4 @@
-import { now, still } from "./bricks";
+import { Batch, now, still } from "./bricks";
 import { dress, enter, layer, leaveStage, reached, say, stand } from "./actors";
 import { turkey } from "./creatures";
 import { burst } from "./dust";
@@ -125,6 +125,26 @@ export const DANCES = [
   },
 ];
 const ALONE = 9;
+/** Who begins it is never recognised: a motorcycle helmet, its visor down and black. */
+function putHelmetOn(g) {
+  const { I, head, eye } = g.userData,
+    b = new Batch();
+  b.sph(0, 0, 0, 0.52, "#f4f5f8", "m", 0.97, 1, 1, 26)
+    .sph(0, 0.07, -0.2, 0.44, "#f4f5f8", "m", 0.94, 1.1, 0.72, 22)
+    .sph(0, -0.01, 0.01, 0.525, "#d8323c", "m", 0.2, 1, 1, 22)
+    .sph(0, 0.12, 0.03, 0.465, "#08090c", "gl", 1, 1, 0.66, 26);
+  for (const s of [-1, 1]) b.rod([s * 0.44, 0.02, 0.05], [s * 0.525, 0.02, 0.05], 0.075, "#2b2e36", "m", 14);
+  const helmet = b.group();
+  helmet.position.set(0, eye[1] - 0.03, 0);
+  // Hair, ears and hat would show through.
+  head.scale.setScalar(0.001);
+  I.add(helmet);
+  return () => {
+    I.remove(helmet);
+    head.scale.setScalar(1);
+    helmet.traverse((m) => m.geometry?.dispose());
+  };
+}
 /** How far to stand for so many cells to fit across, on this screen; a phone held upright sees fewer of them. */
 const wide = (w) => Math.min(46, (isPhone() ? Math.min(w, 13) : w) / (2 * Math.tan((lens.fov * Math.PI) / 360) * Math.min(2, world.width / world.height)));
 /** The dogs: on two legs, or after their tail. */
@@ -167,7 +187,7 @@ export function startShake(most) {
   me.sayT = 1;
   const spot = [CENTRE, [12, 18], [14, 19], [13, 20], [12, 20]].find(reached) ?? [Math.round(me.x), Math.round(me.y)];
   Object.assign(me, { x: spot[0], y: spot[1], a: 0, up: 0 });
-  show = { t0: now() + 60, last: now(), u: 0, dropped: false, extras: [], waiting: crowd(most), was: { ...target }, cut: -1, spot };
+  show = { t0: now() + 60, last: now(), u: 0, dropped: false, extras: [], waiting: crowd(most), was: { ...target }, cut: -1, spot, bare: putHelmetOn(me.g) };
   playShake();
   target.follow = false;
   if (!still) Object.assign(target, { x: spot[0] + 0.5, y: spot[1] + 0.5, d: 13, a: 0, p: 0.4, u: 0 });
@@ -252,8 +272,9 @@ export function shakeLife(t, lights) {
 /** As if nothing had happened; at once when one leaves (`gone`). */
 export function end(gone) {
   if (!show) return false;
-  const { extras, guest, was, spot } = show;
+  const { extras, guest, was, spot, bare } = show;
   show = null;
+  bare();
   stopShake();
   labels(false);
   closeClub();

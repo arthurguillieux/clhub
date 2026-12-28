@@ -29,7 +29,7 @@ export function OverdueBorrowerEmail({
             Petit rappel : <strong>{itemName}</strong> devait être rendu le {endDateLabel}.
           </p>
           <p style={{ fontSize: "15px", color: "#3a3f3a", margin: "0 0 20px" }}>
-            {ownerName} n&apos;a pas encore confirmé le retour — pense à le lui rapporter, ou à passer
+            {ownerName}{" "}n&apos;a pas encore confirmé le retour — pense à le lui rapporter, ou à passer
             par l&apos;appli si c&apos;est déjà fait.
           </p>
           <a

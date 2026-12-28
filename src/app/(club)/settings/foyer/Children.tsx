@@ -151,7 +151,7 @@ function ChildForm({ child, home, onDone }: { child: ChildItem | null; home: Per
       {home.map((h) => (
         <label key={h.id} className="flex min-h-11 items-center gap-2 text-sm text-ink">
           <input type="checkbox" checked={withIds.includes(h.id)} onChange={() => setWithIds(toggle(withIds, h.id))} className="h-4 w-4 accent-primary" />
-          {h.name} s&apos;occupe aussi de ce profil
+          {h.name}{" "}s&apos;occupe aussi de ce profil
         </label>
       ))}
       {error && (

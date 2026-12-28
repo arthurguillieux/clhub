@@ -549,7 +549,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 )}
                 {shown && mine && !editing && !panel && !!data?.chests.length && (
                   <button type="button" onClick={() => openChest()} className={CALL}>
-                    <span aria-hidden="true">🧰</span> Un coffre t&apos;attend
+                    <span aria-hidden="true">🧰</span>{" "}Un coffre t&apos;attend
                   </button>
                 )}
                 {shown && bare && !panel && !casting && (

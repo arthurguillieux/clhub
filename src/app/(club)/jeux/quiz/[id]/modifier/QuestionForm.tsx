@@ -106,7 +106,7 @@ export function QuestionForm({ quizId, question, onAdded }: { quizId: string; qu
       {question?.mediaKind === "audio" && question.mediaPath && <audio controls src={question.mediaPath} className="w-full" />}
       {question && question.mediaKind !== "none" && (
         <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-          <input type="checkbox" name="removeMedia" value="1" /> Retirer l&apos;image ou l&apos;extrait
+          <input type="checkbox" name="removeMedia" value="1" />{" "}Retirer l&apos;image ou l&apos;extrait
         </label>
       )}
 

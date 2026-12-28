@@ -115,7 +115,7 @@ export function BirthdayScreen({ view }: { view: BirthdayView }) {
               <PriceForm disabled={pending} onSave={(price) => run(() => setPriceAction(view.id, price), "Prix noté : les parts sont calculées")} onGiveUp={() => run(() => takeChargeAction(view.id, false))} />
             ) : (
               <p className="text-sm text-ink">
-                <strong>{view.buyer.name}</strong> s&apos;en charge.
+                <strong>{view.buyer.name}</strong>{" "}s&apos;en charge.
               </p>
             )}
 

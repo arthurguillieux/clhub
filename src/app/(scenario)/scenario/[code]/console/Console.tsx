@@ -1166,7 +1166,7 @@ function Chief({ def, view, busy, act }: Props) {
   return (
     <Section title="CHEF D'ÉQUIPE" chip={<span className={`scn-chip ${s.chief ? "scn-chip-ok" : "scn-chip-warn"}`}>{s.chief ? nameIn(s, s.chief) : "aucun"}</span>}>
       <p className="text-xs text-[var(--scn-muted)]">
-        Voix double à l&apos;exil · ne peut pas être contaminé · résiste à la première attaque de la meute dans la partie{s.chief ? (s.chiefResisted ? " (déjà utilisée)" : " (encore disponible)") : ""} · exilé alors qu&apos;il était sain : verrouillage général.
+        Voix double à l&apos;exil · ne peut pas être contaminé · résiste à la première attaque de la meute dans la partie{s.chief ? (s.chiefResisted ? " (déjà utilisée)" : " (encore disponible)") : ""}{" "}· exilé alors qu&apos;il était sain : verrouillage général.
         {s.chief && s.chief !== s.chiefElected ? (view.setup.params.heirImmune === false ? " Héritier de la médaille : il peut être contaminé (réglage)." : " Héritier de la médaille : il ne peut pas être contaminé s'il était sain.") : ""}
       </p>
       {s.chiefB1 && s.loop >= 2 && <p className="text-xs">Chef de la partie 1 : {nameIn(s, s.chiefB1)}</p>}

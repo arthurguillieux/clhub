@@ -327,7 +327,7 @@ function DeleteGame({ code, done }: { code: string; done: boolean }) {
       {asking && (
         <LoupsDialog title="Supprimer cette partie ?" onClose={() => setAsking(false)}>
           <p className="text-sm">
-            {done ? "Elle disparaît de ta liste et ne compte plus dans tes stats ni dans le carnet des joueurs." : "Elle disparaît de ta liste, et le lien des joueurs ne mènera plus nulle part."} C&apos;est définitif.
+            {done ? "Elle disparaît de ta liste et ne compte plus dans tes stats ni dans le carnet des joueurs." : "Elle disparaît de ta liste, et le lien des joueurs ne mènera plus nulle part."}{" "}C&apos;est définitif.
           </p>
           <button
             type="button"

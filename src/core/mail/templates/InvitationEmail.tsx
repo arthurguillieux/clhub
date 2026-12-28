@@ -28,7 +28,7 @@ export function InvitationEmail({
         </div>
         <div style={{ padding: "24px" }}>
           <p style={{ fontSize: "16px", color: "#1f2320", margin: "0 0 12px" }}>
-            {inviterName} t&apos;invite à rejoindre LE CLHUB.
+            {inviterName}{" "}t&apos;invite à rejoindre LE CLHUB.
           </p>
           <p style={{ fontSize: "15px", color: "#3a3f3a", lineHeight: 1.5, margin: "0 0 20px" }}>
             Clique ci-dessous pour entrer — pas de mot de passe à retenir, juste ton adresse mail.

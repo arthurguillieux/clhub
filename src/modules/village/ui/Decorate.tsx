@@ -150,7 +150,7 @@ function Farewell({ decor }: { decor: Decorating }) {
   return (
     <div role="alertdialog" aria-label="Ranger l'étage" className="absolute inset-x-0 bottom-[calc(15rem+0.75rem)] z-10 mx-auto flex w-[min(92%,26rem)] flex-col gap-3 rounded-2xl bg-white p-4 text-sm text-[#0c0c14] shadow-xl">
       <p>
-        Sans escalier, on ne peut plus monter. {n === 1 ? "Le meuble de l'étage ira" : `Les ${n} meubles de l'étage iront`} dans « {TO_PLACE} », et {n === 1 ? "reviendra là-haut" : "reviendront là-haut"} avec l&apos;escalier.
+        Sans escalier, on ne peut plus monter. {n === 1 ? "Le meuble de l'étage ira" : `Les ${n} meubles de l'étage iront`} dans « {TO_PLACE} », et {n === 1 ? "reviendra là-haut" : "reviendront là-haut"}{" "}avec l&apos;escalier.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button className="min-h-11" autoFocus onClick={() => decor.answer(false)}>

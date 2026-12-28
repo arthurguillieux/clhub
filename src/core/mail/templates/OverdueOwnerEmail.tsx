@@ -30,7 +30,7 @@ export function OverdueOwnerEmail({
             le {endDateLabel}.
           </p>
           <p style={{ fontSize: "15px", color: "#3a3f3a", margin: "0 0 20px" }}>
-            {borrowerName} a déjà reçu un rappel de son côté — un petit message direct aide parfois plus
+            {borrowerName}{" "}a déjà reçu un rappel de son côté — un petit message direct aide parfois plus
             qu&apos;un mail.
           </p>
           <a

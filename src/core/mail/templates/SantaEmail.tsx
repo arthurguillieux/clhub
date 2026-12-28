@@ -73,7 +73,7 @@ export function SantaInviteEmail({
       <p style={{ ...text, fontSize: "20px", fontWeight: 700, textAlign: "center" }}>{title}</p>
       {child ? (
         <p style={text}>
-          Le tirage du Secret Santa vient d&apos;avoir lieu, et {name} en fait partie. C&apos;est toi qui tiens sa page : ouvre-la pour découvrir à qui
+          Le tirage du Secret Santa vient d&apos;avoir lieu, et {name}{" "}en fait partie. C&apos;est toi qui tiens sa page : ouvre-la pour découvrir à qui
           offrir un cadeau de sa part, et pour écrire sa lettre au Père Noël. Chut, ça reste entre vous et le Père Noël.
         </p>
       ) : (
@@ -95,7 +95,7 @@ export function SantaInviteEmail({
       )}
       <Button theme={theme} href={link} label={child ? "Ouvrir sa page" : "Découvrir qui je gâte"} />
       <p style={{ color: c.muted, fontSize: "13px", lineHeight: 1.5, margin: "14px 0 0", textAlign: "center" }}>
-        {child ? "Ce lien est réservé à ses parents, garde-le pour toi." : "Ce lien est personnel, garde-le pour toi. Sur ta page, tu pourras aussi écrire ta lettre au Père Noël."} Une question sur
+        {child ? "Ce lien est réservé à ses parents, garde-le pour toi." : "Ce lien est personnel, garde-le pour toi. Sur ta page, tu pourras aussi écrire ta lettre au Père Noël."}{" "}Une question sur
         l&apos;organisation ? Demande à {organizer}.
       </p>
     </Frame>

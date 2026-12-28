@@ -32,7 +32,7 @@ export default async function InvitePage() {
         ) : (
           <>
             <p className="mt-1 text-sm text-muted">
-              {invitations.length} {invitations.length > 1 ? "adresses invitées" : "adresse invitée"}, {joined} {joined > 1 ? "ont rejoint" : "a rejoint"} le CLHUB. Si quelqu&apos;un n&apos;a pas vu le mail (ou si le lien a expiré), renvoie-lui l&apos;invitation.
+              {invitations.length} {invitations.length > 1 ? "adresses invitées" : "adresse invitée"}, {joined} {joined > 1 ? "ont rejoint" : "a rejoint"}{" "}le CLHUB. Si quelqu&apos;un n&apos;a pas vu le mail (ou si le lien a expiré), renvoie-lui l&apos;invitation.
             </p>
             <div className="mt-3">
               <InvitationList invitations={invitations} />
