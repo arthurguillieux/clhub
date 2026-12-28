@@ -50,6 +50,8 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/village/deco", { label: "en train de décorer sa maison", emoji: "🛋️", href: "/village" }],
   ["/village/maison", { label: "à la maison", emoji: "🏠", href: "/village" }],
   ["/village/agora", { label: "dans l'Agora", emoji: "🏛️", href: "/village" }],
+  ["/village/the", { label: "au salon de thé", emoji: "🫖", href: "/village" }],
+  ["/village/bar", { label: "au bar à jeux", emoji: "🍹", href: "/village" }],
   ["/village/musee", { label: "au musée", emoji: "🖼️", href: "/village" }],
   ["/village/sekhmet", { label: "dans le temple de Sekhmet", emoji: "🔥", href: "/village" }],
   // Where only the admins go for now: the others read it, and can't follow.

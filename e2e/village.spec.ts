@@ -856,19 +856,31 @@ test("the village: my album and my birthday", async ({ page }) => {
   await page.getByRole("button", { name: "Passer derrière le panneau" }).waitFor({ timeout: 150_000 });
 });
 
-/** The square before the Agora: a shop says what it opens, one sits down outside, and the admins have a bicycle. */
-test("the village: the square, a table outside and a bicycle", { tag: "@v2" }, async ({ page }) => {
+/** The square before the Agora: into the bar by its door, a game from its table and back to the same place; and the bicycle. */
+test("the village: the bar of the square, and a bicycle", { tag: "@v2" }, async ({ page }) => {
   test.setTimeout(240_000);
   await setRole("admin");
   await page.goto("/village");
   await page.locator(".vg-lb", { hasText: "Le bar à jeux" }).dispatchEvent("click", undefined, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Voir le bar à jeux" }).click({ timeout: 150_000 });
-  await expect(page.getByRole("heading", { name: "Le bar à jeux" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "La borne d'arcade" })).toHaveAttribute("href", "/jeux/arcade");
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Entrer dans le bar à jeux" }).click({ timeout: 150_000 });
+  // Touched from the door, one walks there first; then it opens.
+  const mark = (n: string) => page.locator("button.vg-lb.vg-use").and(page.getByRole("button", { name: n }));
+  const choice = (n: string) => page.locator(".vg-hud").getByRole("button", { name: n });
+  await mark("Commander à boire").dispatchEvent("click", undefined, { timeout: 60_000 });
+  await choice("Commander à boire").click({ timeout: 60_000 });
+  await expect(page.locator(".vg-bub", { hasText: "«" })).toBeVisible();
+  await mark("Jouer à la borne d'arcade").dispatchEvent("click");
+  await choice("Jouer à la borne d'arcade").click({ timeout: 60_000 });
+  const panel = page.getByRole("complementary", { name: "Panneau du village" });
+  await panel.getByRole("link", { name: "Jouer sur la borne" }).click();
+  await page.waitForURL("**/jeux/arcade");
+  // Back to the village: at the bar, where one left it.
+  await page.goBack();
+  await expect(mark("Commander à boire")).toBeAttached({ timeout: 120_000 });
+  await page.getByRole("button", { name: "Sortir au village" }).first().dispatchEvent("click");
 
   const bike = page.getByRole("button", { name: "Prendre mon vélo" });
-  await bike.click();
+  await bike.click({ timeout: 90_000 });
   await page.getByRole("button", { name: "Ranger mon vélo" }).click();
   await expect(bike).toBeVisible();
 });

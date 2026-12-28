@@ -12,6 +12,7 @@ export function sceneName() {
   const { t, i } = world.scene;
   if (t == "home") return "home:" + world.homes[i]?.id;
   // A room by its name: there may be one more of them on another page.
+  if (t == "salle") return "salle:" + i;
   return t == "musee" ? "musee:" + (i < 0 ? i : world.rooms[i]?.id) : t;
 }
 const spotOf = (q) => world.spots.get(q.id);
@@ -21,7 +22,7 @@ export const isHere = (q) => spotOf(q)?.s == sceneName();
 /** The place that goes with it, for those who only look at the village from afar. */
 export const cornerOf = (q) => {
   const s = spotOf(q)?.s;
-  return s ? (s.startsWith("home:") ? AT_HOME : /^(agora|musee)/.test(s) ? "fete" : null) : q.corner;
+  return s ? (s.startsWith("home:") ? AT_HOME : s.startsWith("salle:") ? s.slice(6) : /^(agora|musee)/.test(s) ? "fete" : null) : q.corner;
 };
 
 /** What they are doing on the spot: sitting, reading. */

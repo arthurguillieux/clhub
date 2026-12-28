@@ -173,7 +173,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour";
+export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour" | "salle";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =
@@ -181,6 +181,8 @@ export type Opened =
   | { kind: "piece"; piece: string; who: string | null; home: string }
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
   | { kind: "corner"; corner: string }
+  /** Straight to a page of the club: a game taken from its table (domain/rooms.ts). */
+  | { kind: "link"; href: string }
   | { kind: "chest" }
   /** The plots one may choose from; one of them. */
   | { kind: "raise"; plot?: number }

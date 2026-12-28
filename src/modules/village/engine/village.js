@@ -6,7 +6,9 @@ import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
 import { SITES } from "../domain/sites";
 import { ride as mountBike, speedOf } from "./bike";
-import { AGORA_DOOR, NOTICES, OUTSIDE, SEATS } from "../domain/square";
+import { AGORA_DOOR, NOTICES, OUTSIDE, SEATS, SHOPS } from "../domain/square";
+import { isRoom, ROOMS } from "../domain/rooms";
+import { hearRooms, leaveRoom, lendRooms, meetRoom, roomLife, roomScene, showCovers } from "./rooms";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
@@ -312,7 +314,7 @@ function strike() {
 function wayBack() {
   const { t, i } = world.scene;
   if (t == "sud" || t == "est") return ["Le village", "Retourner au village"];
-  if (t == "agora" || t == "home") return ["Sortir au village", "Sortir au village"];
+  if (t == "agora" || t == "home" || t == "salle") return ["Sortir au village", "Sortir au village"];
   if (isHers()) return i == TEMPLE ? ["Retour à l'Agora", "Retourner à l'Agora"] : i == CORRIDOR ? ["Retour à la Fureur", "Retourner dans la Fureur"] : ["Retour au temple", "Retourner au temple"];
   if (i >= 0 || inEmptyRoom() != null) return ["Retour au couloir", "Retourner dans le couloir des salles"];
   return i == HALLWAY && world.founders.length ? ["L'aile des fondateurs", "Retourner dans l'aile des fondateurs"] : ["Retour à l'Agora", "Retourner à l'Agora"];
@@ -349,12 +351,12 @@ function build() {
       delete grounds[k];
     }
   const { t, i } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "tour" ? towerScene() : homeScene(i));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" ? null : HALL_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(world.homes[i]) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band" && !isLed(q)) bringBack(q);
@@ -426,6 +428,7 @@ const belongs = (q) => {
   if (t == "tour") return false;
   if (isLed(q) && q.on && t != "band" && !partying()) return isHere(q);
   if (t == "musee" || t == "bois" || isAway()) return false;
+  if (t == "salle") return q.on && !partying() && cornerOf(q) == i;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
   if (housed(q)) return t == "home" && world.homes[i].who.includes(q.id);
@@ -459,9 +462,10 @@ function callFamilies() {
 }
 /** The sign of the Agora says who is in there. */
 function nameAgora() {
-  const names = others().filter(inside).map((q) => q.n);
   for (const { e, inside: sign } of signs) {
     if (!sign) continue;
+    // Of a shop: those whose own page says they are in it; the others are at its tables, outside.
+    const names = others().filter((q) => (sign == "agora" ? inside(q) : isLed(q) && cornerOf(q) == sign)).map((q) => q.n);
     e.querySelector("small")?.remove();
     if (!names.length) continue;
     const who = document.createElement("small");
@@ -491,6 +495,7 @@ export function go(scene, at, evening = false) {
   leaveParty();
   clearIce();
   clearWoods();
+  leaveRoom();
   if (scene.t != "tour") leaveTower();
   dropArmour();
   dismissProfessor();
@@ -574,6 +579,12 @@ export function go(scene, at, evening = false) {
   } else if (scene.t == "bois" || isAway()) {
     enter(me, ...(at ?? (scene.t == "sud" ? SOUTH_ENTRY : scene.t == "est" ? FROM_VILLAGE : scene.t == "tour" ? towerEntry() : arriveBy(cameBy(scene)))));
     others().filter(belongs).slice(0, 12).forEach(appear);
+  } else if (scene.t == "salle") {
+    enter(me, ...(at ?? ROOMS[scene.i].exit));
+    others()
+      .filter(belongs)
+      .slice(0, 12)
+      .forEach((q) => come(q, () => settleIn(q, ROOMS[scene.i].counter.at)));
   } else if (scene.t == "agora") {
     enter(me, ...(at ?? HALL_ENTRY));
     others()
@@ -603,7 +614,7 @@ export function go(scene, at, evening = false) {
   near = null;
   if (scene.t == "village" && !evening) turnOver();
   on.onNear?.(null);
-  on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null, part: partOf() });
+  on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null, part: scene.t == "salle" ? scene.i : partOf() });
 }
 
 // ───────── Decorating my home ─────────
@@ -792,6 +803,10 @@ function touch(t) {
   }
   if (k == "beast") return meetBeast(a, found);
   if (doCommons(k, a)) return;
+  if (world.scene.t == "salle" && k != "pose" && k != "walk") {
+    obey();
+    if (meetRoom(k, a)) return;
+  }
   // From room to room, through the doors.
   if (k == "musee") return walkThrough("vernissage");
   if (k == "salle") return walkThrough("vers:" + a);
@@ -829,6 +844,8 @@ function touch(t) {
   if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
   if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, world.roads.includes(eastWay) ? eastWay : WAYS[1]]);
   if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0], world.bounds.y1 - 3]);
+  if (k == "boutique") return go({ t: "salle", i: a });
+  if (k == "ville" && world.scene.t == "salle") return go({ t: "village" }, SHOPS[world.scene.i].at);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
@@ -940,6 +957,8 @@ hearProfessor({
 });
 hearWonders({ found, build: (step) => on.onBuild?.(step) });
 hearWatering((home, plant) => on.onWater?.(home, plant));
+hearRooms({ open: (what) => on.onOpen?.(what) });
+lendRooms(busyWith);
 hearCommons({ open: (what) => on.onOpen?.(what), garden: (bed, what) => on.onGarden?.(bed, what) });
 
 // ───────── The loop ─────────
@@ -1105,7 +1124,7 @@ function pop(t) {
 
 /** Every so often, one of the others goes for a stroll. */
 function stroll(t) {
-  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois" || isAway()) return;
+  if (t < nextLife || still || world.scene.t == "home" || world.scene.t == "agora" || world.scene.t == "musee" || world.scene.t == "bois" || world.scene.t == "salle" || isAway()) return;
   nextLife = t + 2600;
   const those = world.cast.filter((q) => q != world.me && !isLed(q) && !q.dog && !q.npc && !q.off && !q.job && !(q.tag > t));
   const q = those[turn++ % those.length];
@@ -1489,6 +1508,16 @@ function lookAround() {
     lightUp();
     return on.onNear?.([{ t: "debout", n: "Me lever" }]);
   }
+  // At a table of the tea room or of the bar: the game that is on it, or up again.
+  if (scene.t == "salle" && me.job?.on && me.job.how.stay) {
+    const far = (a) => Math.hypot(a.x - me.x, a.y - me.y),
+      game = stage.acts.filter((a) => a.t.startsWith("chose:") && far(a) < 1.9).sort((a, b) => far(a) - far(b))[0],
+      n = "assis" + (game?.t ?? "");
+    if (near?.n == n) return;
+    near = { t: "debout", n };
+    lightUp();
+    return on.onNear?.([...(game ? [{ t: game.t, n: game.n }] : []), { t: "debout", n: "Me lever" }]);
+  }
   // Lying in someone's bed, in the bath…: up again, or something else to do there.
   if (scene.t == "home" && me.job?.on && me.job.how.stay && !world.edit) {
     const { o, how } = me.job,
@@ -1586,8 +1615,8 @@ function frame() {
     }
     else {
       const { t: scene } = world.scene;
-      const lives = scene == "home" || (scene == "agora" && q != world.me && !q.npc) || (scene == "village" && q.job?.how);
-      if (lives && !led) liveAtHome(q, walking, t, dt, scene != "village" && (q != world.me || leftAlone(t)));
+      const lives = scene == "home" || (scene == "agora" && q != world.me && !q.npc) || (scene == "salle" && q != world.me) || ((scene == "village" || scene == "salle") && q.job?.how);
+      if (lives && !led) liveAtHome(q, walking, t, dt, scene != "village" && (q != world.me || (scene == "salle" ? !!q.job?.on && !q.job.how.stay : leftAlone(t))));
       if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
       gestures(q, walking, t);
@@ -1611,6 +1640,7 @@ function frame() {
   getReady(t);
   wildLife(t, dt);
   commonsLife(t, dt);
+  roomLife(t);
   flying(t);
   if (popping) pop(t);
   castSpell(t);
@@ -2262,7 +2292,7 @@ function layOut() {
 
 /** Those who have gone elsewhere leave the stage, by the door of the Agora when that is where they go; those who come arrive. */
 function comeAndGo() {
-  const { t } = world.scene;
+  const { t, i } = world.scene;
   for (const q of [...world.cast]) {
     if (q.npc) continue;
     // Their own page says where they are now: no need to see them off.
@@ -2294,7 +2324,7 @@ function comeAndGo() {
   others()
     .filter((q) => belongs(q) && !world.cast.includes(q))
     .slice(0, 12)
-    .forEach((q) => (isLed(q) && !partying() ? appear(q) : t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : (enter(q, ...somewhere()), sitOut(q))));
+    .forEach((q) => (isLed(q) && !partying() ? appear(q) : t == "agora" ? settleIn(q, cornerAt(q), HALL_ENTRY) : t == "salle" ? settleIn(q, ROOMS[i].counter.at, ROOMS[i].exit) : (enter(q, ...somewhere()), sitOut(q))));
 }
 
 /** The door one is walking to, to go through it. */
@@ -2354,6 +2384,10 @@ export function exhibit(rooms) {
   if (now != i) return go({ t: "musee", i: now }, [Math.round(world.me.x), Math.round(world.me.y)]);
   build();
 }
+/** The pictures of the last recos, on their table in the tea room. */
+export function display(list) {
+  if (showCovers(list) && !stopped) build();
+}
 /** In front of that frame, wherever it hangs. */
 export function showWork(id) {
   const i = world.rooms.findIndex((r) => r.works.some((w) => w.id == id));
@@ -2369,6 +2403,7 @@ function throughDoor() {
 }
 
 export function goTo(scene, homeId) {
+  if (scene == "salle") return go(isRoom(homeId) ? { t: "salle", i: homeId } : { t: "village" });
   const i = homeId ? world.homes.findIndex((h) => h.id == homeId) : mine();
   if (scene == "home" && i < 0) scene = "village";
   go(scene == "home" ? { t: "home", i } : { t: scene });

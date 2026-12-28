@@ -24,7 +24,7 @@ export const CORNERS: Record<string, Corner> = {
   },
   the: {
     name: "Le salon de thé", look: "cosy",
-    text: "La salle est encore en travaux, mais on sert déjà en terrasse : les jeux tranquilles, et de quoi lire.",
+    text: "Des jeux tranquilles, de quoi lire, et le chat. Ici, rien ne presse.",
     list: [
       { label: "La pelote de laine", href: "/jeux/salon/pelote", icon: "🧶" },
       { label: "Rubik's Clhub", href: "/jeux/salon/rubik", icon: "🧊" },
@@ -42,7 +42,7 @@ export const CORNERS: Record<string, Corner> = {
   },
   bar: {
     name: "Le bar à jeux", look: "felt",
-    text: "La salle est encore en travaux, mais les jeux sont déjà sortis.",
+    text: "On joue à plusieurs, ou contre la borne. Le dindon sert, il ne joue plus : il gagnait tout le temps.",
     list: [
       { label: "La borne d'arcade", href: "/jeux/arcade", icon: "🕹️" },
       { label: "L'arène : les duels", href: "/jeux/arene", icon: "⚔️" },
@@ -54,6 +54,18 @@ export const CORNERS: Record<string, Corner> = {
     ],
     preview: "arene",
     links: [{ label: "Voir tous les jeux", href: "/jeux" }],
+  },
+  recos: {
+    name: "La table des recos", look: "shelf",
+    text: "Ce que les autres ont aimé, posé là pour toi.",
+    preview: "media",
+    links: [{ label: "Aller aux recos", href: "/recos" }],
+  },
+  arene: {
+    name: "L'arène", look: "felt",
+    text: "Un contre un. On se serre la main avant, et après.",
+    preview: "arene",
+    links: [{ label: "Entrer dans l'arène", href: "/jeux/arene" }],
   },
   velos: {
     name: "Les vélos", look: "store",

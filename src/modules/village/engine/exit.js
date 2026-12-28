@@ -82,6 +82,26 @@ const LOOKS = {
     for (const s of [-1, 1]) b.box(s * 0.86 - 0.04, 0.02, 0.006, 0.08, 2.5, 0.006, "#d9a441", "pl", 0);
     b.pool(-1.7, -1, 0.04, 3.4, 3.4, "#ffcf8a");
   },
+  /** Out of the tea room: painted wood, and its two bay trees. */
+  the(b, m) {
+    const w = 2;
+    posts(b, w, 1.5, "#5f8a72", "wv", "#fbf3e2");
+    for (const s of [-1, 1]) {
+      const x = s * (w / 2 + 0.13);
+      b.cyl(x, 0.03, 1.5, 0.2, 0.15, 0.24, "#c9807a", "pl", 14).sph(x, 0.03, 1.95, 0.26, m.snow ? "#e4eef0" : "#6a9a5c", "m", 1, 1, 1, 10);
+    }
+    path(b, w, m, 5);
+  },
+  /** Out of the bar: two dark posts, a line of light on each. */
+  bar(b, m) {
+    const w = 2;
+    posts(b, w, 1.7, "#1c2438", "wv", "#33271f");
+    [["#ff5fa8", -1], ["#58e0ff", 1]].forEach(([c, s]) => {
+      const x = s * (w / 2 + 0.13);
+      b.rod([x, 0.19, 0.3], [x, 0.19, 1.6], 0.024, c, "on", 6).halo(x, 0.22, 1, 1.4, shade(c, 0.4)).sph(x, 0.03, 1.8, 0.12, "#d3a13f", "me");
+    });
+    path(b, w, m, 5);
+  },
   /** Her rooms: two obelisks tipped with gold, and nothing over one's head. */
   temple: (b) => obelisks(b, "#2a1a24", "#1d141b", "#8f1022", "#ff8a3a"),
   spring: (b) => obelisks(b, "#fbf4ea", "#ead9c8", "#e79aa6", "#ffe0b0"),

@@ -1,6 +1,7 @@
 import { isLed } from "./live";
 import { sizeOf } from "../domain/house";
 import { besideSeat } from "../domain/square";
+import { besideChair, facing } from "../domain/rooms";
 import { now, pick, still } from "./bricks";
 import { PIECES } from "./furniture";
 import { enter, reached, somewhere, turnTo, walk } from "./actors";
@@ -60,6 +61,7 @@ const around = (q) => {
   const { t, i } = world.scene;
   if (t == "home") return world.homes[i].items;
   if (t == "village") return world.stage.seats;
+  if (t == "salle") return world.stage.items;
   return t == "agora" && q.corner ? world.stage.items.filter((o) => o.z == q.corner) : [];
 };
 const samePiece = (a, b) => a.k == b.k && a.x == b.x && a.y == b.y && a.r == b.r;
@@ -68,6 +70,7 @@ const samePiece = (a, b) => a.k == b.k && a.x == b.x && a.y == b.y && a.r == b.r
 const turned = ([u, v], r = 0) => [[u, v], [-v, u], [-u, -v], [v, -u]][r % 4];
 /** The places where one can busy oneself with it: the cell one stands on, which way one looks, the seat if any. */
 function placesAt(o, how = BUSY[o.k]) {
+  if (o.k == "siege") return besideChair(o).filter(reached).map((cell) => ({ o, how: { pose: "sit", seat: o.seat, stay: true, lines: ORDERS[world.scene.i] }, cell, a: facing(o), seat: [o.x, o.y] }));
   const f = PIECES[o.k];
   if (!how) return [];
   const [w, d] = sizeOf(o),
@@ -202,7 +205,7 @@ export function liveAtHome(q, walking, t, dt, alone) {
       return;
     }
     j.on = true;
-    j.until = j.how.stay ? Infinity : t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.8 : world.scene.t == "agora" ? 3 : 1);
+    j.until = j.how.stay ? Infinity : t + (j.mate ? 3500 : j.seat ? 14000 : 7000) * (0.7 + Math.random() * 0.7) * (q.kid ? 0.8 : world.scene.t == "agora" || world.scene.t == "salle" ? 3 : 1);
     return;
   }
   if (still || !alone || world.edit) return;

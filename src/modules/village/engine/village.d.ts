@@ -61,6 +61,8 @@ export function walkTo(scene: Scene, homeId?: string | null, enters?: boolean): 
 export function spots(list: Record<string, Spot | null>, all?: boolean): void;
 /** What hangs in the museum, room by room. */
 export function exhibit(rooms: Room[]): void;
+/** The pictures of the last recos, on their table in the tea room. */
+export function display(covers: string[]): void;
 /** What was written in the grimoire goes into the fire: it leaves this page for nowhere. Resolves once it is ashes. */
 export function burn(text: string): Promise<void>;
 /** The plots I may choose from, by their number: they shine, and each can be touched. An empty list: no more. */

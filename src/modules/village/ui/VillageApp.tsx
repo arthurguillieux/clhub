@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { householdLabel } from "../domain/homes";
 import { Button, LinkButton } from "@/core/ui/components/Button";
@@ -9,7 +10,9 @@ import { toast } from "@/core/ui/components/Toaster";
 import type { Near } from "../engine/village";
 import { awaitAnswer, beatNow, beThere, hearFrom, usePresence } from "@/core/presence/store";
 import { discoverVillageAction, keepSouvenirAction, raiseHouseAction, snowmanAction, waterAction, waveAction } from "../actions";
-import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../types";
+import { miniOf } from "@/core/storage/coverMini";
+import type { Opened, Preview, Scene, VillageData, VillageHome, VillageWorld } from "../types";
+import { isRoom, ROOMS } from "../domain/rooms";
 import { AlbumBody, FoundCard } from "./Album";
 import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
@@ -61,6 +64,17 @@ type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
 type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say"; to?: string } | { kind: "custom" } | { kind: "household" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
 
+/** The room I left for a page of the club: coming back to the village, one is there again (the tea room, the bar). */
+const LEFT = "vg-room";
+const roomLeft = () => {
+  try {
+    const k = sessionStorage.getItem(LEFT);
+    return isRoom(k) ? k : null;
+  } catch {
+    return null;
+  }
+};
+
 /** An admin tries it: so long before midnight, in ms. */
 const TRIAL_MS = 40_000;
 
@@ -70,7 +84,9 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const data = useVillageData();
   const failed = useVillageFailed();
   const engine = useRef<Engine | null>(null);
+  const router = useRouter();
   const [flat, setFlat] = useState(false);
+  const [back] = useState(() => (typeof window === "undefined" || start.look || start.chest || start.note || start.plot || start.work || trying ? null : roomLeft()));
   const [shown, setShown] = useState(false);
   /** On my bicycle: the admins only, for now. */
   const [riding, setRiding] = useState(false);
@@ -182,6 +198,21 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     setPanel({ kind: "chest" });
     openWorkshop();
   };
+  // Through a door of the square: the page one leaves for leads back there.
+  const room = scene.t === "salle" && isRoom(scene.part) ? scene.part : null;
+  const leaveFor = () => {
+    if (room) sessionStorage.setItem(LEFT, room);
+  };
+  // On the table of the tea room, the covers of the last recos.
+  useEffect(() => {
+    if (room !== "the") return;
+    const stop = new AbortController();
+    fetch("/api/village/apercu?quoi=media", { signal: stop.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p: Preview | null) => engine.current?.display((p?.groups[0]?.items ?? []).flatMap((i) => (i.image ? [miniOf(i.image) ?? i.image] : []))))
+      .catch(() => {});
+    return () => stop.abort();
+  }, [room]);
   // Something for my album. It is kept at once, and shows itself for a while.
   const [found, setFound] = useState<string | null>(null);
   useEffect(() => {
@@ -366,7 +397,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     engine.current?.walkTo(t, home, enters);
   };
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : room ? ROOMS[room].n : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -375,12 +406,13 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
       {!lost && (
         <VillageStage
           world={world}
-          scene={start.home ? "home" : night ? "agora" : "village"}
-          homeId={start.home}
+          scene={start.home ? "home" : night ? "agora" : back ? "salle" : "village"}
+          homeId={start.home ?? back}
           reveal={revealing}
           className="absolute! inset-0"
           onShown={(e) => {
             engine.current = e;
+            sessionStorage.removeItem(LEFT);
             setShown(true);
             setUntold(matchMedia("(pointer: coarse)").matches && !localStorage.getItem(LED));
             // The television waits for a click: without one, a browser keeps silent.
@@ -422,6 +454,10 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           }}
           onOpen={(what) => {
             if (what.kind === "chest") return openChest();
+            if (what.kind === "link") {
+              leaveFor();
+              return router.push(what.href);
+            }
             if (what.kind === "person" && what.wave) return wave(what.who);
             if (what.kind === "goat" || what.kind === "meadow") openWorkshop();
             setPanel(what);
@@ -556,6 +592,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           {panel && !editing && !lost && data && world && (
             <aside
               ref={side}
+              onClickCapture={(e) => (e.target as Element).closest("a") && leaveFor()}
               aria-label="Panneau du village"
               data-look={looksLike(panel)}
               className={`vg-panel absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface text-ink shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-auto md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:h-[calc(100%-1.5rem)]" : "max-h-[62dvh] md:max-h-[calc(100%-1.5rem)]"}`}
@@ -625,7 +662,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? (CORNERS[p.corner] ?? FURNITURE_PLACES[p.corner])?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -816,7 +853,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
     );
   }
   if (panel.kind === "corner") {
-    const c = CORNERS[panel.corner];
+    const c = CORNERS[panel.corner] ?? FURNITURE_PLACES[panel.corner];
     return c ? <CornerBody corner={c} me={data.me} /> : null;
   }
   if (panel.kind === "piece" && panel.home === AGORA_BOARD)

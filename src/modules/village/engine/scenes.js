@@ -1,5 +1,4 @@
 import { centre, palace } from "./centre";
-import { catIsOut } from "./wonders";
 import { weld } from "./weld";
 import { heightOf } from "../domain/heights";
 import { floorAt, floorColor, wallAt } from "../domain/paint";
@@ -46,6 +45,7 @@ import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wil
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
 import { AGORA_DOOR, NOTICES, SEATS, SHOPS, WALLED } from "../domain/square";
+import { isRoom } from "../domain/rooms";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
 import { chestModel } from "./gifts";
@@ -521,11 +521,11 @@ export function villageScene() {
   whole(21, 16.2, 14.4, 5.4, 4.4, "agora");
   whole(21, 16, 5, 5, 9.6, "agora");
   acts.push({ x: AGORA_DOOR[0] - 0.5, y: AGORA_DOOR[1], t: "go", n: "Entrer dans l'Agora", k: -0.5 });
-  labs.push({ x: 21, y: 16, z: 10, n: "L'Agora", t: "agora", c: "big", inside: 1 });
+  labs.push({ x: 21, y: 16, z: 10, n: "L'Agora", t: "agora", c: "big", inside: "agora" });
   for (const [k, s] of Object.entries(SHOPS)) {
     whole(14.5, s.at[1] + 0.4, 2.7, 3.2, 3.6, "walk:" + s.at);
-    if (!world.edit) labs.push({ x: 14.6, y: s.at[1] + 0.4, z: s.z, n: s.n, t: "walk:" + s.at, c: "far" });
-    acts.push({ x: s.at[0], y: s.at[1], t: "z:" + k, n: "Voir " + s.n.toLowerCase(), rd: 1.6, k: -0.2 });
+    if (!world.edit) labs.push({ x: 14.6, y: s.at[1] + 0.4, z: s.z, n: s.n, t: "walk:" + s.at, c: "far", inside: k });
+    acts.push({ x: s.at[0], y: s.at[1], ...(isRoom(k) ? { t: "boutique:" + k, n: "Entrer dans " + s.n.toLowerCase() } : { t: "z:" + k, n: "Voir " + s.n.toLowerCase() }), rd: 1.6, k: -0.2 });
   }
   // The notice board of the town, and its last words, readable from afar.
   {
@@ -535,8 +535,8 @@ export function villageScene() {
     const words = { t: "z:affiche", n: "Lire les petits mots" };
     acts.push({ x: NOTICES.at[0], y: NOTICES.at[1] - 0.5, ...words, rd: 1.7, all: [words, { t: "dates", n: "Les dates du club" }] });
     const { word } = world.board;
-    if (word && !world.edit) labs.push({ x: 25, y: 21.3, z: 3.1, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
-    if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.9, n: "Le panneau", t: "z:affiche", c: "far" });
+    if (word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
+    if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, n: "Le panneau", t: "z:affiche", c: "far" });
   }
   SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
@@ -680,7 +680,7 @@ export function bandScene() {
   for (let q = 3; q < w; q += 9) lampPost(b, q, 8.1, m.lit);
   if (m.dec) dressBand(b, m.dec, w);
   G.push(b.group());
-  labs.push({ x: cx, y: 2.6, z: 8.9, n: "L'Agora", c: "big", inside: 1 });
+  labs.push({ x: cx, y: 2.6, z: 8.9, n: "L'Agora", c: "big", inside: "agora" });
   acts.push({ x: cx, y: 9.5, rd: 4, t: "go", n: "Entrer dans l'Agora" });
   return {
     w,
@@ -1029,8 +1029,7 @@ function furnished(m) {
     a = (k, x, y, z, c = 0, r = 0, s) => all.push({ k, x, y, c, r, z, s });
   a("chem", 8, 1, "fete");
   a("canape", 8, 4, "fete", 1, 2);
-  // The cat, by the fire; at night it sleeps at someone's, and only its cushion is left.
-  a(catIsOut() ? "pouf" : "chat", 10, 2, "fete", catIsOut() ? 1 : 0);
+  a("pouf", 10, 2, "fete", 1);
   a("comptoir", 15, 2, "pret");
   // To sit down and look at the others.
   for (const [x, y, c] of [[5, 15, 1], [5, 18, 4], [20, 15, 2], [20, 18, 3]]) a("pouf", x, y, "fete", c);

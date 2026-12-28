@@ -221,15 +221,15 @@ function flowers(b, m, x, y) {
   });
 }
 
-/** The badge of the club (public/icons/icon-512.png), its heart and its five friends: green enamel laid in black slate, that lights up at night. */
+/** The badge of the club (public/icons/icon-512.png), its heart and its five friends: sage laid in pale stone, that glows a little at night. */
 function badge(b, m, x, y) {
-  const GREEN = m.lit ? "#39ffb0" : "#2fdc99",
+  const SAGE = m.lit ? "#a5dcbc" : "#8fbfa2",
     K = 1.26 / 164,
     // Upright for whoever looks from where the view starts (engine/space.js).
     UP = -Math.PI * 0.75;
-  b.cyl(x, y, 0.05, 2.05, 2.05, 0.045, STONE, "st", 56).cyl(x, y, 0.06, 1.84, 1.84, 0.05, BRASS, "me", 56).cyl(x, y, 0.07, 1.78, 1.78, 0.05, "#12131b", "m", 56);
+  b.cyl(x, y, 0.05, 2.05, 2.05, 0.045, STONE, "st", 56).cyl(x, y, 0.06, 1.84, 1.84, 0.05, "#c9a878", "m", 56).cyl(x, y, 0.07, 1.78, 1.78, 0.05, "#f1e7d3", "st", 56);
   /** Its outline a little wider and darker first, as on the icon; then itself. */
-  for (const [heart, friend, arm, z, c, k] of [[72, 40, 20, 0.13, m.lit ? "#1b6b50" : "#1d4f40", "m"], [52, 28, 9, 0.15, GREEN, m.lit ? "on" : "gl"]]) {
+  for (const [heart, friend, arm, z, c, k] of [[72, 40, 20, 0.13, "#5f8d78", "m"], [52, 28, 9, 0.15, SAGE, m.lit ? "on" : "m"]]) {
     b.cyl(x, y, z - 0.03, heart * K, heart * K, 0.034, c, k, 36);
     for (let i = 0; i < 5; i++) {
       const a = UP + i * Math.PI * 0.4,
@@ -239,7 +239,7 @@ function badge(b, m, x, y) {
       b.poly([[p, -w], [q, -w], [q, w], [p, w]].map(([l, s]) => [x + u * l - v * s, y + v * l + u * s, z]), c, k);
     }
   }
-  if (m.lit) b.halo(x, y, 0.5, 4.4, "#0f5a3e").pool(x - 2.4, y - 2.4, 0.17, 4.8, 4.8, "#0f4a34");
+  if (m.lit) b.halo(x, y, 0.5, 4, "#1c3a2c").pool(x - 2.2, y - 2.2, 0.17, 4.4, 4.4, "#1c3a2c");
 }
 /** Not open yet: the panes are whitewashed, and a rope hangs before the door. */
 function closed(b, y, w, tone) {
@@ -270,7 +270,6 @@ export function centre(b, m) {
     b.box(-1.55, y + 0.24, 0, 0.62, 0.36, 0.5, "#8a5a35", "wv", 0.02);
     for (let i = 0; i < 5; i++) b.box(-1.5 + i * 0.11, y + 0.3, 0.44, 0.09, 0.24, 0.26 + (i % 3) * 0.05, books[i], "m", 0.01);
     for (let i = 0; i < 4; i++) b.box(1.08 - (i % 2) * 0.04, y + 0.28, i * 0.09, 0.44, 0.32, 0.085, books[(i + 2) % 6], "m", 0.01);
-    closed(b, y, w, "#7fb59a");
   });
   front(5.9, { w: 3.3, wall: "#7b4436", front: "#1c2438", awn: ["#b32636", "#16203a"], roof: "#39323f" }, (y, w) => {
     // A die and two cards over the door, edged with light.
@@ -279,7 +278,6 @@ export function centre(b, m) {
     b.box(0.1, y + 0.1, 2.31, 0.3, 0.03, 0.42, "#ffffff", "m", 0.02).box(0.24, y + 0.15, 2.33, 0.3, 0.03, 0.42, "#ffffff", "m", 0.02).sph(0.39, y + 0.19, 2.54, 0.07, "#d9443f", "m", 1, 0.3, 1.2, 8);
     for (const s of [-1, 1]) b.rod([s * 1.35, y + 0.13, 0.3], [s * 1.35, y + 0.13, 1.86], 0.028, s < 0 ? "#ff5fa8" : "#58e0ff", "on", 6);
     b.rod([-1.35, y + 0.13, 1.88], [1.35, y + 0.13, 1.88], 0.028, "#ffcf5a", "on", 6);
-    closed(b, y, w, "#b32636");
   });
   flowers(b, m, 6.35, 1.6);
   // The two terraces, a chair on either side of each table; and bulbs from post to post.

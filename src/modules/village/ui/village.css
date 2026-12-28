@@ -46,7 +46,8 @@ button.vg-lb.vg-use:hover { background: none; }
 .vg-use.vg-on, .vg-use:hover { z-index: 2; }
 .vg-use.vg-on::before, .vg-use:hover::before { background: #39ffb0; inset: 3px; animation: none; }
 .vg-use:is(.vg-on, :hover, :focus-visible)::after { content: attr(aria-label); position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50%; padding: 4px 11px; border-radius: 99px; background: #fffaea; color: #3b3128; font: 700 13px/1.3 var(--font-sans); box-shadow: 0 2px 8px rgb(20 15 40 / 0.35); }
-@keyframes vg-breathe { 50% { box-shadow: 0 0 0 2.5px #39ffb0, 0 0 22px 7px rgb(57 255 176 / 0.4), 0 3px 8px rgb(20 15 40 / 0.35); } }
+/* Only what the graphics card does by itself: a dozen glows painted again at each frame were enough to make a phone stumble. */
+@keyframes vg-breathe { 50% { scale: 1.09; } }
 /* What comes out of a chest. */
 /* From a dog's head, up. */
 .vg-lb.vg-bub.vg-voice { z-index: 3; width: max-content; max-width: 210px; padding: 8px 14px; border-radius: 18px; white-space: normal; text-align: center; text-wrap: balance; overflow-wrap: anywhere; font-size: 15px; }
@@ -61,6 +62,7 @@ button.vg-lb.vg-use:hover { background: none; }
 @keyframes vg-heart { from { opacity: 0; translate: 0 14px; scale: 0.3; } 25% { opacity: 1; scale: 1.15; } 60% { opacity: 1; scale: 1; } to { opacity: 0; translate: 0 -34px; scale: 1; } }
 /* The last word of the cork board, pinned over it. */
 .vg-use { z-index: 1; }
+.vg-lb.vg-bub { z-index: 3; }
 button.vg-lb.vg-word { width: max-content; max-width: 150px; padding: 9px 11px 7px; margin-top: -84px; border-radius: 3px; background: #fff3a8; color: #3b3128; font: 600 12px/1.3 var(--font-sans); text-align: left; white-space: normal; overflow-wrap: anywhere; rotate: -2deg; box-shadow: 0 5px 14px rgb(20 15 40 / 0.45); }
 button.vg-lb.vg-word::before { content: "📌"; position: absolute; inset: -13px auto auto calc(50% - 9px); font-size: 17px; }
 button.vg-lb.vg-word small { display: block; margin-top: 3px; font-size: 11px; font-weight: 700; opacity: 0.8; }

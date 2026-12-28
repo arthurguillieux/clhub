@@ -50,7 +50,7 @@ export const extent = () => {
   const w = Math.max(world.stage.w, ...more.map((a) => (a[0] + 1) * ROOM)),
     h = Math.max(world.stage.h, ...more.map((a) => (a[1] + 1) * ROOM));
   const [x, y] = [0, 1].map((n) => Math.min(0, ...more.map((a) => a[n] * ROOM)));
-  return [x, y, w, h, world.scene.t == "agora" ? 9 : world.scene.t == "musee" ? 4 : 2.6];
+  return [x, y, w, h, world.scene.t == "agora" ? 9 : world.scene.t == "musee" ? 4 : world.scene.t == "salle" ? 3.4 : 2.6];
 };
 /** How the Agora is looked at: straight ahead from its door, high enough to see its vault. */
 export const REST = () => ({ a: 0, p: isPhone() ? 0.36 : 0.4, u: isPhone() ? 4.6 : 2.5 });

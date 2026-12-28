@@ -1807,6 +1807,13 @@
       "when": 1798445653149,
       "tag": "0257_nouveautes_chevres_et_potager",
       "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1798446926823,
+      "tag": "0258_nouveautes_salon_de_the_et_bar",
+      "breakpoints": true
     }
   ]
 }
