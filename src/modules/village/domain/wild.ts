@@ -1,4 +1,4 @@
-import { GARDEN } from "./garden";
+import { GARDEN, HUT } from "./garden";
 import { MEADOW } from "./goats";
 
 /**
@@ -76,7 +76,7 @@ export const TREES: Tree[] = (() => {
     [0, 1, 2, 3].some((k) => {
       const [u, v] = [x - k, y - k];
       return (
-        [GARDEN, MEADOW].some((r) => u > r.x0 - 1 && u < r.x1 + 1 && v > r.y0 - 1 && v < r.y1 + 1) ||
+        [GARDEN, HUT, MEADOW].some((r) => u > r.x0 - 1 && u < r.x1 + 1 && v > r.y0 - 1 && v < r.y1 + 1) ||
         walks.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1.35) ||
         clears.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1.7) ||
         Math.hypot(u - GLADE.x, v - GLADE.y) < GLADE.r ||

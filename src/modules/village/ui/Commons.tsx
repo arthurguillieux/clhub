@@ -189,7 +189,7 @@ export function BedBody({ bed, commons, onDo, onClose }: { bed: number; commons:
     return (
       <div className="flex flex-col gap-3 overflow-y-auto px-5 pt-4 pb-6">
         <h2 className="pr-12 font-display text-xl font-extrabold">Semer dans ce carré</h2>
-        <p className="text-sm text-muted">Tout pousse tout seul, plus vite si quelqu&apos;un arrose. Rien ne fane jamais, et tout le monde peut cueillir : c&apos;est pour la grande soupe de la place.</p>
+        <p className="text-sm text-muted">Tout pousse tout seul, plus vite si quelqu&apos;un arrose. Rien ne fane jamais, et tout le monde peut cueillir : c&apos;est pour la grande soupe de la paillote.</p>
         <ul className="grid grid-cols-2 gap-2">
           {(Object.keys(KINDS) as KindKey[]).map((k) => (
             <li key={k}>
@@ -262,12 +262,12 @@ export function PotBody({ commons: { soup } }: { commons: Commons }) {
   const count = (k: KindKey) => soup.inside.filter((i) => i === k).length;
   return (
     <div className="flex flex-col gap-3 overflow-y-auto px-5 pt-4 pb-6">
-      <h2 className="pr-12 font-display text-xl font-extrabold">La marmite de la place</h2>
+      <h2 className="pr-12 font-display text-xl font-extrabold">La marmite de la paillote</h2>
       {soup.ready && (
         <>
           <p className="text-lg font-semibold">{nameOfSoup(soup.ready.kinds)}</p>
           <p>
-            Elle est chaude jusqu&apos;à demain au plus tard, et chacun peut en prendre un bol. {soup.ready.by.length > 0 && `Merci à ${all(soup.ready.by)}.`}
+            Elle est chaude jusqu&apos;à demain au plus tard, et chacun peut en prendre un bol, sous la paillote ou au coin du feu. {soup.ready.by.length > 0 && `Merci à ${all(soup.ready.by)}.`}
           </p>
         </>
       )}
@@ -284,7 +284,7 @@ export function PotBody({ commons: { soup } }: { commons: Commons }) {
           </ul>
         </>
       ) : (
-        !soup.ready && <p>Elle attend les premiers légumes du potager, au nord du village.</p>
+        !soup.ready && <p>Elle attend les premiers légumes du potager, juste à côté.</p>
       )}
       <p className="text-sm text-muted">
         {soup.ready ? "La prochaine soupe" : "La soupe"} se fera avec {left > 1 ? `encore ${left} paniers` : "encore un panier"}, cueillis par n&apos;importe qui.

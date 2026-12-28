@@ -966,17 +966,24 @@ test("the village: the garden everybody shares", { tag: "@v3" }, async ({ page }
   await expect(page.getByRole("button", { name: "Regarder pousser les radis" })).toBeVisible({ timeout: 60_000 });
 });
 
-/** What was picked waits for the rest in the pot, on the square. */
-test("the village: the pot of the square", { tag: "@v1" }, async ({ page }) => {
+/** What was picked waits for the rest in the pot, by the straw hut; with six baskets it is a soup, that one sits down to eat. */
+test("the village: the pot and the straw hut", { tag: "@v1" }, async ({ page }) => {
   test.setTimeout(300_000);
   await sql(`insert into village_crop (bed, kind, sown_by, sown_on, picked_by, picked_at) values (0, 'radis', ${ME}, current_date - 30, ${ME}, now())`);
   await setRole("admin");
   await page.goto("/village");
-  await page.locator("button.vg-lb", { hasText: "La marmite" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.locator("button.vg-lb", { hasText: "La paillote" }).dispatchEvent("click", undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Regarder dans la marmite" }).click({ timeout: 150_000 });
   const panel = page.getByRole("complementary", { name: "Panneau du village" });
   await expect(panel.getByRole("listitem")).toHaveText(["Radis"]);
   await expect(panel).toContainText("encore 5 paniers");
+
+  await sql(`insert into village_crop (bed, kind, sown_by, sown_on, picked_by, picked_at) select n, 'carotte', ${ME}, current_date - 30, ${ME}, now() from generate_series(1, 5) n`);
+  await page.reload();
+  await page.locator("button.vg-lb", { hasText: "La paillote" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Prendre un bol de soupe" }).click({ timeout: 150_000 });
+  await page.getByRole("button", { name: "Me lever" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Manger ma soupe ici" })).toBeVisible({ timeout: 30_000 });
 });
 
 /** A goat to oneself. */

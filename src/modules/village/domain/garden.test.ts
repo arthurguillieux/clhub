@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BEDS, daysLeft, GARDEN, gardenBlocks, growthOf, KINDS, nameOfSoup, POT, ripeness, SOUP, soupOf, stageOf, type Pick } from "./garden";
+import { BEDS, daysLeft, GARDEN, gardenBlocks, growthOf, HUT, hutBlocks, KINDS, nameOfSoup, PICNIC, POT, ripeness, SOUP, soupOf, stageOf, type Pick } from "./garden";
 import { meadowBlocks, SIGN, GATE, inMeadow, MEADOW, OUTINGS, outing, PERCHES, readGoat, cleanName, OURS } from "./goats";
-import { WALLED } from "./square";
 import { inWild, TREES, WALKS, WILD, wildBlocks } from "./wild";
 
 const pick = (day: string, by: string[] = ["Nora"], kind: Pick["kind"] = "carotte"): Pick => ({ kind, day, by });
@@ -57,7 +56,7 @@ describe("the goats", () => {
 });
 
 describe("the ground they take", () => {
-  const shut = new Set([...gardenBlocks(), ...meadowBlocks(), ...wildBlocks(false)]);
+  const shut = new Set([...gardenBlocks(), ...hutBlocks(), ...meadowBlocks(), ...wildBlocks(false)]);
   const seen = new Set(["12,-7"]);
   const todo: [number, number][] = [[12, -7]];
   for (const [x, y] of todo)
@@ -75,10 +74,13 @@ describe("the ground they take", () => {
     expect(seen.has(`${MEADOW.x1 - 2},${MEADOW.y1 - 4}`)).toBe(true);
     for (const p of PERCHES) expect(inMeadow(p.x, p.y)).toBe(true);
     expect(MEADOW.x1).toBeLessThan(WILD.x1);
-    expect(WALLED.some(([x, y]) => x === POT.at[0] && y === POT.at[1])).toBe(false);
+    expect(seen.has(POT.at + "")).toBe(true);
+    // Each place of the hut: one gets there, and nobody shares it.
+    for (const s of PICNIC) expect(seen.has(s.to + ""), s.to + "").toBe(true);
+    expect(new Set(PICNIC.map((s) => `${s.x},${s.y}`)).size).toBe(10);
   });
   it("has no tree in it, nor in front of it", () => {
-    for (const r of [GARDEN, MEADOW])
+    for (const r of [GARDEN, HUT, MEADOW])
       for (const t of TREES) for (const k of [0, 1, 2, 3]) expect(t.x - k > r.x0 - 0.5 && t.x - k < r.x1 + 0.5 && t.y - k > r.y0 - 0.5 && t.y - k < r.y1 + 0.5, `${t.x},${t.y}`).toBe(false);
   });
 });

@@ -259,7 +259,7 @@ export function centre(b, m) {
   });
   front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70" }, (y, w) => {
     // A cup, large, over the door; and books, in the window and on a crate outside.
-    b.cyl(0, y + 0.16, 2.34, 0.24, 0.16, 0.3, "#ffffff", "gl", 18).cyl(0, y + 0.16, 2.62, 0.21, 0.21, 0.02, "#8a5a24", "m", 18).tor(0.27, y + 0.16, 2.5, 0.09, 0.03, "#ffffff", 0, "gl").cyl(0, y + 0.16, 2.31, 0.33, 0.28, 0.035, "#ffffff", "gl", 20);
+    b.cyl(0, y + 0.16, 2.34, 0.24, 0.16, 0.3, "#ffffff", "gl", 18).cyl(0, y + 0.16, 2.635, 0.205, 0.205, 0.025, "#8a5a24", "m", 18).tor(0.27, y + 0.16, 2.5, 0.09, 0.03, "#ffffff", 0, "gl").cyl(0, y + 0.16, 2.31, 0.33, 0.28, 0.035, "#ffffff", "gl", 20);
     const books = ["#d9443f", "#e8b33a", "#4a90d9", "#8f57c9", "#4fae76", "#f0e2c4"];
     b.box(-1.55, y + 0.24, 0, 0.62, 0.36, 0.5, "#8a5a35", "wv", 0.02);
     for (let i = 0; i < 5; i++) b.box(-1.5 + i * 0.11, y + 0.3, 0.44, 0.09, 0.24, 0.26 + (i % 3) * 0.05, books[i], "m", 0.01);

@@ -116,11 +116,11 @@ const ORDERS = {
   parc: ["Il fait bon, ici.", "J'écoute la fontaine.", "Cinq minutes, pas plus.", "Je regarde passer les gens."],
   bar: ["Une grenadine !", "Qui fait une partie ?", "À la vôtre !", "C'est ma tournée. Enfin, la prochaine."],
 };
-/** Sits down at a table of the square (domain/square.ts) or on a bench of the park (domain/park.ts), at once if `there`; false when someone has that place. */
+/** Sits down at a table of the square (domain/square.ts) on a bench of the park (domain/park.ts) or by the straw hut (domain/garden.ts), at once if `there`; false when someone has that place. */
 export function takeSeat(q, s, there) {
-  const bench = s.k == "banc",
-    seat = bench ? [s.x, s.y] : [s.tx - 0.5 + s.side * 0.62, s.ty - 0.5],
-    how = { pose: "sit", seat: 0.56, stay: true, lines: ORDERS[s.z ?? "parc"] };
+  const bench = s.k != "terrasse",
+    seat = bench ? (s.seat ?? [s.x, s.y]) : [s.tx - 0.5 + s.side * 0.62, s.ty - 0.5],
+    how = { pose: "sit", seat: 0.56, stay: true, lines: s.lines ?? ORDERS[s.z ?? "parc"] };
   const free = (bench ? [s.to] : besideSeat(s))
     .filter(reached)
     .map((cell) => ({ o: s, how, cell, a: bench ? s.a : (-s.side * Math.PI) / 2, seat }))

@@ -1,22 +1,23 @@
 import * as T from "three";
-import { Batch, clamp, now, pick, rand, shade, still } from "./bricks";
+import { Batch, clamp, MAT, now, pick, rand, shade, still } from "./bricks";
 import { follow, reached, say, turnTo, walk } from "./actors";
 import { burst } from "./dust";
 import { beside } from "./friends";
 import { goatModel } from "./goat";
+import { getUp, takeSeat } from "./life";
 import { space } from "./space";
 import { nameOf, world } from "./state";
 import { air, airKey } from "./sun";
 import { waterThere } from "./watering";
 import { shout } from "./wildlife";
 import { hourNow } from "../domain/bedtime";
-import { BEDS, BUTT, GARDEN, KINDS, nameOfSoup, POT, SCARECROW, SOUP } from "../domain/garden";
+import { BEDS, BUTT, GARDEN, HUT, KINDS, nameOfSoup, PICNIC, POT, SCARECROW, SOUP, TABLE } from "../domain/garden";
 import { GATE, HAY, inMeadow, MEADOW, outing, PERCHES, SIGN } from "../domain/goats";
 import { rise } from "../domain/wild";
 
 /**
- * What everybody looks after together, north of the village: the goats in their meadow and the vegetable garden; and on
- * the square, the pot for what is picked there. The goats live by themselves, and badly behaved.
+ * What everybody looks after together, north of the village: the goats in their meadow, the vegetable garden, and beside
+ * it the pot for what is picked there, with a straw hut to sit down and eat. The goats live by themselves, and badly behaved.
  */
 
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
@@ -189,6 +190,136 @@ function pot(b, m, soup) {
   if (soup.ready && m.lit) b.halo(POT.x + 0.5, POT.y + 0.5, 0.35, 2.4, "#ff9a3a");
 }
 
+const STRAW = ["#c08f35", "#b3832c", "#cc9d44"];
+/** The hut without its roof: a floor of planks, four posts, the long table and its benches; and the stumps by the fire. */
+function hut(b, m) {
+  const { x0, y0, x1, y1 } = HUT,
+    [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2];
+  for (let i = 0; i < 12; i++) b.box(x0 + 0.1, y0 + 0.1 + i * 0.317, -0.02, x1 - x0 - 0.2, 0.3, 0.07, i % 2 ? "#c9a271" : "#c0986a", "wv", 0.01);
+  const posts = [[x0 + 0.5, y0 + 0.5], [x1 - 0.5, y0 + 0.5], [x0 + 0.5, y1 - 0.5], [x1 - 0.5, y1 - 0.5]];
+  for (const [x, y] of posts) {
+    b.cyl(x, y, 0, 0.075, 0.095, 2.3, "#a9825a", "m", 8);
+    // Tied with rope, and braced under the roof.
+    for (const z of [1.86, 1.93, 2]) b.cyl(x, y, z, 0.105, 0.105, 0.045, "#e6d3a8", "m", 8);
+    const [u, v] = [Math.sign(cx - x), Math.sign(cy - y)];
+    b.rod([x, y, 1.55], [x + u * 0.55, y, 2.16], 0.035, "#a9825a", "m", 6).rod([x, y, 1.55], [x, y + v * 0.5, 2.16], 0.035, "#a9825a", "m", 6);
+  }
+  for (const y of [y0 + 0.5, y1 - 0.5]) b.rod([x0 + 0.2, y, 2.2], [x1 - 0.2, y, 2.2], 0.06, "#a9825a", "m", 7);
+  for (const x of [x0 + 0.5, x1 - 0.5]) b.rod([x, y0 + 0.2, 2.24], [x, y1 - 0.2, 2.24], 0.055, "#a9825a", "m", 7);
+  // The table: two trestles, three planks; bread, a jug, bowls in a pile.
+  const { y } = TABLE,
+    [l, r] = [TABLE.x0 - 0.05, TABLE.x1 + 0.05];
+  for (let i = 0; i < 3; i++) b.box(l, y + 0.09 + i * 0.28, 0.6, r - l, 0.265, 0.055, i % 2 ? "#b98a59" : "#b07f4e", "wv", 0.012);
+  for (const x of [l + 0.4, r - 0.4]) b.rod([x, y + 0.08, 0.05], [x, y + 0.78, 0.6], 0.035, WOOD, "m", 6).rod([x, y + 0.78, 0.05], [x, y + 0.08, 0.6], 0.035, WOOD, "m", 6);
+  b.rod([l + 0.4, y + 0.43, 0.33], [r - 0.4, y + 0.43, 0.33], 0.03, WOOD, "m", 6);
+  for (const v of [y - 0.62, y + 1.12]) {
+    b.box(l, v, 0.34, r - l, 0.36, 0.055, "#b07f4e", "wv", 0.012);
+    for (const x of [l + 0.35, r - 0.4]) b.box(x, v + 0.05, 0.04, 0.07, 0.26, 0.3, WOOD, "wv", 0.01);
+  }
+  const top = 0.655,
+    mid = y + 0.5;
+  b.box(20.2, mid - 0.13, top, 0.56, 0.26, 0.03, "#8a5a35", "wv", 0.01).sph(20.48, mid, top + 0.08, 0.11, "#c98a45", "m", 2, 0.95, 0.75, 10);
+  for (let i = -1; i < 2; i++) b.rod([20.48 + i * 0.11 - 0.03, mid - 0.06, top + 0.155], [20.48 + i * 0.11 + 0.03, mid + 0.06, top + 0.155], 0.012, "#f0d29a", "m", 5);
+  b.cyl(21.45, mid, top, 0.085, 0.07, 0.2, "#4a90d9", "gl", 12).cyl(21.45, mid, top + 0.2, 0.055, 0.08, 0.06, "#4a90d9", "gl", 12);
+  for (const [i, c] of ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0"].entries()) b.rod([21.45, mid, top + 0.24], [21.45 + Math.cos(i * 1.6) * 0.08, mid + Math.sin(i * 1.6) * 0.08, top + 0.4], 0.008, "#4f9a4a", "m", 4).sph(21.45 + Math.cos(i * 1.6) * 0.09, mid + Math.sin(i * 1.6) * 0.09, top + 0.42, 0.045, c, "m", 1, 1, 0.8, 7);
+  for (let i = 0; i < 4; i++) b.cyl(22.3, mid, top + i * 0.035, 0.1, 0.065, 0.06, i % 2 ? "#e9dcc4" : "#7fb59a", "gl", 12);
+  // The stumps.
+  for (const s of PICNIC)
+    if (s.stump) b.cyl(s.x + 0.5, s.y + 0.5, 0, 0.27, 0.32, 0.4, "#8a6242", "wv", 12).cyl(s.x + 0.5, s.y + 0.5, 0.39, 0.235, 0.235, 0.02, "#e0bd8a", "m", 12);
+  // Lanterns under the beams, and one string of them out to a post by the fire.
+  const pole = [POT.x + 2.5, POT.y - 2.6];
+  b.cyl(...pole, 0, 0.05, 0.065, 2.35, "#a9825a", "m", 7);
+  const lamp = (x, v, z, c) => b.sph(x, v, z, 0.095, c, m.lit ? "on" : "m", 1, 1, 1.15, 10).cyl(x, v, z + 0.09, 0.045, 0.045, 0.03, "#5a4030", "m", 7).halo(x, v, z, m.lit ? 1.5 : 0, "#6a4a1c");
+  const C = ["#ffd98a", "#ff9f7a", "#a9e0b8", "#ffd98a"];
+  for (let i = 0; i < 4; i++) lamp(x0 + 1.2 + i * 1.2, y1 - 0.5, 1.98, C[i]);
+  const from = [x1 - 0.5, y0 + 0.5, 2.24],
+    at = (t) => [from[0] + (pole[0] - from[0]) * t, from[1] + (pole[1] - from[1]) * t, 2.24 + 0.08 * t - Math.sin(t * Math.PI) * 0.35];
+  for (let i = 0; i < 9; i++) b.rod(at(i / 9), at((i + 1) / 9), 0.012, "#5a4030", "m", 4);
+  for (const i of [2, 4, 6, 8]) {
+    const [x, v, z] = at(i / 9);
+    lamp(x, v, z - 0.13, C[i / 2 - 1]);
+  }
+  if (m.lit) b.pool(x0, y0, 0.06, x1 - x0, y1 - y0, "#7a4a1c");
+}
+/** Its roof of straw, in four coats, each hanging over the one below; white on top when it snows. */
+function thatch(b, m) {
+  const { x0, y0, x1, y1 } = HUT,
+    [cx, cy] = [(x0 + x1) / 2, (y0 + y1) / 2],
+    N = 4,
+    /** Half its width, half its depth, its height: from the eaves (0) to the ridge (1). */
+    ring = (u) => [(x1 - x0) / 2 + 0.35 - u * 1.75, (y1 - y0) / 2 + 0.35 - u * 2.3, 2.06 + u * 1.5];
+  for (let i = 0; i < N; i++) {
+    const [w, d, z] = ring(i / N),
+      [W, D, Z] = ring(Math.min(1, (i + 1.25) / N)),
+      lift = 0.05 + i * 0.03,
+      c = STRAW[i % 3],
+      low = [[-w, -d], [w, -d], [w, d], [-w, d]],
+      high = [[-W, -D], [W, -D], [W, D], [-W, D]];
+    for (let s = 0; s < 4; s++) {
+      const n = (s + 1) % 4,
+        [p, q, P, Q] = [low[s], low[n], high[s], high[n]],
+        up = (v, h) => [cx + v[0], cy + Math.sign(v[1]) * Math.max(0.05, Math.abs(v[1])) , h];
+      b.slab([up(p, z + lift), up(q, z + lift), up(Q, Z + lift), up(P, Z + lift)], 0.09, m.snow && i ? "#ffffff" : c, m.snow && i ? "sn" : "m", c);
+      // Its ends hang, uneven.
+      const long = Math.hypot(q[0] - p[0], q[1] - p[1]),
+        k = Math.round(long / 0.2);
+      for (let j = 0; j < k; j++) {
+        const [t, e] = [j / k, (j + 1) / k],
+          a = [cx + p[0] + (q[0] - p[0]) * t, cy + p[1] + (q[1] - p[1]) * t],
+          g = [cx + p[0] + (q[0] - p[0]) * e, cy + p[1] + (q[1] - p[1]) * e];
+        // And here and there a darker stalk runs all the way down.
+        if (!m.snow || !i) {
+          const e2 = 0.15 + rand() * 0.6,
+            top = [cx + P[0] + (Q[0] - P[0]) * t, cy + P[1] + (Q[1] - P[1]) * t];
+          b.rod([...a, z + lift + 0.012], [a[0] + (top[0] - a[0]) * e2, a[1] + (top[1] - a[1]) * e2, z + lift + 0.012 + (Z - z) * e2], 0.011, rand() < 0.5 ? "#96691f" : "#dcb566", "m", 3);
+        }
+        b.poly([[...a, z + lift], [(a[0] + g[0]) / 2, (a[1] + g[1]) / 2, z - 0.1 - rand() * 0.12], [...g, z + lift]], STRAW[(j + i) % 3]);
+      }
+    }
+  }
+  const [w, , z] = ring(1);
+  b.rod([cx - w - 0.12, cy, z + 0.08], [cx + w + 0.12, cy, z + 0.08], 0.11, m.snow ? "#ffffff" : "#a4762a", "m", 8);
+  for (const u of [-1, -0.33, 0.33, 1]) b.rod([cx + u * w - 0.12, cy - 0.16, z - 0.06], [cx + u * w + 0.12, cy + 0.16, z + 0.22], 0.025, WOOD, "m", 5).rod([cx + u * w + 0.12, cy - 0.16, z + 0.22], [cx + u * w - 0.12, cy + 0.16, z - 0.06], 0.025, WOOD, "m", 5);
+}
+/** The same stuffs, that one can see through: under a roof, one must see who is there. */
+const thin = new Map();
+const seeThrough = (o) => {
+  if (!thin.has(o.material)) {
+    const { onBeforeCompile, customProgramCacheKey } = o.material;
+    thin.set(o.material, Object.assign(o.material.clone(), { onBeforeCompile, customProgramCacheKey }));
+  }
+  o.material = thin.get(o.material);
+};
+let roof = null,
+  clear = 0;
+/** Fades while I am under it, or just beside. */
+function roofLife(dt) {
+  const { me } = world,
+    near = me.x > HUT.x0 - 1.6 && me.x < HUT.x1 + 0.6 && me.y > HUT.y0 - 1.6 && me.y < HUT.y1 + 0.6;
+  clear = clamp(clear + ((near ? 1 : 0) - clear) * (still ? 1 : Math.min(1, dt * 0.006)), 0, 1);
+  if (clear < 0.01) clear = 0;
+  for (const s of thin.values()) Object.assign(s, { transparent: clear > 0, depthWrite: !clear, opacity: 1 - clear * 0.94 });
+}
+/** A bowl before whoever sits there, as long as there is soup. */
+let bowls = [];
+function bowlLife() {
+  const { soup } = world.commons,
+    sat = soup.ready ? world.cast.filter((q) => q.job?.on && q.job.how.pose == "sit") : [];
+  PICNIC.forEach((s, i) => (bowls[i].visible = sat.some((q) => Math.hypot(q.x - s.seat[0], q.y - s.seat[1]) < 0.35)));
+}
+function bowlFor(s, soup) {
+  const b = new Batch(),
+    [u, v] = [Math.sin(s.a), Math.cos(s.a)],
+    far = s.stump ? 0.3 : 0.46,
+    z = s.stump ? 0.6 : 0.655;
+  b.at(s.seat[0] + 0.5 + u * far, s.seat[1] + 0.5 + v * far, z, 0, 1, () => {
+    b.cyl(0, 0, 0, 0.125, 0.075, 0.09, "#fff6e2", "gl", 14).cyl(0, 0, 0.075, 0.105, 0.105, 0.02, "#e8892e", "gl", 14);
+    soup.ready?.kinds.slice(0, 3).forEach((k, i) => b.sph(Math.cos(i * 2.1) * 0.05, Math.sin(i * 2.1) * 0.05, 0.1, 0.024, FACE[k], "m", 1, 1, 0.7, 6));
+    b.rod([0.05, 0.02, 0.1], [0.17, 0.08, 0.17], 0.012, "#b98a59", "m", 5);
+  });
+  return b.group();
+}
+
 const boxAt = (x, y, w, d, h, t) => {
   const g = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshBasicMaterial({ visible: false }));
   g.position.set(x, h / 2, y);
@@ -206,6 +337,7 @@ export function dismissCommons() {
     throwAway(ground);
     ground.userData.boxes.forEach(throwAway);
   }
+  roof = null;
   ground = null;
   herd.forEach((z) => throwAway(z.g));
   herd = [];
@@ -230,11 +362,20 @@ export function callCommons() {
   world.seed = 23;
   garden(b, m, commons.beds);
   meadow(b, m);
+  hut(b, m);
   pot(b, m, commons.soup);
   ground = b.group();
+  const straw = new Batch();
+  thatch(straw, m);
+  roof = straw.group();
+  roof.traverse((o) => o.isMesh && seeThrough(o));
+  bowls = PICNIC.map((s) => bowlFor(s, commons.soup));
+  bowls.forEach((g) => (g.visible = false));
+  ground.add(roof, ...bowls);
   ground.userData.boxes = [
     ...BEDS.map(([x, y], i) => boxAt(x + 1, y + 0.5, 2, 1, 0.8, "bed:" + i)),
     boxAt(POT.x + 0.5, POT.y + 0.5, 1.1, 1.1, 1.5, "pot"),
+    ...PICNIC.map((s, i) => boxAt(s.x + 0.5, s.y + 0.5, 0.95, 0.8, 0.8, "pique:" + i)),
     boxAt(SIGN[0] + 0.5, SIGN[1] + 0.5, 1.1, 0.5, 1.4, "meadow"),
     boxAt(HAY[0] + 1, HAY[1] + 0.5, 2, 1, 1, "hay"),
   ];
@@ -404,6 +545,10 @@ let steam = 0;
 export function commonsLife(t, dt) {
   if (!ground) return;
   const { me } = world;
+  if (Math.hypot(POT.x - me.x, POT.y - me.y) < 34) {
+    roofLife(dt);
+    bowlLife();
+  }
   for (const z of herd) {
     // Nobody to see them: they wait for someone to misbehave in front of.
     if (Math.hypot(z.x - me.x, z.y - me.y) > 34) continue;
@@ -419,6 +564,14 @@ export function commonsLife(t, dt) {
 }
 
 // ───────── What one does there ─────────
+
+/** What one says at table. */
+function tasting() {
+  const { ready } = world.commons.soup;
+  if (!ready) return pick([["On est bien, à l'ombre."], ["Il ne manque plus que la soupe !"], ["J'entends les grenouilles."]]).concat("Quelqu'un a pensé au sel ?", "Vivement la prochaine soupe.");
+  return [`${nameOfSoup(ready.kinds)}… ${pick(["Un délice !", "Ça réchauffe !", "Mmmh !"])}`, "Il reste du pain ?", "Slurp.", "J'en reprendrais bien un bol."];
+}
+const sitDown = (s) => takeSeat(world.me, { ...s, lines: tasting() });
 
 const cropAt = (i) => world.commons?.beds.find((c) => c.bed == i);
 const middle = (i) => ({ x: BEDS[i][0] + 0.5, y: BEDS[i][1] });
@@ -440,6 +593,12 @@ export function commonsNear() {
   see(Math.hypot(me.x - clamp(me.x, HAY[0], HAY[0] + 1), me.y - HAY[1]), 1.6, [{ t: "hay", n: "Donner du foin" }]);
   see(Math.hypot(SIGN[0] - me.x, SIGN[1] - me.y), 1.9, [{ t: "meadow", n: commons.goats.some((g) => g.by == me.id) ? "Voir toutes les chèvres" : "Parrainer une chèvre" }]);
   see(Math.hypot(POT.x - me.x, POT.y - me.y), 1.7, commons.soup.ready ? [{ t: "bol", n: "Prendre un bol de soupe" }, { t: "pot", n: "Regarder dans la marmite" }] : [{ t: "pot", n: "Regarder dans la marmite" }]);
+  // A place to sit; beside the pot, both are offered.
+  const away = (s) => Math.hypot(s.x - me.x, s.y - me.y),
+    seat = PICNIC.reduce((p, q) => (away(q) < away(p) ? q : p)),
+    sit = { t: "pique:" + PICNIC.indexOf(seat), n: commons.soup.ready ? "Manger ma soupe ici" : "M'asseoir ici" };
+  if (best?.all.at(-1).t == "pot" && away(seat) < 1.5) best.all = [...best.all, sit];
+  else see(away(seat) + 0.3, 1.5, [sit]);
   return best;
 }
 /** Touched, or chosen. False when it is none of this. */
@@ -514,9 +673,20 @@ export function doCommons(k, a) {
       const { ready } = world.commons.soup;
       if (!ready) return;
       me.a = Math.atan2(POT.x - me.x, POT.y - me.y);
-      me.pat = now() + 2000;
-      say(me, `${nameOfSoup(ready.kinds)}… ${pick(["Un délice !", "Ça réchauffe !", "Mmmh !"])}`, 4200);
+      me.pat = now() + 1500;
+      say(me, "Attention, c'est chaud !", 2200);
+      // Off to the nearest free place with it, unless one has already gone elsewhere.
+      setTimeout(() => {
+        if (world.scene.t != "village" || !ground || me.path || me.job || Math.hypot(POT.x - me.x, POT.y - me.y) > 2) return;
+        const far = (s) => Math.hypot(s.x - me.x, s.y - me.y);
+        if (![...PICNIC].sort((p, q) => far(p) - far(q)).some(sitDown)) say(me, tasting()[0], 4200);
+      }, 1500);
     });
+  else if (k == "pique") {
+    getUp(me);
+    me.there = null;
+    if (!sitDown(PICNIC[+a])) say(me, "C'est pris !");
+  }
   else return false;
   return true;
 }

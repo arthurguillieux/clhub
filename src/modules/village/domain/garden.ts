@@ -1,6 +1,7 @@
 /**
  * The vegetable garden everyone shares, between the two roads to the north. It grows in real days, by itself; water makes
- * it quicker, and nothing ever withers: a gesture, never a chore. What is picked goes into the big pot of the square.
+ * it quicker, and nothing ever withers: a gesture, never a chore. What is picked goes into
+ * the big pot beside it, by the straw hut where one sits down to eat the soup.
  */
 export const KINDS = {
   radis: { n: "Radis", of: "de radis", the: "les radis", need: 4 },
@@ -23,8 +24,38 @@ export const BUTT: [number, number] = [22, -13];
 export const SCARECROW: [number, number] = [22, -10];
 /** Where nobody walks. */
 export const gardenBlocks = (): string[] => [...BEDS.flatMap(([x, y]) => [`${x},${y}`, `${x + 1},${y}`]), BUTT + "", SCARECROW + ""];
-/** The pot, on the square; and where one stands to look into it. */
-export const POT = { x: 21, y: 27, at: [21, 28] } as const;
+/** The straw hut, between the garden and the pond: the ground it covers, and its long table. */
+export const HUT = { x0: 18, y0: -18, x1: 24, y1: -14 } as const;
+export const TABLE = { x0: 19, x1: 23, y: -16 } as const;
+/** The pot, beside the hut; and where one stands to look into it. */
+export const POT = { x: 26, y: -16, at: [26, -15] } as const;
+/** A place to eat: on the benches of the long table, or on a stump by the fire. `to`: where one stands before sitting; `seat`: where one sits. */
+export interface PicnicSeat {
+  k: "pique";
+  x: number;
+  y: number;
+  r: number;
+  /** Which way one looks. */
+  a: number;
+  to: [number, number];
+  seat: [number, number];
+  stump?: true;
+}
+export const PICNIC: PicnicSeat[] = [
+  ...[19, 20, 21, 22].flatMap((x): PicnicSeat[] => [
+    { k: "pique", x, y: -15, r: 2, a: Math.PI, to: [x, -14], seat: [x, -15.12] },
+    { k: "pique", x, y: -17, r: 0, a: 0, to: [x, -18], seat: [x, -16.88] },
+  ]),
+  { k: "pique", x: 28, y: -16, r: 3, a: -Math.PI / 2, to: [27, -16], seat: [28, -16], stump: true },
+  { k: "pique", x: 26, y: -18, r: 0, a: 0, to: [26, -17], seat: [26, -18], stump: true },
+];
+/** The posts, the table, the benches, the stumps, the pot. */
+export const hutBlocks = (): string[] => [
+  ...["18,-18", "23,-18", "18,-15", "23,-15"],
+  ...[19, 20, 21, 22].map((x) => `${x},${TABLE.y}`),
+  ...PICNIC.map((s) => `${s.x},${s.y}`),
+  `${POT.x},${POT.y}`,
+];
 
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / 86_400_000);
 /** One for each night it has spent there, one more for each day it was watered. */
