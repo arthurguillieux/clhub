@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { Listeners } from "../engine/village";
+import type { Spot } from "../domain/spot";
 import type { Scene, VillageWorld } from "../types";
 import { loadEngine } from "./store";
 import "./village.css";
@@ -14,6 +15,8 @@ interface Props extends Listeners {
   world: VillageWorld | null;
   scene: Scene;
   homeId?: string | null;
+  /** Where I was the last time: there, rather than at the start of `scene`. */
+  back?: Spot | null;
   /** Starts with the houses coming out of the ground. */
   reveal?: boolean;
   /** The first picture is there. */
@@ -24,7 +27,7 @@ interface Props extends Listeners {
 }
 
 /** Where the engine draws. The scene and the reveal are those of the start: afterwards one asks the engine. */
-export function VillageStage({ world, scene, homeId = null, reveal, className = "", onShown, onFail, onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onWalls, onPaint, onLead, onFind, onBuild, onWater, onGarden, onSpot, onTalk, onFoe, onRide, onMouseLook, onBoard, onBottle }: Props) {
+export function VillageStage({ world, scene, homeId = null, back = null, reveal, className = "", onShown, onFail, onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onWalls, onPaint, onLead, onFind, onBuild, onWater, onGarden, onSpot, onTalk, onFoe, onRide, onMouseLook, onBoard, onBottle }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const running = useRef<Engine | null>(null);
   const ready = !!world;
@@ -62,7 +65,7 @@ export function VillageStage({ world, scene, homeId = null, reveal, className = 
       onBoard: () => heard.current.onBoard?.(),
       onBottle: () => heard.current.onBottle?.(),
     };
-    engine.mount(element, scene, homeId, listeners, reveal);
+    engine.mount(element, scene, homeId, listeners, reveal, back);
     engine.onceShown(() => onShown?.(engine));
     running.current = engine;
   });

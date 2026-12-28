@@ -126,6 +126,8 @@ export const PLATFORM = { x0: -1.5, x1: 17.5, y0: -42, y1: -39.9, z: 0.3 } as co
 export const onPlatform = (x: number, y: number) => x > PLATFORM.x0 && x < PLATFORM.x1 && y > PLATFORM.y0 && y < PLATFORM.y1;
 /** The boards by which one crosses the track. */
 export const CROSSING = { x0: -4, x1: -2 } as const;
+/** The door of the professor, on the platform: his laboratory is behind the hall. */
+export const LAB_DOOR: [number, number] = [6, -42];
 /** Where one stands to get on, and where one gets off, wagon by wagon. */
 export const DOORSTEP = (seat: number): [number, number] => {
   const wagon = Math.floor(seat / PLACES_EACH),

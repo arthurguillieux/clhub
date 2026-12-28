@@ -2,6 +2,7 @@ import * as T from "three";
 import { CROSSING, SCALE, TRACK } from "../domain/train";
 import { Batch, bend, blank, clamp, still } from "./bricks";
 import { lampPost } from "./nature";
+import { SHY } from "./southroad";
 import { world } from "./state";
 import { BRASS, CREAM, DARK, GREEN, IRON, RED, WOOD } from "./trainset";
 
@@ -105,6 +106,32 @@ export function station(m) {
   for (const s of [1, -1]) tilt(b, X - 0.4, Y + D / 2, H + rh - 0.28, s * slope, () => b.box(0, s > 0 ? 0 : -len, 0, W + 0.8, len, 0.16, roof, snow ? "sn" : "m", 0.03));
   for (const x of [X + 0.05, X + W - 0.05]) b.poly([[x, Y + 0.05, H], [x, Y + D - 0.05, H], [x, Y + D / 2, H + (D / 2) * Math.tan(slope)]], CREAM, "m").poly([[x, Y + D - 0.05, H], [x, Y + 0.05, H], [x, Y + D / 2, H + (D / 2) * Math.tan(slope)]], CREAM, "m");
   b.box(X + 1, Y + 0.7, H + 0.5, 0.6, 0.6, 1.7, "#c96a4a", "m", 0.03).box(X + 0.92, Y + 0.62, H + 2.15, 0.76, 0.76, 0.14, "#8d4a34", "m", 0.02);
+  // His laboratory is behind the hall: what boils there glows in the windows, and there are tracks up to its door.
+  const boils = ["#7fe0a0", "#ff9ec6", "#ffcf5a", "#7d6bc4"];
+  for (const [i, u] of [5.4, 6.8].entries()) for (let k = 0; k < 3; k++) {
+    const c = boils[(i * 2 + k) % 4], fx = X + u + 0.18 + k * 0.29;
+    b.cyl(fx, S + 0.16, 0.76, 0.035, 0.11, 0.17, c, on, 10).cyl(fx, S + 0.16, 0.93, 0.03, 0.03, 0.1, "#eaf7f8", "gl", 8);
+  }
+  if (lit) for (const u of [5.9, 7.3]) b.halo(X + u, S + 0.3, 1.1, 2.2, "#1d7a48");
+  for (let i = 0; i < 9; i++) {
+    const fy = S + 1.9 - i * 0.22, fx = X + 4.2 + (i % 2 ? 0.13 : -0.13) + Math.sin(i) * 0.05;
+    b.cyl(fx, fy, 0.315, 0.06, 0.06, 0.006, "#5fae4c", "m", 9);
+    for (const k of [-1, 0, 1]) b.cyl(fx + k * 0.065, fy - 0.1, 0.315, 0.026, 0.026, 0.006, "#5fae4c", "m", 7);
+  }
+  // The great flask that serves as a shop sign, on its bracket, and its bubbles.
+  const [fx, fy] = [X + 5.12, S + 1.45];
+  b.rod([X + 5.12, S, 3.35], [fx, fy + 0.1, 3.35], 0.045, IRON, "me", 8).rod([X + 5.12, S, 2.95], [fx, S + 0.8, 3.33], 0.03, IRON, "me", 6).rod([fx, fy, 3.35], [fx, fy, 3.22], 0.02, IRON, "me", 6);
+  b.cyl(fx, fy, 2.42, 0.1, 0.36, 0.5, "#38cf7c", on, 20).cyl(fx, fy, 2.42, 0.09, 0.4, 0.56, "#eafff2", "gs", 20).cyl(fx, fy, 2.92, 0.09, 0.09, 0.28, "#eafff2", "gl", 14).tor(fx, fy, 3.2, 0.1, 0.022, "#eafff2", Math.PI / 2, "gl");
+  for (const [u, z, r] of [[-0.12, 2.52, 0.045], [0.08, 2.6, 0.06], [0, 2.74, 0.035]]) b.sph(fx + u, fy + 0.2, z, r, "#eafff2", "on", 1, 1, 1, 8);
+  b.halo(fx, fy, 2.6, lit ? 3 : 1.4, lit ? "#1d8a50" : "#0f3a24");
+  // Its board, standing on the edge of the roof: the three of them look over it.
+  b.box(X + 1.93, S + 0.56, 3.86, 4.54, 0.08, 1.12, "#2f7d74", "m", 0.03);
+  for (const u of [2.4, 4.2, 6]) b.rod([X + u, S + 0.55, 4.7], [X + u, S - 0.35, 4.35], 0.035, IRON, "me", 6);
+  for (const [i, u] of [2.75, 4.2, 5.65].entries()) b.at(X + u, S + 0.42, 4.93, 0, 1.15, () => SHY[i](b));
+  // By the door: a crate held up by a stick, a biscuit under it. It is trial number 12.
+  b.box(X + 5.75, S + 0.45, 0.3, 0.7, 0.55, 0.03, "#d9c08a", "m", 0.01).rod([X + 6.1, S + 0.92, 0.3], [X + 6.1, S + 0.9, 0.62], 0.02, WOOD);
+  tilt(b, X + 5.77, S + 0.44, 0.34, -0.5, () => { for (let i = 0; i < 4; i++) b.box(i * 0.165, 0, 0.26, 0.15, 0.6, 0.04, "#c79a63", "m", 0.01); b.box(0, 0, 0, 0.66, 0.05, 0.28, "#c79a63", "m", 0.01).box(0, 0, 0, 0.05, 0.6, 0.28, "#b98a58", "m", 0.01).box(0.61, 0, 0, 0.05, 0.6, 0.28, "#b98a58", "m", 0.01); });
+  b.cyl(X + 6.1, S + 0.72, 0.33, 0.07, 0.07, 0.02, "#e0a95a", "m", 10);
   // The clock tower.
   const [tx, ty] = [X + W, Y + 0.5];
   b.box(tx, ty, 0, 2.2, 2.2, 6.1, CREAM, "m", 0.03).box(tx - 0.08, ty - 0.08, 0, 2.36, 2.36, 0.5, "#9c8f80", "m", 0.03).box(tx - 0.08, ty - 0.08, 4, 2.36, 2.36, 0.14, RED, "m", 0.02).box(tx - 0.12, ty - 0.12, 6.05, 2.44, 2.44, 0.18, "#c96a4a", "m", 0.03);
@@ -122,6 +149,9 @@ export function station(m) {
   b.halo(L + 2.45, S + 0.3, 1.25, 2, "#1d7a48").halo(L + 0.95, S + 0.3, 0.1, 1.8, "#1d7a48");
   // Two ears behind the round window: something is in there.
   b.rod([L + 2.3, S + 0.125, 1.2], [L + 2.26, S + 0.125, 1.42], 0.05, "#1c3b2c").rod([L + 2.52, S + 0.125, 1.2], [L + 2.58, S + 0.125, 1.42], 0.05, "#1c3b2c").sph(L + 2.42, S + 0.12, 1.12, 0.17, "#1c3b2c", "m", 1, 0.15, 0.9);
+  // Over it, the dome from which he watches the southern road.
+  b.cyl(L + 1.35, Y + 1.85, 2.2, 1.08, 1.12, 0.42, CREAM, "m", 26).cap(L + 1.35, Y + 1.85, 2.62, 1.05, snow ? "#f4f7fc" : "#7fb8a6", 0.5, 0, "gl").tor(L + 1.35, Y + 1.85, 2.62, 1.06, 0.045, BRASS, Math.PI / 2, "me");
+  b.rod([L + 1.45, Y + 2.35, 3.05], [L + 1.7, Y + 3.45, 3.75], 0.17, BRASS, "me", 14).rod([L + 1.68, Y + 3.36, 3.7], [L + 1.72, Y + 3.54, 3.81], 0.22, DARK, "m", 14);
   b.rod([L + 3.05, Y + 2, 2.2], [L + 3.05, Y + 2, 3.3], 0.09, IRON, "m", 10).sph(L + 3.1, Y + 2, 3.6, 0.2, "#bfffd2", "m").sph(L + 3.35, Y + 1.9, 4.05, 0.3, "#d6ffe2", "m");
   // Life on the platform.
   for (const x of [-0.8, 16.9]) lampPost(b, x, -41, lit);
@@ -151,6 +181,8 @@ export function station(m) {
     G.add(s);
   };
   sign(4.6, 0.66, X + 4.2, S + 1.62, 2.22, [["GARE D'ILLUMIS", 0.36]], "#17443a", "#fdf3d6", BRASS);
+  sign(4.4, 1, X + 4.2, S + 0.66, 4.42, [["LABORATOIRE", 0.42], ["des bestioles de la route du sud", 0.2]], "#eafff2", "#1f5a50", "#2f7d74");
+  sign(0.5, 0.36, X + 4.53, S + 0.12, 1.45, [["Entrez.", 0.1], ["Doucement.", 0.075]], "#fffaf0", "#5b2f22");
   sign(1.5, 0.5, L + 1, S + 0.16, 1.36, [["PRIVÉ", 0.19], ["(c'est un placard)", 0.15]], "#f6ecd2", "#5b2f22");
   return G;
 }

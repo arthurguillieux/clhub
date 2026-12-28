@@ -428,3 +428,80 @@ export function playPond(k) {
     note(out, { f: k == "prise" ? 220 : 330, f2: k == "prise" ? 440 : 120, at, last: 0.24, gain: 0.1 });
   }
 }
+
+// ───────── The band of the forest ─────────
+
+let bandBus = null;
+function band() {
+  if (bandBus) return bandBus;
+  const g = audio.createGain(),
+    through = (f) => {
+      const k = audio.createBiquadFilter();
+      k.type = "lowpass";
+      k.frequency.value = f;
+      k.Q.value = 0.4;
+      k.connect(g);
+      return k;
+    };
+  g.gain.value = 0;
+  g.connect(out);
+  return (bandBus = { g, reed: through(1700), wood: through(1500) });
+}
+/** A breath that lasts: it comes, stays, and stops. */
+function hold(to, { type, f, at, last, gain, attack = 0.03, detune = 0, trembles = 0 }) {
+  const o = audio.createOscillator(),
+    g = audio.createGain(),
+    end = at + Math.max(last, attack + 0.05);
+  o.type = type;
+  o.frequency.value = f;
+  o.detune.value = detune;
+  if (trembles) {
+    const l = audio.createOscillator(),
+      m = audio.createGain();
+    l.frequency.value = 5.2;
+    m.gain.setValueAtTime(0, at);
+    m.gain.linearRampToValueAtTime(trembles, at + 0.5);
+    l.connect(m).connect(o.detune);
+    l.start(at);
+    l.stop(end + 0.12);
+  }
+  g.gain.setValueAtTime(0, at);
+  g.gain.linearRampToValueAtTime(gain, at + attack);
+  g.gain.setValueAtTime(gain * 0.85, end);
+  g.gain.linearRampToValueAtTime(0, end + 0.08);
+  o.connect(g).connect(to);
+  o.start(at);
+  o.stop(end + 0.12);
+}
+/** From nothing to full, as one comes nearer. */
+export function bandLevel(v) {
+  if (!bandBus && !v) return;
+  if (!open()) return;
+  band().g.gain.setTargetAtTime(v * 0.8, audio.currentTime, 0.12);
+}
+export function hushBand() {
+  if (bandBus) bandBus.g.gain.setTargetAtTime(0, audio.currentTime, 0.05);
+}
+/** One note of the concert (domain/concert.ts), `wait` seconds from now, `last` seconds long. */
+export function playBand({ who, n, v }, wait, last) {
+  if (!open()) return;
+  const b = band(),
+    at = audio.currentTime + 0.05 + wait,
+    f = 440 * 2 ** ((n - 69) / 12);
+  if (who == "owl") {
+    hold(b.wood, { type: "square", f, at, last, gain: 0.05 * v, attack: 0.04, trembles: last > 0.7 ? 9 : 0 });
+    hold(b.g, { type: "triangle", f, at, last, gain: 0.1 * v, attack: 0.04, trembles: last > 0.7 ? 9 : 0 });
+  } else if (who == "hedgehog") for (const d of [-7, 6]) hold(b.reed, { type: "sawtooth", f, at, last, gain: 0.08 * v, attack: 0.05, detune: d });
+  else if (who == "fox") {
+    note(b.g, { type: "triangle", f, at, last: Math.min(1.4, last + 0.35), gain: 0.42 * v, attack: 0.008 });
+    note(b.g, { f: f * 2, at, last: 0.25, gain: 0.1 * v });
+  } else if (n == 0) note(b.g, { f: 105, f2: 46, at, last: 0.22, gain: 0.5 * v });
+  else if (n == 1) noise(b.g, { at, last: 0.13, gain: 0.3 * v, f: 1900, q: 0.6 });
+  else noise(b.g, { at, last: n == 3 ? 2 : 0.06, gain: (n == 3 ? 0.14 : 0.12) * v, f: 8200, type: "highpass" });
+}
+/** Hands and wings, a few or many. */
+export function playClaps(many) {
+  if (!open()) return;
+  const b = band();
+  for (let i = 0; i < 26 + many * 8; i++) noise(b.g, { at: audio.currentTime + 0.1 + Math.random() * 3.2, last: 0.05, gain: 0.05 + Math.random() * 0.05, f: 1300 + Math.random() * 900, q: 1.3 });
+}

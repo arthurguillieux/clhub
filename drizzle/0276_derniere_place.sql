@@ -1,0 +1,1 @@
+ALTER TABLE "village_member" ADD COLUMN "last_spot" jsonb;

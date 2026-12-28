@@ -102,6 +102,18 @@ const LOOKS = {
     lantern(b, x, 0.03, 1.62, m.lit, "#4a4f5c");
     path(b, w, m, 5);
   },
+  /** Out of the laboratory: two posts of the station, and a flask on each. */
+  labo(b, m) {
+    const w = 2;
+    posts(b, w, 1.5, "#2f7d74", "wv", "#f7fbf7");
+    for (const s of [-1, 1]) {
+      const x = s * (w / 2 + 0.13),
+        c = s < 0 ? "#7fe0a0" : "#ff9ec6";
+      b.cyl(x, 0.03, 1.5, 0.06, 0.2, 0.26, c, m.lit ? "on" : "gl", 14).cyl(x, 0.03, 1.76, 0.055, 0.055, 0.14, "#eaf7f8", "gl", 10);
+      if (m.lit) b.halo(x, 0.03, 1.65, 1.5, shade(c, 0.35));
+    }
+    path(b, w, m, 5);
+  },
   /** Out of the bar: two dark posts, a line of light on each. */
   bar(b, m) {
     const w = 2;

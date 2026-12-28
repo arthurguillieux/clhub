@@ -44,7 +44,12 @@ test.beforeEach(async () => {
   await reset();
   await sql(`insert into village_member (member_id, raised_at) values (${ME}, now())`);
 });
-test.afterEach(reset);
+test.afterEach(async ({ page }) => {
+  // Leaving writes down where one was: before the rows go, not in the middle of the next scenario.
+  await page.goto("about:blank").catch(() => {});
+  await page.waitForTimeout(300);
+  await reset();
+});
 
 const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le village du CLHUB/ });
 
@@ -307,8 +312,10 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
   await expect(page.locator(".vg-lb", { hasText: "Le musée" })).toHaveCount(1, { timeout: 90_000 });
 
-  // Back on the square, the word is read from afar, and taken down.
+  // One comes back where one was. Out on the square, the word is read from afar, and taken down.
   await page.goto("/village");
+  await expect(page.locator(".vg-lb", { hasText: "Le musée" })).toHaveCount(1, { timeout: 150_000 });
+  await page.getByRole("button", { name: "Sortir au village" }).first().dispatchEvent("click");
   await page.locator(".vg-lb", { hasText: line }).dispatchEvent("click", undefined, { timeout: 120_000 });
   await word.getByRole("button", { name: "Décrocher" }).click();
   await page.getByRole("button", { name: "Décrocher le mot" }).click();
@@ -1062,7 +1069,8 @@ test("the village: the little train", { tag: "@v3" }, async ({ page, browser, ba
   await shot(page, "train-quai");
   await friend.getByRole("button", { name: "Descendre du train" }).click({ timeout: 120_000 });
   await expect(friend.getByRole("button", { name: "Descendre du train" })).toHaveCount(0, { timeout: 15_000 });
-  await other.close();
+  // Closing a whole village can take this machine a minute: the ride doesn't wait.
+  const gone = other.close();
 
   // The ride goes on without them; at the end, my ticket, and the platform again.
   await shot(page, "train-tour");
@@ -1071,6 +1079,7 @@ test("the village: the little train", { tag: "@v3" }, async ({ page, browser, ba
   await shot(page, "train-retour");
   await expect(choice).toBeVisible({ timeout: 60_000 });
   expect(await sql(`select 1 from village_souvenir where member_id = ${ME} and souvenir = 'billet'`)).toHaveLength(1);
+  await gone;
 });
 
 /** The pond: a bottle thrown, written again and taken back; then a rod, whatever comes up, until the neighbour's bottle does. */
@@ -1124,6 +1133,55 @@ test("the village: fishing at the pond", { tag: "@v2" }, async ({ page }) => {
   await panel.getByRole("button", { name: "Remettre la bouteille à l'eau" }).click();
   await choice("Ranger la canne").click({ timeout: 30_000 });
   await expect(choice("Pêcher")).toBeVisible({ timeout: 30_000 });
+});
+
+/** The concert of Saturday evenings, tried by an admin on any day: the band plays, one listens, and its poster tells the programme. */
+test("the village: the concert of the park", { tag: "@v1" }, async ({ page }) => {
+  test.setTimeout(480_000);
+  await setRole("admin");
+  // What the admins try it with, any day of the week.
+  await page.goto("/village?essai=concert");
+  const choice = (n: string) => page.locator(".vg-hud").getByRole("button", { name: n });
+  await choice("Écouter le concert").click({ timeout: 150_000 });
+  await expect(choice("Couper la musique")).toBeVisible({ timeout: 30_000 });
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/concert.png` });
+  await choice("Couper la musique").click();
+  await expect(choice("Écouter le concert")).toBeVisible({ timeout: 30_000 });
+  // Its poster, to the left of the bandstand once the view has settled: a touch on it is enough.
+  const poster = page.getByRole("region", { name: "L'affiche du kiosque" });
+  await expect(async () => {
+    await page.locator("canvas.vg-canvas").click({ position: { x: 420, y: 285 } });
+    await expect(poster).toBeVisible({ timeout: 5000 });
+  }).toPass({ timeout: 60_000 });
+  await expect(poster).toContainText("Ce soir, jusqu'à minuit : l'orchestre de la forêt joue");
+  await poster.getByRole("button", { name: "Je reste écouter" }).click();
+  await expect(poster).toHaveCount(0);
+});
+
+/** The laboratory of the station: its board, its notebook page after page; and one is still there after leaving and coming back. */
+test("the village: the laboratory", { tag: "@v2" }, async ({ page }) => {
+  test.setTimeout(480_000);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.locator("button.vg-lb", { hasText: "La gare d'Illumis" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  const mark = (n: string) => page.locator("button.vg-lb.vg-use").and(page.getByRole("button", { name: n }));
+  const choice = (n: string) => page.locator(".vg-hud").getByRole("button", { name: n });
+  await choice("Entrer dans le laboratoire").click({ timeout: 150_000 });
+  await mark("Lire le tableau noir").dispatchEvent("click", undefined, { timeout: 90_000 });
+  const board = page.getByRole("region", { name: "Le tableau du professeur" });
+  await choice("Lire le tableau noir").click({ timeout: 60_000 });
+  await expect(board).toContainText("Trois espèces");
+  await board.getByRole("button", { name: "Lire la suite" }).click();
+  await expect(board).toContainText("Le Moussu");
+  await board.getByRole("button", { name: "Refermer" }).click();
+  await expect(board).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/labo.png` });
+
+  await page.goto("/");
+  await page.goto("/village");
+  await expect(mark("Lire le tableau noir")).toBeAttached({ timeout: 150_000 });
+  await page.getByRole("button", { name: "Sortir au village" }).first().dispatchEvent("click");
+  await expect(choice("Entrer dans le laboratoire")).toBeVisible({ timeout: 90_000 });
 });
 
 /** L'Atelier: a tool at its counter, then the hut of what is given away, up to its page. */

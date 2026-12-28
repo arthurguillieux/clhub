@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, useTransition, type RefObject } from 
 import { Button } from "@/core/ui/components/Button";
 import { ConfirmDeleteButton } from "@/core/ui/components/ConfirmDeleteButton";
 import { toast } from "@/core/ui/components/Toaster";
-import { answerBottleAction, bottlesAction, fishBottleAction, readAnswersAction, rewriteBottleAction, takeBottleAction, throwBottleAction } from "../actions";
+import { answerBottleAction, fishBottleAction, readAnswersAction, rewriteBottleAction, takeBottleAction, throwBottleAction } from "../actions";
 import type { Bottles, FoundBottle, MyBottle } from "../data/bottles";
 import type { loadEngine } from "./store";
 
@@ -17,8 +17,11 @@ export function useBottles(near: boolean, engine: RefObject<Engine | null>) {
   const [bottles, setBottles] = useState<Bottles | null>(null);
   const reload = useCallback(
     () =>
-      bottlesAction().then(
-        (b) => {
+      // Read on its own: an action would keep the next ones waiting behind it, getting off the train included.
+      fetch("/api/village/bouteilles").then(
+        async (r) => {
+          if (!r.ok) return;
+          const b = (await r.json()) as Bottles;
           setBottles(b);
           engine.current?.bottles(b.waiting);
         },

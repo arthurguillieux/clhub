@@ -12,6 +12,7 @@ import { around, BRASS, CREAM, cup, DARK_WOOD, lamplight, onWest, sash, seat, sh
 import { playHome } from "./sound";
 import { world } from "./state";
 import { air } from "./sun";
+import { laboratory, labLife, labSheets, leaveLab, readThere } from "./labo";
 import { handTool, workshop } from "./workshop";
 
 /** Behind the doors of the square: the tea room and its second-hand books, the games bar, and L'Atelier (workshop.js; domain/rooms.ts says what stands where). */
@@ -346,6 +347,7 @@ const LOOK = {
   the: { draw: teaRoom, chair: "#2f7a5f", LT: [[6.5, 1, 0.7, "#ff8a3a"], [3.5, 6.2, 2.2, "#ffc27a"], [8.5, 5.2, 2.2, "#ffc27a"], [11.6, 3.4, 2.6, "#ffd9a0"]] },
   // Darker than outside at any hour: the lights are what one comes for.
   bar: { draw: bar, chair: "#8a2f38", mood: { sky: "#ffd9b8", low: "#5a3550", day: 0.5, sun: "#ffc890", shine: 0.55, lamp: 1.7, far: 11 }, LT: [[3.4, 3.2, 2.2, "#ffb060"], [9.6, 1.6, 2.4, "#ff6fb8"], [5.5, 7.5, 2.4, "#ffc890"], [11.5, 7, 2.4, "#ffc890"]] },
+  labo: { draw: laboratory, chair: "#7fb8a6", LT: [[6, 1.6, 1.6, "#8dffb0"], [6.5, 5.6, 2.4, "#fff0d0"], [11.6, 3.2, 2.4, "#eafff2"], [11.2, 8.2, 1.4, "#ffe0a0"]] },
   atelier: { draw: workshop, chair: "#f2b632", LT: [[2.5, 1.9, 2.4, "#ffd9a0"], [6.5, 6, 2.4, "#ffe0b0"], [11.6, 3.4, 2.4, "#ffd9a0"], [2.4, 6, 1.8, "#ffc27a"]] },
 };
 /** The last covers of the club, on the table of the tea room. */
@@ -430,8 +432,8 @@ export function roomScene(k) {
   });
   const { counter } = room,
     ask = { t: "commande", n: counter.n };
-  acts.push({ x: counter.at[0], y: counter.at[1], rd: 1.25, k: -0.1, ...ask, all: [ask, { t: "z:" + k, n: counter.card }] });
-  labs.push({ x: counter.at[0] + (k == "bar" ? 1.9 : 1.5), y: counter.at[1] - 1.3, z: 2.1, n: { the: "🫖", bar: "🍹", atelier: "🔧" }[k], t: "commande", c: "use", al: counter.n });
+  acts.push({ x: counter.at[0], y: counter.at[1], rd: 1.25, k: -0.1, ...ask, all: [ask, ...(counter.card ? [{ t: "z:" + k, n: counter.card }] : [])] });
+  labs.push({ x: counter.at[0] + (k == "bar" ? 1.9 : 1.5), y: counter.at[1] - 1.3, z: 2.1, n: { the: "🫖", bar: "🍹", atelier: "🔧", labo: "🧪" }[k], t: "commande", c: "use", al: counter.n });
   if (k == "atelier") {
     acts.push({ x: 8, y: 1, rd: 1.1, t: "etabli", n: "Bricoler" });
     labs.push({ x: 8.5, y: 0.4, z: 1.75, n: "🪚", t: "etabli", c: "use", al: "Bricoler" });
@@ -447,19 +449,27 @@ export function roomScene(k) {
     keeper.userData.t = "commande";
     G.push(keeper);
   } else if (k == "the") coversOn(G);
+  else if (k == "labo") labSheets(G);
   G.push(wayOut(k, room.exit[0] + 0.5, h).group());
   return { w, h, G, bl, soft, acts, labs, items: [...items, ...chairs], LT: LOOK[k].LT, mood: LOOK[k].mood && { ...LOOK[k].mood, fog: m.hor }, name: room.n, exit: room.exit, ok: () => true, pass: () => true };
 }
 
 // ───────── What happens there ─────────
 
-let on = { open: () => {} };
+let on = { open: () => {}, talk: () => {} };
 export const hearRooms = (f) => (on = f);
 /** Busies me with something of the room: engine/life.js, given by village.js. */
 let busy = () => false;
 export const lendRooms = (f) => (busy = f);
 
 const farFrom = ([x, y]) => Math.hypot(world.me.x - x, world.me.y - y);
+/** After a text of the laboratory: the next one, or enough. */
+export function answerRoom(c) {
+  if (!c.startsWith("lu")) return false;
+  const t = ROOMS[roomKey()]?.things.find((q) => q.k == c.slice(10));
+  on.talk(t ? readThere(t) : null);
+  return true;
+}
 /** Something touched, or chosen when near it; true when it is of this room. */
 export function meetRoom(k, a) {
   const key = roomKey();
@@ -471,6 +481,7 @@ export function meetRoom(k, a) {
     if (!t) return true;
     // From afar one goes there first.
     if (farFrom(t.at) > 2.6) walk(world.me, ...t.at, true);
+    else if (t.says) on.talk(readThere(t));
     else on.open(t.open ? { kind: "corner", corner: t.open } : { kind: "link", href: t.href });
     return true;
   }
@@ -524,6 +535,7 @@ function serve(order) {
   me.glass = order.n;
   const b = new Batch();
   if (key == "atelier") handTool(b, order.k, order.c);
+  else if (key == "labo") b.cyl(0, 0, 0, 0.022, 0.075, 0.1, order.c, "gl", 12).cyl(0, 0, 0.1, 0.02, 0.022, 0.08, "#eaf7f8", "gl", 10);
   else if (key == "the") cup(b, 0, 0, 0, "#fffaf0", order.c);
   else b.cyl(0, 0, 0, 0.05, 0.038, 0.15, order.c, "gl", 12).cyl(0, 0, 0.15, 0.052, 0.05, 0.03, "#dff2f4", "gl", 12).rod([0.01, 0, 0.1], [0.05, 0.02, 0.27], 0.009, "#ffffff", "m", 5);
   glass = b.group();
@@ -539,6 +551,7 @@ function putDown() {
   glass = null;
 }
 export function leaveRoom() {
+  leaveLab();
   putDown();
   if (world.me) world.me.glass = null;
   darts = [];
@@ -573,6 +586,7 @@ function throwDart() {
 export function roomLife(t) {
   if (!roomKey()) return;
   const { me } = world;
+  labLife(t);
   for (const d of darts) {
     if (d.stuck) continue;
     const u = still ? 1 : Math.max(0, Math.min(1, (t - d.t0) / 330));

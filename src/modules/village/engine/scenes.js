@@ -590,7 +590,7 @@ export function villageScene() {
   whole(6.2, -43.5, 8.4, 3.3, 5, "gare:quai");
   whole(11.5, -43.6, 2.2, 2.2, 8, "gare:quai");
   whole(14.8, -43.2, 3.4, 2.5, 2.8, "gare:quai");
-  acts.push({ x: 6, y: -42, t: "gare:porte", n: "Frapper chez le chef de gare", rd: 1.7 }, { x: 15, y: -42, t: "gare:hublot", n: "Regarder par le hublot", rd: 1.7 });
+  acts.push({ x: 6, y: -42, t: "gare:porte", n: "Entrer dans le laboratoire", rd: 1.7 }, { x: 15, y: -42, t: "gare:hublot", n: "Regarder par le hublot", rd: 1.7 });
   // What is looked after together (commons.js): for those it is open to.
   if (world.commons) {
     [...gardenBlocks(), ...meadowBlocks(), ...hutBlocks()].forEach((c) => bl.add(c));

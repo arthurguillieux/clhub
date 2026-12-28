@@ -74,29 +74,21 @@ type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
 type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say"; to?: string } | { kind: "custom" } | { kind: "household" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
 
-/** The room I left for a page of the club: coming back to the village, one is there again (the tea room, the bar). */
-const LEFT = "vg-room";
-const roomLeft = () => {
-  try {
-    const k = sessionStorage.getItem(LEFT);
-    return isRoom(k) ? k : null;
-  } catch {
-    return null;
-  }
-};
+/** Where I am, as long as this page of the browser lives: fresher than what came with the village when one goes back to it. */
+let lastHere: Spot | null = null;
 
 /** An admin tries it: so long before midnight, in ms. */
 const TRIAL_MS = 40_000;
 
 /** The village, full screen. `night`: come for New Year's Eve; `tv`: on the living room's television, `qr` being the way in for the phones. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
-export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null; veil?: boolean; bottles?: boolean }; discovered: boolean; trying?: string | null }) {
+export function VillageApp({ start, back: left = null, discovered, trying = null, night = null }: { /** Where I was the last time I left. */ back?: Spot | null; night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null; veil?: boolean; bottles?: boolean }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
   const engine = useRef<Engine | null>(null);
   const router = useRouter();
   const [flat, setFlat] = useState(false);
-  const [back] = useState(() => (typeof window === "undefined" || start.look || start.chest || start.note || start.plot || start.work || start.veil || start.bottles || trying ? null : roomLeft()));
+  const [back] = useState(() => (start.home || start.look || start.chest || start.note || start.plot || start.work || start.veil || start.bottles || trying || night || !discovered ? null : typeof window === "undefined" ? left : (lastHere ?? left)));
   const [shown, setShown] = useState(false);
   /** On my bicycle: the admins only, for now. */
   const [riding, setRiding] = useState(false);
@@ -239,11 +231,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     setPanel({ kind: "chest" });
     openWorkshop();
   };
-  // Through a door of the square: the page one leaves for leads back there.
   const room = scene.t === "salle" && isRoom(scene.part) ? scene.part : null;
-  const leaveFor = () => {
-    if (room) sessionStorage.setItem(LEFT, room);
-  };
   // On the table of the tea room, the covers of the last recos.
   useEffect(() => {
     if (room !== "the") return;
@@ -467,13 +455,13 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
       {!lost && (
         <VillageStage
           world={world}
-          scene={start.home ? "home" : night ? "agora" : back ? "salle" : "village"}
-          homeId={start.home ?? back}
+          scene={start.home ? "home" : night ? "agora" : "village"}
+          homeId={start.home}
+          back={back}
           reveal={revealing}
           className="absolute! inset-0"
           onShown={(e) => {
             engine.current = e;
-            sessionStorage.removeItem(LEFT);
             setShown(true);
             setMouse(matchMedia("(hover: hover) and (pointer: fine)").matches);
             setUntold(matchMedia("(pointer: coarse)").matches && !localStorage.getItem(LED));
@@ -507,7 +495,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onBuild={build}
           onWater={water}
           onGarden={tendBed}
-          onSpot={(spot) => !trying && !tv && iAm(spot)}
+          onSpot={(spot) => {
+            if (trying || tv) return;
+            lastHere = spot;
+            iAm(spot);
+          }}
           onTalk={setTalk}
           onAway={leave}
           onRide={setRiding}
@@ -526,7 +518,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onOpen={(what) => {
             if (what.kind === "chest") return openChest();
             if (what.kind === "link") {
-              leaveFor();
               return router.push(what.href);
             }
             if (what.kind === "person" && what.wave) return wave(what.who);
@@ -669,7 +660,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           {panel && !editing && !lost && data && world && (
             <aside
               ref={side}
-              onClickCapture={(e) => (e.target as Element).closest("a") && leaveFor()}
               aria-label="Panneau du village"
               data-look={looksLike(panel)}
               className={`vg-panel absolute inset-x-0 bottom-0 flex flex-col rounded-t-3xl border border-line bg-surface text-ink shadow-2xl md:inset-x-auto md:top-3 md:right-3 md:bottom-auto md:rounded-card md:w-[25rem] ${panel.kind === "look" ? "h-[68dvh] md:h-[calc(100%-1.5rem)]" : "max-h-[62dvh] md:max-h-[calc(100%-1.5rem)]"}`}

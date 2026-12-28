@@ -5,16 +5,20 @@ import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf, STAIRS, WELL } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
+import { makePace } from "../domain/pace";
 import { VILLAGE_CAT } from "../domain/pets";
 import { denOf } from "../domain/playground";
 import { SITES } from "../domain/sites";
 import { newsLife } from "./newslight";
 import { ride as mountBike, speedOf } from "./bike";
+import { DOORSTEP, LAB_DOOR } from "../domain/train";
+import { parkAt } from "../domain/park";
+import { answerBand, bandGroups, bandNear, callConcert, concertLife, dismissBand, hearBand, meetBand, tryConcert } from "./concert";
 import { callPark, dismissPark, meetPark, parkGroups, parkLife, parkNear, parkSeats } from "./park";
 import { callPlay, dismissPlay, gameOf, goPlay, leavePlay, meetPlay, playChoices, playGroups, playLife, seenAt } from "./playthings";
 import { AGORA_DOOR, NOTICES, OUTSIDE, SEATS, SHOPS } from "../domain/square";
 import { isRoom, ROOMS } from "../domain/rooms";
-import { hearRooms, leaveRoom, lendRooms, meetRoom, roomLife, roomScene, showCovers } from "./rooms";
+import { answerRoom, hearRooms, leaveRoom, lendRooms, meetRoom, roomLife, roomScene, showCovers } from "./rooms";
 import { DOORS } from "../domain/museum";
 import { WILD, rise } from "../domain/wild";
 import { AT_GATE, cameBy, EDGE, leadsTo, SWORD } from "../domain/woods";
@@ -42,6 +46,8 @@ import {
   follow,
   layer,
   leaveStage,
+  nearest,
+  reached,
   openWays,
   push,
   say,
@@ -161,14 +167,14 @@ const SOFT = (() => {
     return false;
   }
 })();
-const tried = new Set();
-let level = 0;
-let pace = { from: 0, n: 0, mean: 16, last: 0 };
-const settlePace = (ms) => (pace = { ...pace, from: now() + ms, n: 0, mean: 16 });
+const pace = makePace();
+let lastGap = 0;
+const settlePace = (ms) => pace.settle(now() + ms);
 function setLevel(q) {
-  level = q;
+  pace.level = q;
   const d = devicePixelRatio || 1;
-  renderer.setPixelRatio([Math.min(d, coarse ? 1.6 : 2), Math.min(d, 1), 0.8, 0.65, SOFT ? 0.35 : 0.5][q]);
+  // On a phone, held closer to the eyes and three times as dense, each step must go unnoticed.
+  renderer.setPixelRatio(coarse && !SOFT ? Math.min(d, [1.6, 1.3, 1.05, 0.8, 0.6][q]) : [Math.min(d, 2), Math.min(d, 1), 0.8, 0.65, SOFT ? 0.35 : 0.5][q]);
   renderer.setSize(world.width, world.height, false);
   settlePace(700);
   try {
@@ -179,18 +185,14 @@ function setLevel(q) {
 let rhythm = 16;
 export const setRhythm = (ms) => (rhythm = ms);
 function judge(t) {
-  const g = t - pace.last;
-  pace.last = t;
-  if (SOFT || g > 500 || t < pace.from) return;
-  pace.n++;
-  pace.mean += (g - pace.mean) * 0.06;
-  if (pace.n > 50 && level < 4 && pace.mean > Math.max(level == 3 ? 45 : 22, rhythm * 1.35)) {
-    tried.add(level);
-    setLevel(Math.min(4, level + (pace.mean > Math.max(40, rhythm * 2) && level < 2 ? 2 : 1)));
-  } else if (pace.n > 240 && level > 0 && pace.mean < Math.max(17.8, rhythm * 1.08) && !tried.has(level - 1)) setLevel(level - 1);
+  const g = t - lastGap;
+  lastGap = t;
+  if (SOFT) return;
+  const next = pace.heard(g, t, rhythm);
+  if (next != null) setLevel(next);
 }
 /** How long between two pictures: on battery and slow devices, fewer. */
-const beatOf = () => (SOFT ? 400 : level == 4 ? 150 : level == 3 || (coarse && world.scene.t == "band") ? 30 : 0);
+const beatOf = () => (SOFT ? 400 : pace.level == 4 && pace.crawls ? 150 : pace.level > 2 || (coarse && world.scene.t == "band") ? 30 : 0);
 
 function measure() {
   const w = host?.clientWidth || 800,
@@ -359,6 +361,10 @@ function everything() {
   return all;
 }
 function build() {
+  if (latest) known = sceneryOf(latest);
+  knownLit = litHomes();
+  litDue = false;
+  pace.elsewhere();
   settlePace(1300);
   strike();
   // One ground is kept, this season's at this hour: it is the heaviest thing there is.
@@ -414,7 +420,7 @@ function build() {
       e.onclick = () => touch(l.t);
     }
     labels.append(e);
-    return { e, x: l.x, y: l.y, z: l.z, t: l.t, inside: l.inside };
+    return { e, x: l.x, y: l.y, z: l.z, t: l.t, inside: l.inside, out: /\bout\b/.test(l.c ?? "") };
   });
   nameAgora();
   world.cast.forEach(dress);
@@ -422,6 +428,7 @@ function build() {
   callCommons();
   callWonders();
   callPark();
+  callConcert();
   callPlay();
   dressParty();
   lightUp();
@@ -463,6 +470,7 @@ const cornerAt = (q) => {
 function sitOut(q, there) {
   if (OUTSIDE.includes(q.corner) && world.scene.t == "village" && !partying()) {
     if (q.corner == "affiche") return there ? enter(q, NOTICES.at[0] + (q.n.length % 2), NOTICES.at[1]) : walk(q, ...NOTICES.at);
+    if (q.corner == "labo") return there ? enter(q, LAB_DOOR[0] + 2, LAB_DOOR[1] + 1) : walk(q, LAB_DOOR[0] + 2, LAB_DOOR[1] + 1);
     // No table before L'Atelier: one looks through its window.
     if (q.corner == "atelier") {
       const [x, y] = SHOPS.atelier.at;
@@ -819,6 +827,8 @@ function touch(t) {
   if (k == "coup") return swing();
   if (k == "marches") return takeStairs(go);
   if (world.scene.t == "bois" && meetWoods(k)) return;
+  // Done looking at that picture, or at the village from up there: what one does next must be seen.
+  if (before && !target.follow && !["back", "view", "sky", "maire", "stand"].includes(k)) comeBack();
   if (k != "pose") getUpAgain();
   if (k == "stand") return;
   if (k == "walk") return walk(world.me, ...a.split(",").map(Number), true);
@@ -842,7 +852,7 @@ function touch(t) {
     if (skating()) unlace();
     if (world.me.bike) ride(false);
   }
-  if (meetPond(k, a, () => getUp(world.me))) return;
+  if (meetPond(k, a, () => getUp(world.me)) || meetBand(k)) return;
   if (meetWonder(k, a) || meetPlay(k, a, lookClose) || meetPark(k, ride)) return;
   if (k == "soft") {
     world.soft = true;
@@ -894,7 +904,7 @@ function touch(t) {
   if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, (world.roads.includes(eastWay) ? eastWay : WAYS[1]) + 1]);
   if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0] + 1, world.bounds.y1 - 3]);
   if (k == "boutique") return go({ t: "salle", i: a });
-  if (k == "ville" && world.scene.t == "salle") return go({ t: "village" }, SHOPS[world.scene.i].at);
+  if (k == "ville" && world.scene.t == "salle") return go({ t: "village" }, world.scene.i == "labo" ? LAB_DOOR : SHOPS[world.scene.i].at);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
   if (k == "go") return go({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
@@ -989,6 +999,7 @@ function found(k) {
   world.found.add(k);
   on.onFind?.(k);
 }
+hearBand({ talk: (words) => on.onTalk?.(words) });
 hearPond({ talk: (words) => on.onTalk?.(words), bottles: () => on.onOpen?.({ kind: "bottles" }), open: () => on.onBottle?.() });
 hearProfessor({
   talk: (words) => on.onTalk?.(words),
@@ -1019,7 +1030,7 @@ hearProfessor({
 hearWonders({ found, build: (step) => on.onBuild?.(step) });
 hearWatering((home, plant) => on.onWater?.(home, plant));
 hearScrubbing((home, tank) => on.onWater?.(home, tank));
-hearRooms({ open: (what) => on.onOpen?.(what) });
+hearRooms({ open: (what) => on.onOpen?.(what), talk: (words) => on.onTalk?.(words) });
 lendRooms(busyWith);
 hearCommons({ open: (what) => on.onOpen?.(what), garden: (bed, what) => on.onGarden?.(bed, what) });
 
@@ -1082,6 +1093,10 @@ function getReady(t) {
   if (warmUp.parent) space.remove(warmUp);
   if (popping || world.edit || pointers.size || t - stirred < 600 || t < nextStep) return;
   if (world.scene.t != "village") return;
+  if (litDue && t - stirred > 1500) {
+    loose = true;
+    return update(latest);
+  }
   // The portraits one sees through the museum's door, one at a time and only when one has stopped for good.
   if (warmed && t - stirred > 2500 && paintAhead()) return void (nextStep = t + 1500);
   const begun = now();
@@ -1467,9 +1482,18 @@ function pinBubble() {
     y = high - 12 - h >= TOP ? high - 12 : low + 26 + h;
   bubble.style.transform = `translate(${clamp(x - w / 2, 8, Math.max(8, world.width - w - 8)).toFixed(1)}px,${(clamp(y, TOP + h, Math.max(TOP + h, floor)) - h).toFixed(1)}px)`;
 }
+/** The way out stays in sight: at the edge of the picture, on its side, when its door isn't on screen. */
+function pinOut(el, x, y, z) {
+  project(v3.set(x, z, y));
+  const behind = v3.z > 1 ? -1 : 1,
+    X = ((v3.x * behind + 1) * world.width) / 2,
+    Y = ((1 - v3.y * behind) * world.height) / 2,
+    side = el.offsetWidth / 2 + 10;
+  el.style.transform = `translate(-50%,-50%) translate(${clamp(X, side, Math.max(side, world.width - side)).toFixed(1)}px,${clamp(Y, TOP + 26, Math.max(TOP + 26, world.height - 118)).toFixed(1)}px)`;
+}
 function pinAll() {
   pinBubble();
-  signs.forEach((l) => pin(l.e, l.x, l.y, l.z));
+  signs.forEach((l) => (l.out ? pinOut : pin)(l.e, l.x, l.y, l.z));
   const { t } = world.scene,
     f = t == "village" ? 0.84 : 1,
     // In the Agora one comes to see who is there: always named.
@@ -1647,6 +1671,8 @@ function lookAround() {
     if (park && (!best || park.d < (shared == best ? shared.d : least))) best = park;
     const pond = pondNear();
     if (pond && (!best || pond.d < least)) best = pond;
+    const show = bandNear();
+    if (show) best = best && !best.t.startsWith("walk") ? { t: show[0].t, n: best.n + show.map((c) => c.n), all: [...show, ...(best.all ?? [{ t: best.t, n: best.n }])] } : { t: show[0].t, n: show.map((c) => c.n) + "", all: show };
     const train = trainNear();
     if (train) best = best && best.t != train.t && !best.t.startsWith("walk") ? { t: train.t, n: train.n + best.n, all: [{ t: train.t, n: train.n }, ...(best.all ?? [{ t: best.t, n: best.n }])] } : train;
   }
@@ -1676,7 +1702,7 @@ function frame() {
   const t = now();
   judge(t);
   if (t - last < beatOf()) return;
-  const dt = Math.min(level == 4 ? 160 : 60, t - last);
+  const dt = Math.min(pace.level == 4 ? 160 : 60, t - last);
   // With no graphics card the pictures are far apart: on my way somewhere, I still get there in the time it takes.
   const mine_dt = SOFT ? Math.min(480, t - last) : dt;
   last = t;
@@ -1751,6 +1777,7 @@ function frame() {
   commonsLife(t, dt);
   parkLife(t);
   pondLife(t);
+  concertLife(t);
   newsLife(t);
   playLife(t, dt);
   roomLife(t);
@@ -1864,7 +1891,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups(), ...trainGroups(), ...pondGroups()],
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups(), ...trainGroups(), ...pondGroups(), ...bandGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -2066,6 +2093,8 @@ canvas.addEventListener("pointermove", (e) => {
   }
   // One finger of the two was lifted: the other doesn't start anything.
   if (grip.pinch || inTower()) return;
+  // Aboard the train there is nowhere to walk to: one looks around.
+  if (aboard()) return lookAbout(dx, dy);
   if (stick || leads(e)) {
     if (!stick) {
       on.onLead?.();
@@ -2084,6 +2113,12 @@ canvas.addEventListener("pointermove", (e) => {
   }
   slideView(dx, dy);
 });
+/** By how much since the last time: the train has its own way of looking, to which this is added (train.js). */
+function lookAbout(dx, dy) {
+  target.a -= (dx - (grip.seen?.[0] ?? 0)) * 0.007;
+  target.p += (dy - (grip.seen?.[1] ?? 0)) * 0.005;
+  grip.seen = [dx, dy];
+}
 /** The view slides with the hand, in pixels from where it took hold. */
 function slideView(dx, dy) {
   const k = (2 * view.d * Math.tan((lens.fov * Math.PI) / 360)) / world.height,
@@ -2183,7 +2218,7 @@ function everyoneDances() {
   keys.clear();
   near = null;
   on.onNear?.(null);
-  if (startShake(coarse || level > 1 ? 20 : 40)) return;
+  if (startShake(coarse || pace.level > 1 ? 20 : 40)) return;
   danceNow(true);
   burst(now(), world.me.x + 0.5, world.me.y + 0.5, (world.me.base || 0) + 1.4, { n: 50, colors: ["#ff5fbd", "#ffe26a", "#39ffb0", "#8ec5ff"], wide: 1.8, up: 4, fall: 4, life: 2.2, size: 0.15 });
   say(world.me, "🎶 Tout le monde danse !", 3000);
@@ -2257,8 +2292,32 @@ const watcher = new ResizeObserver(() => {
 
 // ───────── What the page can ask ─────────
 
-/** Shows the engine in an element of the page: `scene` is « band », « village », « agora » or « home » (with the home's id). */
-export function mount(element, scene, homeId, listeners, asReveal) {
+/** Back where I was when I left, as told by `spot` (domain/spot.ts), or as near as one can stand today. */
+function goBackTo({ s, x, y }) {
+  const [k, a, up] = s.split(":"),
+    cell = [Math.round(x), Math.round(y)],
+    i = k == "home" ? world.homes.findIndex((h) => h.id == a) : k == "musee" ? (+a < 0 ? +a : world.rooms.findIndex((r) => r.id == s.slice(6))) : 0;
+  // One doesn't get on a moving train, nor back into the middle of a fight; and the woods never let one start again from the middle.
+  if (k == "train") return go({ t: "village" }, DOORSTEP(0));
+  if (k == "tour") return go({ t: "est" }, TOWER_GATE);
+  if (k == "bois") return go({ t: "village" }, AT_GATE);
+  if (k == "home") return i < 0 ? go({ t: "village" }) : (go({ t: "home", i, up: !!up }, cell), standSafe(cell));
+  // Its rooms aren't known yet, on arriving: from the corridor they are a step away.
+  if (k == "musee") return +a < 0 ? (go({ t: "musee", i: +a }, cell), standSafe(cell)) : go({ t: "musee", i: i < 0 ? HALLWAY : i }, i < 0 ? undefined : cell);
+  if (k == "salle") return isRoom(a) ? (go({ t: "salle", i: a }, cell), standSafe(cell)) : go({ t: "village" });
+  go({ t: k }, cell);
+  standSafe(cell);
+}
+/** Something may stand there by now, or I was sitting on it: beside it, then. */
+function standSafe(cell) {
+  const { me } = world;
+  [me.x, me.y] = reached(cell) ? cell : nearest(...cell);
+  stand(me);
+  target.follow = true;
+  snap();
+}
+/** Shows the engine in an element of the page: `scene` is « band », « village », « agora » or « home » (with the home's id). `back`: where I was the last time, rather than `scene`. */
+export function mount(element, scene, homeId, listeners, asReveal, back = null) {
   clearTimeout(resting);
   host = element;
   on = listeners;
@@ -2268,6 +2327,7 @@ export function mount(element, scene, homeId, listeners, asReveal) {
   watcher.observe(element);
   measure();
   if (asReveal) reveal();
+  else if (back) goBackTo(back);
   else goTo(scene, homeId);
   if (stopped) {
     stopped = false;
@@ -2302,6 +2362,7 @@ function rest() {
   dismissWild();
   dismissCommons();
   dismissPark();
+  dismissBand();
   dismissPlay();
   dismissWonders();
   dismissTrain();
@@ -2326,6 +2387,33 @@ export function pause(yes) {
 /** Calls back once the first picture is really there. */
 export const onceShown = (f) => (whenShown = f);
 
+/**
+ * What the scenery I am in is made of: only when that changes is it built again, which is felt on a phone. Somebody who arrives
+ * across the village, or puts a chair in their living room, changes nothing in the Agora; a look or a place doesn't either.
+ */
+function sceneryOf(data) {
+  const { t, i } = world.scene,
+    founders = [world.founders, data.builder],
+    abroad = [airKey(), t];
+  if (t == "home") {
+    const h = world.homes[i],
+      mine = data.homes.find((q) => q.id == h?.id);
+    return JSON.stringify([abroad, mine, h?.who.map(online), h?.kids.map(abed), data.notes[h?.id], data.words[h?.id], data.thirsty[h?.id], data.unread, data.chest, data.trophies, data.birthdays]);
+  }
+  if (t == "agora" || t == "musee") return JSON.stringify([abroad, founders, data.trophies]);
+  if (t == "est" || t == "bois" || t == "sud") return JSON.stringify([abroad, founders, data.east]);
+  if (t == "salle") return JSON.stringify(abroad);
+  return JSON.stringify([
+    abroad,
+    founders,
+    data.homes.map((h) => [h.id, h.up, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name, abed(k)])]),
+    data.chest, data.notes, data.words, data.news, data.unread, data.snowman, data.birthdays, data.east,
+  ]);
+}
+/** Which houses are lit, as soon as one of theirs is there. In the village, it waits until I stand still: the whole of it is built again. */
+const litHomes = () => (world.scene.t == "village" ? world.homes.map(awake).join() : "");
+let knownLit = "";
+let litDue = false;
 let known = "";
 let knownPlaces = "";
 /** Who lives there and who is here now (ui/types.ts › VillageWorld). Draws again only what has changed. */
@@ -2391,26 +2479,7 @@ export function update(data) {
   if (inside) world.scene.i = world.homes.findIndex((h) => h.id == inside);
   layOut();
   const { t, i } = world.scene;
-  // What the scenery is made of: the houses, who is in, the season. A look or a place that changes doesn't rebuild it.
-  const now_ = JSON.stringify([
-    airKey(),
-    data.homes.map((h) => [h.id, h.up, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name, abed(k)])]),
-    data.people
-      .filter((p) => p.online)
-      .map((p) => p.id)
-      .sort(),
-    world.founders,
-    data.trophies,
-    data.chest,
-    data.notes,
-    data.words,
-    data.news,
-    data.unread,
-    data.snowman,
-    data.birthdays,
-    data.thirsty,
-    data.east,
-  ]);
+  const now_ = sceneryOf(data);
   const moved_ = JSON.stringify(data.people.filter((p) => p.online).map((p) => [p.id, p.corner]));
   const moved = moved_ != knownPlaces;
   knownPlaces = moved_;
@@ -2418,6 +2487,7 @@ export function update(data) {
   loose = false;
   known = now_;
   if (stopped || !world.me) return;
+  litDue = !changed && litHomes() != knownLit;
   // The garden and the goats change by themselves: the village isn't built again for a carrot.
   if (!changed && callCommons()) shadowsDue = true;
   // Midnight doesn't wait: nothing in the Agora comes from the houses, so it isn't built again for them.
@@ -2649,7 +2719,7 @@ export function ride(yes) {
   if (is != was) on.onRide?.(is);
 }
 /** What I answer to who is speaking to me (onTalk). */
-export const answer = (c) => void (answerPond(c) || answerProfessor(c));
+export const answer = (c) => void (answerPond(c) || answerBand(c) || answerRoom(c) || answerProfessor(c));
 export const zoom = (k) => pull(target.d * k);
 /** Where all four walls stand, and step aside for whoever looks from behind them. */
 const turnsFree = () => world.scene.t == "village" || world.scene.t == "train" || world.scene.t == "agora" || !!world.stage.eye;
@@ -2759,6 +2829,12 @@ const SURPRISES = {
   arc: () => trySky("arc", 60_000),
   aurore: () => trySky("aurore", 60_000),
   danse: everyoneDances,
+  concert() {
+    tryConcert();
+    const { x, y } = parkAt(world.park);
+    Object.assign(world.me, { x: x + 4, y: y + 6, path: null });
+    Object.assign(target, { a: 0.6, d: 11, p: 0.36, follow: true });
+  },
 };
 export const surprise = (name) => SURPRISES[name]?.();
 
@@ -2770,7 +2846,7 @@ export function party(night) {
     if (was && !stopped && world.scene.t == "agora") go({ t: "agora" });
     return;
   }
-  startParty(night, { most: coarse || level > 1 ? 20 : 40, rich: level < 2 && !coarse });
+  startParty(night, { most: coarse || pace.level > 1 ? 20 : 40, rich: pace.level < 2 && !coarse });
   go({ t: "agora" });
   on.onScene?.({ t: "agora", home: null, part: null });
 }

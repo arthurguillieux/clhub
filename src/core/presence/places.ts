@@ -52,6 +52,7 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/village/agora", { label: "dans l'Agora", emoji: "🏛️", href: "/village" }],
   ["/village/the", { label: "au salon de thé", emoji: "🫖", href: "/village" }],
   ["/village/bar", { label: "au bar à jeux", emoji: "🍹", href: "/village" }],
+  ["/village/labo", { label: "au laboratoire du professeur", emoji: "🔬", href: "/village" }],
   ["/village/atelier", { label: "à L'Atelier", emoji: "🧰", href: "/village" }],
   ["/village/musee", { label: "au musée", emoji: "🖼️", href: "/village" }],
   ["/village/sekhmet", { label: "dans le temple de Sekhmet", emoji: "🔥", href: "/village" }],

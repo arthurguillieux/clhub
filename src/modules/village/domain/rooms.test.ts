@@ -4,6 +4,7 @@ import { CORNERS, FURNITURE_PLACES } from "../ui/places";
 import { besideChair, blockedIn, isRoom, ORDERS, ROOMS } from "./rooms";
 import { spotFrom } from "./spot";
 import { SHOPS } from "./square";
+import { LAB_DOOR, onPlatform, stationBlocks } from "./train";
 
 const ONE_BY_ONE = new Set(["chat"]);
 describe.each(Object.entries(ROOMS))("%s", (key, room) => {
@@ -27,13 +28,16 @@ describe.each(Object.entries(ROOMS))("%s", (key, room) => {
   });
   it("opens something that exists", () => {
     for (const t of room.things) {
-      if (t.open) expect(CORNERS[t.open] ?? FURNITURE_PLACES[t.open], t.k).toBeTruthy();
+      if (t.says) expect(new Set(t.says).size, t.k).toBe(t.says.length);
+      else if (t.open) expect(CORNERS[t.open] ?? FURNITURE_PLACES[t.open], t.k).toBeTruthy();
       else expect(existsSync(`src/app/(club)${t.href}/page.tsx`), t.href).toBe(true);
     }
-    expect(CORNERS[key]).toBeTruthy();
+    if (room.counter.card) expect(CORNERS[key]).toBeTruthy();
   });
-  it("has its door on the square, and is a place where one can be seen", () => {
-    expect(isRoom(key) && SHOPS[key].n).toBe(room.n);
+  it("has its door on the square or at the station, and is a place where one can be seen", () => {
+    expect(isRoom(key)).toBe(true);
+    if (key === "labo") expect(onPlatform(LAB_DOOR[0] + 0.5, LAB_DOOR[1] + 0.5) && !stationBlocks().includes(String(LAB_DOOR))).toBe(true);
+    else expect(SHOPS[key as "the"].n).toBe(room.n);
     expect(spotFrom({ s: `salle:${key}`, x: 1, y: 1, a: 0, up: 0, pose: null })?.s).toBe(`salle:${key}`);
     expect(new Set(ORDERS[key as "the"].map((o) => o.n)).size).toBeGreaterThan(4);
   });

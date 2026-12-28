@@ -21,6 +21,7 @@ import { PlanPicker } from "./PlanPicker";
 const SURPRISES = [
   ["dindon", "Le dindon en cavale"],
   ["danse", "Le code secret, dans l'Agora"],
+  ["concert", "Le concert du samedi"],
   ["minuit", "Minuit pile"],
   ["avril", "Le 1er avril"],
   ["etoile", "L'étoile filante"],

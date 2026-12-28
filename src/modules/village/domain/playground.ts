@@ -245,15 +245,18 @@ export const placesOf = (k: string) => Object.keys(GAMES).filter((g) => g === k 
 /** What a child goes and plays at by themselves. */
 export const BY_THEMSELVES = Object.keys(GAMES).filter((g) => g !== "jump" && g !== "down");
 
+/** How high one steps to get over its fence, that stops nobody: it is only knee-high. In cells of its plot. */
+export const overFence = (x: number, y: number): number => {
+  const lines: ["n" | "s" | "w" | "e", number, number][] = [["n", y - 0.28, x], ["s", y - PLOT + 0.28, x], ["w", x - 0.28, y], ["e", x - PLOT + 0.28, y]];
+  return Math.max(0, ...lines.map(([side, far, along]) => (along < 0 || along >= PLOT || isGate(side, Math.floor(along)) ? 0 : 0.5 * Math.max(0, 1 - (far / 0.7) ** 2))));
+};
 /** The cells nobody walks through, on its own plot: under the hut one would be out of sight. */
 export function playCells(): Spot[] {
   const out: Spot[] = [];
   const near = (x: number, y: number, at: { x: number; y: number }, r: number) => Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y) < r;
   for (let x = 0; x < PLOT; x++)
     for (let y = 0; y < PLOT; y++) {
-      const side = y === 0 ? "n" : y === PLOT - 1 ? "s" : x === 0 ? "w" : x === PLOT - 1 ? "e" : null;
       if (
-        (side && !(isGate(side, side === "n" || side === "s" ? x : y) && !((x === 0 || x === PLOT - 1) && (y === 0 || y === PLOT - 1)))) ||
         (x <= 6 && y <= 5) ||
         (x >= 9 && x <= 12 && y >= 1 && y <= 2) ||
         (x >= 12 && x <= 14 && y >= 6 && y <= 10) ||

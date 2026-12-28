@@ -1,4 +1,5 @@
 import { spotFrom } from "@/modules/village/domain/spot";
+import { rememberSpot } from "@/modules/village/data/lastSpot";
 import { holderOf, moveTo, spotsFor } from "@/modules/village/data/spots";
 
 /**
@@ -15,5 +16,6 @@ export async function POST(request: Request) {
   const who = holderOf(body.key);
   const done = moveTo(body.key, spot);
   if (!who || done === "unknown") return new Response(null, { status: 410 });
+  await rememberSpot(who.member, spot);
   return done === "new" ? Response.json(spotsFor(who.member), { headers: { "Cache-Control": "no-store" } }) : new Response(null, { status: 204 });
 }

@@ -24,6 +24,8 @@ export const villageMember = pgTable("village_member", {
   raisedAt: timestamp("raised_at", { withTimezone: true }),
   /** Lives with someone, and would rather have a house to themselves. */
   ownHouse: boolean("own_house").notNull().default(false),
+  /** Where their villager was the last time (domain/spot.ts): they come back there. */
+  lastSpot: jsonb("last_spot"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

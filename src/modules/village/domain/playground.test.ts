@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lotOf, PLOT } from "./lots";
-import { GAMES, isGate, placesOf, playCells, playPlot } from "./playground";
+import { GAMES, isGate, overFence, placesOf, playCells, playPlot } from "./playground";
 
 const key = (c: readonly number[]) => c.join();
 const walled = new Set(playCells().map(key));
@@ -48,5 +48,20 @@ describe("the children's park", () => {
     expect(placesOf("swing")).toEqual(["swing0", "swing1", "swing2"]);
     expect(placesOf("wire")).toEqual(["wire"]);
     expect(placesOf("tree")).toHaveLength(4);
+  });
+});
+
+describe("its fence", () => {
+  it("stops nobody: one steps over it, and walks flat through its gates and everywhere else", () => {
+    const cells = playCells().map(String);
+    for (let i = 0; i < PLOT; i++) for (const [side, x, y] of [["n", i, 0], ["s", i, PLOT], ["w", 0, i], ["e", PLOT, i]] as const) {
+      const high = overFence(x + (x === i ? 0.5 : 0), y + (y === i ? 0.5 : 0));
+      if (isGate(side, i)) expect(high, side + i).toBe(0);
+      else expect(high, side + i).toBeGreaterThan(0.2);
+    }
+    expect(overFence(PLOT / 2, PLOT / 2)).toBe(0);
+    expect(overFence(-3, 5)).toBe(0);
+    // Off the hut and the games, the edge is free.
+    expect(cells.length).toBeGreaterThan(0);
   });
 });

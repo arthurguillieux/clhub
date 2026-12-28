@@ -4,6 +4,7 @@ import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
 import { SEKHMET } from "../domain/look";
 import { rise } from "../domain/wild";
+import { overFence, playAt } from "../domain/playground";
 import { parkLift } from "./park";
 import { rideOn } from "./playthings";
 import { homeHere } from "./stairs";
@@ -106,9 +107,15 @@ export function leaveStage(q, forGood) {
   q.e = q.b = null;
 }
 
+/** Over the pickets of the children's park, in one light step. */
+function fenceLift(x, y) {
+  if (world.play == null) return 0;
+  const o = playAt(world.play);
+  return overFence(x + 0.5 - o.x, y + 0.5 - o.y);
+}
 /** On a terrace or on the bandstand, one stands on its boards. */
 const onDeck = ({ x, y }) => {
-  const lift = parkLift(x, y);
+  const lift = parkLift(x, y) || fenceLift(x, y);
   if (lift) return lift;
   for (let i = 0; i < world.lots.length; i++) {
     const u = x + 0.5 - world.lots[i][0],
@@ -169,7 +176,8 @@ export function openWays(from) {
 }
 /** Can one get there on foot, and stand there? */
 export const reached = (c) => !!world.stage.reach?.has(c + "");
-const nearest = (x, y) => {
+/** The cell nearest to there where one can stand. */
+export const nearest = (x, y) => {
   let best = null,
     least = 1e9;
   for (const k of world.stage.reach) {

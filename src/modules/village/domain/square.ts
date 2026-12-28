@@ -51,4 +51,4 @@ export const WALLED: [number, number][] = [
   [27, 25], [27, 26],
 ];
 /** Those who are busy elsewhere in the club and whose corner is out here, on the square, rather than in the Agora. */
-export const OUTSIDE = ["the", "bar", "atelier", "affiche"];
+export const OUTSIDE = ["the", "bar", "atelier", "labo", "affiche"];

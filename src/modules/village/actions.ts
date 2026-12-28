@@ -8,7 +8,7 @@ import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
 import { mayEnter } from "./data/builder";
-import { answerBottle, bottlesOf, fishBottle, readAnswers, rewriteBottle, takeBottle, throwBottle, type Bottles } from "./data/bottles";
+import { answerBottle, fishBottle, readAnswers, rewriteBottle, takeBottle, throwBottle } from "./data/bottles";
 import { freeGoat, keepGoat, pickBed, sow, unsow, waterBed } from "./data/commons";
 import { founders, writeMotto } from "./data/founders";
 import { breakGnome, saveGnome } from "./data/gnomes";
@@ -117,10 +117,6 @@ export async function removeNoteAction(id: string): Promise<void> {
 }
 
 /** The bottles of the pond. */
-export async function bottlesAction(): Promise<Bottles> {
-  const { member } = await villager();
-  return bottlesOf({ id: member.id, admin: member.role === "admin" });
-}
 export async function readAnswersAction(): Promise<void> {
   await readAnswers((await villager()).member.id);
 }

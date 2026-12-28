@@ -255,6 +255,7 @@ let fresh = false;
 let left = null;
 /** What I turned or pulled the eye by, over what the ride chooses; it fades. */
 const mine = { a: 0, p: 0, d: 1 };
+let looked = -1e9;
 let last = null;
 function lookFrom(t, dt, [a, p, d], x, y, u) {
   if (last) {
@@ -262,7 +263,9 @@ function lookFrom(t, dt, [a, p, d], x, y, u) {
     mine.p += target.p - last.p;
     mine.d *= target.d / last.d;
   }
-  const e = lend.holding() ? 1 : Math.exp(-dt / 5000);
+  // One looks where one likes, for a good while; then the ride shows what it had prepared.
+  if (lend.holding()) looked = t;
+  const e = t - looked < 9000 ? 1 : Math.exp(-dt / 2500);
   mine.a *= e;
   mine.p *= e;
   mine.d **= e;
@@ -451,7 +454,7 @@ export function meetStation(k, a, walk) {
   const { me } = world;
   if (a == "quai") walk(me, 6, -41, true);
   if (a == "attend") say(me, pickOne(["⏳ On l'entend au loin…", "⏳ Il va bien finir par revenir.", "⏳ Quelqu'un a crié, dans le tunnel."]), 2600);
-  if (a == "porte") say(me, pickOne(["🚪 Toc toc… Personne. Il est sur sa locomotive.", "🚪 Ça sent le café et l'herbe mouillée.", "🚪 Un mot sur la porte : « Je reviens. Peut-être. »"]), 3200);
+  if (a == "porte") return lend.go({ t: "salle", i: "labo" }), true;
   if (a == "hublot") say(me, pickOne(["👀 Deux oreilles ! … Non. Plus rien.", "👀 Quelque chose brille, là-dedans.", "👀 Ça ronfle. Un placard, ça ne ronfle pas."]), 3200);
   return true;
 }

@@ -32,6 +32,19 @@ export function setTrain(told: Train | null): void {
   } else ride = null;
   readers.forEach((f) => f());
 }
+/** I get off: at once here, without waiting for the club to answer. Gives what puts me back in my seat if it never does. */
+export function leaveSeat(): () => void {
+  const before = ride;
+  if (!before || !me) return () => {};
+  const seats = Object.fromEntries(Object.entries(before.seats).filter(([id]) => id !== me));
+  ride = { ...before, seats, taken: Math.max(0, before.taken - 1), mine: false };
+  readers.forEach((f) => f());
+  return () => {
+    if (ride?.seed !== before.seed) return;
+    ride = before;
+    readers.forEach((f) => f());
+  };
+}
 let hearing = 0;
 let stops: (() => void)[] = [];
 function subscribe(f: () => void) {

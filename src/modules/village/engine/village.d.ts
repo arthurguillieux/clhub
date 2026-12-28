@@ -56,7 +56,7 @@ export interface Listeners {
   onMouseLook?(yes: boolean): void;
 }
 export function update(world: VillageWorld): void;
-export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
+export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean, back?: Spot | null): void;
 export function unmount(element: HTMLElement): void;
 export function pause(yes: boolean): void;
 export function setRhythm(ms: number): void;

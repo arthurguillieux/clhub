@@ -3,6 +3,7 @@ import { clamp, now, pick, still } from "./bricks";
 import { follow, layer, reached, turnTo, walk } from "./actors";
 import { duck, fox, hedgehog, owl } from "./creatures";
 import { playing, playTogether } from "./cats";
+import { concertOn } from "./concert";
 import { beside } from "./friends";
 import { space } from "./space";
 import { world } from "./state";
@@ -37,17 +38,19 @@ let made = "";
 /** Who is out at this hour and in this season; those who still are keep doing what they did. */
 export function callWild() {
   const m = air();
-  const key = world.scene.t == "village" && !world.edit ? [!!m.snow, m.lit, m.night] + "" : "";
+  const key = world.scene.t == "village" && !world.edit ? [!!m.snow, m.lit, m.night, concertOn()] + "" : "";
   if (key == made) return;
   made = key;
   clear();
   world.soft = false;
   if (!key) return;
+  if (!m.snow) for (let i = concertOn() ? 1 : 0; i < 3; i++) add("duck", duck(i), POND.x + 2 + i, POND.y, { mode: "swim", i });
+  // On Saturday evenings the others are at the bandstand, playing (concert.js).
+  if (concertOn()) return;
   add("fox", fox(), ...DENS.fox, { pace: 0.0016, shy: 3.4 });
   // From the first snow to spring, it sleeps under its leaves.
   add("hedgehog", hedgehog(), ...DENS.hedgehog, m.snow ? { mode: "sleep", y: DENS.hedgehog[1] - 0.45 } : { pace: 0.0007, shy: 2.2 });
   if (m.lit) add("owl", owl(), DENS.owl[0] + 0.75, DENS.owl[1] + 0.05, { up: 2.27, a: 0.8, mode: "perch" });
-  if (!m.snow) for (let i = 0; i < 3; i++) add("duck", duck(i), POND.x + 2 + i, POND.y, { mode: "swim", i });
 }
 export const dismissWild = () => {
   made = "";

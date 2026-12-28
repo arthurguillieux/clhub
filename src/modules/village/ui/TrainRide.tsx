@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { leaveTrainAction } from "../actions";
 import { PROFESSOR } from "../domain/south";
 import { LEAVES_MS, PLACES, lineAt, phaseAt } from "../domain/train";
-import { setTrain, type Ride } from "./trainStore";
+import { leaveSeat, setTrain, type Ride } from "./trainStore";
 
 const SOUND = "clhub-train-son";
 const soundWanted = () => {
@@ -19,7 +19,6 @@ const soundWanted = () => {
 export function TrainRide({ ride, onSound, onReturn }: { ride: Ride; onSound: (yes: boolean) => void; /** I went all the way round. */ onReturn: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   const [sound, setSound] = useState(soundWanted);
-  const [off, setOff] = useState(false);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 200);
     return () => clearInterval(timer);
@@ -64,10 +63,9 @@ export function TrainRide({ ride, onSound, onReturn }: { ride: Ride; onSound: (y
       <div className="vg-hud absolute top-17 right-3 flex flex-col items-end gap-2">
         <button
           type="button"
-          disabled={off}
-          onClick={async () => {
-            setOff(true);
-            await leaveTrainAction().then(setTrain, () => setOff(false));
+          onClick={() => {
+            const back = leaveSeat();
+            void leaveTrainAction().then(setTrain, back);
           }}
           className={PILL}
         >
@@ -91,4 +89,4 @@ export function TrainRide({ ride, onSound, onReturn }: { ride: Ride; onSound: (y
     </>
   );
 }
-const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14] disabled:opacity-60";
+const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";

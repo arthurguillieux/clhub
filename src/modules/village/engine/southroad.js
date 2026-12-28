@@ -12,7 +12,7 @@ export const SOUTH_ENTRY = FROM_VILLAGE;
 const cells = (letters) => MAP.flatMap((row, y) => [...row].flatMap((c, x) => (letters.includes(c) ? [[x, y]] : [])));
 
 /** Blades of grass, from both sides. */
-function blades(b, n, green, r0 = 0.36) {
+export function blades(b, n, green, r0 = 0.36) {
   for (let j = 0; j < n; j++) {
     const a = j * 2.4 + rand(),
       r = 0.05 + Math.sqrt(j / n) * r0,
@@ -169,7 +169,7 @@ const gaze = (b, y, z, apart, r) => {
   for (const s of [-1, 1]) b.sph(s * apart, y, z, r, "#ffffff", "m", 1, 0.6, 1.1, 9).sph(s * apart, y + r * 0.5, z, r * 0.55, "#1b1826", "gl", 1, 0.6, 1.1, 8);
 };
 /** Those who live in the tall grass, all shy: one of moss, one that carries its lantern, one that thinks it is a stone. */
-const SHY = [
+export const SHY = [
   (b) => {
     b.sph(0, 0, 0.34, 0.34, "#6fae52", "m", 1, 0.95, 0.95, 12).sph(0, 0.06, 0.2, 0.26, "#d9e8b0", "m", 1, 1, 0.7, 10);
     for (const s of [-1, 1]) b.mat(new T.Matrix4().makeTranslation(s * 0.18, 0.62, 0).multiply(new T.Matrix4().makeRotationZ(-s * 0.5)), () => b.sph(0, 0, 0.12, 0.09, "#4f9a4a", "m", 1, 0.4, 2.2, 8));
