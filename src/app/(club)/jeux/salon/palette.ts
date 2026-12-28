@@ -82,5 +82,5 @@ export const WOOLS = [
 /** Titles in a warm serif, the rest in a round sans. */
 export const SERIF = "font-[Georgia,'Iowan_Old_Style','Palatino_Linotype',serif]";
 
-/** Twelve liquids: the six wools, then six deeper tones for the levels with more than six colours. */
-export const LIQUIDS = [PASTEL.blush, PASTEL.sky, PASTEL.butter, PASTEL.sage, PASTEL.lilac, PASTEL.peach, "#d98f8a", "#6d93ad", "#d6b04a", "#7fa377", "#a48cc0", "#d9996a"] as const;
+/** Twelve liquids: six soft ones, then six deep ones for the levels with more than six colours. Far enough from each other that none is taken for its neighbour. */
+export const LIQUIDS = ["#f3b3c4", "#a8d8f0", "#f8e79a", "#b2d99a", "#d2bdf0", "#f5a670", "#c0504f", "#3f78ad", "#c39220", "#4a8a55", "#7a52a8", "#7d5238"] as const;

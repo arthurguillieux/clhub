@@ -56,13 +56,28 @@ export const isSolved = (t: Tubes) => t.every((x) => x.length === 0 || (x.length
 
 const canon = (t: Tubes) => t.map((x) => x.join(",")).sort().join("|");
 
-/** Searches for a way out (depth first, the sensible pours first), within a budget. */
-export function solvable(start: Tubes, budget = 150_000): boolean {
+export type Move = [from: number, to: number];
+
+/**
+ * A way out of here, pour by pour (depth first, the sensible pours first); null when there is none: everything has been
+ * tried. Undefined when the budget ran out before one knew.
+ */
+export function solve(start: Tubes, budget = 150_000): Move[] | null | undefined {
+  interface Step {
+    t: Tubes;
+    before: Step | null;
+    move: Move;
+  }
   const seen = new Set([canon(start)]);
-  const stack: Tubes[] = [start];
+  const stack: Step[] = [{ t: start, before: null, move: [0, 0] }];
   while (stack.length > 0) {
-    const t = stack.pop()!;
-    if (isSolved(t)) return true;
+    const here = stack.pop()!;
+    const { t } = here;
+    if (isSolved(t)) {
+      const way: Move[] = [];
+      for (let s = here; s.before; s = s.before) way.push(s.move);
+      return way.reverse();
+    }
     const moves: { from: number; to: number; score: number }[] = [];
     for (let from = 0; from < t.length; from++) {
       const s = t[from]!;
@@ -80,12 +95,26 @@ export function solvable(start: Tubes, budget = 150_000): boolean {
       const n = pour(t, m.from, m.to)!;
       const k = canon(n);
       if (seen.has(k)) continue;
-      if (seen.size >= budget) return false;
+      if (seen.size >= budget) return undefined;
       seen.add(k);
-      stack.push(n);
+      stack.push({ t: n, before: here, move: [m.from, m.to] });
     }
   }
-  return false;
+  return null;
+}
+export const solvable = (start: Tubes): boolean => !!solve(start);
+
+/** How many pours to take back before the level can be finished again: `past`, from its first state to the one before `now`. 0 when nothing is lost. */
+export function poursToTakeBack(past: Tubes[], now: Tubes): number {
+  if (solve(now) !== null) return 0;
+  // Once lost, everything after is lost too: halved each time.
+  let [good, lost] = [0, past.length];
+  while (lost - good > 1) {
+    const mid = (good + lost) >> 1;
+    if (solve(past[mid]!) === null) lost = mid;
+    else good = mid;
+  }
+  return past.length - good;
 }
 
 function rng(seed: number) {

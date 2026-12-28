@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAP, canPour, isSolved, makeFlacons, pour, solvable, specOf } from "./flacons";
+import { CAP, canPour, isSolved, makeFlacons, pour, poursToTakeBack, solvable, solve, specOf, type Tubes } from "./flacons";
 
 describe("Les flacons", () => {
   it("pours the top run onto the same colour, or onto an empty tube, no more than fits", () => {
@@ -34,6 +34,32 @@ describe("Les flacons", () => {
       expect(solvable(t)).toBe(true);
       expect(makeFlacons(l)).toEqual(t);
     }
+  });
+
+  it("shows a way out that really ends the level", () => {
+    for (let l = 1; l <= 8; l++) {
+      let t = makeFlacons(l);
+      for (const [from, to] of solve(t)!) t = pour(t, from, to)!;
+      expect(isSolved(t)).toBe(true);
+    }
+  });
+
+  it("knows when all is lost, and how far to go back", () => {
+    // Each time the first pour that comes: on level 4, that never ends well.
+    const past: Tubes[] = [];
+    let t = makeFlacons(4);
+    expect(poursToTakeBack(past, t)).toBe(0);
+    while (solve(t)) {
+      const next = t.flatMap((_, from) => t.flatMap((d, to) => (d.length > 0 || past.length < 2 ? [pour(t, from, to)] : []))).find((n) => n && !past.includes(n));
+      const any = next ?? t.flatMap((_, from) => t.map((_, to) => pour(t, from, to))).find(Boolean)!;
+      past.push(t);
+      t = any;
+      expect(past.length).toBeLessThan(60);
+    }
+    // One pour ago it could still be finished; two pours later it is as lost.
+    expect(poursToTakeBack(past, t)).toBe(1);
+    const later = t.flatMap((_, from) => t.map((_, to) => pour(t, from, to))).find(Boolean);
+    if (later) expect(poursToTakeBack([...past, t], later)).toBe(2);
   });
 
   it("more tubes as the levels go up, on more shelves", () => {

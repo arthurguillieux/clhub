@@ -170,14 +170,34 @@ test("Les flacons: pour one flask into another, take it back", async ({ page }) 
   await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
   await page.getByRole("button", { name: `Flacon ${move![0] + 1}` }).click();
   await page.getByRole("button", { name: `Flacon ${move![1] + 1}` }).click();
-  // The pour is played: the flask leans over the other one, the stream runs, then everything settles (and meanwhile nothing else can be poured).
+  // The pour is played: the flask leans over the other one, the stream runs, then everything settles; it can be taken back at once.
   await page.waitForTimeout(700);
   await page.screenshot({ path: "test-results/flacons-versement.png" });
-  await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeEnabled();
   await page.getByRole("button", { name: "Un coup en arrière" }).click();
   await expect(page.getByRole("button", { name: "Un coup en arrière" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Niveau suivant" })).toBeDisabled(); // level 2 is not open yet
+});
+
+/** One nudge after the other leads to the end, without ever waiting for the liquid. */
+test("Les flacons: nudged to the end, without waiting", async ({ page }) => {
+  await page.goto("/jeux/salon/flacons");
+  await page.waitForTimeout(1000); // hydration
+  const flasks = page.getByRole("button", { name: /^Flacon \d/ });
+  const began = Date.now();
+  let pours = 0;
+  while (await page.getByRole("button", { name: "Coup de pouce" }).count()) {
+    await page.getByRole("button", { name: "Coup de pouce" }).click();
+    await expect(page.getByText("Verse le flacon choisi dans celui qui est entouré.")).toBeVisible();
+    await flasks.and(page.getByRole("button", { name: /à remplir/ })).click({ force: true });
+    pours++;
+    expect(pours).toBeLessThan(40);
+    if (pours === 4) await page.screenshot({ path: "test-results/flacons-plusieurs.png" });
+  }
+  // Asked for quicker than they could be played one after the other.
+  expect(Date.now() - began).toBeLessThan(pours * 1380);
+  await expect(page.getByText("Chaque couleur a trouvé son flacon")).toBeVisible({ timeout: 40_000 });
+  await page.getByRole("button", { name: "Niveau suivant", exact: true }).last().click();
+  await expect(page.getByText("6 couleurs · 8 flacons sur 2 étagères")).toBeVisible();
 });
 
 /** A saved solitaire game: the given cards where asked, everything else in the stock. */

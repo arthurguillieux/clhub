@@ -1870,6 +1870,13 @@
       "when": 1798469341701,
       "tag": "0266_conversation",
       "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1798471171463,
+      "tag": "0267_nouveautes_flacons",
+      "breakpoints": true
     }
   ]
 }
