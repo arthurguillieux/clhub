@@ -117,7 +117,7 @@ export function dare() {
 }
 function clean() {
   if (!show?.black) return;
-  for (const [o, m] of show.black.was) if (o.material == soot) o.material = m;
+  for (const [o, m] of show.black.was) if (o.material == soot || o.material == sootKnit) o.material = m;
   show.black.eyes.parent?.remove(show.black.eyes);
   show.black = null;
 }
