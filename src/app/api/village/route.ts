@@ -1,5 +1,6 @@
 import { getSession } from "@/core/auth/session";
 import { mayVisit } from "@/modules/village/data/access";
+import { unseenNews } from "@/modules/changelog/data/entries";
 import { isBuilder } from "@/modules/village/data/builder";
 import { commonsFor } from "@/modules/village/data/commons";
 import { eastFor } from "@/modules/village/data/east";
@@ -15,7 +16,7 @@ export async function GET() {
   const session = await getSession();
   if (!session || !(await mayVisit(session.member))) return new Response(null, { status: 404 });
   const me = session.member.id;
-  const [village, builder, all, east] = await Promise.all([loadVillage(me), isBuilder(me), women(), eastFor(me)]);
+  const [village, builder, all, east, news] = await Promise.all([loadVillage(me), isBuilder(me), women(), eastFor(me), unseenNews(session.member.newsSeenAt)]);
   const commons = opensTo("communs", builder) ? await commonsFor(me) : null;
-  return Response.json({ ...village, builder, commons, woman: all.includes(me), east } satisfies VillageData, { headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ...village, builder, commons, news: !!news, woman: all.includes(me), east } satisfies VillageData, { headers: { "Cache-Control": "no-store" } });
 }

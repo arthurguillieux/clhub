@@ -4,6 +4,7 @@ import { listen } from "@/core/presence/ears";
 import { othersThan } from "@/core/presence/registry";
 import { mayVisit } from "@/modules/village/data/access";
 import { chatSince } from "@/modules/village/data/chat";
+import { recall } from "@/modules/village/data/chatKept";
 import { holderOf, holdsLine, keyFor, spotsFor } from "@/modules/village/data/spots";
 
 /**
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
   if (!session) return new Response(null, { status: 204 });
   const { member } = session;
   const village = await mayVisit(member);
+  if (village) await recall();
   const asked = request.nextUrl.searchParams;
   const since = Number(asked.get("since")) || Infinity;
   const old = asked.get("key");

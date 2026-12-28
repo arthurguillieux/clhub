@@ -26,7 +26,7 @@ afterAll(async () => {
 
 it("lets the admins through, unless they see the club as a member", async () => {
   const [lea, sam] = ids as [string, string];
-  expect([await mayEnter("bois", lea), await mayEnter("bois", sam)]).toEqual([true, false]);
+  expect([await mayEnter("sud", lea), await mayEnter("sud", sam)]).toEqual([true, false]);
   seeing.asMember = true;
   expect(await isBuilder(lea)).toBe(false);
   seeing.asMember = false;

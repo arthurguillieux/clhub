@@ -27,8 +27,8 @@ export function ChatLog({ me, className = "" }: { me: string; className?: string
             <span className="block text-base leading-snug [overflow-wrap:anywhere]">{l.text}</span>
           </span>
           {l.by === me && (
-            <button type="button" onClick={() => void takeBack(l.id)} aria-label={`Retirer « ${l.text} »`} className="min-h-11 shrink-0 rounded-full px-2 text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">
-              Retirer
+            <button type="button" onClick={() => void takeBack(l.id)} aria-label={`Supprimer « ${l.text} » pour tout le monde`} className="min-h-11 shrink-0 rounded-full px-2 text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline">
+              Supprimer
             </button>
           )}
         </li>

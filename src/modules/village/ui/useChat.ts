@@ -70,7 +70,7 @@ export function keepQuiet(quiet: boolean) {
 }
 export async function takeBack(id: string) {
   const res = await fetch("/api/village/paroles", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unsay: id }) }).catch(() => null);
-  if (!res?.ok) return toast("Ta phrase n'a pas pu être retirée. Réessaie.");
+  if (!res?.ok) return toast("Ta phrase n'a pas pu être supprimée. Réessaie.");
   set({ lines: state.lines.filter((l) => l.id !== id), fresh: state.fresh.filter((l) => l.id !== id) });
 }
 

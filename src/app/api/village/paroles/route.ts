@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getSession } from "@/core/auth/session";
 import { mayVisit } from "@/modules/village/data/access";
 import { chat, lastOf, reface, unsay } from "@/modules/village/data/chat";
+import { recall, strikeOut, writeDown } from "@/modules/village/data/chatKept";
 import { faceUrl, keepFace } from "@/modules/village/data/faces";
 import { listens, speak, voices } from "@/modules/village/data/voices";
 import { whisper } from "@/modules/village/data/waves";
@@ -34,9 +35,11 @@ export async function POST(request: NextRequest) {
   const { member, user } = session;
   const body = (await request.json().catch(() => null)) as { text?: unknown; to?: unknown; portrait?: unknown; unsay?: unknown } | null;
   if (typeof body?.unsay === "string") {
+    await recall();
     // Over my head too, if that is where it still was.
     if (lastOf(member.id)?.id === body.unsay) speak(member.id, "");
     unsay(member.id, body.unsay);
+    await strikeOut(member.id, body.unsay);
     return new Response(null, { status: 204 });
   }
   if (typeof body?.text !== "string") {
@@ -52,7 +55,7 @@ export async function POST(request: NextRequest) {
   else {
     speak(member.id, text);
     keepFace(member.id, body.portrait);
-    chat(member.id, user.name, text, faceUrl(member.id) ?? user.image ?? null);
+    await writeDown(chat(member.id, user.name, text, faceUrl(member.id) ?? user.image ?? null));
   }
   return Response.json({ voices: voices(member.id), sent }, fresh);
 }

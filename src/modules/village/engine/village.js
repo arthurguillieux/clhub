@@ -22,6 +22,7 @@ import { forest, revealLife } from "./easttower";
 import { fightLife, foeAt, hurry, inTower, leaveTower, setFloor, towerEntry, towerScene, walkToDoor } from "./fight";
 import { readySound } from "./sound";
 import { armourChoice, armourLife, dropArmour, inArmour, suiting, touchArmour } from "./armour";
+import { mistLife, sheet as mistSheet, thicken } from "./mist";
 import { armed, justTaken, press, swing, swordArm, takingSword } from "./fencing";
 import { arriveBy, atEnd, CENTRE, clearWoods, lostScene, meetWoods, stepIn, woodsLife } from "./lostwoods";
 import {
@@ -31,6 +32,7 @@ import {
   dance,
   dogLife,
   dress,
+  fold,
   enter,
   follow,
   layer,
@@ -899,7 +901,7 @@ function touch(t) {
       kid: a.startsWith("kid:") ? home.kids[+a.slice(4)]?.id : null,
     });
   if (t == "z:affiche") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: AGORA_BOARD });
-  if (k == "dates") return on.onOpen?.({ kind: "corner", corner: "affiche" });
+  if (k == "mots" || k == "dates") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: AGORA_BOARD, part: k });
   if (k == "z") return on.onOpen?.({ kind: "corner", corner: a });
   if (k == "chest") return on.onOpen?.({ kind: "chest" });
   if (k == "wave" || k == "who") return on.onOpen?.({ kind: "person", who: a, wave: k == "wave" });
@@ -1115,7 +1117,7 @@ function steer(dt) {
   }
   me.path = null;
   const [dx, dy] = wanted(),
-    v = dt * asked[2] * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 * speedOf(me) : scene.t == "home" ? 0.0027 : 0.0044);
+    v = dt * asked[2] * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 * speedOf(me) * (1 - world.mist * 0.5) : scene.t == "home" ? 0.0027 : 0.0044);
   if (me.job) getUp(me);
   me.byHand = true;
   const moved = push(me, dx * v, dy * v);
@@ -1375,6 +1377,7 @@ function aim(t, dt) {
   const [a, b] = scene == "band" ? [16, 95] : scene == "village" ? [45, 150] : [40, 110];
   space.fog.near = view.d + a * 0.75;
   space.fog.far = view.d + b;
+  if (scene == "village") thicken(space.fog, view.d);
   uS.value = (world.height * renderer.getPixelRatio()) / 2 / Math.tan((lens.fov * Math.PI) / 360);
 }
 
@@ -1634,6 +1637,7 @@ function frame() {
     const led = !theirs && q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
     if (q.dog) heel(q, masterOf(q), t, dt);
+    else fold(q);
     stand(q);
     if (sits) gestures(q, false, t);
     else if (q == world.me && iced) gestures(q, false, t);
@@ -1695,6 +1699,12 @@ function frame() {
   labels.style.opacity = round ? clamp(1 - round * 12, 0, 1) : "";
   wateringLife(t);
   woodsLife(t);
+  mistLife(dt, (words) => {
+    // What led me there has to be let go: I would walk straight into the woods.
+    stick = null;
+    released = false;
+    say(world.me, words, 4200);
+  });
   armourLife(t, dt, !!world.me?.path || byHand);
   southLife(t, dt, !!world.me?.path || byHand);
   professorLife();
@@ -2115,7 +2125,7 @@ export function mount(element, scene, homeId, listeners, asReveal) {
   host = element;
   on = listeners;
   hidden = false;
-  element.append(canvas, labels);
+  element.append(canvas, mistSheet, labels);
   watcher.disconnect();
   watcher.observe(element);
   measure();
@@ -2138,6 +2148,7 @@ export function unmount(element) {
   watcher.disconnect();
   keys.clear();
   canvas.remove();
+  mistSheet.remove();
   labels.remove();
   host = null;
   on = {};
@@ -2194,7 +2205,7 @@ export function update(data) {
   world.commons = data.commons;
   world.park = data.park ?? 5;
   world.east = data.east;
-  world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
+  world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null, news: data.news };
   world.unread = data.unread;
   data.found.forEach((k) => world.found.add(k));
   world.snowman = data.snowman;
@@ -2243,6 +2254,7 @@ export function update(data) {
     data.chest,
     data.notes,
     data.words,
+    data.news,
     data.unread,
     data.snowman,
     data.birthdays,

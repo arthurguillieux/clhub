@@ -2,6 +2,7 @@ import { addDays, today, type CalendarDate } from "@/core/date";
 import { listClubEventsInRange } from "@/modules/agenda/data/clubEvents";
 import { recordsOf } from "@/modules/arcade/data";
 import { gameById } from "@/modules/arcade/domain/games";
+import { listChangelogDays } from "@/modules/changelog/data/entries";
 import { listListings } from "@/modules/dons/data/listings";
 import { listMyDuels } from "@/modules/duel/data/duels";
 import { listItems } from "@/modules/pretotheque/data/items";
@@ -15,11 +16,15 @@ import type { BookRecipe, Preview, PreviewGroup } from "../types";
 import { membersOf } from "./prizes";
 
 /** What a piece of furniture or a corner of the Agora shows of its section, without leaving the village. */
-export const PREVIEWS = ["biblio", "recettes", "ardoise", "borne", "media", "pret", "dons", "arene", "affiche"] as const;
+export const PREVIEWS = ["biblio", "recettes", "ardoise", "borne", "media", "pret", "dons", "arene", "affiche", "nouvelles"] as const;
 export type PreviewOf = (typeof PREVIEWS)[number];
 
 const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 const dayOf = (d: string) => DAY.format(new Date(`${d}T12:00:00Z`));
+const LONG_DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const longDay = (d: string) => LONG_DAY.format(new Date(`${d}T12:00:00Z`));
+/** The board of the square only keeps the last news; the page has them all. */
+const NEWS = 8;
 const said = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ") || null;
 const people = (n: number) => `${n} personne${n > 1 ? "s" : ""}`;
 
@@ -112,6 +117,7 @@ export async function preview(what: PreviewOf, me: { id: string; admin: boolean 
       ],
     };
   }
+  if (what === "nouvelles") return { groups: [], news: (await listChangelogDays(NEWS)).map((d) => ({ day: longDay(d.date), entries: d.entries })) };
   const now: CalendarDate = today();
   const [events, meals] = await Promise.all([listClubEventsInRange(now, addDays(now, 60)), potlucks(me.id, me.admin)]);
   return {

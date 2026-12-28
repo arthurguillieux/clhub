@@ -135,7 +135,7 @@ async function settled(all: Living[]): Promise<{ saved: Map<string, Saved>; park
 }
 
 /** The whole village, as this member sees it; whether they lead the works depends on who asks (data/builder.ts). */
-export async function loadVillage(me: string): Promise<Omit<VillageData, "builder" | "woman" | "east" | "commons">> {
+export async function loadVillage(me: string): Promise<Omit<VillageData, "builder" | "woman" | "east" | "commons" | "news">> {
   const now = today();
   const [people, kids, parents, boards, sent, opened, board, unread, souvenirs, snowman, birthdays, watered, wing] = await Promise.all([
     db

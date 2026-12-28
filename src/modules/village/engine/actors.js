@@ -2,6 +2,7 @@ import { pedal, speedOf } from "./bike";
 import * as T from "three";
 import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
+import { SEKHMET } from "../domain/look";
 import { rise } from "../domain/wild";
 import { parkLift } from "./park";
 import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
@@ -30,9 +31,16 @@ const tag = (cls) => {
 
 const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.74 : q.dog ? 0.7 : 1);
 /** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
+/** Sekhmet's dresses don't bend by themselves, as legs do: seated, she is another figure (sekhmet.js). */
+export function fold(q) {
+  const seated = q.o?.es == SEKHMET && !!q.job?.on && q.job.how?.pose == "sit";
+  if (seated == !!q.folded || !q.g) return;
+  q.folded = seated;
+  dress(q);
+}
 export function dress(q) {
-  // Hands free for the weapons of the tower.
-  const o = world.scene.t == "tour" && q.o.sm != null ? { ...q.o, sm: 3 } : q.o,
+  // Hands free for the weapons of the tower; a dress that folds, for who sits in one.
+  const o = world.scene.t == "tour" && q.o.sm != null ? { ...q.o, sm: 3 } : q.folded ? { ...q.o, pose: "chair" } : q.o,
     look = JSON.stringify(o);
   if (!q.g || q.worn != look) {
     if (q.g) undress(q);
@@ -334,7 +342,7 @@ export const paceOf = (q) => {
   if (q == world.me && world.soft) return 0.0024;
   // A dog trots (1.15) or dashes (2); neither it nor a child goes so fast that one can't follow them.
   const dash = q.dog ? Math.min(q.vif || 1.15, 1.6) : 1;
-  if (world.scene.t == "village") return q.dog ? 0.0036 * dash : q.kid ? 0.0042 : 0.0056 * speedOf(q);
+  if (world.scene.t == "village") return q.dog ? 0.0036 * dash : q.kid ? 0.0042 : 0.0056 * speedOf(q) * (q == world.me ? 1 - world.mist * 0.5 : 1);
   if (world.scene.t != "home") return q.dog ? 0.0024 * dash : 0.0036;
   return q.dog ? 0.0016 * dash : q.kid ? 0.0024 : q.byHand ? 0.0025 : 0.0017;
 };

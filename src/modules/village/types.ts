@@ -74,6 +74,8 @@ export interface VillageData {
   notes: Record<string, number[]>;
   /** By home: its last word, readable from afar. */
   words: Record<string, Word>;
+  /** The board of the square has news of the club I haven't read (the « Nouveautés »). */
+  news: boolean;
   /** How many words at home I haven't read. */
   unread: number;
   /** My album: what I found, and on which day. */
@@ -155,6 +157,7 @@ export interface BookRecipe {
 export interface Preview {
   groups: PreviewGroup[];
   recipes?: BookRecipe[];
+  news?: { day: string; entries: string[] }[];
   library?: { owner: string; total: number; shelves: { id: string; name: string; faceOut: boolean; items: ShelfItem[] }[] };
 }
 
@@ -173,7 +176,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder" | "east" | "commons"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder" | "east" | "commons" | "news"> {
   /** The souvenirs I have. */
   found: string[];
   season: Season;
@@ -187,7 +190,7 @@ export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "
 /** What was touched, for the page to open the right panel. */
 export type Opened =
   | { kind: "home"; home: string }
-  | { kind: "piece"; piece: string; who: string | null; home: string }
+  | { kind: "piece"; piece: string; who: string | null; home: string; /** The board of the square: which part of it (ui/ClubBoard.tsx). */ part?: "mots" | "dates" }
   | { kind: "asleep"; home: string; who: string | null; kid: string | null }
   | { kind: "corner"; corner: string }
   /** Straight to a page of the club: a game taken from its table (domain/rooms.ts). */

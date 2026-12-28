@@ -1,4 +1,6 @@
-import type { Point } from "./wild";
+import { WILD, type Point } from "./wild";
+
+export { HILLS, swell } from "./slopes";
 
 /**
  * The Lost Woods, west of the village. From outside: a wall of tall trees, and one way in at the end of the road. Inside:
@@ -45,12 +47,24 @@ export const FOREST: TallTree[] = (() => {
   }
   return all;
 })();
-/** The ground rises there: the hills around the village (engine/scenes.js). */
-export const HILLS = [
-  [-46, -30, 34],
-  [-62, 16, 36],
-] as const;
-export const swell = (x: number, y: number) => Math.max(0, ...HILLS.map(([a, b, r]) => (Math.hypot(x - a, y - b) < r ? 0.42 * Math.sqrt(r * r - (x - a) ** 2 - (y - b) ** 2) - 6 : 0)));
+
+// ───────── The mist ─────────
+
+/**
+ * Whoever leaves the grass for the trees, anywhere along the forest, walks into the mist: a few steps, and one comes out by the
+ * way in, lost. How far into the trees one is, in cells; 0 or less: still on the grass.
+ */
+export const deepIn = (x: number, y: number) => Math.max(-28 - x, Math.min(-13 - x, -8 - y));
+/** As deep as one gets. */
+export const LOST_AT = 5;
+/** How thick it is there, from 0 to 1. */
+export const mistAt = (x: number, y: number) => {
+  const u = Math.min(1, Math.max(0, (deepIn(x, y) + 0.5) / (LOST_AT + 0.5)));
+  return u * u * (3 - 2 * u);
+};
+/** One may walk there: the grass between the last houses and the trees, then the trees themselves, but not round the back of the way in. */
+export const towardsTrees = (x: number, y: number, south: number) =>
+  x < -4 && y >= WILD.y0 && y < south && deepIn(x, y) <= LOST_AT + 1 && !(x < -28 && Math.abs(y - GATE.y) < 4) && !(y < WILD.y1 && x >= WILD.x0);
 
 // ───────── Inside ─────────
 

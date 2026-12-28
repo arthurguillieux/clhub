@@ -43,7 +43,7 @@ import { threshold } from "./easttower";
 import { gardenBlocks, HUT, hutBlocks, PICNIC, POT } from "../domain/garden";
 import { meadowBlocks } from "../domain/goats";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
-import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
+import { AT_GATE, EDGE, FOREST, GATE, HILLS, inForest, LOST_AT, onEdge, towardsTrees } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
 import { AGORA_DOOR, NOTICES, SEATS, SHOPS, WALLED } from "../domain/square";
 import { parkActs, parkGround, parkSeats, parkWalls } from "./park";
@@ -157,6 +157,14 @@ const SQUARE = [[28, 28]];
 /** The tall tree of the square, by the palace. */
 const TALL = [27.6, 20];
 
+const nearLot = (x, y, d) => world.ground.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
+/** The little lake of the west, where there is room for it. */
+const lake = () =>
+  [
+    [-17, 41],
+    [-36, 42],
+  ].find(([x, y]) => !nearLot(x, y, 8)) ?? [-40, 60];
+
 function groundOf(k) {
   if (grounds[k]) return grounds[k];
   const m = air(),
@@ -171,11 +179,9 @@ function groundOf(k) {
   for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, ROAD + 0.16, 3, 0.24, m.rd, "pv", 0);
   // To the west, the roads stop at the forest.
   for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, ROAD + 0.16, 0.241, m.rd, "pv", 0);
-  const near = (x, y, d) => world.ground.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
-  const pond = [
-    [-17, 41],
-    [-36, 42],
-  ].find(([x, y]) => !near(x, y, 8)) ?? [-40, 60];
+  const near = nearLot,
+    pond = lake(),
+    trunks = [];
   const LT0 = (x, y) => {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) b.box(x + i * 4, y + j * 4, -0.1, 4, 4, 0.18, m.lot, "gr", 0);
   };
@@ -193,6 +199,7 @@ function groundOf(k) {
     if (y > world.bounds.y1 && y < world.bounds.y1 + 66 && x > -9 && x < 51) continue;
     const s = 0.9 + rand() * 1.1,
       q = trees[x + y > 42 ? 1 : 0];
+    trunks.push(Math.floor(x) + "," + Math.floor(y));
     if (m.snow || rand() < 0.45)
       pine(q, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
     else leafyTree(
@@ -259,6 +266,7 @@ function groundOf(k) {
       (x, y) => !near(x, y, 0),
     );
   const G = new T.Group();
+  G.userData.trunks = trunks;
   // Apart, so that one isn't drawn while only the other is seen.
   G.add(...[b, square, park, ...trees].map((q) => q.group()), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
   G.traverse((o) => {
@@ -412,7 +420,14 @@ export function villageScene() {
       G.push(g);
       return g;
     };
-  D(groundOf(airKey()));
+  const land = D(groundOf(airKey()));
+  // One goes round the trees of the grass, and round the lake of the west.
+  for (const c of land.userData.trunks) soft.add(c);
+  for (const { x, y } of FOREST) if (x > -28 - LOST_AT - 2 || y < -8) soft.add(Math.floor(x) + "," + Math.floor(y));
+  {
+    const [px, py] = lake();
+    for (let x = Math.floor(px) - 8; x < px + 8; x++) for (let y = Math.floor(py) - 8; y < py + 8; y++) if (Math.hypot(x + 0.5 - px, y + 0.5 - py) < 7.2) bl.add(x + "," + y);
+  }
   let stageChest = null;
   const smoke = [];
   const adB = (q, ox = 0, oy = 0, to = bl) => q.forEach(([x, y]) => to.add(x + ox + "," + (y + oy)));
@@ -541,11 +556,13 @@ export function villageScene() {
     const g = D(pieceModel({ k: "panneau", x: 0, y: 0, r: 1, notes: world.board.notes }), "z:affiche");
     g.position.set(NOTICES.x, 0.1, NOTICES.y);
     g.scale.setScalar(NOTICES.s);
-    const words = { t: "z:affiche", n: "Lire les petits mots" };
-    acts.push({ x: NOTICES.at[0], y: NOTICES.at[1] - 0.5, ...words, rd: 1.7, all: [words, { t: "dates", n: "Les dates du club" }] });
-    const { word } = world.board;
+    const board = { t: "z:affiche", n: "Les nouveautés" },
+      at = { x: NOTICES.at[0], y: NOTICES.at[1] - 0.5, rd: 1.7 };
+    acts.push({ ...at, ...board, all: [board, { t: "mots", n: "Lire les petits mots" }, { t: "dates", n: "Les dates du club" }] });
+    const { word, news } = world.board;
+    if (news && word && !world.edit) labs.push({ x: 25, y: 21.3, z: 3.5, n: "Du nouveau !", t: "z:affiche", c: "far", al: "Lire les nouveautés sur le panneau" });
     if (word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
-    if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, n: "Le panneau", t: "z:affiche", c: "far" });
+    if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, n: news ? "Du nouveau au panneau" : "Le panneau", t: "z:affiche", c: "far" });
   }
   SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
   parkActs(acts, labs, whole);
@@ -580,7 +597,7 @@ export function villageScene() {
   }
   return {
     doors: [...world.roads.map((y) => ({ x: x1 - 1, y: y + 1, side: "e", t: eastDoor(y), wide: 2.1 })), ...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 1, y: y1 + 4, side: "s", t: "sud", wide: 2.1 })) : [])],
-    x0: Math.min(x0, WILD.x0, EDGE.x0),
+    x0: Math.min(x0, WILD.x0, EDGE.x0 - LOST_AT - 2),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),
     h: y1 + 6,
@@ -593,7 +610,7 @@ export function villageScene() {
     smoke,
     seats: [...SEATS, ...parkSeats(), ...(world.commons ? PICNIC : [])],
     name: "Le village",
-    ok: (x, y) => (x >= x0 && x < x1 && y >= y0 && y < y1) || inWild(x, y) || onEdge(x, y) || onSouthRoad(x, y, y1),
+    ok: (x, y) => (x >= x0 && x < x1 && y >= y0 && y < y1) || inWild(x, y) || onEdge(x, y) || towardsTrees(x, y, y1) || onSouthRoad(x, y, y1),
     pass: () => true,
     snow: m.dec ? (m.dec == "hall" ? 2 : 1) : 0,
   };

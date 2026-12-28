@@ -9,7 +9,7 @@ export interface Site {
   text: string;
 }
 export const SITES = {
-  bois: { n: "Les Bois perdus", open: false, text: "Le chantier est fermé au public. Ceux qui y sont entrés pour poser le panneau ont mis trois jours à retrouver la sortie." },
+  bois: { n: "Les Bois perdus", open: true, text: "" },
   sud: { n: "La route du sud", open: false, text: "Le professeur Saule monte la garde." },
   communs: { n: "Le potager et les chèvres", open: true, text: "" },
 } as const satisfies Record<string, Site>;

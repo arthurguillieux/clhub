@@ -270,7 +270,7 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await page.getByRole("button", { name: "Dire quelque chose" }).click();
   const said = page.getByRole("list", { name: "Ce qui s'est dit depuis ton arrivée" }).getByRole("listitem").filter({ hasText: line });
   await expect(said).toHaveCount(1);
-  await said.getByRole("button", { name: /^Retirer/ }).click();
+  await said.getByRole("button", { name: /^Supprimer/ }).click();
   await expect(said).toHaveCount(0);
   await page.keyboard.press("Escape");
 
@@ -286,6 +286,11 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   // The board of the club, on the square: one goes there on foot.
   await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
+  // First the news of the club, then everyone's words, then the dates.
+  await expect(page.getByRole("tabpanel", { name: "Nouveautés" }).getByRole("listitem").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Dates" }).click();
+  await expect(page.getByText("Bientôt à l'agenda")).toBeVisible();
+  await page.getByRole("tab", { name: "Petits mots" }).click();
   await page.getByLabel("Laisser un mot").fill(line);
   await page.getByRole("button", { name: "Épingler" }).click();
   const word = page.getByRole("listitem").filter({ hasText: line });
@@ -737,7 +742,7 @@ test("the village: at the same time as someone else", async ({ page, browser, ba
   const past = page.getByRole("list", { name: "Ce qui s'est dit depuis ton arrivée" });
   await expect(past.getByRole("listitem")).toHaveCount(2);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/historique.png` });
-  await talk.getByRole("button", { name: "Retirer « J'arrive ! »" }).click();
+  await talk.getByRole("button", { name: "Supprimer « J'arrive ! » pour tout le monde" }).click();
   await expect(past.getByRole("listitem")).toHaveCount(1);
   await expect(talk.getByText("J'arrive !")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /J'arrive !/ })).toHaveCount(0, { timeout: 5000 });
@@ -828,10 +833,9 @@ test("the village: my album and my birthday", async ({ page }) => {
   expect(seen.birthdays).toContain(seen.me);
 
   await sql(`insert into village_souvenir (member_id, souvenir) values (${ME}, 'plume')`);
-  let builder = false;
   await page.route("**/api/village", async (r) => {
     const res = await r.fetch();
-    await r.fulfill({ response: res, json: { ...(await res.json()), builder } });
+    await r.fulfill({ response: res, json: { ...(await res.json()), builder: false } });
   });
   await page.goto("/village");
   await page.getByRole("button", { name: "Ouvrir l'inventaire" }).click({ timeout: 120_000 });
@@ -841,19 +845,26 @@ test("the village: my album and my birthday", async ({ page }) => {
   const album = page.getByRole("listitem");
   await expect(album.filter({ hasText: "Une plume de fuyard" })).toBeVisible();
   await expect(album.filter({ hasText: "un bonhomme attend des bras" })).toBeVisible();
-  // The letter M opens the bubble to speak, and the road west ends at a sign.
+  // The letter M opens the bubble to speak, and the road west ends at the Lost Woods, open to everyone.
   await page.getByRole("button", { name: "Fermer" }).first().click();
   await page.keyboard.press("m");
   await expect(page.getByRole("button", { name: "Fermer" }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 150_000 });
-  await page.getByRole("button", { name: "Lire le panneau" }).click({ timeout: 150_000 });
-  await expect(page.getByRole("heading", { name: "Les Bois perdus" })).toBeVisible();
-  // It stops everyone but the admins.
-  builder = true;
-  await page.goto("/village");
-  await page.locator(".vg-lb", { hasText: "Les Bois perdus" }).dispatchEvent("click", undefined, { timeout: 120_000 });
-  await page.getByRole("button", { name: "Passer derrière le panneau" }).waitFor({ timeout: 150_000 });
+  const enter = page.getByRole("button", { name: "Entrer dans les Bois perdus" });
+  await enter.waitFor({ timeout: 150_000 });
+  // Whoever goes in by the trees meets the mist, and finds the way in again.
+  const mist = page.locator(".vg-mist");
+  await expect(async () => {
+    await page.keyboard.down("ArrowDown");
+    await page.waitForTimeout(2500);
+    await page.keyboard.up("ArrowDown");
+    await page.keyboard.down("ArrowLeft");
+    await expect(mist).toBeVisible({ timeout: 6000 });
+  }).toPass({ timeout: 120_000 });
+  await expect(enter).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.up("ArrowLeft");
+  await expect(mist).toBeHidden({ timeout: 30_000 });
 });
 
 /** The square before the Agora: into the bar by its door, a game from its table and back to the same place; and the bicycle. */

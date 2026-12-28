@@ -321,3 +321,20 @@ export const villageWaterday = pgTable(
   },
   (t) => [primaryKey({ columns: [t.cropId, t.day] })],
 );
+
+/** What was said to the whole village in the last hours (modules/village/data/chatKept.ts): it outlives a restart, not the night. */
+export const villageLine = pgTable(
+  "village_line",
+  {
+    id: text("id").primaryKey(),
+    byMember: uuid("by_member")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The address of their picture as they spoke. */
+    face: text("face"),
+    text: text("text").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("village_line_at_idx").on(t.at)],
+);

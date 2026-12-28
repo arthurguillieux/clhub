@@ -249,14 +249,15 @@ const tail = (b) => {
 
 const H = { z: -0.125, k: 1.06 };
 /** How she is when she isn't standing: [forward, up, tilt back]. */
-const REST = { throne: [0.05, 0.8, 0], bath: [0, -0.36, 0], lie: [0, 0.5, 1.02] };
+const REST = { throne: [0.05, 0.8, 0], chair: [0, -0.04, 0], bath: [0, -0.36, 0], lie: [0, 0.5, 1.02] };
 export function sekhmet(o) {
   const v = { dress: o.sd ?? 1, hair: o.sh ?? 0, blond: o.sb ?? 0, hands: o.sm ?? 0, disc: !!o.so, pose: o.pose },
     G = new T.Group(),
     I = new T.Group(),
     L = [],
     A = [],
-    sit = v.pose == "throne";
+    throne = v.pose == "throne",
+    sit = throne || v.pose == "chair";
   const mk = (f) => {
     const b = new Batch();
     f(b);
@@ -277,22 +278,22 @@ export function sekhmet(o) {
   }
   // In the right hand, what one leans on or carries in front: that arm stays still when she walks.
   two((s) => {
-    const holds = sit || (!v.pose && s < 0 && (v.hands == 0 || v.hands == 2)),
+    const holds = throne || (!v.pose && s < 0 && (v.hands == 0 || v.hands == 2)),
       a = mk((b) => {
         arm(b, v.dress, holds);
         if (v.hands == 1 && !v.pose) b.mat(new T.Matrix4().compose(new T.Vector3(0, -0.455, 0.045), new T.Quaternion().setFromEuler(new T.Euler(1.15, 0, 0)), new T.Vector3(1.05, 1.05, 1.05)), () => khopesh(b));
         if (v.hands == 0 && s > 0 && !v.pose) b.at(0, 0.035, -0.5, 0, 1, () => ankh(b));
-        if (v.hands == 2 && s < 0 && (!v.pose || sit)) b.at(0, 0.235, -0.19, 0, 1.15, () => flame(b));
+        if (v.hands == 2 && s < 0 && (!v.pose || throne)) b.at(0, 0.235, -0.19, 0, 1.15, () => flame(b));
       });
     a.position.set(s * 0.187, 1.0, 0);
-    a.rotation.z = s * (sit ? 0.42 : holds ? (v.hands == 0 ? 0.95 : 0.45) : 0.13);
-    if (sit) a.rotation.x = -0.12;
+    a.rotation.z = s * (throne ? 0.42 : holds ? (v.hands == 0 ? 0.95 : 0.45) : 0.13);
+    if (throne) a.rotation.x = -0.12;
     I.add(a);
     if (holds) A.push(new T.Group());
     else A.push(a);
-    if (v.hands == 0 && s < 0 && (!v.pose || sit)) {
+    if (v.hands == 0 && s < 0 && (!v.pose || throne)) {
       const w = mk(staff);
-      w.position.set(sit ? -0.33 : -0.41, sit ? -0.12 : 0, sit ? 0.36 : 0.225);
+      w.position.set(throne ? -0.33 : -0.41, throne ? -0.12 : 0, throne ? 0.36 : 0.225);
       I.add(w);
     }
   });

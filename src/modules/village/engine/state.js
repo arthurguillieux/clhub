@@ -62,7 +62,9 @@ export const world = {
   /** Where the others really are, by member (live.js). */
   spots: new Map(),
   /** The board of the Agora: the colours of its last papers, and what the last one says. */
-  board: { notes: [], word: null },
+  board: { notes: [], word: null, news: false },
+  /** How thick the mist is around me, at the edge of the Lost Woods, from 0 to 1 (mist.js). */
+  mist: 0,
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: false,
   /** The goats, the garden and its pot (engine/commons.js); null: not for me yet. */

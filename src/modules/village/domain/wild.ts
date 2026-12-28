@@ -1,5 +1,6 @@
 import { GARDEN, HUT } from "./garden";
 import { MEADOW } from "./goats";
+import { swell } from "./slopes";
 
 /**
  * The nature north of the village, where nobody will ever have a plot: a forest and its glade, a pond, a hill from which
@@ -49,7 +50,8 @@ export const WALKS: Point[][] = PATHS.map(along);
 /** How high the ground is there: the hill, gently, and flat at its top. */
 export function rise(x: number, y: number): number {
   const d = Math.hypot(x - HILL.x, y - HILL.y);
-  if (d >= HILL.r) return 0;
+  // Under the trees of the west, the first slopes of the hills behind.
+  if (d >= HILL.r) return swell(x, y);
   const u = Math.max(0, (d - 2) / (HILL.r - 2));
   return HILL.top * (0.5 + 0.5 * Math.cos(u * Math.PI));
 }

@@ -56,6 +56,7 @@ import { OUTSIDE } from "../domain/square";
 import { Talk, type Words } from "./Talk";
 import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
+import { ClubBoard } from "./ClubBoard";
 import { addPiece } from "../domain/edit";
 import { roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
@@ -660,7 +661,6 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onMove={askPlot}
                 onHousehold={() => setPanel({ kind: "household" })}
                 onNotes={(id) => setPanel({ kind: "piece", piece: "liege", who: null, home: id })}
-                onDates={() => setPanel({ kind: "corner", corner: "affiche" })}
                 voice={voices[data.me] ?? null}
                 voices={voices}
                 onSay={async (text, to = null) => speak(text, to, to && (await drawn(data?.me)))}
@@ -747,7 +747,6 @@ interface BodyProps {
   voices: Voices;
   onSay: (text: string, to?: { id: string; name: string } | null) => Promise<boolean>;
   onNotes: (home: string) => void;
-  onDates: () => void;
   onDecorate: (where: "in" | "out") => void;
   onCustom: () => void;
   onBag: () => void;
@@ -759,7 +758,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -888,11 +887,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
   }
   if (panel.kind === "piece" && panel.home === AGORA_BOARD)
     return (
-      <BoardBody home={AGORA_BOARD} mine={false} title="Le panneau du club">
-        <Button variant="ghost" className="mb-4" onClick={onDates}>
-          Voir les dates du club
-        </Button>
-      </BoardBody>
+      <ClubBoard key={panel.part} at={panel.part} me={data.me} />
     );
   if (panel.kind === "piece" && panel.piece === "liege") {
     const home = data.homes.find((h) => h.id === panel.home);

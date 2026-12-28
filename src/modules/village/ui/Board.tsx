@@ -13,7 +13,19 @@ const MAX = 240;
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", timeZone: "Europe/Paris" });
 
 /** The cork board of a home: the words left there, and a new one. */
-export function BoardBody({ home, mine, title, children }: { home: string; mine: boolean; title: string; children?: React.ReactNode }) {
+export function BoardBody({ home, mine, title }: { home: string; mine: boolean; title: string }) {
+  return (
+    <>
+      <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{title}</h2>
+      <div className="min-h-0 overflow-y-auto px-5 pb-6">
+        <Words home={home} mine={mine} />
+      </div>
+    </>
+  );
+}
+
+/** What is pinned there, and what one pins. */
+export function Words({ home, mine }: { home: string; mine: boolean }) {
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
@@ -53,9 +65,6 @@ export function BoardBody({ home, mine, title, children }: { home: string; mine:
 
   return (
     <>
-      <h2 className="shrink-0 px-5 pt-4 pr-14 pb-3 font-display text-xl font-extrabold">{title}</h2>
-      <div className="min-h-0 overflow-y-auto px-5 pb-6">
-        {children}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -143,7 +152,6 @@ export function BoardBody({ home, mine, title, children }: { home: string; mine:
             </li>
           ))}
         </ul>
-      </div>
     </>
   );
 }

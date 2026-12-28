@@ -92,6 +92,20 @@ export function plank(text, w, h, { ink = "#3b2413", wood = "#c99a5f", size = 0.
 }
 
 const EYES = [[-0.75, 1.5, 0.05], [0.55, 2.2, 0.045], [0.9, 0.95, 0.06], [-0.2, 2.75, 0.04]];
+function works(b) {
+  const stripes = (x0, z, tilt) => {
+    for (let i = 0; i < 9; i++) {
+      const u = x0 + i * 0.36,
+        [z0, z1] = [z + i * tilt, z + (i + 1) * tilt];
+      b.slab([[u, 1.35, z0 + 0.2], [u + 0.36, 1.35, z1 + 0.2], [u + 0.36, 1.41, z1 + 0.2], [u, 1.41, z0 + 0.2]], 0.2, i % 2 ? "#fff6e2" : "#e0503c");
+    }
+  };
+  for (const x of [-1.35, 1.35]) for (const y of [-0.32, 0.32]) b.slab([[x - 0.05, 1.38 + y, 0.05], [x + 0.05, 1.38 + y, 0.05], [x + 0.05, 1.38, 1.05], [x - 0.05, 1.38, 1.05]], 0.06, "#8a6244");
+  stripes(-1.62, 0.78, 0);
+  stripes(-1.62, 0.36, 0.01);
+  b.sph(1.35, 1.4, 1.16, 0.12, "#ffb52e", "tw").halo(1.35, 1.4, 1.16, 1.5, "#a8641c").cyl(1.35, 1.4, 1.02, 0.08, 0.09, 0.07, "#3b3a44", "m", 10);
+  for (const [x, y] of [[-2.3, 1.9], [2.35, 1.75]]) b.box(x - 0.17, y - 0.17, 0.03, 0.34, 0.34, 0.05, "#e8702a", "m", 0.02).cyl(x, y, 0.06, 0.035, 0.13, 0.42, "#e8702a", "m", 12).cyl(x, y, 0.2, 0.082, 0.1, 0.1, "#fff6e2", "m", 12);
+}
 /** The way in: two old trees that lean on each other, and the dark between them. It looks to the east. */
 function gate(m) {
   const G = new T.Group(),
@@ -136,22 +150,10 @@ function gate(m) {
     if (i % 4 == 0) b.halo(x, y, 0.2, 1.1, "#1f7a68");
   }
   b.pool(-3.4, -0.6, 0.07, 6.8, 5, "#1d7a66").halo(0, 0.1, 1.5, 5, "#0f4a42");
-  // The works: two trestles, their striped planks, the lamp, and the sign one can read.
-  const stripes = (x0, z, tilt) => {
-    for (let i = 0; i < 9; i++) {
-      const u = x0 + i * 0.36,
-        [z0, z1] = [z + i * tilt, z + (i + 1) * tilt];
-      b.slab([[u, 1.35, z0 + 0.2], [u + 0.36, 1.35, z1 + 0.2], [u + 0.36, 1.41, z1 + 0.2], [u, 1.41, z0 + 0.2]], 0.2, i % 2 ? "#fff6e2" : "#e0503c");
-    }
-  };
-  for (const x of [-1.35, 1.35]) for (const y of [-0.32, 0.32]) b.slab([[x - 0.05, 1.38 + y, 0.05], [x + 0.05, 1.38 + y, 0.05], [x + 0.05, 1.38, 1.05], [x - 0.05, 1.38, 1.05]], 0.06, "#8a6244");
-  stripes(-1.62, 0.78, 0);
-  stripes(-1.62, 0.36, 0.01);
-  b.sph(1.35, 1.4, 1.16, 0.12, "#ffb52e", "tw").halo(1.35, 1.4, 1.16, 1.5, "#a8641c").cyl(1.35, 1.4, 1.02, 0.08, 0.09, 0.07, "#3b3a44", "m", 10);
-  // The cones, a wheelbarrow of leaves.
-  for (const [x, y] of [[-2.3, 1.9], [2.35, 1.75]]) b.box(x - 0.17, y - 0.17, 0.03, 0.34, 0.34, 0.05, "#e8702a", "m", 0.02).cyl(x, y, 0.06, 0.035, 0.13, 0.42, "#e8702a", "m", 12).cyl(x, y, 0.2, 0.082, 0.1, 0.1, "#fff6e2", "m", 12);
+  // As long as it is closed, the works: two trestles, their striped planks, the lamp, the cones, a wheelbarrow of leaves.
+  if (!SITES.bois.open) works(b);
   G.add(b.group());
-  const board = plank(`${SITES.bois.n}\nEN CONSTRUCTION`, 2.9, 0.95, { size: 0.62 });
+  const board = plank(SITES.bois.open ? `${SITES.bois.n}\nBonne chance.` : `${SITES.bois.n}\nEN CONSTRUCTION`, 2.9, 0.95, { size: 0.62 });
   board.position.set(0, 3.2, 1.16);
   board.rotation.set(-0.06, 0, 0.03);
   G.add(board);
@@ -165,6 +167,35 @@ function gate(m) {
 }
 
 const PLAIN = bend(new T.MeshLambertMaterial({ vertexColors: true }));
+/** The same, but what stands between the camera and me opens up: one sees who walks into the trees. Only used from close by. */
+const uMe = { value: new T.Vector3() };
+const OPEN = (() => {
+  const m = bend(new T.MeshLambertMaterial({ vertexColors: true })),
+    bent = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => {
+    bent(s);
+    s.uniforms.uMe = uMe;
+    s.vertexShader = "varying vec3 vAt;\n" + s.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\nvAt = mvPosition.xyz;");
+    s.fragmentShader =
+      "varying vec3 vAt; uniform vec3 uMe;\n" +
+      s.fragmentShader.replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        if (vAt.z > uMe.z + 0.2) {
+          float off = length((vAt.xy / vAt.z - uMe.xy / uMe.z) * uMe.z) / 2.1;
+          if (off < 0.55 + 0.45 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;
+        }`,
+      );
+  };
+  return m;
+})();
+/** The trees of each ground that has been drawn. */
+const stands = new Set();
+/** `near`: I am close to them; `at`: where I am, for the camera. */
+export function openTrees(near, at) {
+  if (near) uMe.value.copy(at);
+  for (const o of stands) o.material = near ? OPEN : PLAIN;
+}
 /** All that is seen from the village: drawn with its ground, once for a season and an hour. `free`: is there room there? */
 export function woodsEdge(m, free) {
   const b = new Batch(),
@@ -175,8 +206,15 @@ export function woodsEdge(m, free) {
   // So many trees: their own shade is in their colours already, and a plain paint is enough from so far.
   trees.traverse((o) => {
     o.castShadow = o.receiveShadow = false;
-    if (o.isMesh) o.material = PLAIN;
+    if (!o.isMesh) return;
+    o.material = PLAIN;
+    stands.add(o);
+    o.geometry.addEventListener("dispose", () => stands.delete(o));
   });
-  G.add(trees, gate(m));
+  // A crumb of the other paint, so that it is ready before anyone comes near.
+  const crumb = new T.Mesh(new T.BufferGeometry(), OPEN);
+  for (const n of ["position", "normal", "color"]) crumb.geometry.setAttribute(n, new T.Float32BufferAttribute(new Array(9).fill(0), 3));
+  crumb.position.set(GATE.x, -1, GATE.y);
+  G.add(trees, gate(m), crumb);
   return G;
 }
