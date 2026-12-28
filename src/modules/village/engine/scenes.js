@@ -160,7 +160,11 @@ const TALL = [27.6, 20];
 function groundOf(k) {
   if (grounds[k]) return grounds[k];
   const m = air(),
-    b = new Batch();
+    b = new Batch(),
+    // Drawn apart, each only while it is in sight: the square, the park, and the trees all around, those before one and those behind.
+    square = new Batch(),
+    park = new Batch(),
+    trees = [new Batch(), new Batch()];
   world.seed = 11;
   soil(b, 21, 21, m.g);
   const far = Math.max(102, world.bounds.y1 + 60);
@@ -187,11 +191,12 @@ function groundOf(k) {
     if (v || ro || inForest(x - 2, y) || (x < EDGE.x1 && y > EDGE.y0 - 2 && y < EDGE.y1 + 6) || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
     // To the south, along the two roads, others are planted (southroad.js).
     if (y > world.bounds.y1 && y < world.bounds.y1 + 66 && x > -9 && x < 51) continue;
-    const s = 0.9 + rand() * 1.1;
+    const s = 0.9 + rand() * 1.1,
+      q = trees[x + y > 42 ? 1 : 0];
     if (m.snow || rand() < 0.45)
-      pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
+      pine(q, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
     else leafyTree(
-          b,
+          q,
           x,
           y,
           s * 1.05,
@@ -244,8 +249,8 @@ function groundOf(k) {
     [49.6, 9.4],
   ])
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
-  b.at(21, 21, 0.08, 0, 1, () => centre(b, m));
-  b.at(parkAt(world.park).x, parkAt(world.park).y, 0.02, 0, 1, () => parkGround(b, m));
+  square.at(21, 21, 0.08, 0, 1, () => centre(square, m));
+  park.at(parkAt(world.park).x, parkAt(world.park).y, 0.02, 0, 1, () => parkGround(park, m));
   if (m.dec)
     dressStreets(
       b,
@@ -255,7 +260,7 @@ function groundOf(k) {
     );
   const G = new T.Group();
   // Apart, so that one isn't drawn while only the other is seen.
-  G.add(b.group(), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
+  G.add(...[b, square, park, ...trees].map((q) => q.group()), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
   G.traverse((o) => {
     if (o.geometry) {
       o.geometry.computeBoundingSphere();

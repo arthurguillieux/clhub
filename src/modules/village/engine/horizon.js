@@ -1,7 +1,7 @@
 import * as T from "three";
 import { WAYS } from "../domain/lots";
 import { roadOf } from "../domain/south";
-import { Batch, MAT, rand, shade, uB, uG } from "./bricks";
+import { Batch, MAT, rand, shade, uB, uG, shine } from "./bricks";
 import { hotel, laboratory, station } from "./southroad";
 import { lens } from "./space";
 import { world } from "./state";
@@ -32,7 +32,7 @@ export function standFar(name, g, x, y, how) {
       clear[uuid] = o.material.clone();
       if (o.isMesh) {
         clear[uuid].fog = false;
-        clear[uuid].onBeforeCompile = () => {};
+        clear[uuid].onBeforeCompile = o.material == MAT.m ? (s) => shine(s) : () => {};
       } else clear[uuid].uniforms = { ...o.material.uniforms, uB: { value: new T.Vector2(900, 0) } };
       clear[uuid].userData.kept = true;
     }

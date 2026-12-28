@@ -145,6 +145,24 @@ export const bend = (m) => {
   return m;
 };
 
+/**
+ * Matt, glazed or metal: what is plain is all one stuff, drawn in one stroke, and each point says in the fourth part of its
+ * colour how it shines. One stroke instead of three for every person, every house and every thing.
+ */
+const SHINE = { m: 65535, gl: 43690, me: 21845 };
+export const shine = (s) => {
+  s.fragmentShader = s.fragmentShader
+    .replace("#include <color_fragment>", "#include <color_fragment>\n#ifdef USE_COLOR_ALPHA\ndiffuseColor.a=opacity;\n#endif")
+    .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n#ifdef USE_COLOR_ALPHA\nif(vColor.a<.5)roughnessFactor=.32;else if(vColor.a<.83)roughnessFactor=.28;\n#endif")
+    .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n#ifdef USE_COLOR_ALPHA\nif(vColor.a<.5)metalnessFactor=.45;\n#endif");
+};
+const plain = (m) => {
+  const bent = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => (bent(s), shine(s));
+  m.customProgramCacheKey = () => "plain";
+  return m;
+};
+
 /** White all over: a picture on this shape is then drawn exactly as bricks are, and nothing new has to be made ready for it. */
 export const blank = (g) => {
   g.setAttribute("color", new T.BufferAttribute(new Uint16Array(g.attributes.position.count * 4).fill(65535), 4, true));
@@ -156,9 +174,7 @@ const std = (o = {}) => bend(new T.MeshStandardMaterial({ vertexColors: true, si
 export const bas = (o = {}) => bend(new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, ...o }));
 
 export const MAT = {
-  m: std(),
-  gl: std({ roughness: 0.28 }),
-  me: std({ roughness: 0.32, metalness: 0.45 }),
+  m: plain(std()),
   pl: std({ map: tex((g, s) => speck(g, s, 500, 0.05)) }),
   sn: std({ map: tex((g, s) => speck(g, s, 260, 0.035), 0.25), roughness: 0.95 }),
   wv: std({ map: tex((g, s) => boards(g, s, 6, 1)) }),
@@ -348,10 +364,16 @@ export class Batch {
     f();
     this.M = o;
   }
-  raw(P, N, U, col, k) {
+  /** Where what is made of this stuff is kept. */
+  pile(stuff) {
+    return this.bk[SHINE[stuff] ? "m" : stuff];
+  }
+  raw(P, N, U, col, stuff) {
     const e = this.M.elements,
       l = linear(this.dye?.(col) ?? col),
       nv = P.length / 3,
+      how = SHINE[stuff],
+      k = how ? "m" : stuff,
       b = place(this.bk, k, nv),
       hu = !!MAT[k].map,
       cr = l.r * 65535,
@@ -378,7 +400,7 @@ export class Batch {
       b.c[s * 4] = cr;
       b.c[s * 4 + 1] = cg;
       b.c[s * 4 + 2] = cb;
-      b.c[s * 4 + 3] = 65535;
+      b.c[s * 4 + 3] = how ?? 65535;
     }
     if (hu) for (let i = 0; i < U.length; i++) b.u[b.len * 2 + i] = U[i];
     b.len += nv;
@@ -476,7 +498,8 @@ export class Batch {
   }
   tor(x, y, z, r, t, col, rx = Math.PI / 2, k = "m", arc = Math.PI * 2, rz = 0) {
     this.geo(
-      base("t" + [r, t, arc], () => new T.TorusGeometry(r, t, 8, 24, arc)),
+      // A thin ring needs few sides, a small one few turns: nobody can tell, and there are hundreds of them.
+      base("t" + [r, t, arc], () => new T.TorusGeometry(r, t, t < 0.07 ? 5 : 8, r > 1 ? 24 : Math.max(6, Math.ceil(((r < 0.12 ? 14 : r < 0.45 ? 18 : 24) * arc) / (Math.PI * 2))), arc)),
       new T.Matrix4().compose(new T.Vector3(x, z, y), new T.Quaternion().setFromEuler(new T.Euler(rx, 0, rz)), new T.Vector3(1, 1, 1)),
       col,
       k,

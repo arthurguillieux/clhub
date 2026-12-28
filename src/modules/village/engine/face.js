@@ -132,9 +132,9 @@ export function sculpt(far) {
 function skin(b, C, pal, k, far) {
   const g = sculpt(!!far),
     v = g.attributes.position.array,
-    from = b.bk[k]?.len ?? 0;
+    from = b.pile(k)?.len ?? 0;
   b.geo(g, new T.Matrix4().makeTranslation(0, C, 0), "#ffffff", k);
-  const c = b.bk[k].c;
+  const c = b.pile(k).c;
   for (let i = 0; i < v.length / 3; i++) {
     const q = coat(v[i * 3], v[i * 3 + 2], v[i * 3 + 1], pal);
     for (let j = 0; j < 3; j++) c[(from + i) * 4 + j] = max(0, min(1, q[j])) * 65535;
