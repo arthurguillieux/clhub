@@ -230,6 +230,21 @@ export const villageGoat = pgTable("village_goat", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A garden gnome made in L'Atelier (modules/village/domain/gnomes.ts). What stands in the gardens carries its own look: this is what a member may put out again, repaint or break. */
+export const villageGnome = pgTable(
+  "village_gnome",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    code: text("code").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("village_gnome_member_idx").on(t.memberId, t.createdAt)],
+);
+
 /** What was sown in a bed of the shared garden (modules/village/domain/garden.ts); once picked, it is in the pot and its bed is free. */
 export const villageCrop = pgTable(
   "village_crop",

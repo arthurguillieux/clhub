@@ -21,6 +21,7 @@ import { gameIcon } from "../engine/icons";
 import type { Trophy, VillageData, VillageKid } from "../types";
 import { givenTo, markOpened, openedBy, sentChests } from "./chests";
 import { founders } from "./founders";
+import { gnomesOf } from "./gnomes";
 import { countUnread, papers } from "./notes";
 import { layPark, parkOf } from "./park";
 import { homeOf, progressOf } from "./prizes";
@@ -195,6 +196,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     // They wait at the door: there has to be one.
     chests: !at?.up ? [] : pendingChests(opened.get(me) ?? [], sent.filter((c) => !c.withdrawn), feast).map(({ id, title, text, pieces }) => ({ id, title, text, pieces })),
     granted: givenTo(mates, opened, sent),
+    gnomes: await gnomesOf(me, mates),
     ...board,
     unread,
     souvenirs,

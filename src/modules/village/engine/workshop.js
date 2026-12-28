@@ -1,6 +1,7 @@
 import * as T from "three";
 import { ROOMS } from "../domain/rooms";
 import { shade } from "./bricks";
+import { gnome } from "./gnome";
 import { BRASS, CREAM, cup, lamplight, onWest, sash, shell } from "./roomkit";
 
 /** L'Atelier, on the square: what the club lends on its shelves, the hut of what is given away, a bench to make things (domain/rooms.ts says what stands where). */
@@ -201,9 +202,7 @@ function cart(b, x, y) {
     box(-0.48, -0.2, 0.83, 0.44, 0.4, 0.28, 0.2, "#cb9a62");
     box(0.18, -0.28, 0.41, 0.5, 0.46, 0.5, -0.05, "#bd8b54");
     b.cyl(0.16, 0.3, 0.41, 0.13, 0.16, 0.04, BRASS, "me", 16).rod([0.16, 0.3, 0.44], [0.16, 0.3, 0.86], 0.018, BRASS, "me").cyl(0.16, 0.3, 0.82, 0.1, 0.22, 0.24, "#e79ab0", "pl", 18);
-    b.at(0.62, 0.05, 0.41, 0.3, 1, () => {
-      b.sph(0, 0, 0.13, 0.13, "#4a78b8", "gl", 1, 1, 1.1, 12).sph(0, 0.03, 0.3, 0.09, "#f0c4a0", "gl", 1, 1, 1, 12).sph(0, 0.09, 0.24, 0.085, "#ffffff", "m", 1, 0.6, 1.2, 10).sph(0, 0.125, 0.31, 0.025, "#e8a080", "gl").cyl(0, 0.01, 0.34, 0.001, 0.105, 0.26, RED, "gl", 14);
-    });
+    b.at(0.62, 0.05, 0.41, 0.3, 0.62, () => gnome(b, "0000001280001"));
   });
 }
 /** What people are looking for, pinned one over the other. */
@@ -237,6 +236,30 @@ function great(b, m) {
   cup(b, x - 1.12, y + 0.55, Z, "#4a90d9");
   lamplight(b, m, x, y);
 }
+/** Where garden gnomes are made: one on the turntable, half painted, the next ones still clay, and the kiln that is never cold. */
+function gnomery(b, m) {
+  const [x, y] = [10, 5],
+    CLAY = "#e6e1d6",
+    Z = 0.6;
+  b.box(x + 0.02, y + 0.06, Z - 0.09, 2.06, 0.88, 0.09, "#c9955c", "wv", 0.02);
+  for (const u of [0.08, 1.88]) for (const v of [0.1, 0.78]) b.box(x + u, y + v, 0, 0.12, 0.12, Z - 0.09, shade(WOOD, 0.75), "wv", 0.01);
+  b.box(x + 0.12, y + 0.14, 0.18, 1.84, 0.7, 0.05, shade(WOOD, 0.8), "wv", 0.01);
+  // Bags of clay beneath.
+  for (const [u, c] of [[0.5, "#e8dcc0"], [1.05, "#d8c9a8"], [1.55, "#e8dcc0"]]) b.sph(x + u, y + 0.5, 0.33, 0.2, c, "pl", 1.15, 1.2, 0.62, 10);
+  b.cyl(x + 1.05, y + 0.5, Z, 0.17, 0.2, 0.05, STEEL, "me", 20).cyl(x + 1.05, y + 0.5, Z + 0.05, 0.25, 0.25, 0.025, DARK, "me", 24);
+  b.at(x + 1.05, y + 0.5, Z + 0.075, -0.25, 0.86, () => gnome(b, "0000001280001"));
+  b.at(x + 0.36, y + 0.34, Z, 0.35, 0.74, () => gnome(b, "7010000000301", CLAY));
+  b.at(x + 1.72, y + 0.3, Z, -0.3, 0.74, () => gnome(b, "3000000002001", CLAY));
+  // Paint: pots open, two brushes, and what fell beside.
+  for (const [i, c] of [RED, "#3f7fe0", YELLOW, "#2f9e6b"].entries()) b.cyl(x + 0.3 + i * 0.17 + (i > 1 ? 0.62 : 0), y + 0.8 - (i % 2) * 0.05, Z, 0.06, 0.055, 0.09, CREAM, "gl", 12).cyl(x + 0.3 + i * 0.17 + (i > 1 ? 0.62 : 0), y + 0.8 - (i % 2) * 0.05, Z + 0.086, 0.05, 0.05, 0.008, c, "gl", 12);
+  b.rod([x + 0.62, y + 0.84, Z + 0.015], [x + 0.86, y + 0.9, Z + 0.015], 0.011, "#c08a4e", "wv", 6).cyl(x + 0.6, y + 0.83, Z + 0.001, 0.05, 0.05, 0.004, RED, "gl", 12);
+  // The kiln: bricks, an iron door with its window, a pipe that leans.
+  b.box(x + 2.14, y + 0.06, 0, 0.84, 0.86, 1.02, "#b8583e", "br", 0.03).box(x + 2.1, y + 0.02, 1.02, 0.92, 0.94, 0.08, "#8a3f2c", "br", 0.02);
+  b.cyl(x + 2.56, y + 0.36, 1.1, 0.09, 0.11, 0.62, DARK, "me", 14).cyl(x + 2.56, y + 0.36, 1.72, 0.15, 0.13, 0.05, DARK, "me", 14);
+  b.box(x + 2.28, y + 0.92, 0.2, 0.56, 0.045, 0.62, DARK, "me", 0.02).box(x + 2.38, y + 0.962, 0.4, 0.36, 0.012, 0.26, "#ff9a3a", "on", 0.02).rod([x + 2.32, y + 1.0, 0.3], [x + 2.32, y + 1.0, 0.72], 0.016, BRASS, "me");
+  for (const u of [2.47, 2.56, 2.65]) b.box(x + u - 0.01, y + 0.972, 0.4, 0.02, 0.012, 0.26, DARK, "me", 0);
+  b.halo(x + 2.56, y + 1.05, 0.52, 1.1, "#a8541a").pool(x + 2, y + 0.95, 0.02, 1.15, 0.9, m.lit ? "#a85a20" : "#6a4420");
+}
 export function workshop(b, m) {
   const { w, h } = ROOMS.atelier;
   shell(b, m, w, h, { wall: "#e6e2d2", k: "br", panel: BLUE, trim: "#fffaf0", floor: "#c0a079", high: 3.5 });
@@ -249,6 +272,7 @@ export function workshop(b, m) {
   onWest(b, 7.85, () => hut(b, m));
   onWest(b, 9.95, () => lockers(b));
   great(b, m);
+  gnomery(b, m);
   cart(b, 12, 8);
   // On the floor: a yellow line one doesn't cross, and paint that ended up there.
   b.box(6.95, 1.32, 0.001, 3, 0.07, 0.006, YELLOW, "m", 0);

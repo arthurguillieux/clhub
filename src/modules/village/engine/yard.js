@@ -6,6 +6,7 @@ import { FESTIVE_GARDEN } from "./festive";
 import { PRIZES_GARDEN } from "./prizes";
 import { WD, dyeOf, pieceColor } from "./furniture";
 import { GIFTS_GARDEN } from "./gifts";
+import { gnome } from "./gnome";
 import { lampPost, leafyTree, pine, pumpkin, snowman } from "./nature";
 
 /* jardin */
@@ -125,6 +126,7 @@ export const GARDEN_PIECES = {
     },
   },
   bonh: { x3: (b) => b.at(0.5, 0.5, 0, 0, 1.1, () => snowman(b)) },
+  nain: { x3: (b, i) => b.at(0.5, 0.5, 0, 0, 1, () => gnome(b, i.n)) },
 };
 
 const MORE = { ...FESTIVE_GARDEN, ...PRIZES_GARDEN, ...GIFTS_GARDEN };

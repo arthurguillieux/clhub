@@ -34,6 +34,8 @@ export interface Piece {
   prize?: boolean;
   /** Offered in a chest (domain/chests.ts): only for the homes that have opened it. */
   gift?: boolean;
+  /** Made by hand in L'Atelier (domain/gnomes.ts): each one looks its own way, `n`. */
+  made?: boolean;
   /** Where its light is: x, y, height. */
   l?: [number, number, number];
 }
@@ -123,6 +125,7 @@ export const FURNITURE = {
   epee: { n: "Épée dans son socle", w: 1, d: 1, prize: true, l: [0.5, 0.5, 1.2] },
   maquette: { n: "Maquette du village", w: 2, d: 1, gift: true, wood: true },
   cage: { n: "Cage aux oiseaux", w: 1, d: 1, gift: true, tint: ["#e2b04a"] },
+  nain: { n: "Nain de jardin", w: 1, d: 1, made: true },
   cadres: { n: "Cadres", w: 2, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
   etagere: { n: "Étagère murale", w: 2, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
   miroir: { n: "Miroir", w: 1, d: 1, wood: true, sty: true, wall: true, over: 1.12 },
@@ -175,6 +178,7 @@ export const GARDEN = {
   paillasson: { n: "Paillasson", w: 1, d: 1, gift: true, flat: true, tint: ["#a9713f"] },
   nichoir: { n: "Nichoir", w: 1, d: 1, gift: true, tint: ["#4a90d9"], wood: true },
   mangeoire: { n: "Mangeoire à oiseaux", w: 1, d: 1, gift: true, wood: true },
+  nain: { n: "Nain de jardin", w: 1, d: 1, made: true },
   bainoiseaux: { n: "Bain d'oiseaux", w: 1, d: 1, gift: true, tint: ["#d9d4ca"] },
 } satisfies Record<string, Piece>;
 

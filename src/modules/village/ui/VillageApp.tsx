@@ -23,6 +23,7 @@ import { HouseholdBody } from "./Household";
 import { LookEditor } from "./LookEditor";
 import { raise, RaiseBody, RaisedBody } from "./Plot";
 import { UNSENT, waved } from "./waved";
+import { GnomesBody } from "./Gnomes";
 import { PreviewBody } from "./Preview";
 import { clubNow, setClock } from "./clock";
 import { Night } from "./Night";
@@ -53,6 +54,7 @@ import { OUTSIDE } from "../domain/square";
 import { Talk, type Words } from "./Talk";
 import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
+import { addPiece } from "../domain/edit";
 import { roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
 
@@ -253,6 +255,12 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     setPanel(null);
     openWorkshop();
     decor.start(where);
+  };
+  const plant = ({ name, code }: { name: string; code: string }) => {
+    decorate("out");
+    // By the gate, where one sees it on arriving.
+    const [x, y] = decor.gate;
+    if (decor.apply((h) => addPiece(h, "out", "nain", [x, y - 2], decor.gate, -1, 1, { n: code }), "Il n'y a plus de place dans ton jardin : range quelque chose d'abord.")) toast(`${name} est près de ton portail. Glisse-le où tu veux.`);
   };
   // The second, tiny renderer goes with the page.
   useEffect(() => () => portraits?.closeStudio(), [portraits]);
@@ -459,7 +467,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
               return router.push(what.href);
             }
             if (what.kind === "person" && what.wave) return wave(what.who);
-            if (what.kind === "goat" || what.kind === "meadow") openWorkshop();
+            if (what.kind === "goat" || what.kind === "meadow" || (what.kind === "corner" && what.corner === "nains")) openWorkshop();
             setPanel(what);
           }}
           {...decor.listeners}
@@ -618,6 +626,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onRaise={summon}
                 onMuseum={reloadMuseum}
                 onGoat={(goat) => setPanel(goat ? { kind: "goat", goat } : { kind: "meadow" })}
+                onGnome={plant}
                 onHang={(place) => setPanel({ kind: "hang", place })}
                 onHung={(work) => {
                   wanted.current = work;
@@ -706,6 +715,8 @@ interface BodyProps {
   /** That goat, or all of them. */
   onGoat: (goat: string | null) => void;
   onHang: (place: string) => void;
+  /** Puts that gnome in my garden, and takes me there to place it. */
+  onGnome: (gnome: { name: string; code: string }) => void;
   onHung: (work: string) => Promise<void>;
   onEnter: (home: string) => void;
   /** Go where their villager is: their corner of the Agora, or the streets. */
@@ -730,7 +741,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -852,6 +863,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
       </>
     );
   }
+  if (panel.kind === "corner" && panel.corner === "nains") return <GnomesBody gnomes={data.gnomes} up={data.homes.some((h) => h.up && h.members.includes(data.me))} portraits={portraits} onPlace={onGnome} />;
   if (panel.kind === "corner") {
     const c = CORNERS[panel.corner] ?? FURNITURE_PLACES[panel.corner];
     return c ? <CornerBody corner={c} me={data.me} /> : null;

@@ -3,6 +3,7 @@ import { PRIZES_INSIDE } from "./prizes";
 import * as T from "three";
 import { FURNITURE, NOTE_COLORS, PIECE_COLORS, WOODS, WOOD_TONES } from "../domain/catalog";
 import { GIFTS_INSIDE } from "./gifts";
+import { gnome } from "./gnome";
 import { gameIcon } from "./icons";
 import { nameOf, world } from "./state";
 import { sizeOf } from "../domain/house";
@@ -253,6 +254,7 @@ export const PIECES = {
   },
   lutin: { b: () => [] },
   bonh: { b: () => [] },
+  nain: { b: () => [] },
   citr: { b: () => [] },
   fant: { b: () => [] },
   chaud: {
@@ -395,6 +397,7 @@ const DETAILS = {
       .sph(0.28, 0.775, 0.43, 0.02, "#4a2c12"),
   sapin: (b) => pine(b, 0.5, 0.5, 0.92, 0, 1, undefined, 0.68),
   lutin: (b) => b.at(0.5, 0.5, 0, 0, 0.62, () => buildVillager(b, { sk: 1, hc: 2, co: 1, hs: 0, ht: 1, ac: 0 })),
+  nain: (b, i) => b.at(0.5, 0.5, 0, 0, 1, () => gnome(b, i.n)),
   bonh: (b) => b.at(0.5, 0.5, 0, 0, 1, () => snowman(b)),
   citr: (b) => pumpkin(b, 0.5, 0.5, 1.15),
   fant: (b) => {

@@ -98,6 +98,8 @@ export const CORNERS: Record<string, Corner> = {
       { label: "Donner quelque chose", href: "/dons/new" },
     ],
   },
+  // Its panel is its own: ui/Gnomes.tsx.
+  nains: { name: "L'établi aux nains", look: "clay", text: "", links: [] },
   affiche: {
     name: "Le panneau", look: "cork",
     text: "Les dates du club.",

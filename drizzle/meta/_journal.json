@@ -1835,6 +1835,13 @@
       "when": 1798456235587,
       "tag": "0261_nouveautes_l_atelier",
       "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1798457504530,
+      "tag": "0262_nains_de_jardin",
+      "breakpoints": true
     }
   ]
 }

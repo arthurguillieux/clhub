@@ -15,7 +15,7 @@ import { allCells, facesOf, paintFloor, paintWalls } from "../domain/paint";
 import { isWon, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 import { asleep } from "../domain/seasonal";
 import { opensTo } from "../domain/sites";
-import type { VillageHome } from "../types";
+import type { HomeGnome, VillageHome } from "../types";
 import { useSaveTrouble, useVillageData, type loadEngine } from "./store";
 import { useDrawn } from "./useDrawn";
 import { numberOf, type Brush, type Decorating } from "./useDecorating";
@@ -37,7 +37,7 @@ const SHELVES: [name: string, kinds: string][] = [
   ["Animaux", "panier gamelle chat"],
 ];
 const shelved = new Set(SHELVES.flatMap(([, k]) => k.split(" ")));
-const named = (where: Where) => Object.entries(catalogOf(where)).flatMap(([k, p]) => (p.n && !p.dec && !p.prize && !p.gift && k !== "tableau" ? [k] : []));
+const named = (where: Where) => Object.entries(catalogOf(where)).flatMap(([k, p]) => (p.n && !p.dec && !p.prize && !p.gift && !p.made && k !== "tableau" ? [k] : []));
 /** What the catalogue shows all year, inside or in the garden: whatever isn't on a shelf goes to the last one. */
 const CATALOGUE: Record<Where, [string, string[]][]> = {
   in: [...SHELVES.map(([n, k]): [string, string[]] => [n, k.split(" ")]), ["Et aussi", named("in").filter((k) => !shelved.has(k))] as [string, string[]]].filter(([, k]) => k.length),
@@ -46,6 +46,7 @@ const CATALOGUE: Record<Where, [string, string[]][]> = {
 const FEASTS: Record<Festivity, { name: string; of: string; back: string }> = { noel: { name: "Noël", of: "de Noël", back: "le 1er décembre" }, hall: { name: "Halloween", of: "d'Halloween", back: "le 1er octobre" } };
 const TO_PLACE = "À placer";
 const TO_WIN = "À gagner";
+const GNOMES = "Nains de jardin";
 const HOUSE = "La maison";
 const FACADE = "Façade";
 const ROOF = "Toit";
@@ -458,6 +459,7 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
   const drowsy = (k: string) => asleep(pieceOf(where, k)?.dec, festivity);
   const all = Object.entries(catalogOf(where));
   const feast = festivity ? all.flatMap(([k, p]) => (p.dec === festivity && got(k) ? [k] : [])) : [];
+  const gnomes = useVillageData()?.gnomes ?? [];
   const gifts = all.flatMap(([k, p]) => (p.gift && got(k) ? [k] : []));
   const store = house[where === "in" ? "store" : "ystore"].map((o, i) => ({ ...o, i })).filter((o) => !drowsy(o.k));
   const shelves: [name: string, kinds: string[]][] = [
@@ -467,15 +469,16 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
     ...CATALOGUE[where].slice(0, 1),
     ...(where === "in" ? [PAINT, WALLS].map((n): [string, string[]] => [n, []]) : []),
     ...CATALOGUE[where].slice(1),
+    ...(gnomes.length ? [[GNOMES, []] as [string, string[]]] : []),
     ...(where === "out" ? [HOUSE, FACADE, ROOF].map((n): [string, string[]] => [n, []]) : []),
     [TO_WIN, []],
   ];
   const [name, kinds] = shelves.find(([n]) => n === chosen) ?? shelves[0]!;
   const styled = kinds.some((k) => pieceOf(where, k)?.sty);
-  const add = (k: string, stored?: number) => {
+  const add = (k: string, stored?: number, n?: string) => {
     if (where === "in" && furniture(k)?.one && house.items.some((o) => o.k === k)) return toast(`${furniture(k)?.n} : une seule par maison.`);
     const why = pieceOf(where, k)?.wall && where === "in" ? "Il n'y a plus de place sur les murs du fond." : where === "in" ? "Il n'y a plus de place dedans." : "Il n'y a plus de place sur le terrain.";
-    const like = style && pieceOf(where, k)?.sty ? { s: style } : {};
+    const like = { ...(style && pieceOf(where, k)?.sty ? { s: style } : {}), ...(n ? { n } : {}) };
     const done = decor.apply((h) => addPiece(h, where, k, engine.current?.spot() ?? [6, 6], decor.gate, stored, decor.step, like), why);
     if (done) decor.select(`${where === "in" ? "it" : "yard"}:${done.at}`);
   };
@@ -504,6 +507,8 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
         <Store key={where} {...props} store={store} drowsy={drowsy} onAdd={add} />
       ) : name === TO_WIN ? (
         <Prizes key={where} {...props} progress={progress} onAdd={add} />
+      ) : name === GNOMES ? (
+        <Gnomes gnomes={gnomes} portraits={portraits} onAdd={(code) => add("nain", undefined, code)} />
       ) : kinds.length ? (
         <Objects key={name + (styled ? style : "")} {...props} name={name} kinds={kinds} style={style} onAdd={add} />
       ) : name === WALLS ? (
@@ -529,6 +534,18 @@ function Objects({ where, portraits, name, kinds, style, onAdd }: ShelfProps & {
     <Strip label={name}>
       {kinds.map((k, i) => (
         <Card key={k} name={nameOfPiece(where, k)} src={portraits && i < drawn ? portraits.pieceThumb(where, k, 0, undefined, undefined, (pieceOf(where, k)?.sty && style) || undefined) : null} onClick={() => onAdd(k)} />
+      ))}
+    </Strip>
+  );
+}
+
+/** Those that came out of the kiln of L'Atelier: each as many times as one likes. */
+function Gnomes({ gnomes, portraits, onAdd }: { gnomes: HomeGnome[]; portraits: Portraits | null; onAdd: (code: string) => void }) {
+  const drawn = useDrawn(gnomes.length, !!portraits);
+  return (
+    <Strip label={GNOMES}>
+      {gnomes.map((g, i) => (
+        <Card key={g.id} name={g.name} src={portraits && i < drawn ? portraits.gnomeThumb(g.code) : null} onClick={() => onAdd(g.code)} />
       ))}
     </Strip>
   );
@@ -610,7 +627,7 @@ function Paint({ decor }: Pick<ShelfProps, "decor">) {
 
 /** What was put away: the same ones together, whatever the colour they were painted. */
 function Store({ decor, where, portraits, store, drowsy, onAdd }: ShelfProps & { store: (Placed & { i: number })[]; drowsy: (k: string) => boolean; onAdd: (k: string, stored: number) => void }) {
-  const kindOf = (o: Placed) => `${o.k}/${o.s ?? 0}`;
+  const kindOf = (o: Placed) => `${o.k}/${o.s ?? 0}/${o.n ?? ""}`;
   const heaps = [...new Set(store.map(kindOf))].map((k) => store.filter((o) => kindOf(o) === k));
   return (
     <Strip label={TO_PLACE}>
@@ -619,7 +636,7 @@ function Store({ decor, where, portraits, store, drowsy, onAdd }: ShelfProps & {
         <Word onClick={() => decor.apply((h) => emptyStore(h, where, drowsy), "Ce qui reste ici est toujours gardé.")}>Vider la réserve</Word>
       </div>
       {heaps.map(([o, ...more]) => (
-        <Card key={kindOf(o!)} name={nameOfPiece(where, o!.k)} label={`Placer : ${nameOfPiece(where, o!.k)}${more.length ? ` (${more.length + 1} rangés)` : ""}`} count={more.length + 1} src={portraits?.pieceThumb(where, o!.k, o!.c, o!.t, o!.b, o!.s) ?? null} onClick={() => onAdd(o!.k, o!.i)} />
+        <Card key={kindOf(o!)} name={nameOfPiece(where, o!.k)} label={`Placer : ${nameOfPiece(where, o!.k)}${more.length ? ` (${more.length + 1} rangés)` : ""}`} count={more.length + 1} src={portraits?.pieceThumb(where, o!.k, o!.c, o!.t, o!.b, o!.s, o!.n) ?? null} onClick={() => onAdd(o!.k, o!.i)} />
       ))}
     </Strip>
   );

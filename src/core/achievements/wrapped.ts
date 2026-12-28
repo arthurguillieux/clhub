@@ -30,6 +30,8 @@ export interface WrappedData {
   museum: { hung: number; words: number } | null;
   /** What was picked this year in the garden everybody shares, and the soups it made. */
   garden: { baskets: number; soups: number } | null;
+  /** The garden gnomes made this year in L'Atelier. */
+  gnomes: number;
   /** The quizzes written this year, and the goes played (finished) on them. */
   quizzes: { written: number; played: number } | null;
   /** Arcade games played this year, and whose name is on a board's first place today. */
@@ -170,6 +172,9 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
   const ga = await db.execute(sql`select count(*)::int as baskets from village_crop where picked_at >= ${yearStartInstant.toISOString()} and picked_at < ${yearEndInstant.toISOString()}`);
   const baskets = Number((ga.rows[0] as { baskets: number } | undefined)?.baskets ?? 0);
 
+  const gn = await db.execute(sql`select count(*)::int as n from village_gnome where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}`);
+  const gnomes = Number((gn.rows[0] as { n: number } | undefined)?.n ?? 0);
+
   const ar = await db.execute(sql`select count(*)::int as plays from arcade_score where created_at >= ${yearStartInstant.toISOString()} and created_at < ${yearEndInstant.toISOString()}`);
   const arcadePlays = Number((ar.rows[0] as { plays: number } | undefined)?.plays ?? 0);
 
@@ -194,6 +199,7 @@ export async function computeWrapped(year: number): Promise<WrappedData> {
     arcade: arcadePlays > 0 ? { plays: arcadePlays } : null,
     quizzes: quizRow && (Number(quizRow.written) > 0 || Number(quizRow.played) > 0) ? { written: Number(quizRow.written), played: Number(quizRow.played) } : null,
     museum: museum && Number(museum.hung) > 0 ? { hung: Number(museum.hung), words: Number(museum.words) } : null,
+    gnomes,
     garden: baskets > 0 ? { baskets, soups: Math.floor(baskets / SOUP) } : null,
     travelled: travelled ? { title: travelled.title, loans: Number(travelled.n) } : null,
     author: author ? { name: author.name, members: Number(author.n) } : null,

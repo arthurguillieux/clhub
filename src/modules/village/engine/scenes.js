@@ -448,6 +448,7 @@ export function villageScene() {
         o.r,
         o.t,
         o.b,
+        o.n,
         h.lights,
       );
       y.userData.t = isMine(i) ? "yard:" + j : null;

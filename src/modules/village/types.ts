@@ -5,6 +5,7 @@ import type { ShelfItem } from "@/modules/recos/data/library";
 import type { Festivity } from "./domain/catalog";
 import type { Chest } from "./domain/chests";
 import type { KindKey, Soup } from "./domain/garden";
+import type { Gnome } from "./domain/gnomes";
 import type { Goat } from "./domain/goats";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
@@ -67,6 +68,8 @@ export interface VillageData {
   /** The chests that wait at my door, and what those opened at home have brought (« in:cage »). */
   chests: Chest[];
   granted: string[];
+  /** The garden gnomes made at home (data/gnomes.ts), the last one first. */
+  gnomes: HomeGnome[];
   /** By home: the papers on its cork board, the last ones first (NOTE_COLORS). */
   notes: Record<string, number[]>;
   /** By home: its last word, readable from afar. */
@@ -91,6 +94,10 @@ export interface VillageData {
   birthdays: string[];
   /** By home: the plants that would like some water today (domain/plants.ts). */
   thirsty: Record<string, string[]>;
+}
+export interface HomeGnome extends Gnome {
+  /** Made by me, and not by someone I live with. */
+  mine: boolean;
 }
 /** What grows in a bed of the garden. */
 export interface Bed {

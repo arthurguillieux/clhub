@@ -131,14 +131,14 @@ export function thing(tag) {
     if (!o) return null;
     const rest = { ...h, yard: without(h.yard, n) };
     const at = (x, y) => ({ ...o, x, y });
-    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, top: heightOf("out", o.k) + risen(rest, o), up: (x, y) => risen(rest, at(x, y)), shapes: (x, y) => partsOf(at(x, y)).filter((p, _, all) => !p.from || all.length == 1), ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
+    return { x: o.x, y: o.y, step: world.grid ? 1 : FINE, group: tag, top: heightOf("out", o.k, 0, o.n) + risen(rest, o), up: (x, y) => risen(rest, at(x, y)), shapes: (x, y) => partsOf(at(x, y)).filter((p, _, all) => !p.from || all.length == 1), ok: (x, y) => yardFits(at(x, y), rest, world.gates[mine()]) };
   }
   if (tag.startsWith("it:")) {
     const o = h.items[n];
     if (!o) return null;
     const rest = { ...h, items: without(h.items, n) };
     const [w, d] = sizeOf(o);
-    return { x: o.x, y: o.y, step: 1, group: tag, top: heightOf("in", o.k, o.s), shapes: (x, y) => [{ x: x + w / 2, y: y + d / 2, w, d, r: 0 }], ok: (x, y) => fits({ ...o, x, y }, rest) || (!!furniture(o.k)?.wall && fits({ ...o, x, y, r: 3 - o.r }, rest)) };
+    return { x: o.x, y: o.y, step: 1, group: tag, top: heightOf("in", o.k, o.s, o.n), shapes: (x, y) => [{ x: x + w / 2, y: y + d / 2, w, d, r: 0 }], ok: (x, y) => fits({ ...o, x, y }, rest) || (!!furniture(o.k)?.wall && fits({ ...o, x, y, r: 3 - o.r }, rest)) };
   }
   const a = h.rooms[n];
   return a ? { x: 0, y: 0, step: 0, group: null, top: 2.7, shapes: () => [{ x: (a.x + 0.5) * ROOM, y: (a.y + 0.5) * ROOM, w: ROOM - 0.3, d: ROOM - 0.3, r: 0 }], ok: () => true } : null;

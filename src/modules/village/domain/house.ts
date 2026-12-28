@@ -43,6 +43,8 @@ export interface Placed {
   b?: number;
   /** Its style (STYLE_NAMES); none: « Classique ». */
   s?: number;
+  /** A garden gnome: what it looks like (domain/gnomes.ts). */
+  n?: string;
 }
 
 export interface Dog {
@@ -176,7 +178,7 @@ type Part = Shape & { from: number; to: number };
 export function partsOf(i: Placed): Part[] {
   const s = shapeOf(i);
   const p = garden(i.k);
-  const to = heightOf("out", i.k);
+  const to = heightOf("out", i.k, 0, i.n);
   const [cos, sin] = [Math.cos((i.r * Math.PI) / 2), Math.sin((i.r * Math.PI) / 2)];
   const feet = (p?.feet ?? []).map(([x, y, w, d]) => {
     const [u, v] = [x + w / 2 - s.w / 2, y + d / 2 - s.d / 2];
@@ -244,8 +246,8 @@ export function fits(i: Placed, h: House, kept = false): boolean {
   if (wall && !hung(i, h, cells)) return false;
   const entry = key(entryOf(h));
   // Something low slips under what hangs on a wall.
-  const [low, high] = [furniture(i.k)?.over ?? 0, heightOf("in", i.k, i.s)];
-  const inTheWay = (o: Placed) => !furniture(o.k)?.flat && low < heightOf("in", o.k, o.s) && (furniture(o.k)?.over ?? 0) < high;
+  const [low, high] = [furniture(i.k)?.over ?? 0, heightOf("in", i.k, i.s, i.n)];
+  const inTheWay = (o: Placed) => !furniture(o.k)?.flat && low < heightOf("in", o.k, o.s, o.n) && (furniture(o.k)?.over ?? 0) < high;
   const taken = new Set(h.items.filter((o) => o !== i && inTheWay(o)).flatMap((o) => cellsOf(o).map(key)));
   return cells.every((c) => (wall || key(c) !== entry) && !taken.has(key(c)));
 }

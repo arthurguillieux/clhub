@@ -8,7 +8,7 @@ import { PLOT } from "./lots";
 const upTo = (n: number) => z.number().int().min(0).max(n - 1);
 const cell = z.number().int().min(-1).max(40);
 const quarter = z.number().min(0).max(PLOT).multipleOf(0.25);
-const more = { k: z.string().max(20), c: upTo(PIECE_COLORS.length), w: z.string().max(40).optional(), g: z.string().max(30).optional(), t: upTo(PIECE_COLORS.length).optional(), b: upTo(WOODS.length).optional(), s: upTo(STYLE_NAMES.length).min(1).optional() };
+const more = { k: z.string().max(20), c: upTo(PIECE_COLORS.length), w: z.string().max(40).optional(), g: z.string().max(30).optional(), t: upTo(PIECE_COLORS.length).optional(), b: upTo(WOODS.length).optional(), s: upTo(STYLE_NAMES.length).min(1).optional(), n: z.string().regex(/^[0-9a-z]{1,30}$/).optional() };
 const item = z.object({ ...more, x: cell, y: cell, r: upTo(4) });
 const outdoor = z.object({ ...more, x: quarter, y: quarter, r: z.number().min(0).max(3.5).multipleOf(0.5) });
 /** Domain/paint.ts: so many signs per cell of a room, each the rank of a colour. */

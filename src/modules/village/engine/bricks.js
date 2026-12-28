@@ -371,7 +371,7 @@ export class Batch {
         X = e[0] * a + e[4] * c + e[8] * d,
         Y = e[1] * a + e[5] * c + e[9] * d,
         Z = e[2] * a + e[6] * c + e[10] * d,
-        q = Math.hypot(X, Y, Z) || 1;
+        q = Math.sqrt(X * X + Y * Y + Z * Z) || 1; // Far quicker than Math.hypot, and this runs for every point of the village
       b.n[s * 4] = (X / q) * 127;
       b.n[s * 4 + 1] = (Y / q) * 127;
       b.n[s * 4 + 2] = (Z / q) * 127;

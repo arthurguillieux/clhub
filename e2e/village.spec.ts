@@ -30,6 +30,7 @@ async function reset() {
   await sql(`delete from village_tower where member_id = ${ME}`);
   await sql("delete from village_crop");
   await sql("delete from village_goat");
+  await sql(`delete from village_gnome where member_id = ${ME}`);
   await sql("delete from village_note where home_id is null");
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
@@ -163,7 +164,6 @@ test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, 
     await page.goto("/");
     await expect(page.getByRole("button", { name: "Entrer au village" }).or(page.getByRole("link", { name: "Le village ›" }))).toBeVisible({ timeout: 150_000 });
     await expect(news(page)).toHaveCount(0);
-    await page.waitForTimeout(2500);
     await page.screenshot({ path: "test-results/village-band.png" });
 
     // On 31 December, from 23:30: straight to the Agora. The server's own clock is out of reach, so that this page's is believed.
@@ -580,7 +580,6 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   await page.mouse.up();
   await page.screenshot({ path: "test-results/peinture.png" });
   await page.setViewportSize({ width: 375, height: 740 });
-  await page.waitForTimeout(800);
   await page.screenshot({ path: "test-results/peinture-tel.png" });
   await page.setViewportSize({ width: 1280, height: 720 });
   await tray.getByRole("tab", { name: "Salon" }).click();
@@ -906,6 +905,50 @@ test("the village: L'Atelier", { tag: "@v3" }, async ({ page }) => {
   await choice("Fouiller dans la cabane à dons").click({ timeout: 60_000 });
   await page.getByRole("complementary", { name: "Panneau du village" }).getByRole("link", { name: "Aller aux cabanes à dons" }).click();
   await page.waitForURL("**/dons");
+});
+
+/** A garden gnome: painted at L'Atelier, fired, put in my garden, painted again there too, then let go. */
+test("the village: a garden gnome", { tag: "@v4" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  const mark = page.locator("button.vg-lb.vg-use").and(page.getByRole("button", { name: "Fabriquer un nain de jardin" }));
+  const open = async () => {
+    await page.goto("/village");
+    await page.locator(".vg-lb", { hasText: "L'Atelier" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+    await page.getByRole("button", { name: "Entrer dans l'atelier" }).click({ timeout: 150_000 });
+    await mark.dispatchEvent("click", undefined, { timeout: 150_000 });
+    await page.locator(".vg-hud").getByRole("button", { name: "Fabriquer un nain de jardin" }).click({ timeout: 60_000 });
+  };
+  const bench = page.getByRole("complementary", { name: "Panneau du village" });
+  /** The hats of those in my garden, once saved. */
+  const hats = async () => ((await sql(`select house from village_home where member_id = ${ME}`))[0]?.house?.yard ?? []).filter((o: { k: string }) => o.k === "nain").map((o: { n: string }) => o.n[0]);
+  await open();
+  // Held in one hand, as most will.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await bench.getByRole("button", { name: "Casserole" }).click();
+  await bench.getByLabel("Son nom").fill("Nain d'essai");
+  await bench.getByRole("tab", { name: "Pose" }).click();
+  await bench.getByRole("button", { name: "Un ukulélé" }).click();
+  await expect(bench.getByRole("img", { name: "Aperçu du nain" })).toBeVisible({ timeout: 60_000 });
+  await bench.getByRole("button", { name: "Passer au four" }).click();
+  await expect(bench.getByRole("heading", { name: "Nain d'essai sort du four !" })).toBeVisible({ timeout: 60_000 });
+  await bench.getByRole("button", { name: "Le poser dans mon jardin" }).click();
+  const drawer = page.getByRole("complementary", { name: "Décorer" });
+  await drawer.getByRole("tab", { name: "Nains de jardin" }).click({ timeout: 60_000 });
+  await drawer.getByRole("button", { name: "Nain d'essai" }).click();
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect.poll(hats, { timeout: 60_000 }).toEqual(["5", "5"]);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open();
+  await bench.getByRole("button", { name: "Le repeindre" }).click();
+  await bench.getByRole("button", { name: "Champignon" }).click();
+  await bench.getByRole("button", { name: "Garder ces couleurs" }).click();
+  await expect.poll(hats, { timeout: 60_000 }).toEqual(["4", "4"]);
+  await bench.getByRole("button", { name: "M'en séparer" }).click();
+  await page.getByRole("button", { name: "Lui dire adieu" }).click();
+  await expect.poll(hats, { timeout: 60_000 }).toEqual([]);
+  expect(await sql(`select id from village_gnome where member_id = ${ME}`)).toEqual([]);
 });
 
 /** The garden: something to pick, then to sow and water in the same bed. */

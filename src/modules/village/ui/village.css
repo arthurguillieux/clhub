@@ -378,3 +378,15 @@ button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35
 .vg-seeds:hover { filter: brightness(1.05); }
 .vg-seeds span { font-size: 0.8rem; line-height: 1.25; }
 [data-kind="radis"] { --veg: #e0386a; } [data-kind="carotte"] { --veg: #f0862e; } [data-kind="pois"] { --veg: #8fce4f; } [data-kind="poireau"] { --veg: #3f8f5a; } [data-kind="chou"] { --veg: #8cc981; } [data-kind="patate"] { --veg: #d9b06a; } [data-kind="tomate"] { --veg: #e5372f; } [data-kind="citrouille"] { --veg: #f08a24; }
+
+/* The bench of the garden gnomes: clay, glaze, and a sheet of paper under the paint. */
+.vg-panel[data-look="clay"] { --surface: #f3e3cd; --surface-raised: #fbf1e1; --ground: #fffaf2; --ink: #40241a; --muted: #7a5544; --line: #c98a68; --line-soft: rgb(120 60 30 / 0.25); --primary: #a8402a; --primary-ink: #fff6ea; border: 8px solid #b9694a; border-radius: 16px; background-image: radial-gradient(circle at 12% 88%, rgb(63 127 224 / 0.16) 0 26px, transparent 27px), radial-gradient(circle at 90% 70%, rgb(47 158 107 / 0.16) 0 18px, transparent 19px), radial-gradient(circle at 78% 94%, rgb(217 52 63 / 0.14) 0 34px, transparent 35px); }
+.vg-gnome { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 2px solid var(--line-soft); border-radius: 14px; background: var(--surface-raised); }
+.vg-turntable { position: relative; flex-shrink: 0; width: 8.5rem; height: 9.5rem; border-radius: 18px; background: radial-gradient(ellipse 46% 11% at 50% 88%, rgb(90 50 30 / 0.35), transparent 70%), linear-gradient(#dfeef2, #f7e9d2); }
+.vg-turntable img { width: 100%; height: 100%; object-fit: contain; }
+.vg-turntable span { position: absolute; right: 6px; bottom: 4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); font-weight: 700; }
+.vg-paint { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--surface-raised); box-shadow: 0 0 0 1.5px var(--line), inset 0 3px 5px rgb(255 255 255 / 0.35), inset 0 -4px 6px rgb(0 0 0 / 0.14); }
+.vg-paint[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--primary), inset 0 3px 5px rgb(255 255 255 / 0.35); }
+.vg-fired { animation: vg-fired 0.9s ease-out; }
+@keyframes vg-fired { from { filter: brightness(1.5) sepia(1) saturate(3); transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { .vg-fired { animation: none; } }

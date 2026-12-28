@@ -10,6 +10,7 @@ import { mayVisit, museumVisitor, villageMode } from "./data/access";
 import { mayEnter } from "./data/builder";
 import { freeGoat, keepGoat, pickBed, sow, unsow, waterBed } from "./data/commons";
 import { founders, writeMotto } from "./data/founders";
+import { breakGnome, saveGnome } from "./data/gnomes";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
 import { layLight, lights, putOutLight, rewriteLight, type Light } from "./data/lights";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
@@ -173,6 +174,16 @@ export async function eraseMuseumWordAction(id: string): Promise<boolean> {
 /** The motto under my own portrait, in the founders' wing. */
 export async function writeMottoAction(text: string): Promise<boolean> {
   return writeMotto((await visitor()).id, String(text));
+}
+
+// ───────── The garden gnomes ─────────
+
+/** Out of the kiln, or painted again (`id`): its id, or null when it couldn't be. */
+export async function saveGnomeAction(name: string, code: string, id?: string): Promise<string | null> {
+  return saveGnome((await villager()).member.id, name, code, id);
+}
+export async function breakGnomeAction(id: string): Promise<void> {
+  await breakGnome((await villager()).member.id, id);
 }
 
 // ───────── The meadow and the garden ─────────

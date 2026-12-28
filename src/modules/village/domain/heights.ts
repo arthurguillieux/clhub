@@ -1,3 +1,5 @@
+import { gnomeHeight } from "./gnomes";
+
 /**
  * How high each piece reaches, in cells, as it is drawn (engine/heights.test.ts measures the drawings). It says what can
  * go beneath what: two pieces are only in each other's way where they overlap on the ground and in height.
@@ -8,4 +10,4 @@ const OUT: Record<string, number> = { sapin: 2.23, arbre: 2.36, buisson: 0.56, b
 const STYLED: Record<string, [number, number, number, number]> = { canape: [0.76, 0.94, 0.95, 1.05], fauteuil: [0.95, 0.94, 1.18, 1.22], table: [0.84, 0.71, 0.81, 0.45], manger: [1.34, 0.95, 1.2, 0.93], biblio: [2.1, 2.11, 2.13, 2.15], lit: [0.98, 1.12, 1.27, 2.01], bureau: [1.38, 1.17, 1.53, 1.15], lampe: [1.65, 1.68, 1.63, 1.76], armoire: [2.17, 2.16, 2.21, 2.06], commode: [0.84, 0.92, 1.06, 1.02], cadres: [2.25, 2.25, 2.22, 2.3], etagere: [2.06, 2.18, 2.14, 2.16], miroir: [2.17, 2.25, 2.34, 2.22], rideaux: [2.31, 2.35, 2.36, 2.37], horloge: [2.24, 2.31, 2.42, 2.3] };
 /** Not measured yet: nothing passes above. */
 const UNKNOWN = 3;
-export const heightOf = (where: "in" | "out", k: string, s = 0): number => (s && where === "in" ? STYLED[k]?.[s - 1] : undefined) ?? (where === "in" ? IN : OUT)[k] ?? UNKNOWN;
+export const heightOf = (where: "in" | "out", k: string, s = 0, n?: string): number => (k === "nain" ? gnomeHeight(n) : (s && where === "in" ? STYLED[k]?.[s - 1] : undefined) ?? (where === "in" ? IN : OUT)[k] ?? UNKNOWN);

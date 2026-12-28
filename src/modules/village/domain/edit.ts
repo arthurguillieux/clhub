@@ -108,7 +108,7 @@ export function restyleRoom(h: House, n: number, s: number): Change | null {
 export function addPiece(h: House, where: Where, k: string, near: Cell, gate: Cell, stored?: number, step = FINE, like: Partial<Placed> = {}): Change | null {
   const list = listOf(where);
   if (h[list].length >= (where === "in" ? MAX_ITEMS : MAX_YARD)) return null;
-  const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k && (o.s ?? 0) === (like.s ?? 0)) : stored;
+  const from = stored === undefined ? h[storeOf(where)].findIndex((o) => o.k === k && (o.s ?? 0) === (like.s ?? 0) && o.n === like.n) : stored;
   const kept = h[storeOf(where)][from];
   if (!kept && (!pieceOf(where, k)?.n || k === "tableau")) return null;
   const o: Placed = kept ?? { k, x: 0, y: 0, c: 0, r: 0, ...like };
