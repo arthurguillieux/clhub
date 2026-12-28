@@ -50,6 +50,7 @@ export const member = pgTable("member", {
   // that can't be computed from existing activity data — set once by the
   // easter-egg record actions in src/core/easterEggs/actions.ts, never reset.
   foundKonamiCode: boolean("found_konami_code").notNull().default(false),
+  foundRageRoom: boolean("found_rage_room").notNull().default(false),
   rolledNaturalTwenty: boolean("rolled_natural_twenty").notNull().default(false),
   rolledNaturalOne: boolean("rolled_natural_one").notNull().default(false),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),

@@ -1,0 +1,1 @@
+ALTER TABLE "member" ADD COLUMN "found_rage_room" boolean DEFAULT false NOT NULL;

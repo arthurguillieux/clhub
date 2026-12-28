@@ -3,9 +3,11 @@ import { dress, enter, layer, leaveStage, reached, say, stand } from "./actors";
 import { turkey } from "./creatures";
 import { burst } from "./dust";
 import { getUp } from "./life";
+import { clubLife, clubbing, closeClub, openClub } from "./nightclub";
 import { BEAT, DANCE, DROP, playShake, stopShake } from "./sound";
-import { space, target, view } from "./space";
+import { isPhone, lens, space, target, view } from "./space";
 import { world } from "./state";
+import { MID, spread } from "../domain/hall";
 
 /**
  * The code everyone tries one day, done in the Agora: I dance alone among people who notice nothing; then, all at once,
@@ -123,6 +125,8 @@ export const DANCES = [
   },
 ];
 const ALONE = 9;
+/** How far to stand for so many cells to fit across, on this screen; a phone held upright sees fewer of them. */
+const wide = (w) => Math.min(46, (isPhone() ? Math.min(w, 13) : w) / (2 * Math.tan((lens.fov * Math.PI) / 360) * Math.min(2, world.width / world.height)));
 /** The dogs: on two legs, or after their tail. */
 export function dogDance({ I, L, C, Q }, b, n) {
   if (n % 2) {
@@ -155,7 +159,8 @@ function crowd(most) {
 /** The carpet in front of the tree: where one sees me. */
 const CENTRE = [13, 18];
 export function startShake(most) {
-  if (show || world.scene.t != "agora") return false;
+  // On New Year's Eve the hall is a night club already.
+  if (show || clubbing() || world.scene.t != "agora") return false;
   const { me } = world;
   me.path = me.there = null;
   if (me.job) getUp(me);
@@ -167,16 +172,14 @@ export function startShake(most) {
   target.follow = false;
   if (!still) Object.assign(target, { x: spot[0] + 0.5, y: spot[1] + 0.5, d: 13, a: 0, p: 0.4, u: 0 });
   labels(true);
+  // Behind the scenes, while I dance alone: nothing shows before the drop.
+  openClub();
   return true;
 }
 const labels = (yes) => layer.el.classList.toggle("vg-party", yes);
 
-/** Places all around me, the closest first, a step apart. */
-function places(n) {
-  const [cx, cy] = show.spot,
-    all = [...(world.stage.reach ?? [])].map((c) => c.split(",").map(Number)).filter(([x, y]) => (x + y) % 2 == (cx + cy) % 2 && Math.hypot(x - cx, y - cy) > 1);
-  return all.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cy) - Math.hypot(b[0] - cx, b[1] - cy)).slice(0, n);
-}
+/** Places all over the hall, but mine. */
+const places = (n) => spread([...(world.stage.reach ?? [])].map((c) => c.split(",").map(Number)), n, [show.spot]);
 function drop(t) {
   show.dropped = true;
   const all = world.cast.filter((q) => q != world.me);
@@ -232,17 +235,15 @@ export function shakeLife(t, lights) {
   g.I.position.y = Math.abs(Math.sin(show.u * 6.28)) * 0.3;
   g.wings.forEach((w, i) => (w.rotation.z = (i ? 1 : -1) * (0.7 + Math.sin(show.u * 12.56) * 0.6)));
   g.legs.forEach((l, i) => (l.rotation.x = Math.sin(show.u * 6.28 + i * 3.14)));
-  // The colours turn, one every other beat: never a flash.
-  const n = show.u / 2,
-    hue = (Math.floor(n) * 0.31 + Math.min(1, (n % 1) * 4) * 0.31) % 1;
-  lights.sun.color.setHSL(hue, 0.85, 0.62);
-  lights.daylight.color.setHSL((hue + 0.45) % 1, 0.7, 0.66);
+  // Lights out, and the hall is a night club.
+  clubLife(show.u, 1, lights);
   // Another angle at each bar.
   const cut = Math.floor((s - DROP) / (4 * BEAT));
   if (!still && cut != show.cut) {
     show.cut = cut;
     const [x, y] = show.spot;
-    Object.assign(target, { x: x + 0.5, y: y + 0.5, ...[{ d: 22, a: 0, p: 0.4 }, { d: 14, a: -0.43, p: 0.26 }, { d: 18, a: 0.42, p: 0.55 }, { d: 12, a: 0, p: 0.2 }][cut % 4] });
+    // The whole hall, then me, then the hall from another side, then the crowd from the floor.
+    Object.assign(target, [{ x: MID, y: MID + 1, d: wide(27), a: 0, p: 0.46 }, { x: x + 0.5, y: y + 0.5, d: 14, a: -0.43, p: 0.26 }, { x: MID, y: MID, d: wide(24), a: 0.42, p: 0.55 }, { x: MID, y: MID + 2, d: wide(17), a: -0.1, p: 0.16 }][cut % 4]);
     for (const k of ["x", "y", "d", "a", "p"]) view[k] = target[k];
   }
   if (!still) view.d = target.d - Math.max(0, Math.sin(show.u * 6.28)) * 0.5;
@@ -255,6 +256,7 @@ export function end(gone) {
   show = null;
   stopShake();
   labels(false);
+  closeClub();
   if (guest) {
     space.remove(guest);
     guest.traverse((m) => m.geometry?.dispose());

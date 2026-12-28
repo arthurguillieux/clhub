@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { recordKonamiCodeFoundAction } from "@/core/easterEggs/actions";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useState } from "react";
+import { recordKonamiCodeFoundAction, recordRageRoomFoundAction } from "@/core/easterEggs/actions";
+
+const Defouloir = dynamic(() => import("@/core/easterEggs/Defouloir").then((m) => m.Defouloir), { ssr: false });
 
 const SEQUENCE = [
   "ArrowUp",
@@ -16,22 +19,34 @@ const SEQUENCE = [
   "a",
 ];
 
-const TOAST_DURATION_MS = 3200;
+/** The village answers the code in its own way (engine/shake.js). */
+const elsewhere = () => /^\/village(\/|$)/.test(location.pathname);
+const writing = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest("input, textarea, select, [contenteditable]");
 
-/** Mounted once at the root — works on any page, logged in or not (the record action just no-ops without a session). */
+/**
+ * Mounted once at the root — works on any page, logged in or not (the record action just no-ops without a session).
+ * The code opens the « défouloir »: a hammer and a few other tools, for the page one is on.
+ */
 export function KonamiListener() {
-  const [visible, setVisible] = useState(false);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     let position = 0;
     function onKeyDown(e: KeyboardEvent) {
+      if (writing(e)) {
+        position = 0;
+        return;
+      }
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       if (key === SEQUENCE[position]) {
         position += 1;
         if (position === SEQUENCE.length) {
           position = 0;
-          setVisible(true);
-          recordKonamiCodeFoundAction().catch(() => {});
+          // Each place has its own secret achievement.
+          const there = elsewhere();
+          if (!there) setOpen(true);
+          (there ? recordKonamiCodeFoundAction : recordRageRoomFoundAction)().catch(() => {});
         }
       } else {
         position = key === SEQUENCE[0] ? 1 : 0;
@@ -41,25 +56,5 @@ export function KonamiListener() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (!visible) return;
-    const timer = setTimeout(() => setVisible(false), TOAST_DURATION_MS);
-    return () => clearTimeout(timer);
-  }, [visible]);
-
-  if (!visible) return null;
-
-  return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-6 z-50 flex justify-center px-4">
-      <div className="egg-pop glow-box-primary flex items-center gap-3 rounded-card border border-primary/50 bg-surface-raised px-5 py-3">
-        <span aria-hidden="true" className="text-2xl">
-          🥚
-        </span>
-        <div>
-          <p className="font-display text-sm font-extrabold text-ink">L&apos;œuf caché</p>
-          <p className="text-xs text-muted">Comme dans Ready Player One.</p>
-        </div>
-      </div>
-    </div>
-  );
+  return open ? <Defouloir onClose={close} /> : null;
 }

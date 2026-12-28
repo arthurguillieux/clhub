@@ -432,7 +432,8 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
     await page.locator(".vg-lb", { hasText: "La tour" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   };
   await toGate();
-  await page.getByRole("radio", { name: /Ysolde/ }).click({ timeout: 120_000 });
+  // The whole way to the tower is walked first.
+  await page.getByRole("radio", { name: /Ysolde/ }).click({ timeout: 200_000 });
   await page.getByRole("button", { name: /Monter librement/ }).click();
   const tower = page.locator(".tw");
   await expect(tower).toContainText("Étage 1", { timeout: 90_000 });

@@ -14,7 +14,7 @@ import { syncMemberAchievements } from "@/core/achievements/engine";
  * there's no session — these are called from public-feeling client
  * interactions, not gated actions, so there's nothing to report back.
  */
-async function markFlagOnce(flag: "foundKonamiCode" | "rolledNaturalTwenty" | "rolledNaturalOne"): Promise<void> {
+async function markFlagOnce(flag: "foundKonamiCode" | "foundRageRoom" | "rolledNaturalTwenty" | "rolledNaturalOne"): Promise<void> {
   const session = await getSession();
   if (!session || session.member[flag]) return;
 
@@ -24,6 +24,10 @@ async function markFlagOnce(flag: "foundKonamiCode" | "rolledNaturalTwenty" | "r
 
 export async function recordKonamiCodeFoundAction(): Promise<void> {
   await markFlagOnce("foundKonamiCode");
+}
+
+export async function recordRageRoomFoundAction(): Promise<void> {
+  await markFlagOnce("foundRageRoom");
 }
 
 export async function recordNaturalTwentyAction(): Promise<void> {

@@ -58,6 +58,7 @@ import { anticsOf } from "./antics";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn, takeSeat } from "./life";
 import { PIECES } from "./furniture";
 import { clearSky, skyLife, skyNear, trySky } from "./heavens";
+import { clubbing } from "./nightclub";
 import { end as endShake, shakeLife, shaking, startShake } from "./shake";
 import { air, airKey, nightOf, sunHeight } from "./sun";
 import {
@@ -1584,7 +1585,7 @@ function lookAround() {
   on.onNear?.(best ? (best.all ?? [{ t: best.t, n: best.n }]) : null);
 }
 
-let wasDancing = false;
+let wasDark = false;
 function frame() {
   if (stopped) return;
   requestAnimationFrame(frame);
@@ -1593,16 +1594,22 @@ function frame() {
   judge(t);
   if (t - last < beatOf()) return;
   const dt = Math.min(level == 4 ? 160 : 60, t - last);
+  // With no graphics card the pictures are far apart: on my way somewhere, I still get there in the time it takes.
+  const mine_dt = SOFT ? Math.min(480, t - last) : dt;
   last = t;
   frames++;
   if (popping) shadowsDue = true;
-  const dancing = shakeLife(t, { sun, daylight });
-  if (wasDancing && !dancing) light();
-  wasDancing = dancing;
+  const dancing = shakeLife(t, { sun, daylight, lamps, sky: sky.material.color });
   wingLife(t);
   auraLife(t);
   gazes(dt);
-  const fete = partyLife(t, dt, { sun, daylight, light, sky: sky.material.color });
+  const fete = partyLife(t, dt, { sun, daylight, lamps, sky: sky.material.color });
+  // The night club closes: its lamps back on.
+  if (wasDark && !clubbing()) {
+    light();
+    sky.material.color.setScalar(1);
+  }
+  wasDark = clubbing();
   const iced = !dancing && !fete && skateLife(t, dt, wanted());
   if (inPose() && asking()) getUpAgain();
   const seated = herLife(t, dt);
@@ -1612,7 +1619,7 @@ function frame() {
     if (fete || (dancing && (q == world.me || dancing == 2 || !q.g?.visible))) continue;
     const sits = seated && q == world.me;
     const theirs = isLed(q);
-    const walking = theirs ? shadow(q, dt) : !sits && (follow(q, dt) || (q == world.me && byHand));
+    const walking = theirs ? shadow(q, dt) : !sits && (follow(q, q == world.me ? mine_dt : dt) || (q == world.me && byHand));
     if (walking && q == world.me) stirred = t;
     const led = !theirs && q.tag > t;
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);

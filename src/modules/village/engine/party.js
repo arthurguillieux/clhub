@@ -6,15 +6,16 @@ import { burst } from "./dust";
 import { flyFireworks, launch, lightFuse, putOut } from "./fireworks";
 import { hail } from "./friends";
 import { getUp } from "./life";
+import { clubLife, closeClub, openClub } from "./nightclub";
 import { DANCES, dogDance, upright } from "./shake";
 import { PARTY_BEAT, hushParty, playCount, playNewYear } from "./sound";
 import { isPhone, space, target, view, lens, fit, REST } from "./space";
-import { MID } from "../domain/hall";
+import { MID, spread } from "../domain/hall";
 import { world } from "./state";
 
 /**
  * New Year's Eve in the Agora. From half past eleven the whole club is there; for the last minute they gather around the
- * tree while a ball comes down on it; at midnight the figure turns, the sky lights up and everyone dances for three minutes.
+ * tree, all over the hall, while a ball comes down on it; at midnight the figure turns, the sky lights up and everyone dances for three minutes.
  * All of it runs on this device: nothing is asked of the network once it has begun.
  */
 
@@ -104,11 +105,15 @@ function props() {
 export function dressParty() {
   strikeParty();
   if (!party) return;
-  if (world.scene.t == "agora") props();
+  if (world.scene.t == "agora") {
+    props();
+    openClub();
+  }
   if (world.scene.t == "agora" || world.scene.t == "village") lightFuse(party.rich ? 3200 : 1300);
 }
 export function strikeParty() {
   putOut();
+  if (party) closeClub();
   if (!party?.G) return;
   space.remove(party.G);
   party.G.traverse((o) => o.geometry?.dispose());
@@ -117,11 +122,11 @@ export function strikeParty() {
 
 // ───────── The crowd ─────────
 
-/** Before the tree, the closest first, a step apart. */
+/** Mine first, before the tree; the others all over the hall. */
 function places(n) {
-  const all = [...(world.stage.reach ?? [])].map((c) => c.split(",").map(Number)).filter(([x, y]) => (x + y) % 2 == 0 && reached([x, y]));
-  const far = ([x, y]) => Math.hypot(x - MID, y - 18) + (y < 14 ? 5 : 0);
-  return all.sort((a, b) => far(a) - far(b)).slice(0, n);
+  const all = [...(world.stage.reach ?? [])].map((c) => c.split(",").map(Number)).filter(reached),
+    mine = [[13, 18], [12, 18], [14, 19], [12, 20]].find(reached);
+  return mine ? [mine, ...spread(all, n - 1, [mine])] : spread(all, n);
 }
 function gather() {
   const spots = places(world.cast.length);
@@ -287,7 +292,7 @@ const throwPaper = (t, x = MID, y = 15, n = 120) => burst(t, x, y, 4.5, { n: par
 
 // ───────── One moment of it ─────────
 
-/** 1 when it moves everyone itself. `lights`: { sun, daylight, light() } of the scene. */
+/** 1 when it moves everyone itself. `lights`: { sun, daylight, lamps, sky } of the scene. */
 export function partyLife(t, dt, lights) {
   if (!party) return 0;
   const ms = left();
@@ -298,8 +303,6 @@ export function partyLife(t, dt, lights) {
   if (ms < GATHER_MS && ms > -DANCING && !party.crowd) gather();
   if (ms <= -DANCING && party.crowd) {
     release();
-    lights.light();
-    lights.sky.setScalar(0.7);
     for (const q of world.cast) q.rest = t + Math.random() * 5000;
     if (!party.tv) {
       Object.assign(target, REST());
@@ -323,6 +326,8 @@ export function partyLife(t, dt, lights) {
     party.before.visible = ms > 0;
     party.after.visible = ms <= 0;
   }
+  // Half the pace until midnight; then the music itself. The lights hold their breath for the last ten seconds.
+  clubLife(2048 - ms / 1000 / PARTY_BEAT / (ms > 0 ? 2 : 1), ms > 10_000 ? 0.8 : ms > 0 ? 0.25 + 0.55 * (ms / 10_000) : Math.min(1, 0.25 - ms / 600), lights);
   if (!party.crowd) return 0;
   if (ms <= 0 && !party.struck) {
     party.struck = true;
@@ -335,28 +340,6 @@ export function partyLife(t, dt, lights) {
   }
   layer.el.classList.toggle("vg-party", ms <= 0 && ms > -400);
   moveCrowd(t, dt, ms);
-  const { sun, daylight, sky } = lights;
-  // A darker sky, for what is going to light it up.
-  sky.setScalar(1 - 0.6 * Math.min(1, (GATHER_MS - ms) / 40_000));
-  if (ms > 0) {
-    // The room goes dark, little by little, over the last ten seconds.
-    if (ms < 10_000) {
-      party.lamp ??= [sun.intensity, daylight.intensity];
-      const k = 0.3 + 0.7 * (ms / 10_000);
-      sun.intensity = party.lamp[0] * k;
-      daylight.intensity = party.lamp[1] * k;
-    }
-  } else {
-    if (party.lamp) {
-      [sun.intensity, daylight.intensity] = party.lamp;
-      party.lamp = null;
-    }
-    // The colours turn, one every other bar: never a flash.
-    const n = -ms / 1000 / PARTY_BEAT / 8,
-      hue = (0.12 + Math.floor(n) * 0.31 + Math.min(1, (n % 1) * 4) * 0.31) % 1;
-    sun.color.setHSL(hue, 0.6, 0.7);
-    daylight.color.setHSL((hue + 0.45) % 1, 0.5, 0.72);
-  }
   return 1;
 }
 /** Someone throws confetti: from where they stand. */

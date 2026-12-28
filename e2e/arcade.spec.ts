@@ -36,7 +36,8 @@ test("the arcade: boards and games", async ({ page }) => {
     for (const way of ["up", "up", "down", "down", "left", "right", "left", "right"] as const) await stick.click({ position: { x: side[way][0], y: side[way][1] } });
     await page.getByRole("button", { name: "Bouton B" }).click();
     await page.getByRole("button", { name: "Bouton A" }).click();
-    await expect(page.getByText("L'œuf caché")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Le défouloir" })).toBeVisible();
+    await page.getByRole("dialog", { name: "Le défouloir" }).getByRole("button", { name: "Quitter" }).click();
     // A second touch on the chosen tile starts the game.
     await page.getByRole("button", { name: "La Tonte" }).click();
     await page.getByRole("button", { name: "La Tonte" }).click();

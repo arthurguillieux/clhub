@@ -28,6 +28,7 @@ export interface MemberStats {
   isPureLender: boolean;
   /** Entered the Konami code anywhere on the site. */
   foundKonamiCode: boolean;
+  foundRageRoom: boolean;
   /** Rolled a natural 20 on a d20 in the Jeux dice roller. */
   rolledNaturalTwenty: boolean;
   /** Rolled a natural 1 on a d20 in the Jeux dice roller. */
@@ -177,6 +178,16 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     secret: true,
     sort: 120,
     evaluate: (s) => s.foundKonamiCode,
+  },
+  {
+    key: "rage-room",
+    name: "La RAGE ROOM",
+    description: "A trouvé la RAGE ROOM du CLHUB.",
+    hint: "Il paraît qu'il y a un endroit où l'on peut tout casser.",
+    icon: "🔨",
+    secret: true,
+    sort: 125,
+    evaluate: (s) => s.foundRageRoom,
   },
   {
     key: "tour-de-la-salle",

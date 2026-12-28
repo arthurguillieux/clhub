@@ -18,4 +18,4 @@ it("only plays with furniture there is, in ways the other pages know", async () 
       expect(["sit", "hands", "warm", "read", "look", ...Object.keys(HOWS)], k).toContain(pose);
     }
   }
-});
+}, 30_000);

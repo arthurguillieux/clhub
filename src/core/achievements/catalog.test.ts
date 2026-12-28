@@ -14,6 +14,7 @@ const BASE_STATS: MemberStats = {
   hasUnbreakableItem: false,
   isPureLender: false,
   foundKonamiCode: false,
+  foundRageRoom: false,
   playedWholeArcade: false,
   rolledNaturalTwenty: false,
   rolledNaturalOne: false,
@@ -144,6 +145,15 @@ describe("achievement catalog", () => {
       expect(def.secret).toBe(true);
       expect(def.evaluate({ ...BASE_STATS, foundKonamiCode: true })).toBe(true);
       expect(def.evaluate({ ...BASE_STATS, foundKonamiCode: false })).toBe(false);
+    });
+  });
+
+  describe("rage-room", () => {
+    const def = find("rage-room");
+    it("is marked secret, and is not the egg's", () => {
+      expect(def.secret).toBe(true);
+      expect(def.evaluate({ ...BASE_STATS, foundRageRoom: true })).toBe(true);
+      expect(def.evaluate({ ...BASE_STATS, foundKonamiCode: true })).toBe(false);
     });
   });
 

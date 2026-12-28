@@ -171,6 +171,7 @@ export async function computeMemberStats(memberId: string): Promise<MemberStats>
     hasUnbreakableItem,
     isPureLender,
     foundKonamiCode: memberRow?.foundKonamiCode ?? false,
+    foundRageRoom: memberRow?.foundRageRoom ?? false,
     playedWholeArcade: await wholeArcade(memberId),
     rolledNaturalTwenty: memberRow?.rolledNaturalTwenty ?? false,
     rolledNaturalOne: memberRow?.rolledNaturalOne ?? false,

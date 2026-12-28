@@ -1821,6 +1821,13 @@
       "when": 1798448884467,
       "tag": "0259_nouveautes_le_parc",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1798454905945,
+      "tag": "0260_rage_room",
+      "breakpoints": true
     }
   ]
 }
