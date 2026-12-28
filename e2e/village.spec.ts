@@ -51,6 +51,15 @@ test.afterEach(async ({ page }) => {
   await reset();
 });
 
+/** One comes back where one was the last time: for a scenario that sets off from the square every time. */
+async function fromTheSquare(page: Page) {
+  // Leaving writes down where one was, and only then can it be forgotten.
+  await page.goto("about:blank");
+  await page.waitForTimeout(300);
+  await sql(`update village_member set last_spot = null where member_id = ${ME}`);
+  await page.goto("/village");
+}
+
 const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le village du CLHUB/ });
 
 /** Admins first, then everyone: the button, the reveal, the band, and the avatar. */
@@ -336,7 +345,7 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
     await r.fulfill({ response: res, json: { ...(await res.json()), chests: [], woman } });
   });
   for (woman of [false, true]) {
-    await page.goto("/village");
+    await fromTheSquare(page);
     await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click", undefined, { timeout: 120_000 });
     await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
     await page.locator(".vg-lb", { hasText: "L'aile de Sekhmet" }).dispatchEvent("click", undefined, { timeout: 90_000 });
@@ -400,7 +409,7 @@ test("the village: the professor of the southern road", async ({ page }) => {
   await expect(saule).toHaveCount(0);
 
   builder = true;
-  await page.goto("/village");
+  await fromTheSquare(page);
   await roads.last().dispatchEvent("click", undefined, { timeout: 120_000 });
   await saule.getByRole("button", { name: "Aller vers la route du sud" }).click({ timeout: 90_000 });
   await page.getByRole("button", { name: "Lire la pancarte" }).click({ timeout: 150_000 });
@@ -416,7 +425,7 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
   await setRole("admin");
   // Everybody is stopped by the same aura; only some may go all the same.
   const upToTheAura = async () => {
-    await page.goto("/village");
+    await fromTheSquare(page);
     await page.locator(".vg-lb", { hasText: "La forêt de l'est" }).first().dispatchEvent("click", undefined, { timeout: 120_000 });
     await expect(page.getByRole("heading", { name: "Une aura maléfique" })).toBeVisible({ timeout: 90_000 });
     // Dressed as the tower, though nothing of the tower is loaded yet.
@@ -1208,7 +1217,7 @@ test("the village: a garden gnome", { tag: "@v4" }, async ({ page }) => {
   await setRole("admin");
   const mark = page.locator("button.vg-lb.vg-use").and(page.getByRole("button", { name: "Fabriquer un nain de jardin" }));
   const open = async () => {
-    await page.goto("/village");
+    await fromTheSquare(page);
     await page.locator(".vg-lb", { hasText: "L'Atelier" }).dispatchEvent("click", undefined, { timeout: 120_000 });
     await page.getByRole("button", { name: "Entrer dans l'atelier" }).click({ timeout: 150_000 });
     await mark.dispatchEvent("click", undefined, { timeout: 150_000 });
