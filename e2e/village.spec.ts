@@ -30,6 +30,7 @@ async function reset() {
   await sql(`delete from village_tower where member_id = ${ME}`);
   await sql("delete from village_crop");
   await sql("delete from village_goat");
+  await sql("delete from village_note where home_id is null");
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql(`delete from village_home where member_id in (select m.id from member m join "user" u on u.id = m.user_id where u.email = '${NEXT_DOOR}')`);
@@ -282,18 +283,27 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await down.click();
   await expect(down).toHaveCount(0);
 
-  // No door opens from afar: one goes there on foot, and in through the door.
-  await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
-  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
+  // The board of the club, on the square: one goes there on foot.
   await page.locator(".vg-lb", { hasText: "Le panneau" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
   await page.getByLabel("Laisser un mot").fill(line);
   await page.getByRole("button", { name: "Épingler" }).click();
   const word = page.getByRole("listitem").filter({ hasText: line });
   await expect(word).toBeVisible();
+  await page.getByRole("button", { name: "Fermer le panneau" }).click();
+
+  // No door opens from afar: one goes in through the door, next to it, whatever is pinned outside.
+  await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click");
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
+  await expect(page.locator(".vg-lb", { hasText: "Le musée" })).toHaveCount(1, { timeout: 90_000 });
+
+  // Back on the square, the word is read from afar, and taken down.
+  await page.goto("/village");
+  await page.locator(".vg-lb", { hasText: line }).dispatchEvent("click", undefined, { timeout: 120_000 });
   await word.getByRole("button", { name: "Décrocher" }).click();
   await page.getByRole("button", { name: "Décrocher le mot" }).click();
   await expect(word).toHaveCount(0);
+  await expect(page.locator(".vg-lb", { hasText: line })).toHaveCount(0);
 });
 
 /** Her wing: through its door, to the fire, where a woman of the club leaves what she wrote. The others only watch. */

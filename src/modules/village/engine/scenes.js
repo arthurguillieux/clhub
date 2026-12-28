@@ -1183,9 +1183,6 @@ export function agoraScene() {
     });
     acts.push({ x: z[2] - 0.5, y: z[3] - 0.5, t: "z:" + k, n: z[0] + " : regarder", rd: 3 });
   }
-  // The last word for everyone, readable from afar.
-  const { word } = world.board;
-  if (word) labs.push({ x: CORNERS.affiche[2], y: CORNERS.affiche[3], z: 3.5, t: "z:affiche", n: word.text, by: word.author, paper: NOTE_COLORS[word.color], c: "word", al: `Lire les petits mots du club. Le dernier, de ${word.author} : ${word.text}` });
   const ways = [];
   for (const o of wings()) {
     const read = "aile:" + o.id,
