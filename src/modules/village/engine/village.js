@@ -446,6 +446,11 @@ const cornerAt = (q) => {
 function sitOut(q, there) {
   if (OUTSIDE.includes(q.corner) && world.scene.t == "village" && !partying()) {
     if (q.corner == "affiche") return there ? enter(q, NOTICES.at[0] + (q.n.length % 2), NOTICES.at[1]) : walk(q, ...NOTICES.at);
+    // No table before L'Atelier: one looks through its window.
+    if (q.corner == "atelier") {
+      const [x, y] = SHOPS.atelier.at;
+      return there ? enter(q, x + 1, y + (q.n.length % 2)) : walk(q, x + 1, y);
+    }
     for (const s of SEATS) if (s.z == q.corner && takeSeat(q, s, there)) return;
   }
 }

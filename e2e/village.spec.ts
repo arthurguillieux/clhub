@@ -890,6 +890,24 @@ test("the village: the bar of the square, and a bicycle", { tag: "@v2" }, async 
   await expect(page.getByRole("button", { name: "Rendre le vélo" })).toHaveCount(0);
 });
 
+/** L'Atelier: a tool at its counter, then the hut of what is given away, up to its page. */
+test("the village: L'Atelier", { tag: "@v3" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.locator(".vg-lb", { hasText: "L'Atelier" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Entrer dans l'atelier" }).click({ timeout: 150_000 });
+  const mark = (n: string) => page.locator("button.vg-lb.vg-use").and(page.getByRole("button", { name: n }));
+  const choice = (n: string) => page.locator(".vg-hud").getByRole("button", { name: n });
+  await mark("Demander un outil").dispatchEvent("click", undefined, { timeout: 60_000 });
+  await choice("Demander un outil").click({ timeout: 60_000 });
+  await expect(page.locator(".vg-bub", { hasText: /marteau|clé|tournevis|pinceau|lampe|mètre/ })).toBeVisible();
+  await mark("Fouiller dans la cabane à dons").dispatchEvent("click");
+  await choice("Fouiller dans la cabane à dons").click({ timeout: 60_000 });
+  await page.getByRole("complementary", { name: "Panneau du village" }).getByRole("link", { name: "Aller aux cabanes à dons" }).click();
+  await page.waitForURL("**/dons");
+});
+
 /** The garden: something to pick, then to sow and water in the same bed. */
 test("the village: the garden everybody shares", { tag: "@v3" }, async ({ page }) => {
   test.setTimeout(300_000);

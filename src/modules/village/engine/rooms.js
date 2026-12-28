@@ -4,81 +4,24 @@ import { stopsOne } from "../domain/catalog";
 import { blockedIn, ORDERS, ROOMS } from "../domain/rooms";
 import { say, walk } from "./actors";
 import { anticsOf } from "./antics";
-import { Batch, bend, DG, now, pick, rand, shade, still } from "./bricks";
+import { Batch, bend, DG, now, pick, shade, still } from "./bricks";
 import { turkey } from "./creatures";
 import { wayOut } from "./exit";
 import { PIECES, pieceModel } from "./furniture";
-import { leafyTree, pine } from "./nature";
+import { around, BRASS, CREAM, cup, DARK_WOOD, lamplight, onWest, sash, seat, shell, table } from "./roomkit";
 import { playHome } from "./sound";
 import { world } from "./state";
-import { air, nightOf, windowSky } from "./sun";
+import { air } from "./sun";
 import { catIsOut } from "./wonders";
+import { handTool, workshop } from "./workshop";
 
-/** Behind the doors of the square: the tea room and its second-hand books, the games bar (domain/rooms.ts says what stands where). */
+/** Behind the doors of the square: the tea room and its second-hand books, the games bar, and L'Atelier (workshop.js; domain/rooms.ts says what stands where). */
 
-const BRASS = "#d3a13f",
-  CREAM = "#fbf3e2",
-  DARK_WOOD = "#5a3521",
-  BOOKS = ["#a8443c", "#c79a4a", "#55799a", "#7a5a86", "#5f8a6a", "#e6d6b4", "#a8623a", "#3f6255"];
+const BOOKS = ["#a8443c", "#c79a4a", "#55799a", "#7a5a86", "#5f8a6a", "#e6d6b4", "#a8623a", "#3f6255"];
 
-/** Which room I am in: « the », « bar », or null. */
+/** Which room I am in: « the », « bar », « atelier », or null. */
 export const roomKey = () => (world.scene.t == "salle" ? world.scene.i : null);
 
-// ───────── What both are made of ─────────
-
-/** The floor, the two walls that stand, panelled up to the waist, and the low edges on the side one looks from. */
-function shell(b, m, w, h, { wall, k = "pl", panel, trim, floor, high }) {
-  b.box(-0.2, -0.2, -0.32, w + 0.3, h + 0.3, 0.3, shade(floor, 0.6), "m", 0).box(0, 0, -0.02, w, h, 0.02, floor, "pq", 0);
-  b.box(-0.2, -0.2, -0.3, w + 0.2, 0.2, high + 0.3, wall, k, 0).box(-0.2, 0, -0.3, 0.2, h, high + 0.3, shade(wall, 0.93), k, 0);
-  b.box(0, 0, 0, w, 0.07, 1.05, panel, "wv", 0).box(0, 0, 0, 0.07, h, 1.05, shade(panel, 0.94), "wv", 0);
-  b.box(0, 0, 1.03, w, 0.12, 0.07, trim, "m", 0.01).box(0, 0, 1.03, 0.12, h, 0.07, trim, "m", 0.01);
-  b.box(0, 0, 0, w, 0.1, 0.14, trim, "m", 0.01).box(0, 0, 0, 0.1, h, 0.14, trim, "m", 0.01);
-  b.box(-0.24, -0.24, high, w + 0.24, 0.4, 0.12, trim, "m", 0.02).box(-0.24, -0.24, high, 0.4, h + 0.24, 0.12, trim, "m", 0.02);
-  b.box(w - 0.08, 0, 0, 0.12, h, 0.2, panel, "m", 0.01);
-}
-/** The square and its trees, seen beyond the walls. */
-function around(b, m, w, h) {
-  b.cyl(w / 2, h / 2, -0.9, 90, 90, 0.56, m.lit ? nightOf(m) : shade(m.g, 0.86), "m", 48);
-  world.seed = 31;
-  for (let i = 0; i < 34; i++) {
-    const side = rand() < 0.5,
-      x = side ? -4 - rand() * 13 : -6 + rand() * (w + 12),
-      y = side ? -9 + rand() * (h + 6) : -4 - rand() * 12;
-    if (m.snow || rand() < 0.4) pine(b, x, y, 1.2 + rand() * 0.8, m.snow, 0);
-    else leafyTree(b, x, y, 1.3 + rand() * 0.6, m.leaf);
-  }
-}
-/** A tall window with small panes, drawn as if in the back wall; its middle is at 0. */
-function sash(b, m, w, z, h, trim) {
-  b.box(-w / 2 - 0.1, -0.02, z - 0.1, w + 0.2, 0.09, h + 0.2, trim, "m", 0.02);
-  const n = Math.max(2, Math.round(w / 0.55)),
-    u = w / n,
-    rows = 3;
-  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) b.pane(-w / 2 + i * u + 0.035, 0.075, z + (j * h) / rows + 0.035, u - 0.07, h / rows - 0.07, "on", windowSky());
-  b.box(-w / 2 - 0.2, 0.02, z - 0.17, w + 0.4, 0.24, 0.08, trim, "m", 0.02);
-  if (!m.lit) b.pool(-w / 2 - 0.3, 0.3, 0.02, w + 0.6, 3.2, "#a8925f");
-}
-const onWest = (b, y, f) => b.at(0, y, 0, 3, 1, f);
-/** The light on a table and around it, when it is dark: its lamp would hang from a ceiling nobody sees. */
-const lamplight = (b, m, x, y) => m.lit && b.pool(x - 1.5, y - 1.5, 0.045, 3, 3, "#8a5a24");
-const IRON = "#2a2d3a";
-/** A chair of the house, or a stool when it is high. */
-function seat(b, { x, y, to, seat: high }, c) {
-  b.at(x + 0.5, y + 0.5, 0, -to, 1, () => {
-    const z = high > 0.6 ? 0.66 : 0.38;
-    if (high > 0.6) {
-      b.cyl(0, 0, 0, 0.2, 0.23, 0.04, IRON, "me", 16).cyl(0, 0, 0.04, 0.035, 0.035, z - 0.04, IRON, "me", 10).tor(0, 0, 0.24, 0.16, 0.014, BRASS, Math.PI / 2, "me").cyl(0, 0, z, 0.21, 0.19, 0.09, c, "pl", 20).tor(0, 0, z + 0.02, 0.205, 0.014, BRASS, Math.PI / 2, "me");
-      return;
-    }
-    b.box(-0.22, -0.2, z - 0.05, 0.44, 0.42, 0.05, "#8a5a35", "wv", 0.015).box(-0.2, -0.18, z, 0.4, 0.38, 0.05, c, "pl", 0.02);
-    for (const [u, v] of [[-0.18, -0.16], [0.18, -0.16], [-0.18, 0.18], [0.18, 0.18]]) b.rod([u, v, 0], [u, v, z - 0.04], 0.022, "#8a5a35", "m", 6);
-    for (const u of [-0.18, 0.18]) b.rod([u, -0.17, z], [u, -0.23, z + 0.48], 0.022, "#8a5a35", "m", 6);
-    b.box(-0.2, -0.25, z + 0.3, 0.4, 0.04, 0.2, c, "pl", 0.02);
-  });
-}
-/** A small round table on its brass foot. */
-const table = (b, x, y, c) => b.cyl(x, y, 0, 0.24, 0.27, 0.035, IRON, "me", 18).cyl(x, y, 0.03, 0.04, 0.04, 0.54, IRON, "me", 10).cyl(x, y, 0.565, 0.44, 0.44, 0.045, c, "wv", 28).tor(x, y, 0.587, 0.44, 0.02, BRASS, Math.PI / 2, "me");
-const cup = (b, x, y, z, c = "#fffaf0", tea = "#8a4a1c") => b.cyl(x, y, z, 0.09, 0.09, 0.012, c, "gl", 14).cyl(x, y, z + 0.012, 0.058, 0.04, 0.075, c, "gl", 12).cyl(x, y, z + 0.08, 0.048, 0.048, 0.008, tea, "m", 12).tor(x + 0.068, y, z + 0.05, 0.024, 0.009, c, 0, "gl");
 function teapot(b, x, y, z, c, s = 1) {
   b.at(x, y, z, 0, s, () => {
     b.sph(0, 0, 0.12, 0.13, c, "gl", 1, 1, 0.86, 16).cyl(0, 0, 0.2, 0.05, 0.07, 0.03, shade(c, 0.85), "gl", 14).sph(0, 0, 0.255, 0.024, BRASS, "me", 1, 1, 1, 8);
@@ -404,6 +347,7 @@ const LOOK = {
   the: { draw: teaRoom, chair: "#2f7a5f", LT: [[6.5, 1, 0.7, "#ff8a3a"], [3.5, 6.2, 2.2, "#ffc27a"], [8.5, 5.2, 2.2, "#ffc27a"], [11.6, 3.4, 2.6, "#ffd9a0"]] },
   // Darker than outside at any hour: the lights are what one comes for.
   bar: { draw: bar, chair: "#8a2f38", mood: { sky: "#ffd9b8", low: "#5a3550", day: 0.5, sun: "#ffc890", shine: 0.55, lamp: 1.7, far: 11 }, LT: [[3.4, 3.2, 2.2, "#ffb060"], [9.6, 1.6, 2.4, "#ff6fb8"], [5.5, 7.5, 2.4, "#ffc890"], [11.5, 7, 2.4, "#ffc890"]] },
+  atelier: { draw: workshop, chair: "#f2b632", LT: [[2.5, 1.9, 2.4, "#ffd9a0"], [6.5, 6, 2.4, "#ffe0b0"], [11.6, 3.4, 2.4, "#ffd9a0"], [2.4, 6, 1.8, "#ffc27a"]] },
 };
 /** The last covers of the club, on the table of the tea room. */
 let covers = [];
@@ -488,7 +432,11 @@ export function roomScene(k) {
   const { counter } = room,
     ask = { t: "commande", n: counter.n };
   acts.push({ x: counter.at[0], y: counter.at[1], rd: 1.25, k: -0.1, ...ask, all: [ask, { t: "z:" + k, n: counter.card }] });
-  labs.push({ x: counter.at[0] + (k == "the" ? 1.5 : 1.9), y: counter.at[1] - 1.3, z: 2.1, n: k == "the" ? "🫖" : "🍹", t: "commande", c: "use", al: counter.n });
+  labs.push({ x: counter.at[0] + (k == "bar" ? 1.9 : 1.5), y: counter.at[1] - 1.3, z: 2.1, n: { the: "🫖", bar: "🍹", atelier: "🔧" }[k], t: "commande", c: "use", al: counter.n });
+  if (k == "atelier") {
+    acts.push({ x: 8, y: 1, rd: 1.1, t: "etabli", n: "Bricoler" });
+    labs.push({ x: 8.5, y: 0.4, z: 1.75, n: "🪚", t: "etabli", c: "use", al: "Bricoler" });
+  }
   darts = [];
   keeper = null;
   if (k == "bar") {
@@ -499,7 +447,7 @@ export function roomScene(k) {
     keeper.position.set(3.3, 0.78, 1.35);
     keeper.userData.t = "commande";
     G.push(keeper);
-  } else coversOn(G);
+  } else if (k == "the") coversOn(G);
   G.push(wayOut(k, room.exit[0] + 0.5, h).group());
   return { w, h, G, bl, soft, acts, labs, items: [...items, ...chairs], LT: LOOK[k].LT, mood: LOOK[k].mood && { ...LOOK[k].mood, fog: m.hor }, name: room.n, exit: room.exit, ok: () => true, pass: () => true };
 }
@@ -549,6 +497,15 @@ export function meetRoom(k, a) {
     serve(pick(ORDERS[key].filter((o) => o.n != world.me.glass)));
     return true;
   }
+  if (k == "etabli") {
+    if (farFrom([8, 1]) > 1.8) return void walk(world.me, 8, 1, true) || true;
+    const { me } = world;
+    me.a = Math.PI;
+    me.throws = now() + 420;
+    playHome("outil");
+    say(me, pick(MADE.filter((l) => l != me.made)), 3600);
+    return true;
+  }
   if (k == "flechette") {
     if (farFrom([2, 5]) > 1.8) walk(world.me, 2, 5, true);
     else throwDart();
@@ -556,6 +513,8 @@ export function meetRoom(k, a) {
   }
   return false;
 }
+
+const MADE = ["Un tabouret ! Enfin, une planche. Qui a des ambitions.", "Mesurer deux fois, couper une fois. J'ai fait l'inverse.", "Il reste une vis. Il reste toujours une vis.", "Ça tient. Personne ne respire.", "La notice ? Quelle notice ?", "C'est du sur-mesure : ça ne va nulle part.", "Encore un petit coup de scie… voilà, trop court."];
 
 /** What I was served, in my hand until I leave. */
 let glass = null;
@@ -565,13 +524,14 @@ function serve(order) {
   putDown();
   me.glass = order.n;
   const b = new Batch();
-  if (key == "the") cup(b, 0, 0, 0, "#fffaf0", order.c);
+  if (key == "atelier") handTool(b, order.k, order.c);
+  else if (key == "the") cup(b, 0, 0, 0, "#fffaf0", order.c);
   else b.cyl(0, 0, 0, 0.05, 0.038, 0.15, order.c, "gl", 12).cyl(0, 0, 0.15, 0.052, 0.05, 0.03, "#dff2f4", "gl", 12).rod([0.01, 0, 0.1], [0.05, 0.02, 0.27], 0.009, "#ffffff", "m", 5);
   glass = b.group();
   glass.scale.setScalar(1.5);
   // Flat, whatever the arm does (carryGlass).
   me.g.userData.I.add(glass);
-  playHome("cafe");
+  playHome(key == "atelier" ? "outil" : "cafe");
   if (keeper) keeper.userData.bow = now() + 1500;
   say(me, order.n, 5200);
 }

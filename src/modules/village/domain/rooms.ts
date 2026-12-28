@@ -1,7 +1,7 @@
-/** The tea room and the games bar, behind their doors on the square: what stands where, in cells, and what each thing opens in the club. */
+/** The tea room, the games bar and L'Atelier, behind their doors on the square: what stands where, in cells, and what each thing opens in the club. */
 
-export type RoomKey = "the" | "bar";
-export const isRoom = (k: unknown): k is RoomKey => k === "the" || k === "bar";
+export type RoomKey = "the" | "bar" | "atelier";
+export const isRoom = (k: unknown): k is RoomKey => k === "the" || k === "bar" || k === "atelier";
 
 export interface Thing {
   k: string;
@@ -106,10 +106,29 @@ export const ROOMS: Record<RoomKey, Room> = {
     items: [at("borne", 8, 0, 0, 0), at("borne", 9, 0, 0, 3), at("borne", 10, 0, 0, 5), at("juke", 12, 0)],
     walls: [...line(0, 6, 0, 2), ...line(13, 14, 1, 3)],
   },
+  atelier: {
+    n: "L'Atelier",
+    w: 14,
+    h: 11,
+    exit: [6, 10],
+    counter: { at: [11, 3], n: "Demander un outil", card: "Voir tout ce qu'on fait ici" },
+    things: [
+      { k: "pret", x: 2.5, y: 0.6, z: 3.1, at: [2, 1], rd: 1.8, mark: "🧰", n: "Regarder ce qui se prête", open: "pret" },
+      { k: "cherche", x: 6, y: 0.1, z: 2.75, at: [6, 1], rd: 0.9, mark: "🔎", n: "Voir ce que les autres cherchent", href: "/pretotheque/recherches" },
+      { k: "dons", x: 1.2, y: 6, z: 3.05, at: [2, 6], rd: 1.6, mark: "🎁", n: "Fouiller dans la cabane à dons", open: "dons" },
+      { k: "casier", x: 0.5, y: 9, z: 2.6, at: [1, 9], rd: 1.1, mark: "🗝️", n: "Ouvrir mon casier", href: "/pretotheque/mine" },
+      { k: "main", x: 6.5, y: 6, z: 1.6, at: [6, 7], rd: 1.9, mark: "🤝", n: "Demander un coup de main", href: "/pretotheque/coup-de-main" },
+      { k: "garage", x: 12, y: 8, z: 1.75, at: [11, 9], rd: 1.6, mark: "🔦", n: "Faire le tour de mon garage", href: "/pretotheque/tour-du-garage" },
+    ],
+    tables: [{ x: 5, y: 5, w: 3, d: 2 }],
+    chairs: [chair(5, 4, 0), chair(7, 4, 0), chair(5, 7, 2), chair(7, 7, 2), chair(4, 5, 1), chair(8, 6, 3)],
+    items: [at("figuier", 13, 4)],
+    walls: [...line(0, 5, 0), ...line(7, 9, 0), ...line(10, 13, 0, 2), ...line(0, 1, 4, 7), ...line(0, 0, 8, 9), ...line(11, 12, 7, 8)],
+  },
 };
 
-/** What one is served: a name on the card, and what one says of it. */
-export const ORDERS: Record<RoomKey, { n: string; c: string }[]> = {
+/** What one is served: a name on the card, and what one says of it. `k`: the tool one is handed (engine/workshop.js). */
+export const ORDERS: Record<RoomKey, { n: string; c: string; k?: string }[]> = {
   the: [
     { n: "Un « Lundi matin » : du thé noir. Très noir.", c: "#6b2f14" },
     { n: "Un « Grand calme » : camomille, miel, et personne qui parle.", c: "#e0b040" },
@@ -125,6 +144,14 @@ export const ORDERS: Record<RoomKey, { n: string; c: string }[]> = {
     { n: "Une « Mauvaise foi » : c'est de l'eau. Non, c'est toi qui as mal vu.", c: "#cfe8f6" },
     { n: "Un « Lune bleue » : à éviter quand il y a des loups.", c: "#4a7fe0" },
     { n: "Un « Dernier tour » : promis, après on range.", c: "#a65bff" },
+  ],
+  atelier: [
+    { n: "Un marteau. Pour les vis, c'est le tiroir d'à côté.", c: "#c9ced8", k: "marteau" },
+    { n: "Une clé de douze. Il fallait une treize, évidemment.", c: "#c9ced8", k: "cle" },
+    { n: "Un tournevis : ni le bon, ni le mauvais. Celui qui reste.", c: "#d9543f", k: "tournevis" },
+    { n: "Un pinceau, presque propre.", c: "#4a90d9", k: "pinceau" },
+    { n: "Une lampe de poche. Les piles sont dans l'autre.", c: "#f2b632", k: "lampe" },
+    { n: "Un mètre, qui fait trois mètres.", c: "#f2b632", k: "metre" },
   ],
 };
 

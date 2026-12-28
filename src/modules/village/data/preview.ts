@@ -15,7 +15,7 @@ import type { BookRecipe, Preview, PreviewGroup } from "../types";
 import { membersOf } from "./prizes";
 
 /** What a piece of furniture or a corner of the Agora shows of its section, without leaving the village. */
-export const PREVIEWS = ["biblio", "recettes", "ardoise", "borne", "media", "pret", "arene", "affiche"] as const;
+export const PREVIEWS = ["biblio", "recettes", "ardoise", "borne", "media", "pret", "dons", "arene", "affiche"] as const;
 export type PreviewOf = (typeof PREVIEWS)[number];
 
 const DAY = new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
@@ -91,12 +91,15 @@ export async function preview(what: PreviewOf, me: { id: string; admin: boolean 
     };
   }
   if (what === "pret") {
-    const [items, gifts] = await Promise.all([listItems({ status: "available" }), listListings()]);
+    const items = await listItems({ status: "available" });
     return {
-      groups: [
-        { title: "Les derniers arrivés", look: "covers", empty: "Rien à emprunter pour l'instant.", items: items.filter((i) => !i.archivedAt).slice(0, 6).map((i) => ({ title: i.name, sub: `chez ${i.ownerName}`, image: i.photoPath, icon: "📦", href: `/pretotheque/${i.slug}` })) },
-        ...(gifts.length ? [{ title: "À donner", look: "covers" as const, items: gifts.slice(0, 3).map((g) => ({ title: g.title, sub: `par ${g.authorName}`, image: g.photoPath, icon: "🎁", href: `/dons/${g.id}` })) }] : []),
-      ],
+      groups: [{ title: "Les derniers arrivés", look: "covers", empty: "Rien à emprunter pour l'instant.", items: items.filter((i) => !i.archivedAt).slice(0, 6).map((i) => ({ title: i.name, sub: `chez ${i.ownerName}`, image: i.photoPath, icon: "📦", href: `/pretotheque/${i.slug}` })) }],
+    };
+  }
+  if (what === "dons") {
+    const gifts = await listListings();
+    return {
+      groups: [{ title: "Dans la cabane", look: "covers", empty: "La cabane est vide pour l'instant.", items: gifts.slice(0, 6).map((g) => ({ title: g.title, sub: `par ${g.authorName}`, image: g.photoPath, icon: "🎁", href: `/dons/${g.id}` })) }],
     };
   }
   if (what === "arene") {

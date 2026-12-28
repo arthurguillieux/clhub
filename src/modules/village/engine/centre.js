@@ -1,6 +1,5 @@
 import { lampPost } from "./nature";
 import { shade } from "./bricks";
-import { barrier } from "./worksite";
 import { SEATS } from "../domain/square";
 
 /**
@@ -241,12 +240,6 @@ function badge(b, m, x, y) {
   }
   if (m.lit) b.halo(x, y, 0.5, 4, "#1c3a2c").pool(x - 2.2, y - 2.2, 0.17, 4.4, 4.4, "#1c3a2c");
 }
-/** Not open yet: the panes are whitewashed, and a rope hangs before the door. */
-function closed(b, y, w, tone) {
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.box(s * (w / 4 + 0.05) - 0.3 + ((i * 7) % 3) * 0.05, y + 0.118, 0.62 + i * 0.22, 0.5 - ((i * 5) % 3) * 0.07, 0.012, 0.13, "#eef0ee", "m", 0.004);
-  b.at(0, y + 0.02, 0, 0, 0.8, () => barrier(b, 1.05, tone));
-}
-
 export function centre(b, m) {
   // The ground: brick laid flat, a border of stone, and in the middle the badge of the club.
   for (let x = -8; x < 8; x += 4) for (let y = -8; y < 8; y += 4) b.box(x, y, -0.05, 4, 4, 0.11, m.snow ? "#e3e7f0" : "#cdbfa6", m.snow ? "sn" : "st", 0);
@@ -263,7 +256,6 @@ export function centre(b, m) {
     for (const s of [-1, 1]) b.rod([-1.18 + s * 0.17, y + 0.62, 0], [-1.18 + s * 0.13, y + 0.16, 1.75], 0.03, "#c08a4e", "wv", 6);
     for (let i = 0; i < 6; i++) b.rod([-1.33, y + 0.58 - i * 0.075, 0.2 + i * 0.27], [-1.03, y + 0.58 - i * 0.075, 0.2 + i * 0.27], 0.02, "#c08a4e", "wv", 6);
     b.box(0.82, y + 0.28, 0, 0.74, 0.5, 0.36, "#a8703f", "wv", 0.02).sph(1.02, y + 0.5, 0.42, 0.15, "#ff8a6b", "m", 1, 1, 1, 10).box(1.16, y + 0.4, 0.3, 0.13, 0.26, 0.3, "#4a90d9", "m", 0.02).box(1.32, y + 0.4, 0.3, 0.1, 0.26, 0.24, "#e8b33a", "m", 0.02).cyl(1.0, y + 0.36, 0.3, 0.02, 0.02, 0.42, "#7a5230", "m", 6).sph(1.0, y + 0.36, 0.74, 0.06, "#8fbfa2");
-    closed(b, y, w, "#f2b632");
   });
   front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70" }, (y, w) => {
     // A cup, large, over the door; and books, in the window and on a crate outside.

@@ -12,7 +12,7 @@ export interface Spot {
 /** What one does for fun (engine/antics.js), or on their bicycle (engine/bike.js), and what it looks like on a page that doesn't know it. */
 export const HOWS: Record<string, string> = { lie: "sit", bath: "sit", curl: "sit", jump: "look", bend: "look", hide: "look", shower: "look", dance: "look", velo: "look" };
 /** A house by its home, a room of the museum by its name: every page must mean the same one. */
-const SCENE = /^(village|agora|bois|sud|est|tour|salle:(?:the|bar)|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
+const SCENE = /^(village|agora|bois|sud|est|tour|salle:(?:the|bar|atelier)|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
 const POSES = ["sit", "hands", "warm", "read", "look"];
 const within = (v: unknown, most: number): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= most;
 

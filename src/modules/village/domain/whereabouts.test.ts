@@ -11,7 +11,7 @@ describe("where someone stands in the village", () => {
     expect(at("/jeux/duel/123")).toBe("bar");
     expect(at("/bibliotheque")).toBe("the");
     expect(at("/recettes/tarte")).toBe("the");
-    expect(at("/pretotheque")).toBe("pret");
+    expect(at("/pretotheque")).toBe("atelier");
   });
   it("is at home for those who are in their house, decorating it or not", () => {
     expect(at("/village/deco")).toBe(AT_HOME);

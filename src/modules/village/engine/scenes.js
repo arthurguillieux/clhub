@@ -1023,7 +1023,6 @@ export function homeScene(i) {
 /** The corners of the Agora: their name, colour and place. What they open is the page's business (ui/places.ts). */
 export const CORNERS = {
   fete: ["L'espace fête", "#39ffb0", 13, 15.5],
-  pret: ["La Prêtothèque", "#ff9a5a", 16.5, 3],
 };
 
 /** What stands in the hall, and where: little, against the walls, so that there is room to dance. `s`: larger than anywhere else. */
@@ -1034,7 +1033,6 @@ function furnished(m) {
   a("chem", 8, 1, "fete");
   a("canape", 8, 4, "fete", 1, 2);
   a("pouf", 10, 2, "fete", 1);
-  a("comptoir", 15, 2, "pret");
   // To sit down and look at the others.
   for (const [x, y, c] of [[5, 15, 1], [5, 18, 4], [20, 15, 2], [20, 18, 3]]) a("pouf", x, y, "fete", c);
   if (hall) {

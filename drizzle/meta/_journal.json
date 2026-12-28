@@ -1828,6 +1828,13 @@
       "when": 1798454905945,
       "tag": "0260_rage_room",
       "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1798456235587,
+      "tag": "0261_nouveautes_l_atelier",
+      "breakpoints": true
     }
   ]
 }

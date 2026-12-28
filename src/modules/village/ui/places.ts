@@ -69,19 +69,33 @@ export const CORNERS: Record<string, Corner> = {
   },
   atelier: {
     name: "L'Atelier", look: "store",
-    text: "On aménage encore l'intérieur. Bientôt, la Prêtothèque et la cabane à dons s'installent ici.",
-    links: [
-      { label: "Aller à la Prêtothèque", href: "/pretotheque" },
-      { label: "Les cabanes à dons", href: "/dons" },
+    text: "On emprunte, on prête, on donne, on se dépanne. Et on rend propre, si possible.",
+    list: [
+      { label: "La Prêtothèque", href: "/pretotheque", icon: "🧰" },
+      { label: "Les cabanes à dons", href: "/dons", icon: "🎁" },
+      { label: "Les coups de main", href: "/pretotheque/coup-de-main", icon: "🤝" },
+      { label: "Ce qu'on recherche", href: "/pretotheque/recherches", icon: "🔎" },
+      { label: "Mes objets", href: "/pretotheque/mine", icon: "🗝️" },
+      { label: "Le tour du garage", href: "/pretotheque/tour-du-garage", icon: "🔦" },
     ],
+    links: [{ label: "Aller dans Partager", href: "/partager" }],
   },
   pret: {
-    name: "La Prêtothèque", look: "store",
-    text: "Tout ce que le club se prête, et ce qu'il donne.",
+    name: "Les étagères de la Prêtothèque", look: "store",
+    text: "Tout ce que le club se prête.",
     preview: "pret",
     links: [
       { label: "Aller à la Prêtothèque", href: "/pretotheque" },
-      { label: "Les cabanes à dons", href: "/dons" },
+      { label: "Prêter quelque chose", href: "/pretotheque/new" },
+    ],
+  },
+  dons: {
+    name: "La cabane à dons", look: "store",
+    text: "Sers-toi, c'est fait pour. Et si quelque chose dort chez toi, il y a encore de la place.",
+    preview: "dons",
+    links: [
+      { label: "Aller aux cabanes à dons", href: "/dons" },
+      { label: "Donner quelque chose", href: "/dons/new" },
     ],
   },
   affiche: {

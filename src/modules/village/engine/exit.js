@@ -92,6 +92,16 @@ const LOOKS = {
     }
     path(b, w, m, 5);
   },
+  /** Out of L'Atelier: two beams, and a wheel of tape on one, a lantern on the other. */
+  atelier(b, m) {
+    const w = 2,
+      x = w / 2 + 0.13;
+    posts(b, w, 1.55, "#b98a58", "wv", "#3f6f8a");
+    b.tor(-x, 0.18, 1.2, 0.13, 0.035, "#f2b632", 0, "gl");
+    for (const s of [-1, 1]) b.box(s * x - 0.15, -0.12, 1.55, 0.3, 0.3, 0.07, "#3f6f8a", "m", 0.02);
+    lantern(b, x, 0.03, 1.62, m.lit, "#4a4f5c");
+    path(b, w, m, 5);
+  },
   /** Out of the bar: two dark posts, a line of light on each. */
   bar(b, m) {
     const w = 2;

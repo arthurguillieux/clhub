@@ -397,5 +397,6 @@ export function playHome(k) {
     noise(out, { at, last: 1.3, gain: 0.03, f: 3200, f2: 5200, q: 2, attack: 0.2 });
     note(out, { type: "sine", f: 180, f2: 240, at, last: 1.1, gain: 0.02, attack: 0.1 });
   }
+  if (k == "outil") for (const [f, d] of [[1250, 0], [1680, 0.11], [1250, 0.24]]) note(out, { type: "triangle", f, at: at + d, last: 0.12, gain: 0.035, attack: 0.003 });
   if (k == "boing") for (const d of [0, 0.22]) note(out, { type: "sine", f: 170, f2: 420, at: at + d, last: 0.24, gain: 0.05, attack: 0.01 });
 }
