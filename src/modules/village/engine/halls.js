@@ -1,7 +1,7 @@
 import * as T from "three";
 import { HALLS, roomOfHall } from "../domain/museum";
 import { facing, statue } from "./blocks";
-import { Batch, shade } from "./bricks";
+import { Batch, bend, shade } from "./bricks";
 import { turkey } from "./creatures";
 import { emptyRoomAt } from "./shells";
 import { world } from "./state";
@@ -169,7 +169,7 @@ export function hallwayScene() {
     name: "Le musée", look: { a: 0.2, p: 0.3 }, along: [25, 23], dark: DARK, exit: [0, SILL - 0.5], side: "w", ok: () => true, pass: () => true,
   };
 }
-const GILT = new T.MeshStandardMaterial({ color: "#f0b93a", metalness: 0.55, roughness: 0.32 });
+const GILT = bend(new T.MeshStandardMaterial({ color: "#f0b93a", metalness: 0.55, roughness: 0.32 }));
 
 /** At the entrance of a hall, on its brass foot: what one is invited to hang there. */
 export function signboard(b, x, y) {

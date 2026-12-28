@@ -4,6 +4,7 @@ import { wayOut } from "./exit";
 import { armour, armourAct } from "./armour";
 import { candles, DARK, doorway, GOLD, HIGH, manor, plaque, SILL } from "./manor";
 import { closeSitting, paint } from "./oil";
+import { putAway, takeOut } from "./gallery";
 import { world } from "./state";
 
 /** The founders' wing: the corridor of an old manor, by which one enters the museum. Their portraits are painted from their villagers as they are today, as their totem (oil.js). */
@@ -18,7 +19,7 @@ const PORTRAIT = [2.25, 3];
 /** The middle of each portrait: they share the wall, however many they are. */
 const placeOf = (j, n) => (WING.w / (n + 1)) * (j + 1);
 
-/** The paintings, once dry; and those still to be done, one at a time so that nothing stutters. */
+/** The paintings, once dry. */
 const dry = new Map();
 const keyOf = (look, j, shut) => JSON.stringify([look, j, shut]);
 /** Their portrait, painted if it isn't yet. `shut`: with the eyes closed. */
@@ -26,7 +27,9 @@ export function painting(look, j, shut = false) {
   const k = keyOf(look, j, shut);
   if (!dry.has(k)) {
     if (dry.size > 24) dry.delete(dry.keys().next().value);
-    dry.set(k, look ? paint(shut ? { ...look, asleep: 1 } : look, j) : veiled(j));
+    const c = look ? paint(shut ? { ...look, asleep: 1 } : look, j) : veiled(j);
+    dry.set(k, c);
+    if (look) void putAway(k, c);
   }
   return dry.get(k);
 }
@@ -94,14 +97,19 @@ export function glimpse() {
   return strip;
 }
 const put = (c, from, i) => c.getContext("2d").drawImage(from, i * 192, 0, 192, 256);
-/** One more of them, while nobody moves. False once they are all there. */
-export function paintAhead() {
-  const next = strip.left.shift();
-  if (!next) return false;
-  put(strip.map.image, painting(next.f.look, next.f.seat), next.i);
-  strip.map.needsUpdate = true;
-  if (!strip.left.length) closeSitting();
-  return true;
+/** Those painted on an earlier visit are taken out of their drawer: nothing of them has to be painted again. */
+const looked = new Set();
+export async function recall() {
+  let found = false;
+  for (const { look, seat } of world.founders)
+    for (const shut of look ? [false, true] : []) {
+      const k = keyOf(look, seat, shut);
+      if (dry.has(k) || looked.has(k)) continue;
+      looked.add(k);
+      const c = await takeOut(k);
+      if (c && !dry.has(k)) found = !!dry.set(k, c);
+    }
+  if (found && strip.map) glimpse();
 }
 /** What a portrait is painted on: around the eyes, and a little in the whole face, the paint leans the way one walks. */
 function watching() {
@@ -143,8 +151,9 @@ let next = 0;
 let blink = null;
 let rested = false;
 /** Every moment, in the wing: the next portrait gets painted; and once they all are… */
-export function wingLife(t) {
-  if (world.scene.t != "musee" || world.scene.i != -1 || t < next) return;
+/** `hidden`: behind the door, where they are painted without a pause. True as long as some are left. */
+export function wingLife(t, hidden = false) {
+  if (world.scene.t != "musee" || world.scene.i != -1 || (t < next && !hidden)) return;
   const todo = hung.find((h) => !h.map) ?? (still ? null : hung.find((h) => h.look && !h.shut));
   if (todo) {
     rested = false;
@@ -158,7 +167,7 @@ export function wingLife(t) {
       Object.assign(todo.m, { map, needsUpdate: true }).color.set("#ffffff");
     }
     next = t + 260;
-    return;
+    return true;
   }
   if (!rested) {
     // The easel is put away: a second renderer isn't kept for nothing.

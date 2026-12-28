@@ -8,6 +8,7 @@ import { goatModel } from "./goat";
 import { pieceModel } from "./furniture";
 import { houseModel } from "./houses";
 import { isScene, keepsake } from "./keepsakes";
+import { awayFromLamps } from "./lamplight";
 import { villager } from "./people";
 import { SEASONS } from "./seasons";
 import { world } from "./state";
@@ -47,7 +48,7 @@ export function picture(key, make, { a = 0.55, p = 0.35, zoom = 1.02, head = fal
     d = head ? (Math.max(s.x, s.y) * zoom) / 2 / Math.tan(Math.PI / 18) + s.z / 2 : (s.length() / 2 / Math.sin(Math.PI / 18)) * 0.8 * zoom;
   lens.position.set(c.x + Math.sin(a) * Math.cos(p) * d, c.y + Math.sin(p) * d, c.z + Math.cos(a) * Math.cos(p) * d);
   lens.lookAt(c);
-  renderer.render(scene, lens);
+  awayFromLamps(() => renderer.render(scene, lens));
   scene.remove(g);
   const url = renderer.domElement.toDataURL();
   g.traverse((o) => {

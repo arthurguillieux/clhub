@@ -46,6 +46,13 @@ describe("the pace of the village", () => {
     run(pace, 40_000, 20_000, () => 50);
     expect(pace.crawls).toBe(false);
   });
+  it("gets its breath back as soon as it is somewhere else", () => {
+    const pace = makePace(4);
+    run(pace, 0, 20_000, () => 120);
+    expect(pace.crawls).toBe(true);
+    pace.elsewhere();
+    expect(pace.crawls).toBe(false);
+  });
   it("follows a phone that only shows thirty pictures a second", () => {
     expect(run(makePace(), 0, 30_000, () => 33.3, 33.3)).toEqual([0]);
   });

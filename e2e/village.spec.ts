@@ -37,6 +37,7 @@ async function reset() {
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql(`delete from village_home where member_id in (select m.id from member m join "user" u on u.id = m.user_id where u.email = '${NEXT_DOOR}')`);
   await sql(`delete from "user" where email = '${NEXT_DOOR}'`);
+  await sql("delete from \"user\" where email like 'budget%@village.test'");
   await sql("delete from changelog_entry where summary like 'Le village du CLHUB est ouvert%'");
 }
 /** My house stands already, but in the first test: there, it is made to appear. */
@@ -1356,4 +1357,57 @@ test("the village: my goat", { tag: "@v2" }, async ({ page }) => {
   await panel.getByRole("button", { name: "Ne plus la parrainer" }).click();
   await panel.getByRole("button", { name: "La laisser repartir" }).click();
   await expect(panel.getByRole("button", { name: "Parrainer une chèvre" })).toBeVisible();
+});
+
+/**
+ * What a picture of each place may cost at most: strokes, and thousands of triangles. A phone draws some sixty strokes at its
+ * ease; the village, the largest of them, is allowed a little more. Something new makes one of these overflow? It has to be
+ * made lighter, or welded with the rest (engine/weld.js, engine/quarters.js), before anybody plays with it: these figures
+ * only go up knowingly, after a walk on a phone.
+ */
+const BUDGET: Record<string, [strokes: number, triangles: number]> = {
+  village: [265, 600],
+  agora: [50, 185],
+  home: [35, 70],
+  "salle:the": [42, 140],
+  "salle:bar": [57, 95],
+  "salle:atelier": [32, 115],
+  "salle:labo": [44, 80],
+  sud: [20, 375],
+  est: [18, 500],
+  "musee:-6": [42, 40],
+};
+test("the village: each place keeps to its budget", { tag: "@v4" }, async ({ page }) => {
+  test.setTimeout(600_000);
+  await setRole("admin");
+  // A village as full as the club: the houses are most of what there is to draw.
+  for (let i = 0; i < 12; i++) {
+    const id = randomUUID();
+    await sql("insert into \"user\" (id, name, email, email_verified) values ($1, $2, $3, true)", [id, `Voisin ${i}`, `budget${i}@village.test`]);
+    await sql("with m as (insert into member (user_id, role) values ($1, 'member') returning id) insert into village_member (member_id, raised_at) select id, now() from m", [id]);
+  }
+  type Cost = { place: string; strokes: number; triangles: number };
+  const cost = () => page.evaluate(() => (document.querySelector("canvas.vg-canvas") as (HTMLCanvasElement & { cost?: Cost }) | null)?.cost ?? null);
+  const found: Record<string, [number, number]> = {};
+  let home = "";
+  for (const place of Object.keys(BUDGET)) {
+    const s = place === "home" ? `home:${home}` : place;
+    // Leaving writes down where one was: only then is another place written over it.
+    await page.goto("about:blank");
+    await page.waitForTimeout(500);
+    await sql(`update village_member set last_spot = $1 where member_id = ${ME}`, [place === "village" ? null : JSON.stringify({ s, x: 9, y: 9, a: 0, up: 0, pose: null })]);
+    await page.goto("/village");
+    await expect.poll(async () => (await cost())?.place, { timeout: 120_000 }).toBe(s);
+    // A few pictures: the lightest is the place itself, without what passes by.
+    const seen: Cost[] = [];
+    for (let i = 0; i < 6; i++) {
+      await page.waitForTimeout(500);
+      seen.push((await cost())!);
+    }
+    found[place] = [Math.min(...seen.map((c) => c.strokes)), Math.round(Math.min(...seen.map((c) => c.triangles)) / 1000)];
+    if (place === "village") home = ((await sql(`select id from village_home where member_id = ${ME}`)) as { id: string }[])[0]!.id;
+  }
+  console.log("village budget", JSON.stringify(found));
+  // All of them at once, so that one sees everything that overflows.
+  expect(Object.entries(found).filter(([k, [strokes, triangles]]) => strokes > BUDGET[k]![0] || triangles > BUDGET[k]![1])).toEqual([]);
 });

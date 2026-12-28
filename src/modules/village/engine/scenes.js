@@ -1,5 +1,5 @@
 import { centre, palace } from "./centre";
-import { weld } from "./weld";
+import { strew, weld } from "./weld";
 import { heightOf } from "../domain/heights";
 import { floorAt, floorColor, wallAt } from "../domain/paint";
 import { PLANTS } from "../domain/plants";
@@ -67,7 +67,7 @@ import { HIGH, stairLift, topOf } from "./stairs";
 import { lampPost, leafyTree, pine } from "./nature";
 import { villager } from "./people";
 import { HALL, MID, within } from "../domain/hall";
-import { agoraTree, drop, greatHall, greens, hallFloor, prepareHall, WALLS } from "./greathall";
+import { agoraTree, drop, greatHall, greens, hallFloor, WALLS } from "./greathall";
 import { wings } from "./portals";
 import { wayOut } from "./exit";
 import { air, airKey, nightOf, windowSky } from "./sun";
@@ -164,6 +164,8 @@ const soil = (b, x, y, c) => {
 
 export const grounds = {};
 
+/** The village is drawn by squares of this many cells: those one has in front of oneself. */
+const SECTOR = 24;
 /** The corners of the square around the Agora. */
 const SQUARE = [[28, 28]];
 /** The tall tree of the square, by the palace. */
@@ -291,7 +293,10 @@ function groundOf(k) {
   G.userData.trunks = trunks;
   // Apart, so that one isn't drawn while only the other is seen.
   Object.assign(G.userData, { crown: crown.group(), loft: loft.group() });
-  G.add(G.userData.crown, G.userData.loft, ...[b, square, park, play, ...trees].map((q) => q.group()), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
+  const woods = woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5),
+    laid = [b, square, park, play, ...trees, southFields(m), wildGround(m)];
+  // All the rest never moves, and only what one looks at is drawn.
+  G.add(G.userData.crown, G.userData.loft, strew(laid, SECTOR), woods);
   handOver(G);
   return (grounds[k] = G);
 }
@@ -444,6 +449,8 @@ export function villageScene() {
   }
   let stageChest = null;
   const smoke = [];
+  /** What stands there together and never moves: drawn as one (quarters.js). */
+  const quarters = {};
   const adB = (q, ox = 0, oy = 0, to = bl) => q.forEach(([x, y]) => to.add(x + ox + "," + (y + oy)));
   for (const i of world.offer) {
     // The one just chosen: its house is there.
@@ -455,6 +462,7 @@ export function villageScene() {
   for (const c of gladesOf(world.ground).flatMap(gladeBlocks)) bl.add(c);
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
+    const first = G.length;
     const shell = [h.rooms.map((a) => [a.x, a.y, a.t]), h.clad, h.wall, h.fr, h.win, h.lv, h.roof, h.sh, h.hr];
     D(
       keep(() => plotModel(i, m), "plot", h.id, ox, oy, shell, h.hx, h.hy, h.fence, h.yard),
@@ -491,6 +499,7 @@ export function villageScene() {
       y.position.set(ox + o.x, 0.08 + risen(h, o) + (GARDEN_PIECES[o.k].flat ? j * 0.003 : 0), oy + o.y);
       if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy, stopsOne("out", o.k) ? bl : soft);
     });
+    quarters[h.id] = G.slice(first);
     const f = doorstep(h),
       [W, DD] = footprint(h);
     acts.push({
@@ -587,6 +596,9 @@ export function villageScene() {
   // The station, north of the pond (train.js brings its train).
   stationBlocks().forEach((c) => bl.add(c));
   G.push(keep(() => ((world.seed = 91), station(m)), "gare"));
+  quarters.gare = [G.at(-1)];
+  // The halos and the lit panes of them all, once the rest is done.
+  quarters.glow = Object.values(quarters).flat();
   whole(6.2, -43.5, 8.4, 3.3, 5, "gare:quai");
   whole(11.5, -43.6, 2.2, 2.2, 8, "gare:quai");
   whole(14.8, -43.2, 3.4, 2.5, 2.8, "gare:quai");
@@ -625,6 +637,7 @@ export function villageScene() {
     w: Math.max(x1, WILD.x1),
     h: y1 + 6,
     G,
+    quarters,
     chest: stageChest,
     bl,
     soft,
@@ -1218,22 +1231,6 @@ function settled(m, all) {
   }
   return stood;
 }
-/** One more step towards the hall, while nobody moves: its walls, then its floor. The materials to make ready once all is there. */
-export function prepareAgora(seen) {
-  const m = air(),
-    walls = prepareHall(m);
-  if (!walls || walls == seen) return null;
-  const all = furnished(m);
-  if (!settled(m, all).steps.next().done) return null;
-  const floor = floorOf(m, all);
-  if (!floor) return null;
-  return { walls, all: [floor.material, ...[walls.round, ...walls.flatMap((w) => w.parts), ...stood.G].flatMap(stuffOf)] };
-}
-const stuffOf = (g) => {
-  const all = [];
-  g.traverseVisible((o) => o.isMesh && all.push(o.material));
-  return all;
-};
 export function agoraScene() {
   const m = air(),
     w = HALL,

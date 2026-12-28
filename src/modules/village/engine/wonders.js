@@ -257,6 +257,7 @@ function caught(p) {
 
 /** 1 April: for a few seconds, the houses stand on their heads. */
 let flip = 0;
+export const flipping = () => !!flip;
 export function turnOver(asked) {
   const d = new Date();
   flip = !still && (asked || (d.getMonth() == 3 && d.getDate() == 1)) ? now() : 0;

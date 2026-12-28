@@ -1,6 +1,6 @@
 import * as T from "three";
 import { inMetal, logoOf } from "../../arcade/domain/logos";
-import { shade } from "./bricks";
+import { bend, shade } from "./bricks";
 
 /** A member's trophies on their shelf: the logo of each game where they are on the podium, cast in gold, silver or bronze, and their badges as shields. */
 
@@ -122,5 +122,5 @@ export function trophiesMesh(name, trophies) {
   const map = new T.CanvasTexture(c);
   map.encoding = T.sRGBEncoding;
   map.anisotropy = 8;
-  return new T.Mesh(geometry, new T.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.45, side: T.DoubleSide, roughness: 0.38, metalness: 0.15, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.32 }));
+  return new T.Mesh(geometry, bend(new T.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.45, side: T.DoubleSide, roughness: 0.38, metalness: 0.15, emissive: "#ffffff", emissiveMap: map, emissiveIntensity: 0.32 })));
 }

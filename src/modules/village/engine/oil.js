@@ -1,6 +1,7 @@
 import * as T from "three";
 import { FURS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
 import { Batch, DG, shade } from "./bricks";
+import { awayFromLamps } from "./lamplight";
 import { villager } from "./people";
 
 /**
@@ -145,7 +146,7 @@ function sitting(look, n) {
     low = look.es == SEKHMET ? 0.98 : 0.14;
   lens.position.set(0, (top + low) / 2 + 0.05, (top - low) / 2 / Math.tan((8 * Math.PI) / 180) + 0.3);
   lens.lookAt(0, (top + low) / 2, 0);
-  r.render(scene, lens);
+  awayFromLamps(() => r.render(scene, lens));
   // Where their eyes are on the canvas, for them to follow whoever walks by (wing.js).
   g.updateMatrixWorld(true);
   studio.eyes = [-1, 1].map((s) => {

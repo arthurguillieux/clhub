@@ -5,6 +5,10 @@ import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf, STAIRS, WELL } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
+import { askPrograms, forgetPrograms, programsReady } from "./programs";
+import { behindDoor, builtBehind, doorLife, dropDoor, shutDoor } from "./door";
+import { lamp, paintLamps } from "./lamplight";
+import { clearQuarters, joinOne, takeApart } from "./quarters";
 import { makePace } from "../domain/pace";
 import { VILLAGE_CAT } from "../domain/pets";
 import { denOf } from "../domain/playground";
@@ -57,16 +61,16 @@ import {
   voiced,
   walk,
 } from "./actors";
-import { appear, cornerOf, face, hearSpots, isHere, isLed, mySpot, sayAgain, shadow, vanish } from "./live";
+import { appear, cornerOf, face, hearSpots, isHere, isLed, mySpot, sayAgain, sceneName, shadow, vanish } from "./live";
 import { crown, drag, drawWall, drop, endWall, grab, holding, layGrid, letGo, mark, slide, startWall, touched } from "./decorate";
 import { drawPaint, endPaint, startPaint } from "./paint";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
-import { DG, DM, MAT, PUFF, blank, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
+import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { sitterOf } from "../domain/founders";
 import { PICTURES } from "../domain/pictures";
 import { LONG, spotOf } from "./corridor";
 import { HALL_ENTRY, MID, MUSEUM_DOOR } from "../domain/hall";
-import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prepareAgora, prune, villageScene } from "./scenes";
+import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { answerPond, clearPond, dismissPond, hearPond, meetPond, pondChoices, pondGroups, pondLife, pondNear, throwBack } from "./fishing";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
@@ -101,8 +105,8 @@ import { washAway } from "./fresco";
 import { HALLWAY, HALLWAY_ENTRY, hallwayFrom, hallwayScene, TO_COME } from "./halls";
 import { EMPTY_ENTRY, emptyRoomScene, inEmptyRoom, inShell, SHELL_ENTRY, shellOf, shellScene, shellWayOut } from "./shells";
 import { MUSEUM_ENTRY, museumScene } from "./museum";
-import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "./wing";
-import { abed, online, world } from "./state";
+import { FROM_ROOMS, gazes, recall, WING_ENTRY, wingLife, wingScene } from "./wing";
+import { abed, online, together, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { catMind, catsLife } from "./cats";
 import { climbing, homeHere, offStairs, onThisFloor, takeStairs, topOf } from "./stairs";
@@ -110,7 +114,7 @@ import { hearScrubbing, tanksLife } from "./tanks";
 import { plantsOf } from "../domain/plants";
 import { callCommons, commonsGroups, commonsLife, commonsNear, dismissCommons, doCommons, hearCommons } from "./commons";
 import { beastGroups, beastNear, callWild, dismissWild, meetBeast, pinCry, wildLife } from "./wildlife";
-import { callWonders, dismissWonders, hearWonders, meetWonder, runTurkey, settleSnowman, strikeMidnight, turnOver, wonderGroups, wonderNear, wondersLife } from "./wonders";
+import { callWonders, dismissWonders, flipping, hearWonders, meetWonder, runTurkey, settleSnowman, strikeMidnight, turnOver, wonderGroups, wonderNear, wondersLife } from "./wonders";
 
 /**
  * The village itself: one engine for the whole visit, whose picture moves from the home page's band to the
@@ -151,8 +155,9 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(coarse ? 1536 : 2048, coarse ? 1536 : 2048);
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.03;
-const lamps = [0, 1, 2, 3].map(() => new T.PointLight("#ffb060", 0, 9, 2));
-space.add(sky, daylight, sun, sun.target, ...lamps);
+/** Their light is painted ahead (lamplight.js): nothing here for three to count. */
+const lamps = [0, 1, 2, 3].map(lamp);
+space.add(sky, daylight, sun, sun.target);
 
 // ───────── Fluid first: five levels of finish, chosen by how fast this device really draws ─────────
 
@@ -169,6 +174,8 @@ const SOFT = (() => {
 })();
 const pace = makePace();
 let lastGap = 0;
+/** The finish each place was last drawn with. */
+const finish = {};
 const settlePace = (ms) => pace.settle(now() + ms);
 function setLevel(q) {
   pace.level = q;
@@ -319,8 +326,20 @@ const discard = (g) =>
       o.material.dispose();
     }
   });
+/** Whether something of the village still has to be put together (quarters.js), and what is about to move there, that can't be. */
+let joinDue = false;
+const moving_ = () => world.edit || popping || magic || flipping();
+const comeApart = () => (takeApart(), (joinDue = true));
+/** `most`: for how long at a stretch, in ms. */
+function joinUp(most) {
+  if (!joinDue || world.scene.t != "village") return void (joinDue = false);
+  if (moving_()) return;
+  const until = now() + most;
+  while ((joinDue = joinOne(world.stage.quarters, discard)) && now() < until);
+}
 /** Takes the scenery down. */
 function strike() {
+  takeApart();
   (world.stage.G ?? []).forEach((g) => {
     space.remove(g);
     if (!g.userData.kept && !Object.values(grounds).includes(g)) discard(g);
@@ -378,6 +397,11 @@ function build() {
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
+  if ((joinDue = t == "village")) {
+    clearQuarters(stage.quarters, discard);
+    // Behind a door, before the graphics card receives the pieces one by one; otherwise what stood already, and the rest when I stand still.
+    joinUp(behindDoor() ? 4000 : 0);
+  }
   layGrid();
   openWays(t == "band" ? null : t == "home" ? entryOf(homeHere()) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" || t == "train" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
   settleDown();
@@ -417,7 +441,7 @@ function build() {
     if (l.col) e.style.color = l.col;
     if (l.t && t != "band") {
       e.type = "button";
-      e.onclick = () => touch(l.t);
+      e.onclick = () => ask(l.t);
     }
     labels.append(e);
     return { e, x: l.x, y: l.y, z: l.z, t: l.t, inside: l.inside, out: /\bout\b/.test(l.c ?? "") };
@@ -520,6 +544,32 @@ const doorOf = (i) => {
 /** Which part of the museum, for the page to say where I am. */
 const partOf = () => (world.scene.t != "musee" ? null : isHers() ? "sekhmet" : inShell() != null || inEmptyRoom() != null ? "chantier" : "musee");
 
+/** What the door to a place looks like, and what is written on it. */
+function doorTo({ t, i }) {
+  const from = world.scene;
+  if (t == "bois" || t == "sud" || t == "est") return ["leaves", { bois: "Les Bois perdus", sud: "La route du sud", est: "La route de l'est" }[t]];
+  if (t == "salle") return [i, ROOMS[i].n];
+  if (t == "home") return ["home", labelOf(i)];
+  if (t == "agora") return ["hall", "L'Agora"];
+  if (t == "musee") return ["hall", i < -1 ? "" : "Le musée"];
+  // Out through the door one is behind.
+  return [from.t == "salle" ? from.i : from.t == "agora" || from.t == "musee" ? "hall" : from.t == "home" ? "home" : "leaves", "Le village"];
+}
+const labelOf = (i) => { const h = world.homes[i]; return h ? (h.who.includes(world.me.id) ? "Chez toi" : "Chez " + together(h.names)) : ""; };
+/** Through a door: it shuts, one is elsewhere, and it opens when all is ready there. */
+function travel(scene, at) {
+  if (behindDoor()) return;
+  if (scene.t == "home" && !world.homes[scene.i]?.up) scene = { t: "village" };
+  obey();
+  const from = world.scene;
+  onOpening = null;
+  shutDoor(host, ...doorTo(scene), () => {
+    if (stopped) return dropDoor();
+    if (world.scene == from) go(scene, at);
+    askPrograms(renderer);
+    builtBehind();
+  });
+}
 export function go(scene, at, evening = false) {
   if (scene.t == "home" && !world.homes[scene.i]?.up) scene = { t: "village" };
   if (scene.up && !topOf(world.homes[scene.i])) scene = { t: "home", i: scene.i };
@@ -539,7 +589,15 @@ export function go(scene, at, evening = false) {
   sky.material.color.setScalar(1);
   sweepDust();
   clearSeats();
-  if (world.scene.t != scene.t) settleSnowman();
+  if (world.scene.t != scene.t) {
+    settleSnowman();
+    // Each place has its own finish: what was too much in one says little of another.
+    if (!SOFT) {
+      finish[world.scene.t] = pace.level;
+      const fine = finish[scene.t] ?? Math.max(0, pace.level - 1);
+      if (fine != pace.level) setLevel(fine);
+    }
+  }
   world.evening = evening;
   world.scene = scene;
   if (scene.t != "village") ride(false);
@@ -652,6 +710,7 @@ export function go(scene, at, evening = false) {
   labels.classList.toggle("vg-arriving", !!arrival);
   near = null;
   if (scene.t == "village" && !evening) turnOver();
+  if (flipping()) comeApart();
   on.onNear?.(null);
   on.onScene?.({ t: scene.t, home: scene.t == "home" ? homes[scene.i].id : null, part: scene.t == "salle" ? scene.i : partOf() });
 }
@@ -805,19 +864,26 @@ function lookUp(k) {
 /** The road one went east by: one comes back by it. */
 let eastWay = WAYS[1];
 /** Something was touched, or chosen when near it: « enter:2 », « it:5 », « z:salon »… */
+/** What is asked while the door hides the place isn't lost: it is done as soon as it opens. */
+let onOpening = null;
+function ask(t) {
+  if (behindDoor()) onOpening = () => ask(t);
+  else touch(t);
+}
 function touch(t) {
   if (world.scene.t == "band" && t == "chest") return on.onOpen?.({ kind: "chest" });
   if (world.scene.t == "band") return on.onEnter?.(t.startsWith("enter:") ? world.homes[+t.slice(6)].id : null);
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = homeHere();
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled() || climbing() || aboard()) return;
+  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled() || climbing() || aboard() || behindDoor()) return;
   if (k == "train") return on.onBoard?.();
+  if (k == "gare" && a == "porte") return travel({ t: "salle", i: "labo" });
   if (meetStation(k, a, walk)) return;
   if (k == "bois") return cross();
-  if (k == "sud") return go({ t: "sud" });
+  if (k == "sud") return travel({ t: "sud" });
   if (k == "est" || k == "aura") eastWay = +a;
-  if (k == "est") return go({ t: "est" });
+  if (k == "est") return travel({ t: "est" });
   if (k == "aura") return repel(() => on.onOpen?.({ kind: "aura" }));
   if (k == "tour" || k == "plaque") return on.onOpen?.({ kind: k == "tour" ? "tower" : "stone" });
   if (k == "heros") return on.onOpen?.({ kind: "hero", hero: a });
@@ -867,19 +933,19 @@ function touch(t) {
   // From room to room, through the doors.
   if (k == "musee") return walkThrough("vernissage");
   if (k == "salle") return walkThrough("vers:" + a);
-  if (k == "vernissage") return go({ t: "musee", i: world.founders.length ? -1 : HALLWAY });
+  if (k == "vernissage") return travel({ t: "musee", i: world.founders.length ? -1 : HALLWAY });
   if (k == "vers") {
     const from = world.scene.i;
-    return go({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
+    return travel({ t: "musee", i: +a }, from < 0 ? undefined : +a > from ? [1, DOORS.before] : [DOORS.next, 1]);
   }
   if (k == "portail") return walkThrough("temple:" + a);
-  if (k == "temple") return go({ t: "musee", i: shellOf(+a) });
+  if (k == "temple") return travel({ t: "musee", i: shellOf(+a) });
   if (k == "plans") return on.onOpen?.({ kind: "wing", wing: a, inside: true });
-  if (k == "ville" && inShell() != null) return go(...shellWayOut(inShell()));
-  if (k == "ville" && inEmptyRoom() != null) return go({ t: "musee", i: HALLWAY }, hallwayFrom(null, inEmptyRoom()));
+  if (k == "ville" && inShell() != null) return travel(...shellWayOut(inShell()));
+  if (k == "ville" && inEmptyRoom() != null) return travel({ t: "musee", i: HALLWAY }, hallwayFrom(null, inEmptyRoom()));
   // Her wing: from room to room, and what is done there.
   if (k == "porte") return walkThrough("hers:" + a);
-  if (k == "hers") return go({ t: "musee", i: +a }, herEntry(+a, world.scene.t == "musee" ? world.scene.i : null));
+  if (k == "hers") return travel({ t: "musee", i: +a }, herEntry(+a, world.scene.t == "musee" ? world.scene.i : null));
   if (k == "pose") return takePose(a);
   if (k == "tableau") return on.onOpen?.({ kind: "picture", picture: a });
   // Shown large, and what is told of her.
@@ -889,7 +955,7 @@ function touch(t) {
   if (k == "lumieres") return on.onOpen?.({ kind: "lights" });
   if (k == "light") return on.onOpen?.({ kind: "light", light: a });
   if (k == "dehors") return walkThrough("ville");
-  if (k == "ville" && isHers()) return go(...herWayOut(world.scene.i));
+  if (k == "ville" && isHers()) return travel(...herWayOut(world.scene.i));
   if (k == "chantier") return on.onOpen?.({ kind: "works" });
   if (k == "aile") return on.onOpen?.({ kind: "wing", wing: a });
   if (k == "founder") return on.onOpen?.({ kind: "founder", who: a });
@@ -897,21 +963,21 @@ function touch(t) {
   if (k == "hang") return on.onOpen?.({ kind: "hang", place: world.rooms[world.scene.i]?.place });
   if (k == "ecriteau") return on.onOpen?.({ kind: "hall", hall: a });
   // The halls are along their corridor, behind the founders' wing when there is one.
-  if (k == "ville" && world.scene.t == "musee" && world.scene.i >= 0) return go({ t: "musee", i: HALLWAY }, hallwayFrom(world.scene.i));
-  if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
-  if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
-  if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
-  if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, (world.roads.includes(eastWay) ? eastWay : WAYS[1]) + 1]);
-  if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0] + 1, world.bounds.y1 - 3]);
-  if (k == "boutique") return go({ t: "salle", i: a });
-  if (k == "ville" && world.scene.t == "salle") return go({ t: "village" }, world.scene.i == "labo" ? LAB_DOOR : SHOPS[world.scene.i].at);
-  if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
-  if (k == "go") return go({ t: "agora" });
+  if (k == "ville" && world.scene.t == "musee" && world.scene.i >= 0) return travel({ t: "musee", i: HALLWAY }, hallwayFrom(world.scene.i));
+  if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return travel({ t: "musee", i: -1 }, FROM_ROOMS);
+  if (k == "ville" && world.scene.t == "musee") return travel({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
+  if (k == "ville" && world.scene.t == "bois") return travel({ t: "village" }, AT_GATE);
+  if (k == "ville" && world.scene.t == "est") return travel({ t: "village" }, [world.bounds.x1 - 3, (world.roads.includes(eastWay) ? eastWay : WAYS[1]) + 1]);
+  if (k == "ville" && world.scene.t == "sud") return travel({ t: "village" }, [WAYS[0] + 1, world.bounds.y1 - 3]);
+  if (k == "boutique") return travel({ t: "salle", i: a });
+  if (k == "ville" && world.scene.t == "salle") return travel({ t: "village" }, world.scene.i == "labo" ? LAB_DOOR : SHOPS[world.scene.i].at);
+  if (k == "ville") return travel({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
+  if (k == "go") return travel({ t: "agora" });
   // Touching a building doesn't open its door: one goes there.
   if (k == "agora") return walkTo("agora", null, false);
   if (k == "site") return on.onOpen?.({ kind: "site", site: a });
   if (k == "take") return on.onOpen?.({ kind: "raise", plot: +a });
-  if (k == "enter") return go({ t: "home", i: +a });
+  if (k == "enter") return travel({ t: "home", i: +a });
   if (k == "house" || k == "mail") return on.onOpen?.({ kind: "home", home: world.homes[+a].id });
   if (k == "note") return on.onOpen?.({ kind: "piece", piece: "liege", who: null, home: world.homes[+a].id });
   // What opens nothing is for my villager: they go and sit there, or see to it.
@@ -966,8 +1032,11 @@ function cross(side) {
   const next = world.scene.t == "bois" ? leadsTo(world.scene, side) : { n: 0, dead: false, by: "e" },
     from = world.scene;
   crossing = true;
-  canvas.style.transition = still ? "" : "opacity 0.22s";
-  canvas.style.opacity = 0;
+  // Into the woods or out of them, the leaves close; from one clearing to the next there is nothing to wait for.
+  const far = !next || from.t != "bois";
+  if (far) shutDoor(host, "leaves", next ? "Les Bois perdus" : "Le village", builtBehind);
+  canvas.style.transition = still || far ? "" : "opacity 0.22s";
+  if (!far) canvas.style.opacity = 0;
   setTimeout(
     () => {
       crossing = false;
@@ -989,7 +1058,7 @@ function cross(side) {
       released = false;
       say(me, "🤔 Retour au début… je suis déjà passé par là.", 3600);
     },
-    still ? 0 : 230,
+    far ? 330 : still ? 0 : 230,
   );
 }
 
@@ -1081,42 +1150,16 @@ let shadowsDue = true;
 let turn = 0;
 let nextLife = 0;
 let near = null;
-/** Standing still in the village, one step at a time: the walls of the Agora are raised, then what draws them is made ready. */
+/** What can wait until I stand still, one step at a time. The other places are only built behind their door (door.js). */
 let stirred = 0;
-let warmed = null;
-let toWarm = null;
-let nextStep = 0;
-const warmUp = new T.Mesh(blank(new T.PlaneGeometry(1, 1)));
-warmUp.scale.setScalar(1e-4);
-warmUp.frustumCulled = false;
 function getReady(t) {
-  if (warmUp.parent) space.remove(warmUp);
-  if (popping || world.edit || pointers.size || t - stirred < 600 || t < nextStep) return;
+  if (behindDoor() || popping || world.edit || pointers.size || t - stirred < 600) return;
   if (world.scene.t != "village") return;
+  if (joinDue) return joinUp(6);
   if (litDue && t - stirred > 1500) {
     loose = true;
     return update(latest);
   }
-  // The portraits one sees through the museum's door, one at a time and only when one has stopped for good.
-  if (warmed && t - stirred > 2500 && paintAhead()) return void (nextStep = t + 1500);
-  const begun = now();
-  if (!toWarm) {
-    // Several small steps, or a large one.
-    let ready = null;
-    while (!ready && now() < begun + 5) ready = prepareAgora(warmed);
-    // Then eight times as long for all the rest: nobody must feel it.
-    nextStep = begun + (now() - begun) * 9;
-    if (!ready) return;
-    warmed = ready.walls;
-    toWarm = [...new Set(ready.all)];
-    return;
-  }
-  const next = toWarm.pop();
-  if (!next) return void (toWarm = null);
-  nextStep = begun + 400;
-  warmUp.material = next;
-  warmUp.position.copy(target.x == null ? world.me.g.position : new T.Vector3(target.x, 0.5, target.y));
-  space.add(warmUp);
 }
 /** The sun moves on; at dusk and at dawn, the lamps and the windows change. */
 let sunDue = 0;
@@ -1699,7 +1742,9 @@ function frame() {
   if (stopped) return;
   requestAnimationFrame(frame);
   if (document.hidden || hidden) return;
+  if (behindDoor() && !programsReady()) return void builtBehind();
   const t = now();
+  const gap = t - lastGap;
   judge(t);
   if (t - last < beatOf()) return;
   const dt = Math.min(pace.level == 4 ? 160 : 60, t - last);
@@ -1709,7 +1754,7 @@ function frame() {
   frames++;
   if (popping) shadowsDue = true;
   const dancing = shakeLife(t, { sun, daylight, lamps, sky: sky.material.color });
-  wingLife(t);
+  if (wingLife(t, behindDoor()) && behindDoor()) builtBehind();
   auraLife(t);
   gazes(dt);
   const fete = partyLife(t, dt, { sun, daylight, lamps, sky: sky.material.color });
@@ -1825,8 +1870,19 @@ function frame() {
   farLife();
   const all = unseen ? everything() : [];
   unseen = false;
+  paintLamps(lamps);
+  const shadowed = renderer.shadowMap.needsUpdate || all.length;
   renderer.render(space, lens);
+  // What this picture cost, for the budget of each place (e2e/village.spec.ts); not when shadows were drawn with it, nor before all is joined.
+  const { calls, triangles } = renderer.info.render;
+  if (!shadowed && !joinDue) canvas.cost = { place: sceneName(), strokes: calls, triangles };
   for (const o of all) o.frustumCulled = true;
+  if (behindDoor()) settlePace(700);
+  if (doorLife(gap, SOFT) && onOpening) {
+    const f = onOpening;
+    onOpening = null;
+    f();
+  }
   pinAll();
   if (whenShown) {
     const f = whenShown;
@@ -2326,9 +2382,16 @@ export function mount(element, scene, homeId, listeners, asReveal, back = null) 
   watcher.disconnect();
   watcher.observe(element);
   measure();
+  // Arriving: a door too, that opens on a village that is ready. Not over the band of the home page, nor over the reveal.
+  if (!asReveal && scene != "band") {
+    const [k, a] = (back?.s ?? scene).split(":");
+    shutDoor(host, ...doorTo({ t: k == "home" || k == "train" ? "village" : k, i: k == "salle" ? a : k == "musee" ? +a : undefined }));
+    builtBehind();
+  }
   if (asReveal) reveal();
   else if (back) goBackTo(back);
   else goTo(scene, homeId);
+  if (behindDoor()) askPrograms(renderer);
   if (stopped) {
     stopped = false;
     last = now();
@@ -2348,6 +2411,9 @@ export function unmount(element) {
   canvas.remove();
   mistSheet.remove();
   labels.remove();
+  dropDoor();
+  onOpening = null;
+  forgetPrograms();
   host = null;
   on = {};
   resting = setTimeout(rest, 60_000);
@@ -2356,6 +2422,7 @@ export function unmount(element) {
 let resting = 0;
 function rest() {
   strike();
+  clearQuarters(null, discard);
   leaveHers();
   washAway();
   prune(discard, true);
@@ -2428,6 +2495,7 @@ export function update(data) {
   world.season = data.season;
   world.sun = sunHeight(Date.now());
   world.founders = data.founders.flatMap((f) => data.people.filter((p) => p.id == f.id).map((p) => ({ id: p.id, n: p.name, seat: f.seat, totem: f.totem, motto: f.motto, look: f.totem ? sitterOf(p.look, f.totem) : null })));
+  void recall();
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.builder = data.builder;
@@ -2613,7 +2681,11 @@ export function walkTo(scene, homeId, enters = true) {
     go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
     if (scene == "agora") return;
   }
-  if (world.scene.t != "village") touch("ville");
+  if (world.scene.t != "village") {
+    touch("ville");
+    // Out first, and on foot from there.
+    if (behindDoor()) return void (onOpening = scene == "village" ? null : () => walkTo(scene, homeId, enters));
+  }
   if (scene == "village") return;
   const door = world.stage.acts.find((a) => a.t == (scene == "agora" ? "go" : "enter:" + i));
   if (!door) return goTo(scene, homeId);
@@ -2665,7 +2737,7 @@ export function showWork(id) {
 }
 /** There at last, or gone elsewhere meanwhile. */
 function throughDoor() {
-  if (!bound || world.me.path) return;
+  if (!bound || world.me.path || behindDoor()) return;
   // The scene may have been drawn again on the way: the same door, though another object.
   const door = world.stage.acts.find((a) => a.t == bound.t && atDoor(a));
   bound = null;
@@ -2709,7 +2781,7 @@ export const comeDown = () => inTower() && go({ t: "est" }, TOWER_GATE);
 /** The sword's button, down then up. */
 export { press };
 export function act(t) {
-  if (near) touch(t ?? near.t);
+  if (near) ask(t ?? near.t);
 }
 /** On my bicycle, or off it: the page hears of it, whoever decided. */
 export function ride(yes) {
@@ -2824,7 +2896,7 @@ export const danceNow = (all) =>
 const SURPRISES = {
   dindon: runTurkey,
   minuit: strikeMidnight,
-  avril: () => turnOver(true),
+  avril: () => (turnOver(true), comeApart()),
   etoile: () => trySky("voeu", 12_000),
   arc: () => trySky("arc", 60_000),
   aurore: () => trySky("aurore", 60_000),
@@ -2863,6 +2935,7 @@ export function reveal() {
   snap();
   Object.assign(view, { d: target.d * 1.7, a: target.a - 2.4, p: 1.05 });
   popping = now();
+  comeApart();
   slowUntil = popping + 4300;
 }
 

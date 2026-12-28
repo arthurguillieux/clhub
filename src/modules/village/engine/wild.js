@@ -210,5 +210,5 @@ export function wildGround(m) {
       const z = rise(x, y);
       b.cyl(x, y, z, 0.015, 0.02, 0.22, "#4f9a4a", "m", 4).sph(x, y, z + 0.24, 0.09, ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0"][i % 4], "m", 1, 1, 0.6, 5);
     }
-  return b.group();
+  return b;
 }

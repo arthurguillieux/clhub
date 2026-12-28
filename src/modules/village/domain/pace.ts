@@ -68,6 +68,7 @@ export function makePace(first = 0): Pace {
       fresh();
     },
     elsewhere() {
+      this.crawls = false;
       barred.clear();
     },
   };

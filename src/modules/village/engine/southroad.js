@@ -152,9 +152,7 @@ export function southFields(m) {
     else if (m.snow || i % 3) pine(b, x, y0 + v, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3]);
     else leafyTree(b, x, y0 + v, s, m.dec ? ["#e8863c", "#d25a3a"][i % 2] : ["#5fb757", "#7cc862"][i % 2], 0);
   }
-  const g = b.group();
-  g.name = "southFields";
-  return g;
+  return b;
 }
 
 const animal = (f) => {

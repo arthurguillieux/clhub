@@ -454,7 +454,6 @@ export function meetStation(k, a, walk) {
   const { me } = world;
   if (a == "quai") walk(me, 6, -41, true);
   if (a == "attend") say(me, pickOne(["⏳ On l'entend au loin…", "⏳ Il va bien finir par revenir.", "⏳ Quelqu'un a crié, dans le tunnel."]), 2600);
-  if (a == "porte") return lend.go({ t: "salle", i: "labo" }), true;
   if (a == "hublot") say(me, pickOne(["👀 Deux oreilles ! … Non. Plus rien.", "👀 Quelque chose brille, là-dedans.", "👀 Ça ronfle. Un placard, ça ne ronfle pas."]), 3200);
   return true;
 }

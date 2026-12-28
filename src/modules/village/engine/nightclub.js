@@ -118,8 +118,9 @@ function dim() {
   const was = new Map();
   for (const g of world.stage.G)
     g.traverse((o) => {
-      const m = o.material;
-      if (m?.map && m.color && !was.has(m)) was.set(m, m.color.clone());
+      const painted = o.material?.userData.painted,
+        m = painted ?? o.material;
+      if ((painted || m?.map) && m.color && !was.has(m)) was.set(m, m.color.clone());
     });
   return was;
 }

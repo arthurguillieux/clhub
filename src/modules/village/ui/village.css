@@ -12,6 +12,42 @@
 .vg-mist { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 52%, rgb(217 232 226 / 0.9), #d9e8e2 45%); }
 .vg-mist[data-night="1"] { background: radial-gradient(circle at 50% 52%, rgb(93 124 134 / 0.9), #5d7c86 45%); }
 .vg-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; isolation: isolate; }
+/* The door between two places (engine/door.js): two leaves that meet, each like what one goes through. */
+.vg-door { position: absolute; inset: 0; z-index: 3; overflow: hidden; display: grid; place-items: center; --leaf: #7c4a2a; --deep: #5b331c; --line: #a9713f; --knob: #f0c768; }
+.vg-shutter { position: absolute; top: 0; bottom: 0; width: calc(50% + 1px); background: linear-gradient(90deg, rgb(0 0 0 / 0.16), transparent 14% 86%, rgb(0 0 0 / 0.2)), var(--leaf); transition: transform 0.46s cubic-bezier(0.5, 0, 0.2, 1); will-change: transform; }
+.vg-shutter-l { left: 0; transform: translateX(-102%); }
+.vg-shutter-r { right: 0; transform: translateX(102%); }
+.vg-door[data-shut] .vg-shutter { transform: none; transition: transform 0.26s cubic-bezier(0.3, 0, 0.3, 1); }
+/* Its two panels, one above the other, and its knob. */
+.vg-shutter > b::before, .vg-shutter > b::after { content: ""; position: absolute; left: 13%; right: 13%; border-radius: 10px; background: var(--deep); box-shadow: inset 0 0 0 3px var(--line), inset 0 8px 18px rgb(0 0 0 / 0.3), 0 1px 0 rgb(255 255 255 / 0.14); }
+.vg-shutter > b::before { top: 7%; height: 48%; }
+.vg-shutter > b::after { bottom: 7%; height: 32%; }
+.vg-shutter::after { content: ""; position: absolute; top: 57%; width: 15px; height: 46px; border-radius: 9px; background: linear-gradient(90deg, #fff3c4, var(--knob) 45%, #a8792c); box-shadow: 0 3px 6px rgb(0 0 0 / 0.4); }
+.vg-shutter-l::after { right: 14px; }
+.vg-shutter-r::after { left: 14px; }
+.vg-door > span { position: relative; max-width: 82%; padding: 10px 24px; border-radius: 12px; background: #fff6e0; color: #5b331c; font: 800 21px/1.25 var(--font-display); text-align: center; text-wrap: balance; box-shadow: 0 0 0 3px var(--knob), 0 10px 26px rgb(0 0 0 / 0.42); opacity: 0; transition: opacity 0.16s; }
+.vg-door[data-shut] > span { opacity: 1; transition: opacity 0.16s 0.14s; }
+.vg-door > span:empty { display: none; }
+.vg-door[data-look="hall"] { --leaf: #5a1f2b; --deep: #45161f; --line: #d9b25a; }
+.vg-door[data-look="hall"] .vg-shutter > b::before { border-radius: 999px 999px 10px 10px / 34% 34% 10px 10px; }
+/* A window in the front door, lit from inside. */
+.vg-door[data-look="home"] .vg-shutter > b::before { background: linear-gradient(#ffe9b8, #ffcf7a); box-shadow: inset 0 0 0 5px var(--line), 0 0 34px rgb(255 214 130 / 0.35); }
+.vg-door[data-look="the"] { --leaf: #2f6b52; --deep: #cfe8dc; --line: #f4e3bd; }
+.vg-door[data-look="bar"] { --leaf: #7a2230; --deep: #ffd89a; --line: #2b1a1d; }
+.vg-door[data-look="atelier"] { --leaf: #c98a3c; --deep: #a86d28; --line: #f6d79a; --knob: #59636b; }
+.vg-door[data-look="labo"] { --leaf: #2f7d74; --deep: #bdf5d6; --line: #e6efe9; --knob: #c4ccd4; }
+.vg-door[data-look="labo"] .vg-shutter > b::before { top: 15%; left: 50%; right: auto; width: min(58%, 210px); height: auto; aspect-ratio: 1; translate: -50% 0; border-radius: 50%; box-shadow: inset 0 0 0 9px var(--line), 0 0 40px rgb(120 255 180 / 0.35); }
+/* Two hedges of leaves, for what has no door. */
+.vg-door[data-look="leaves"] { --knob: #e7d38a; }
+.vg-door[data-look="leaves"] .vg-shutter { width: calc(50% + 34px); background: radial-gradient(ellipse 17px 12px at 50% 50%, #69b065 0 62%, #4d9553 64% 97%, transparent) 0px 0px / 97px 113px, radial-gradient(ellipse 21px 15px at 50% 50%, #5aa35b 0 62%, #3f8549 64% 97%, transparent) 41px 60px / 83px 71px, radial-gradient(ellipse 25px 18px at 50% 50%, #4b9251 0 62%, #35753f 64% 97%, transparent) 12px 29px / 67px 89px, radial-gradient(ellipse 27px 22px at 50% 50%, #3f8348 0 62%, #2b6238 64% 97%, transparent) 50px 7px / 59px 53px, radial-gradient(ellipse 33px 27px at 50% 50%, #34733f 0 62%, #235431 64% 97%, transparent) 20px 33px / 71px 61px, #1d4a2b; }
+.vg-door[data-look="leaves"] .vg-shutter-l { transform: translateX(-104%); mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 33px) 100% no-repeat, radial-gradient(circle at 0 50%, #000 32px, transparent 33px) 100% 0 / 34px 54px repeat-y; }
+.vg-door[data-look="leaves"] .vg-shutter-r { transform: translateX(104%); mask: linear-gradient(#000 0 0) 100% 0 / calc(100% - 33px) 100% no-repeat, radial-gradient(circle at 100% 50%, #000 32px, transparent 33px) 0 27px / 34px 54px repeat-y; }
+.vg-door[data-look="leaves"][data-shut] .vg-shutter { transform: none; }
+.vg-door[data-look="leaves"] .vg-shutter > b, .vg-door[data-look="leaves"] .vg-shutter::after { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .vg-door .vg-shutter, .vg-door[data-shut] .vg-shutter { transform: none !important; transition: opacity 0.12s; opacity: 0; }
+  .vg-door[data-shut] .vg-shutter { opacity: 1; }
+}
 /* Under the finger that leads my villager. */
 .vg-stick { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .vg-stick::before, .vg-stick > i::before { content: ""; position: absolute; translate: -50% -50%; border-radius: 50%; }

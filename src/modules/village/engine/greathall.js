@@ -296,11 +296,6 @@ function begin(m) {
   const walls = [];
   up = { key, walls, steps: raise(m, walls) };
 }
-/** One more step while nobody moves, so that the door opens on a hall that is ready. The walls once they all stand. */
-export function prepareHall(m) {
-  begin(m);
-  return up.steps.next().done ? up.walls : null;
-}
 /** Everything that doesn't move in there. `walls`: those one looks through from behind go away (village.js). */
 export function greatHall(m, G) {
   begin(m);

@@ -1,4 +1,5 @@
 import * as T from "three";
+import { lampLit } from "./lamplight";
 import { world } from "./state";
 
 export const still = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -141,6 +142,7 @@ export const bend = (m) => {
         "#include <project_vertex>",
         "#include <project_vertex>" + BENT,
       );
+    lampLit(s);
   };
   return m;
 };
@@ -276,6 +278,67 @@ export const MAT = {
   po: bas({ map: tex(radial, 1, 128), transparent: true, blending: T.AdditiveBlending, depthWrite: false, opacity: 0.5 }),
 };
 
+/**
+ * All of that in one stuff, for what is welded (weld.js): the drawings above, one behind the other in a single sheaf, and each
+ * point says which is its own. A whole house is then one stroke instead of one for each thing it is made of.
+ */
+const SHEAF = ["pl", "sn", "wv", "wh", "br", "st", "to", "ti", "pq", "pv", "mb", "gr", "wi"];
+/** What shines by itself, whatever the light: its number, and the stuff whose colour makes it flicker. */
+const LIT = { on: 61, tw: 60, tw2: 59 };
+const SIDE = 256,
+  WINDOW = SHEAF.length;
+let one;
+/** Null where the graphics card has no sheaves: things then stay as they are. */
+export function allInOne() {
+  if (one !== undefined) return one;
+  if (typeof WebGL2RenderingContext == "undefined") return (one = null);
+  const data = new Uint8Array(SIDE * SIDE * 4 * (SHEAF.length + 1)).fill(255);
+  SHEAF.forEach((k, i) => {
+    const c = MAT[k].map.image,
+      d = c.getContext("2d").getImageData(0, 0, SIDE, SIDE).data,
+      at = SIDE * SIDE * 4 * (i + 1);
+    // From the bottom up, as the card reads a drawing.
+    for (let y = 0; y < SIDE; y++) data.set(d.subarray(y * SIDE * 4, (y + 1) * SIDE * 4), at + (SIDE - 1 - y) * SIDE * 4);
+  });
+  const sheaf = new T.DataTexture2DArray(data, SIDE, SIDE, SHEAF.length + 1);
+  Object.assign(sheaf, { format: T.RGBAFormat, type: T.UnsignedByteType, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
+  const rough = [0.9, ...SHEAF.map((k) => MAT[k].roughness ?? 1)],
+    metal = [0, ...SHEAF.map((k) => MAT[k].metalness ?? 0)];
+  one = std();
+  // The night club darkens what is painted, and that only (nightclub.js).
+  one.userData.painted = { color: new T.Color(1, 1, 1) };
+  const bent = one.onBeforeCompile,
+    list = (l) => l.map((v) => v.toFixed(3)).join();
+  one.onBeforeCompile = (s) => {
+    bent(s);
+    s.uniforms.uSheaf = { value: sheaf };
+    s.uniforms.uPainted = { value: one.userData.painted.color };
+    s.uniforms.uLit = { value: [MAT.wi, MAT.tw2, MAT.tw, MAT.on].map((m) => m.color) };
+    s.vertexShader = "varying vec2 vS;\n" + s.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvS=uv;");
+    s.fragmentShader =
+      `uniform highp sampler2DArray uSheaf;uniform vec3 uPainted;uniform vec3 uLit[4];varying vec2 vS;const float ROUGH[${rough.length}]=float[${rough.length}](${list(rough)});const float METAL[${metal.length}]=float[${metal.length}](${list(metal)});\n` +
+      s.fragmentShader
+        .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.a=opacity;int stuff=int(vColor.a*63.+.5);\ndiffuseColor.rgb*=sRGBToLinear(texture(uSheaf,vec3(vS,float(stuff<59?stuff:0)))).rgb;\nif(stuff>0&&stuff<59)diffuseColor.rgb*=uPainted;\nbool lit=stuff==${WINDOW}||(stuff>58&&stuff<62);`)
+        .replace("gl_FragColor = vec4( outgoingLight, diffuseColor.a );", `if(lit)outgoingLight=diffuseColor.rgb*(stuff==${WINDOW}?uLit[0]:stuff==59?uLit[1]:stuff==60?uLit[2]:uLit[3]);\ngl_FragColor=vec4(outgoingLight,diffuseColor.a);`)
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=stuff==63?.32:stuff==62?.28:(stuff<59?ROUGH[stuff]:1.);")
+        .replace("#include <metalnessmap_fragment>", "float metalnessFactor=stuff==63?.45:stuff==62?0.:(stuff<59?METAL[stuff]:0.);");
+  };
+  one.customProgramCacheKey = () => "all";
+  return one;
+}
+const KEYS = new Map(Object.entries(MAT).map(([k, m]) => [m, k]));
+/** How something of this material is said in the single one: { code, scale } — `code` null: by its own points (matt, glazed, metal). Undefined: it can't be. */
+export function stuffIn(material) {
+  const k = KEYS.get(material);
+  if (k == "m") return { code: null, scale: 1 };
+  if (LIT[k]) return { code: LIT[k], scale: 1, lit: true };
+  const i = SHEAF.indexOf(k);
+  return i < 0 ? undefined : { code: i + 1, scale: material.map.repeat.x, lit: k == "wi" };
+}
+/** The fourth part of a colour, from « matt, glazed, metal » to the numbers of the single stuff. */
+export const plainCode = (a) => (a > 54000 ? 0 : a > 32000 ? 62 : 63);
+export const codeAlpha = (code) => Math.round((code / 63) * 65535);
+
 const NOS = new Set(["on", "tw", "tw2", "wi", "gs", "po"]);
 
 const HV =
@@ -286,7 +349,7 @@ export const uS = { value: 800 };
 
 export const uO = { value: 1 };
 
-const HALO = new T.ShaderMaterial({
+export const HALO = new T.ShaderMaterial({
   uniforms: { uS, uB, uG, uO },
   vertexShader: HV,
   fragmentShader: "varying vec3 c;uniform float uO;void main(){float a=max(0.,1.-length(gl_PointCoord-.5)*2.);gl_FragColor=vec4(c*a*a*a*uO,1.);}",
@@ -326,6 +389,79 @@ const nrm = (a) => {
 };
 
 /* des tableaux compacts, agrandis au besoin : quatre fois moins de mémoire que des listes */
+/** The corners of a box, one triangle after the other: worked out in full for a model, or for a box turned inside out. */
+function corners(x, y, z, w, d, h, ch) {
+  const H = [w / 2, h / 2, d / 2],
+    C = [x + w / 2, z + h / 2, y + d / 2],
+    c = Math.min(ch, H[0] * 0.45, H[1] * 0.45, H[2] * 0.45),
+    P = [],
+    N = [],
+    U = [],
+    v = (s, a) => ({ q: [0, 1, 2].map((i) => C[i] + s[i] * (i == a ? H[i] : H[i] - c)), n: [0, 1, 2].map((i) => (i == a ? s[i] : 0)), a });
+  const tri = (A, D, E) => {
+      const o = [0, 1, 2].map((i) => A.n[i] + D.n[i] + E.n[i]);
+      if (dot(crs(sub(D.q, A.q), sub(E.q, A.q)), o) < 0) [D, E] = [E, D];
+      for (const t of [A, D, E]) {
+        P.push(...t.q);
+        N.push(...t.n);
+        U.push(t.a == 0 ? t.q[2] : t.q[0], t.a == 1 ? t.q[2] : t.q[1]);
+      }
+    },
+    S = [-1, 1];
+  for (let a = 0; a < 3; a++) {
+    const i = (a + 1) % 3,
+      j = (a + 2) % 3;
+    for (const s of S) {
+      const m = (p, q) => {
+          const o = [0, 0, 0];
+          o[a] = s;
+          o[i] = p;
+          o[j] = q;
+          return v(o, a);
+        },
+        A = m(-1, -1),
+        D = m(1, -1),
+        E = m(1, 1),
+        F = m(-1, 1);
+      tri(A, D, E);
+      tri(A, E, F);
+    }
+    if (c > 0)
+      for (const s of S)
+        for (const t of S) {
+          const m = (q, ax) => {
+              const o = [0, 0, 0];
+              o[a] = s;
+              o[i] = t;
+              o[j] = q;
+              return v(o, ax);
+            },
+            A = m(-1, a),
+            D = m(1, a),
+            E = m(1, i),
+            F = m(-1, i);
+          tri(A, D, E);
+          tri(A, E, F);
+        }
+  }
+  if (c > 0) for (const a of S) for (const b of S) for (const d of S) tri(v([a, b, d], 0), v([a, b, d], 1), v([a, b, d], 2));
+  return [P, N, U];
+}
+/** Every box has the same corners, wherever its sides are: for each, on which side it is and which way it faces. */
+const boxModel = (ch) => {
+  const [P, N] = corners(-1, -1, -1, 2, 2, 2, ch),
+    n = P.length;
+  return {
+    side: Int8Array.from(P, Math.sign),
+    faces: Int8Array.from(N),
+    P: new Float32Array(n),
+    N: Float32Array.from(N),
+    U: new Float32Array((n / 3) * 2),
+  };
+};
+let sharp = null;
+let blunt = null;
+
 const place = (o, k, n) => {
   let b = o[k];
   if (b && b.len + n <= b.cap) return b;
@@ -379,6 +515,7 @@ export class Batch {
       cr = l.r * 65535,
       cg = l.g * 65535,
       cb = l.b * 65535;
+    let was0, was1, was2, n0, n1, n2;
     for (let i = 0; i < P.length; i += 3) {
       const s = b.len + i / 3;
       const x = P[i],
@@ -389,14 +526,21 @@ export class Batch {
       b.p[s * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
       const a = N[i],
         c = N[i + 1],
-        d = N[i + 2],
-        X = e[0] * a + e[4] * c + e[8] * d,
-        Y = e[1] * a + e[5] * c + e[9] * d,
-        Z = e[2] * a + e[6] * c + e[10] * d,
-        q = Math.sqrt(X * X + Y * Y + Z * Z) || 1; // Far quicker than Math.hypot, and this runs for every point of the village
-      b.n[s * 4] = (X / q) * 127;
-      b.n[s * 4 + 1] = (Y / q) * 127;
-      b.n[s * 4 + 2] = (Z / q) * 127;
+        d = N[i + 2];
+      // Three points in a row often face the same way.
+      if (a !== was0 || c !== was1 || d !== was2) {
+        const X = e[0] * a + e[4] * c + e[8] * d,
+          Y = e[1] * a + e[5] * c + e[9] * d,
+          Z = e[2] * a + e[6] * c + e[10] * d,
+          q = 127 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); // Far quicker than Math.hypot, and this runs for every point of the village
+        [was0, was1, was2] = [a, c, d];
+        n0 = X * q;
+        n1 = Y * q;
+        n2 = Z * q;
+      }
+      b.n[s * 4] = n0;
+      b.n[s * 4 + 1] = n1;
+      b.n[s * 4 + 2] = n2;
       b.c[s * 4] = cr;
       b.c[s * 4 + 1] = cg;
       b.c[s * 4 + 2] = cb;
@@ -406,61 +550,25 @@ export class Batch {
     b.len += nv;
   }
   box(x, y, z, w, d, h, col, k = "m", ch = 0.04) {
-    const H = [w / 2, h / 2, d / 2],
-      C = [x + w / 2, z + h / 2, y + d / 2],
-      c = Math.min(ch, H[0] * 0.45, H[1] * 0.45, H[2] * 0.45),
-      P = [],
-      N = [],
-      U = [],
-      v = (s, a) => ({ q: [0, 1, 2].map((i) => C[i] + s[i] * (i == a ? H[i] : H[i] - c)), n: [0, 1, 2].map((i) => (i == a ? s[i] : 0)), a });
-    const tri = (A, D, E) => {
-        const o = [0, 1, 2].map((i) => A.n[i] + D.n[i] + E.n[i]);
-        if (dot(crs(sub(D.q, A.q), sub(E.q, A.q)), o) < 0) [D, E] = [E, D];
-        for (const t of [A, D, E]) {
-          P.push(...t.q);
-          N.push(...t.n);
-          U.push(t.a == 0 ? t.q[2] : t.q[0], t.a == 1 ? t.q[2] : t.q[1]);
-        }
-      },
-      S = [-1, 1];
-    for (let a = 0; a < 3; a++) {
-      const i = (a + 1) % 3,
-        j = (a + 2) % 3;
-      for (const s of S) {
-        const m = (p, q) => {
-            const o = [0, 0, 0];
-            o[a] = s;
-            o[i] = p;
-            o[j] = q;
-            return v(o, a);
-          },
-          A = m(-1, -1),
-          D = m(1, -1),
-          E = m(1, 1),
-          F = m(-1, 1);
-        tri(A, D, E);
-        tri(A, E, F);
+    const a = w / 2,
+      b = h / 2,
+      e = d / 2,
+      c = Math.min(ch, a * 0.45, b * 0.45, e * 0.45);
+    if (!(a > 0 && b > 0 && e > 0)) this.raw(...corners(x, y, z, w, d, h, ch), col, k);
+    else {
+      const { side, faces, P, N, U } = c > 0 ? (blunt ??= boxModel(0.1)) : (sharp ??= boxModel(0)),
+        X = x + a,
+        Y = z + b,
+        Z = y + e;
+      for (let i = 0, u = 0; i < P.length; i += 3, u += 2) {
+        const p = (P[i] = X + side[i] * (faces[i] ? a : a - c)),
+          q = (P[i + 1] = Y + side[i + 1] * (faces[i + 1] ? b : b - c)),
+          r = (P[i + 2] = Z + side[i + 2] * (faces[i + 2] ? e : e - c));
+        U[u] = faces[i] ? r : p;
+        U[u + 1] = faces[i + 1] ? r : q;
       }
-      if (c > 0)
-        for (const s of S)
-          for (const t of S) {
-            const m = (q, ax) => {
-                const o = [0, 0, 0];
-                o[a] = s;
-                o[i] = t;
-                o[j] = q;
-                return v(o, ax);
-              },
-              A = m(-1, a),
-              D = m(1, a),
-              E = m(1, i),
-              F = m(-1, i);
-            tri(A, D, E);
-            tri(A, E, F);
-          }
+      this.raw(P, N, U, col, k);
     }
-    if (c > 0) for (const a of S) for (const b of S) for (const d of S) tri(v([a, b, d], 0), v([a, b, d], 1), v([a, b, d], 2));
-    this.raw(P, N, U, col, k);
     return this;
   }
   geo(g, m, col, k) {
