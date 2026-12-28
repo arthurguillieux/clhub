@@ -1,13 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BAG, SWORD_CARRIED } from "../domain/bag";
 
 type Portraits = typeof import("../engine/portraits");
 
 /** The bag: the album in its own pocket, then what I carry; what is touched says what it is for. */
-export function InventoryBody({ souvenirs, sword, portraits, onAlbum }: { souvenirs: number; sword: boolean; portraits: Portraits | null; onAlbum: () => void }) {
+export function InventoryBody({ souvenirs, sword, portraits, onAlbum, viewpoint }: { souvenirs: number; sword: boolean; portraits: Portraits | null; onAlbum: () => void; viewpoint: () => string | null }) {
   const bag = sword ? [SWORD_CARRIED, ...BAG] : BAG;
+  const router = useRouter();
   const [held, setHeld] = useState(bag[0]!.k);
   const thing = bag.find((c) => c.k === held)!;
   // eslint-disable-next-line @next/next/no-img-element -- drawn here
@@ -37,6 +39,14 @@ export function InventoryBody({ souvenirs, sword, portraits, onAlbum }: { souven
         <b>{thing.n}</b>
         {thing.text}
       </p>
+      {/* A roof that flickers, a wall one sees through: where I am and which way I look go with it. */}
+      <button
+        type="button"
+        onClick={() => router.push(`/signaler?page=${encodeURIComponent(`/village?vue=${viewpoint() ?? ""}`)}`)}
+        className="mt-3 min-h-11 text-sm text-muted underline underline-offset-4 hover:text-ink"
+      >
+        Signaler un défaut ici
+      </button>
     </div>
   );
 }

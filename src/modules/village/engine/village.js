@@ -265,6 +265,8 @@ function light() {
   s.right = s.top = q;
   s.near = 1;
   s.far = 110;
+  // As much room as one square of the shadow is wide: less, and what the light grazes is hatched, most of all on a phone.
+  sun.shadow.normalBias = Math.max(0.02, ((2 * q) / sun.shadow.mapSize.x) * 1.1);
   s.updateProjectionMatrix();
   renderer.toneMappingExposure = inn ? 1.05 : m.ex;
   uO.value = inn ? 0.8 : m.glow;
@@ -747,6 +749,8 @@ export function setEdit(mode, up = !!world.scene.up) {
   fit();
 }
 export const isUp = () => !!world.scene.up;
+/** Where I look from, in one word: the place, then what the camera is over, its turn, its tilt and how far it is. */
+export const viewpoint = () => [sceneName(), ...[view.x, view.y, view.a, view.p, view.d].map((v) => +v.toFixed(2))].join(",");
 /** Shows where a room can be added. */
 export function setGrowing(yes) {
   world.growing = yes;

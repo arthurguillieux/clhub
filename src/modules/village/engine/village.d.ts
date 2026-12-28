@@ -108,6 +108,8 @@ export function zoom(k: number): void;
 export function look(yes: boolean): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;
+/** Where I look from, in one word without a space: for « Signaler un défaut ici ». */
+export function viewpoint(): string;
 /** I am on the floor above of a house. */
 export function isUp(): boolean;
 /** `up`: on the floor above. */

@@ -883,7 +883,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
     return (
       <>
         <Head>Ton inventaire</Head>
-        <InventoryBody souvenirs={data.souvenirs.filter((s) => s.k !== SWORD).length} sword={data.souvenirs.some((s) => s.k === SWORD)} portraits={portraits} onAlbum={onAlbum} />
+        <InventoryBody souvenirs={data.souvenirs.filter((s) => s.k !== SWORD).length} sword={data.souvenirs.some((s) => s.k === SWORD)} portraits={portraits} onAlbum={onAlbum} viewpoint={() => engine.current?.viewpoint() ?? null} />
       </>
     );
   if (panel.kind === "album")

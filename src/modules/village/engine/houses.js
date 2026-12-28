@@ -86,7 +86,7 @@ function winB(b, st, z, m, h, door, lit, a, side) {
   }
 }
 
-function roofB(b, q, h, m, Z, main, lights) {
+function roofB(b, q, h, m, Z, main, lights, mn) {
   const c = ROOF_COLORS[h.roof],
     e = 0.26,
     sn = m.snow,
@@ -104,6 +104,8 @@ function roofB(b, q, h, m, Z, main, lights) {
       D += OUTSIDE / 2;
     } else if (q.v < 0) D += OUTSIDE / 2;
   }
+  // A wing stops where it meets the main roof: any further, and it would stick out on the other side.
+  const [from, to] = [!main && q.v > 0 ? 0 : e, !main && q.v < 0 ? 0 : e];
   const eave = (z, o) => {
     if (!lights) return;
     const n = Math.round(W * 2.6),
@@ -184,15 +186,21 @@ function roofB(b, q, h, m, Z, main, lights) {
     };
   if (h.sh == 3) {
     const H = S * 0.34,
-      f = (t) => Z + 0.02 + H * (1 - t);
+      f = (t) => Z + 0.02 + H * (1 - t),
+      meets = !main && q.v > 0 ? mn.d * OUTSIDE - 0.05 : 0;
     const P1 = (o, l) => {
       const a = S + e - o,
         z = (v) => f(v / S) + l;
-      return [s(-e + o / 3, a, z(a)), s(L + e - o / 3, a, z(a)), s(L + e - o / 3, -e, z(-e)), s(-e + o / 3, -e, z(-e))];
+      const [p, r] = [-from + (from && o / 3), L + to - (to && o / 3)],
+        // Both slopes are the same: the wing is cut askew, where the main roof rises to it, or it would float above.
+        cut = (v) => (meets ? -Math.min(meets, S - v + 0.02) : p);
+      return [s(cut(a), a, z(a)), s(r, a, z(a)), s(r, -e, z(-e)), s(cut(-e), -e, z(-e))];
     };
     k2(P1(0, 0.12), P1(0.3, 0.22));
     for (const u of [0, L]) b.poly([s(u, 0, Z), s(u, S, Z), s(u, 0, Z + H)], w, k);
     b.poly([s(0, 0, Z), s(L, 0, Z), s(L, 0, Z + H), s(0, 0, Z + H)], w, k);
+    // Its high wall goes on up to there.
+    if (meets) b.poly([s(0, 0, Z), s(0, 0, Z + H), s(-Math.min(S, meets), 0, Z + H), s(-Math.min(S, meets), 0, Z + 0.34 * Math.min(S, meets))], w, k);
     eave(Z, e);
     return;
   }
@@ -203,10 +211,10 @@ function roofB(b, q, h, m, Z, main, lights) {
       P1 = (o, l) => {
         const t = -e + o;
         return [
-          s(-e + o / 3, v(t), Z + g * t + l),
-          s(L + e - o / 3, v(t), Z + g * t + l),
-          s(L + e - o / 3, S / 2, Z + H + l),
-          s(-e + o / 3, S / 2, Z + H + l),
+          s(-from + (from && o / 3), v(t), Z + g * t + l),
+          s(L + to - (to && o / 3), v(t), Z + g * t + l),
+          s(L + to - (to && o / 3), S / 2, Z + H + l),
+          s(-from + (from && o / 3), S / 2, Z + H + l),
         ];
       };
     k2(P1(0, 0.12), P1(0.3, 0.22));
@@ -257,7 +265,7 @@ export function buildHouse(b, h, m) {
           "m",
           0.02,
         );
-    roofB(b, q, h, m, Z, !n, li);
+    roofB(b, q, h, m, Z, !n, li, mn);
   });
   const inM = (a) => a.x >= mn.x && a.y >= mn.y && a.x < mn.x + mn.w && a.y < mn.y + mn.d;
   const top = upstairs(h);

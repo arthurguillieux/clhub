@@ -77,16 +77,19 @@ const bricks = (g, s, rows, cols, k, rag) => {
   g.fillRect(0, 0, s, s);
   const h = s / rows,
     w = s / cols;
-  for (let j = 0; j < rows; j++)
+  for (let j = 0; j < rows; j++) {
+    // The one cut by the edge goes on at the other edge: the same one, or the drawing shows where it starts again.
+    const own = Array.from({ length: cols }, () => [0.72 + rand() * 0.28, rag ? rand() * 3 : 0]);
     for (let i = -1; i <= cols; i++) {
-      g.fillStyle = gy(0.72 + rand() * 0.28);
-      const x = i * w + (j % 2 ? w / 2 : 0),
-        q = rag ? rand() * 3 : 0;
+      const [tone, q] = own[(i + cols) % cols],
+        x = i * w + (j % 2 ? w / 2 : 0);
+      g.fillStyle = gy(tone);
       g.beginPath();
       if (rag && g.roundRect) g.roundRect(x + 2 + q, j * h + 2 + q, w - 4 - q, h - 4 - q, rag);
       else g.rect(x + 1.5, j * h + 1.5, w - 3, h - 3);
       g.fill();
     }
+  }
 };
 
 const speck = (g, s, n, a) => {
@@ -132,6 +135,14 @@ const BENT = ROLL + "\nfloat bq=max(0.,-mvPosition.z-uB.x);mvPosition.y-=uB.y*bq
 /** For a shader of one's own: the village bends under it too. It gives the picture's place in `v`. */
 export const bentVertex = BD + "varying vec2 v;void main(){v=uv;vec3 transformed=position;vec4 mvPosition=modelViewMatrix*vec4(position,1.);" + BENT + "}";
 
+/**
+ * A shadow is looked for a little off the surface, on the side of its normal, or the surface would be hatched with its own.
+ * Many of ours are drawn from both sides: it is the side one sees that counts, or that little goes the wrong way.
+ */
+const SHADED = T.ShaderChunk.shadowmap_vertex.replace(
+  "inverseTransformDirection( transformedNormal, viewMatrix );",
+  "inverseTransformDirection( transformedNormal, viewMatrix ) * ( dot( transformedNormal, mvPosition.xyz ) > 0. ? -1. : 1. );",
+);
 export const bend = (m) => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uB = uB;
@@ -141,7 +152,7 @@ export const bend = (m) => {
       s.vertexShader.replace(
         "#include <project_vertex>",
         "#include <project_vertex>" + BENT,
-      );
+      ).replace("#include <shadowmap_vertex>", SHADED);
     lampLit(s);
   };
   return m;
@@ -182,7 +193,7 @@ export const MAT = {
   wv: std({ map: tex((g, s) => boards(g, s, 6, 1)) }),
   wh: std({ map: tex((g, s) => boards(g, s, 6, 0)) }),
   br: std({ map: tex((g, s) => bricks(g, s, 8, 4, 0.95)) }),
-  st: std({ map: tex((g, s) => bricks(g, s, 5, 3, 0.55, 9)) }),
+  st: std({ map: tex((g, s) => bricks(g, s, 6, 3, 0.55, 9)) }),
   to: std({
     map: tex((g, s) => {
       for (let x = 0; x < s; x++) {
@@ -199,9 +210,11 @@ export const MAT = {
         w = s / 6;
       g.fillStyle = gy(0.5);
       g.fillRect(0, 0, s, s);
-      for (let j = 5; j >= 0; j--)
+      const own = Array.from({ length: 36 }, () => 0.76 + rand() * 0.24);
+      // One row more on each side: the last one goes on under the first, and nothing shows where the drawing starts again.
+      for (let j = 6; j >= -1; j--)
         for (let i = -1; i < 7; i++) {
-          g.fillStyle = gy(0.76 + rand() * 0.24);
+          g.fillStyle = gy(own[((j + 6) % 6) * 6 + ((i + 6) % 6)]);
           g.beginPath();
           g.ellipse(i * w + (j % 2 ? w / 2 : 0) + w / 2, j * h + h * 0.25, w * 0.47, h * 0.85, 0, 0, 7);
           g.fill();
@@ -226,7 +239,7 @@ export const MAT = {
     }, 0.5),
     roughness: 0.55,
   }),
-  pv: std({ map: tex((g, s) => bricks(g, s, 5, 5, 0.7, 6), 0.8) }),
+  pv: std({ map: tex((g, s) => bricks(g, s, 6, 5, 0.7, 6), 0.8) }),
   mb: std({
     map: tex((g, s) => {
       speck(g, s, 60, 0.05);

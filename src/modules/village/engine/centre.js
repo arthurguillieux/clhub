@@ -165,10 +165,11 @@ export function palace(b, m) {
   }
   b.box(-0.95, -2.02, 1.78, 1.9, 0.1, 0.09, STONE);
   b.box(-2.35, -2.15, 3.72, 4.7, 0.5, 0.22, STONE);
-  b.slab([[-2.45, -1.62, 3.94], [2.45, -1.62, 3.94], [0, -1.62, 4.95]], 0.02, shade(BRICK, 1.06), "br");
-  b.poly([[-2.1, -1.6, 4.0], [2.1, -1.6, 4.0], [0, -1.6, 4.84]], shade(STONE, 1.03));
+  b.poly([[-2.45, -1.62, 3.93], [2.45, -1.62, 3.93], [0, -1.62, 4.95]], shade(BRICK, 1.06), "br");
+  // Well in front of the bricks: the ground curves, and what is too close goes through.
+  b.poly([[-2.1, -1.55, 4.0], [2.1, -1.55, 4.0], [0, -1.55, 4.84]], shade(STONE, 1.03));
   for (const s of [-1, 1]) b.slab([[s * 2.6, -1.5, 3.95], [0, -1.5, 5.06], [0, -2.4, 5.06], [s * 2.6, -2.4, 3.95]], 0.12, m.snow ? "#ffffff" : STONE, m.snow ? "sn" : "m", STONE);
-  ammonite(b, 0.03, -1.56, 4.28, 0.42);
+  ammonite(b, 0.03, -1.51, 4.28, 0.42);
   // The drum, its round windows, and the dome of black glass, ribbed with brass.
   const y0 = -4.95,
     R = 2.5;
@@ -217,7 +218,7 @@ export function bicycle(b, c, s = 1, x = 0, y = 0, z = 0) {
 }
 
 /** A shop, facing south, its door in the middle of its own (0, 0). `c`: walls, front, awning, roof. */
-function shop(b, m, { w = 3.3, d = 2.5, h = 2, wall, front, awn, roof, k = "pl" }, dress, back) {
+function shop(b, m, { w = 3.3, d = 2.5, h = 2, wall, front, awn, roof, k = "pl", over = 0 }, dress, back) {
   const y = d / 2,
     x = -w / 2;
   b.box(x - 0.08, -y - 0.05, 0, w + 0.16, d + 0.1, 0.16, "#b9b2a6", "st");
@@ -229,11 +230,11 @@ function shop(b, m, { w = 3.3, d = 2.5, h = 2, wall, front, awn, roof, k = "pl" 
     b.box(s * w * 0.25 - 0.34, y + 0.02, h + 0.2, 0.68, 0.17, 0.12, front, "wv", 0.02);
     for (let i = 0; i < 5; i++) b.sph(s * w * 0.25 - 0.26 + i * 0.13, y + 0.11, h + 0.36, 0.075, m.snow ? "#ffffff" : ["#ff6f7d", "#ffd23f", "#ffffff", "#ff9a4d", "#b98bf0"][i], "m", 1, 1, 1, 6);
   }
-  // The roof.
+  // The roof; `over`: a little above those of its neighbours, which it overlaps.
   const t = h + 1.1,
     top = t + 0.95;
   for (const s of [-1, 1]) {
-    b.slab([[x - 0.18, s * (y + 0.2), t - 0.02], [-x + 0.18, s * (y + 0.2), t - 0.02], [-x + 0.18, 0, top], [x - 0.18, 0, top]], 0.12, m.snow ? "#ffffff" : roof, m.snow ? "sn" : "to", "#fffaf0");
+    b.slab([[x - 0.18, s * (y + 0.2), t - 0.02 + over], [-x + 0.18, s * (y + 0.2), t - 0.02 + over], [-x + 0.18, 0, top + over], [x - 0.18, 0, top + over]], 0.12, m.snow ? "#ffffff" : roof, m.snow ? "sn" : "to", "#fffaf0");
     b.poly([[s * (w / 2 - 0.02), -y + 0.02, t - 0.02], [s * (w / 2 - 0.02), y - 0.02, t - 0.02], [s * (w / 2 - 0.02), 0, top - 0.1]], wall, k);
   }
   b.box(w * 0.22, -0.5, t + 0.3, 0.36, 0.36, 1, BRICK, "br").box(w * 0.22 - 0.05, -0.55, t + 1.28, 0.46, 0.46, 0.08, STONE);
@@ -355,7 +356,7 @@ export function centre(b, m) {
     b.slab([[0.92, y + 0.07, 0.8], [1.02, y + 0.07, 0.8], [1.16, y + 0.07, 1.34], [0.92, y + 0.07, 1.34]], 0.015, "#d9dde6", "me").box(0.95, y + 0.05, 1.3, 0.16, 0.06, 0.14, "#d9443f", "m", 0.03);
     b.cyl(1.24, y + 0.24, 0.05, 0.15, 0.13, 0.36, "#8aa0ad", "me", 12);
   });
-  front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70" }, (y) => {
+  front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70", over: 0.06 }, (y) => {
     // A cup, large, over the door; and books, in the window and on a crate outside.
     b.cyl(0, y + 0.16, 2.34, 0.24, 0.16, 0.3, "#ffffff", "gl", 18).cyl(0, y + 0.16, 2.635, 0.205, 0.205, 0.025, "#8a5a24", "m", 18).tor(0.27, y + 0.16, 2.5, 0.09, 0.03, "#ffffff", 0, "gl").cyl(0, y + 0.16, 2.31, 0.33, 0.28, 0.035, "#ffffff", "gl", 20);
     const books = ["#d9443f", "#e8b33a", "#4a90d9", "#8f57c9", "#4fae76", "#f0e2c4"];

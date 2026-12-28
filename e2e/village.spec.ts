@@ -629,14 +629,13 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   }
   await expect(tray.getByRole("button", { name: "Remettre les murs du début" })).toBeVisible();
   await page.screenshot({ path: "test-results/murs.png" });
-  // A window comes where its wall is touched.
+  // A window comes where its wall is touched. No two houses have the same plan here: the whole room is gone over.
   await shelf("Fenêtres");
   await page.waitForTimeout(1500);
   const again = tray.getByRole("button", { name: "Remettre les fenêtres du début" });
-  for (const [x, y] of [[560, 120], [600, 140], [700, 170], [760, 200], [800, 230]] as const) {
-    if (await again.isVisible()) break;
-    await page.mouse.click(x, y);
-    await page.waitForTimeout(400);
+  for (let n = 0; n < 63 && !(await again.isVisible()); n++) {
+    await page.mouse.click(340 + (n % 9) * 75, 90 + Math.floor(n / 9) * 40);
+    await page.waitForTimeout(250);
   }
   await expect(again).toBeVisible();
   await page.screenshot({ path: "test-results/fenetres.png" });
@@ -979,6 +978,14 @@ test("the village: my album and my birthday", async ({ page }) => {
   await page.getByRole("button", { name: "Ouvrir l'inventaire" }).click({ timeout: 120_000 });
   await page.getByRole("button", { name: "Tes patins" }).click();
   await expect(page.getByText("Quand la mare est gelée")).toBeVisible();
+  // « Signaler un défaut ici »: the place and the camera go with it, and one comes back where one was.
+  await page.getByRole("button", { name: "Signaler un défaut ici" }).click();
+  await expect(page).toHaveURL(/\/signaler\?page=%2Fvillage%3Fvue%3D\w+(%2C-?[\d.]+){5}$/);
+  await page.getByLabel("Ce qui s'est passé").fill("Un toit clignote quand je tourne.");
+  await page.getByRole("button", { name: "Envoyer le signalement" }).click();
+  await expect(page.getByText("Merci, c'est envoyé ✓")).toBeVisible();
+  await page.getByRole("link", { name: "← Revenir au village" }).click();
+  await page.getByRole("button", { name: "Ouvrir l'inventaire" }).click({ timeout: 120_000 });
   await page.getByRole("button", { name: "Ton album de souvenirs" }).click();
   const album = page.getByRole("listitem");
   await expect(album.filter({ hasText: "Une plume de fuyard" })).toBeVisible();

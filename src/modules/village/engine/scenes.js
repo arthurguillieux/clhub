@@ -196,7 +196,7 @@ function groundOf(k) {
   const far = Math.max(102, world.bounds.y1 + 60);
   for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, ROAD + 0.16, 3, 0.24, m.rd, "pv", 0);
   // To the west, the roads stop at the forest.
-  for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, ROAD + 0.16, 0.241, m.rd, "pv", 0);
+  for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, ROAD + 0.16, 0.256, m.rd, "pv", 0);
   const near = nearLot,
     pond = lake(),
     trunks = [];
