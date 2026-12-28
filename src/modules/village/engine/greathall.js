@@ -1,5 +1,5 @@
 import * as T from "three";
-import { Batch, DG, blank, shade, rand } from "./bricks";
+import { bas, Batch, DG, blank, shade, rand } from "./bricks";
 import { glass, paintFloor, shaftMaterial, stoneWall } from "./fresco";
 import { CUT, HALL, MID } from "../domain/hall";
 import { guardian, portal, wings } from "./portals";
@@ -316,6 +316,22 @@ export function greatHall(m, G) {
     }
   return walls;
 }
+const FAR = bas({ fog: false });
+/** What passes over the glass of the dome: clouds in the colour of the hour, the moon at night. */
+function aloft(m) {
+  const b = new Batch(),
+    [light, shade_] = m.night ? ["#34407f", "#29336c"] : m.lit ? ["#a9a5de", "#8488cb"] : ["#ffffff", "#dcebf6"];
+  // Beyond the walls, all around, higher than any view of the hall.
+  for (const [a, r, z, s] of [[0.35, 50, 26, 1.1], [1.25, 58, 36, 1.5], [2.3, 47, 23, 0.9], [2.95, 60, 40, 1.4], [3.95, 49, 27, 1.2], [4.6, 57, 37, 1.3], [5.55, 48, 24, 1]]) {
+    const [x, y] = [MID + Math.cos(a) * r, MID + Math.sin(a) * r];
+    for (const [u, w, k] of [[-5.2, 0, 1.7], [-2.6, 0.7, 2.7], [0.4, 1.2, 3.3], [3.3, 0.5, 2.5], [5.6, 0, 1.6]])
+      for (const [dz, c, f] of [[0, light, 1], [-0.45, shade_, 0.97]]) b.sph(x - Math.sin(a) * u * s, y + Math.cos(a) * u * s, z + (w + dz) * s, k * s * f, c, "on", 1, 1, 0.62, 14);
+  }
+  if (m.night) b.sph(MID - 34, MID - 36, 38, 3.4, "#fff3d0", "on", 1, 1, 1, 24).halo(MID - 34, MID - 36, 38, 17, "#4a4a86");
+  const g = b.group();
+  g.traverse((o) => o.isMesh && ((o.material = FAR), (o.castShadow = o.receiveShadow = false), (o.raycast = () => {})));
+  return g;
+}
 /** Green, the way out, and what hangs in the air: with the furniture, whatever the wall one looks through. */
 export function greens(b, m) {
   const { lit } = m;
@@ -331,8 +347,8 @@ export function greens(b, m) {
       [x, y, z] = [MID + Math.cos(q) * r, MID + Math.sin(q) * r, 6.6 + ((i * 5) % 7) * 0.22];
     air.cyl(x, y, z, 0.06, 0.06, 0.4, "#fbf3df", "m", 7).leaf(x, y, z + 0.51, 0.08, "#ffd37a", 0.8, 0.8, 1.9).halo(x, y, z + 0.48, 1.2, lit ? "#c0702a" : "#6a4418");
   }
-  if (m.night)
-    for (let i = 0; i < 120; i++) {
+  if (m.lit)
+    for (let i = 0; i < (m.night ? 120 : 34); i++) {
       const q = i * 2.39996,
         r = 16 + ((i * 37) % 60) * 0.62;
       air.halo(MID + Math.cos(q) * r, MID + Math.sin(q) * r, 34 - r * 0.35 + ((i * 13) % 11), 0.7 + ((i * 7) % 5) * 0.22, i % 5 ? "#8f9be0" : "#e6d3a0");
@@ -340,6 +356,7 @@ export function greens(b, m) {
   const candles = air.group();
   // Nobody would know whose shadow that is.
   candles.traverse((o) => (o.castShadow = false));
+  candles.add(aloft(m));
   return candles;
 }
 /** The floor, once one knows what stands on it. */

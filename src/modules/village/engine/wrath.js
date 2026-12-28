@@ -60,14 +60,16 @@ function bolt() {
   g.visible = false;
   return g;
 }
-const soot = bend(new T.MeshStandardMaterial({ color: "#070505", roughness: 1 }));
+const black = (o) => bend(new T.MeshStandardMaterial({ color: "#070505", roughness: 1, ...o }));
+const soot = black(),
+  sootKnit = black({ skinning: true });
 /** All black, but for the eyes. */
 function blacken(q) {
   const was = [];
   q.g.traverse((o) => {
     if (!o.isMesh || o.material.transparent || !o.material.visible) return;
     was.push([o, o.material]);
-    o.material = soot;
+    o.material = o.isSkinnedMesh ? sootKnit : soot;
   });
   const eyes = new T.Group();
   for (const s of [-1, 1]) {

@@ -22,6 +22,8 @@ const isHere = (q) => {
   return t == "village" ? at == "out" : t == "home" && at == world.homes[i]?.id;
 };
 const doorstep = (q) => {
+  // The cat of the village has a door of its own, in the children's park.
+  if (q.den && world.scene.t == "village" && reached(q.den)) return q.den;
   const h = world.homes.findIndex((o) => o.id == q.homeId),
     gate = world.scene.t == "home" ? null : world.gates[h];
   return gate && reached(gate) ? gate : somewhere();
@@ -30,6 +32,9 @@ const gone = (q) => {
   leaveStage(q);
   world.cast = world.cast.filter((z) => z != q);
 };
+
+/** At night, the cat of the village sleeps before its little house. */
+const abroad = (q) => q.den && world.scene.t == "village" && (hourHere() >= 22 || hourHere() < 7);
 
 let checked = 0,
   scene = "";
@@ -47,7 +52,8 @@ export function catsLife(t) {
       if (should && !on) {
         Object.assign(q, { mode: "", till: t + 1500, up: 0, perch: null, hop: null, leaves: false, pace: 0, play: 0, but: null, heels: false });
         // Already there when I arrive; seen coming afterwards.
-        enter(q, ...(settled ? somewhere() : doorstep(q)));
+        enter(q, ...(settled && !(q.den && (abroad(q) || Math.random() < 0.5)) ? somewhere() : doorstep(q)));
+        if (abroad(q)) Object.assign(q, { mode: "dodo", a: 0.4, till: t + 1e9 });
       } else if (!should && on && !q.leaves) {
         q.leaves = true;
         if (world.edit) gone(q);

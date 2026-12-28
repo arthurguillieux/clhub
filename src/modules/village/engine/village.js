@@ -4,9 +4,13 @@ import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
+import { VILLAGE_CAT } from "../domain/pets";
+import { denOf } from "../domain/playground";
 import { SITES } from "../domain/sites";
+import { newsLife } from "./newslight";
 import { ride as mountBike, speedOf } from "./bike";
 import { callPark, dismissPark, meetPark, parkGroups, parkLife, parkNear, parkSeats } from "./park";
+import { callPlay, dismissPlay, gameOf, goPlay, leavePlay, meetPlay, playChoices, playGroups, playLife, seenAt } from "./playthings";
 import { AGORA_DOOR, NOTICES, OUTSIDE, SEATS, SHOPS } from "../domain/square";
 import { isRoom, ROOMS } from "../domain/rooms";
 import { hearRooms, leaveRoom, lendRooms, meetRoom, roomLife, roomScene, showCovers } from "./rooms";
@@ -263,7 +267,9 @@ function light() {
     p = g.attributes.position,
     k = [];
   // Seen from above, the village only shows the bottom of the sky: the evening comes down lower there.
-  const [low, high] = world.scene.t == "village" ? [-22, 40] : [0, 110];
+  const [low, high] = world.scene.t == "village" ? [-22, 40] : world.scene.t == "agora" ? [-10, 60] : [0, 110];
+  // Through the dome one sees the sky itself, not the glow of its edge.
+  if (world.scene.t == "agora") A.lerp(Bc, m.lit ? 0.62 : 0.35);
   for (let i = 0; i < p.count; i++) {
     const t = Math.max(0, Math.min(1, (p.getY(i) - low) / (high - low))),
       q = A.clone().lerp(Bc, Math.pow(t, 0.7));
@@ -413,6 +419,7 @@ function build() {
   callCommons();
   callWonders();
   callPark();
+  callPlay();
   dressParty();
   lightUp();
   mark();
@@ -585,7 +592,7 @@ export function go(scene, at, evening = false) {
       if (h.dogs[0]) callDog(h.dogs[0], near[0] + 1, near[1] + 1);
       kidsUp(h)
         .slice(0, 3)
-        .forEach((k, j) => enter(k, x + 2 + j, y));
+        .forEach((k, j) => (Math.random() < 0.6 && goPlay(k, true)) || enter(k, x + 2 + j, y));
     });
   } else if (scene.t == "musee") {
     enter(me, ...(at ?? museumIn(scene.i)));
@@ -811,7 +818,7 @@ function touch(t) {
     return unlace();
   }
   if (k == "trick") return trick(a);
-  if (meetWonder(k, a) || meetPark(k, ride)) return;
+  if (meetWonder(k, a) || meetPlay(k, a) || meetPark(k, ride)) return;
   if (k == "soft") {
     world.soft = true;
     return say(world.me, "🤫 Chut…");
@@ -894,7 +901,7 @@ function touch(t) {
     if (!takeSeat(world.me, parkSeats()[+a])) say(world.me, "C'est pris !");
     return;
   }
-  if (k == "debout") return getUp(world.me);
+  if (k == "debout") return leavePlay() || getUp(world.me);
   if (k == "it") return on.onOpen?.({ kind: "piece", piece: home.items[+a].k, who: home.items[+a].w ?? null, home: home.id });
   if (k == "dort")
     return on.onOpen?.({
@@ -1119,6 +1126,7 @@ function steer(dt) {
     if (v < stage.w - 4) target.x = clamp(me.x + 0.5, v / 2 - 4, stage.w - v / 2 + 4);
     return true;
   }
+  if (gameOf(me) && leavePlay()) return false;
   me.path = null;
   const [dx, dy] = wanted(),
     v = dt * asked[2] * (world.soft ? 0.0025 : scene.t == "village" ? 0.0062 * speedOf(me) * (1 - world.mist * 0.5) : scene.t == "home" ? 0.0027 : 0.0044);
@@ -1164,6 +1172,8 @@ function stroll(t) {
   q.stay = 0;
   if (world.scene.t == "band") return walk(q, clamp(q.hx + ((Math.random() * 3 - 1) | 0), 1, world.stage.w - 2), Math.random() < 0.5 ? 9 : 10);
   if (q.kid) {
+    // Old enough to go about alone: off to the park, more often than not.
+    if (Math.random() < 0.7 && goPlay(q)) return;
     const [x, y] = world.lots[q.home];
     return walk(q, x + 2 + ((Math.random() * (PLOT - 4)) | 0), y + 2 + ((Math.random() * (PLOT - 4)) | 0));
   }
@@ -1346,10 +1356,14 @@ function drift(t) {
   }
 }
 
+/** How high I am taken: up in the hut, along the wire (playthings.js). */
+let high = 0;
 function aim(t, dt) {
   if (target.follow) {
-    target.x = world.me.x + 0.5;
-    target.y = world.me.y + 0.5;
+    const [mx, my, mz] = seenAt(world.me);
+    target.x = mx;
+    target.y = my;
+    high += (mz - high) * Math.min(1, dt * 0.004);
     // Along a corridor, never half a view of nothing beyond its ends.
     const { along, w } = world.stage,
       rim = along ? Math.min(w / 2, along[+isPhone()] * (isPhone() ? 0.1 : 0.3)) : 0;
@@ -1364,7 +1378,7 @@ function aim(t, dt) {
   view.oy += (oy - view.oy) * e;
   const scene = world.scene.t,
     cp = Math.cos(view.p),
-    up = lookHeight() + view.u + (scene == "village" ? rise(view.x, view.y) : 0);
+    up = lookHeight() + view.u + high + (scene == "village" ? rise(view.x, view.y) : 0);
   lens.position.set(view.x + Math.sin(view.a) * cp * view.d, up + Math.sin(view.p) * view.d, view.y + Math.cos(view.a) * cp * view.d);
   lens.lookAt(view.x, up, view.y);
   lens.setViewOffset(world.width, world.height, view.ox, view.oy, world.width, world.height);
@@ -1435,9 +1449,10 @@ function pinAll() {
   world.cast.forEach((q, n) => {
     // Side by side, one name goes under the other.
     const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
-    pin(q.e, q.x + 0.5, q.y + 0.5, (q.base || 0) - 0.05, ` translateY(${under ? 32 : 9}px)`);
+    const [x, y, up] = seenAt(q);
+    pin(q.e, x, y, (q.base || 0) + up - 0.05, ` translateY(${under ? 32 : 9}px)`);
     q.e.style.opacity = far && q != world.me ? 0 : 1;
-    pin(q.b, q.x + 0.5, q.y + 0.5, (q.base || 0) + (q.up || 0) + (q.dog ? 1.2 : world.voices[q.id] ? 2.15 : 2) * f, world.voices[q.id] ? " translateY(calc(-50% - 8px))" : " translateY(-16px)");
+    pin(q.b, x, y, (q.base || 0) + up + (q.up || 0) + (q.dog ? 1.2 : world.voices[q.id] ? 2.15 : 2) * f, world.voices[q.id] ? " translateY(calc(-50% - 8px))" : " translateY(-16px)");
   });
   pinCry(pin);
 }
@@ -1448,7 +1463,8 @@ const isOther = (q) => q != world.me && !q.off;
 function personAt(X, Y) {
   const r = canvas.getBoundingClientRect(),
     at = (q, z) => {
-      project(v3.set(q.x + 0.5, z + (q.base || 0), q.y + 0.5));
+      const [x, y, high] = seenAt(q);
+      project(v3.set(x, z + (q.base || 0) + high, y));
       return [((v3.x + 1) * r.width) / 2 + r.left, ((1 - v3.y) * r.height) / 2 + r.top];
     };
   let best = null,
@@ -1530,6 +1546,14 @@ function lookAround() {
     near = { t: "stand", n: "Me lever" };
     lightUp();
     return on.onNear?.([near]);
+  }
+  const games = scene.t == "village" && playChoices();
+  if (games) {
+    const n = "jeu" + gameOf(me) + games.length;
+    if (near?.n == n) return;
+    near = games.length ? { t: games[0].t, n } : { t: "", n };
+    lightUp();
+    return on.onNear?.(games.length ? games : null);
   }
   if (scene.t == "village" && me.job?.on) {
     if (near?.n == "terrasse") return;
@@ -1681,6 +1705,8 @@ function frame() {
   catsLife(t);
   commonsLife(t, dt);
   parkLife(t);
+  newsLife(t);
+  playLife(t, dt);
   roomLife(t);
   flying(t);
   if (popping) pop(t);
@@ -1790,7 +1816,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...wonderGroups()],
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -2228,6 +2254,7 @@ function rest() {
   dismissWild();
   dismissCommons();
   dismissPark();
+  dismissPlay();
   dismissWonders();
   clearSky();
   smoke = gone(smoke);
@@ -2267,7 +2294,9 @@ export function update(data) {
   world.chest = data.chest;
   world.builder = data.builder;
   world.commons = data.commons;
+  world.strays = [Object.assign(world.strays?.[0] ?? { id: VILLAGE_CAT.id, dog: 1, cat: 1, mind: catMind, x: 0, y: 0, a: 0, seg: 0 }, { n: VILLAGE_CAT.n, o: { coat: VILLAGE_CAT.c }, home: null, homeId: null, den: denOf(data.play ?? 6) })];
   world.park = data.park ?? 5;
+  world.play = data.play ?? 6;
   world.east = data.east;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null, news: data.news };
   world.unread = data.unread;
@@ -2294,7 +2323,7 @@ export function update(data) {
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
     kids: h.kids.map((k) =>
-      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, bed: k.bed, o: k.look, home }),
+      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, alone: k.alone, bed: k.bed, o: k.look, home }),
     ),
     dogs: h.house.dogs.map((d, j) => {
       const id = `${h.id}-${j}`;
@@ -2371,7 +2400,7 @@ export function update(data) {
       if (here && !kidsUp(h).includes(k)) {
         leaveStage(k);
         world.cast = world.cast.filter((z) => z != k);
-      } else if (!here && n < 3 && kidsUp(h).includes(k)) enter(k, ...(t == "home" ? somewhere() : [x + 2 + n, y]));
+      } else if (!here && n < 3 && kidsUp(h).includes(k)) { if (Math.random() >= 0.5 || !goPlay(k, true)) enter(k, ...(t == "home" ? somewhere() : [x + 2 + n, y])); }
     });
   });
   // A dog that has just arrived comes out at once.
@@ -2387,7 +2416,7 @@ export function update(data) {
 function layOut() {
   world.lots = world.homes.map((h) => [lotOf(h.plot).x, lotOf(h.plot).y]);
   world.gates = world.homes.map((h) => gateOf(lotOf(h.plot)));
-  const all = [...new Set([world.park, ...world.homes.map((h) => h.plot), ...world.offer])].map(lotOf),
+  const all = [...new Set([world.park, world.play, ...world.homes.map((h) => h.plot), ...world.offer])].map(lotOf),
     ground = all.map((l) => [l.x, l.y]);
   if (world.roads.length && JSON.stringify(ground.slice().sort()) == JSON.stringify(world.ground.slice().sort())) return;
   world.ground = ground;

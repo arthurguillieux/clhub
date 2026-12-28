@@ -57,6 +57,8 @@ const mixed = (s: string) => {
   h = Math.imul(h, 2246822507);
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
+/** The one that belongs to everybody: it has its own little house in the children's park (playground.ts). */
+export const VILLAGE_CAT = { id: "chat-du-village", n: "Le chat du village", c: 6 };
 /** How long a cat stays somewhere before it changes its mind. */
 export const CAT_STAYS = 11 * 60_000;
 /**

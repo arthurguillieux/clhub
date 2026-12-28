@@ -39,7 +39,7 @@ export const NOTICES = { x: 23.7, y: 21.05, s: 0.85, at: [24, 22] as [number, nu
 
 const box = (x0: number, x1: number, y0: number, y1: number) =>
   Array.from({ length: (x1 - x0 + 1) * (y1 - y0 + 1) }, (_, i): [number, number] => [x0 + (i % (x1 - x0 + 1)), y0 + Math.floor(i / (x1 - x0 + 1))]);
-/** Where nobody walks: the palace, the shops and what stands before them, the tables, the kiosk. */
+/** Where nobody walks: the palace, the shops and what stands before them, the tables, the bench. */
 export const WALLED: [number, number][] = [
   ...box(13, 28, 13, 18),
   ...box(13, 15, 19, 28),
@@ -48,7 +48,6 @@ export const WALLED: [number, number][] = [
   ...box(24, 25, 21, 21),
   ...SEATS.map((s): [number, number] => [s.x, s.y]),
   ...TABLES.map((t): [number, number] => [t.x, t.y]),
-  ...box(26, 27, 21, 23),
   [27, 25], [27, 26],
 ];
 /** Those who are busy elsewhere in the club and whose corner is out here, on the square, rather than in the Agora. */

@@ -426,7 +426,7 @@ function carpet(g, x, y, w, d, col, seed) {
   g.restore();
 }
 /** Everything that is on the ground, in one picture. `rugs`: [x, y, w, d, colour]; `under`: what stands there, [x, y, w, d]. */
-function* paint({ lit, cloth, rugs, under, windows, tree }) {
+function* paint({ lit, cloth, rugs = [], under, windows, tree }) {
   // Painted as we go, not all at the moment it is shown.
   const S = small ? 1536 : 2048,
     [c, g] = sheet(S, S, { willReadFrequently: true }),

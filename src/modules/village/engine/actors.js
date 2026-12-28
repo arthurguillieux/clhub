@@ -5,7 +5,9 @@ import { PLOT } from "../domain/lots";
 import { SEKHMET } from "../domain/look";
 import { rise } from "../domain/wild";
 import { parkLift } from "./park";
+import { rideOn } from "./playthings";
 import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
+import { knit, unravel } from "./knit";
 import { dogModel, villager } from "./people";
 import { catModel } from "./pets";
 import { bfs } from "./scenes";
@@ -47,6 +49,7 @@ export function dress(q) {
     if (q.g) undress(q);
     q.g = q.cat ? catModel(q.o.coat) : q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(o));
     q.g.traverse((m) => (m.castShadow = false));
+    knit(q.g);
     q.g.add(shadow.clone());
     q.worn = look;
   }
@@ -85,6 +88,7 @@ export function label(q) {
 }
 function undress(q) {
   space.remove(q.g);
+  unravel(q.g);
   q.g.traverse((m) => m.geometry && m.geometry != shadow.geometry && m.geometry.dispose());
   q.g = null;
 }
@@ -93,7 +97,7 @@ export function leaveStage(q, forGood) {
   q.path = null;
   q.sayT = 0;
   q.dance = q.joy = q.tag = 0;
-  q.there = null;
+  q.there = q.toPlay = null;
   if (q.g) space.remove(q.g);
   if (forGood && q.g) undress(q);
   q.e?.remove();
@@ -113,6 +117,7 @@ const onDeck = ({ x, y }) => {
   return 0;
 };
 export const stand = (q) => {
+  if (rideOn(q)) return;
   // What they stand on: a terrace, the hill.
   q.base = world.scene.t == "village" ? onDeck(q) + rise(q.x + 0.5, q.y + 0.5) : (world.stage.lift?.(q.x, q.y) ?? 0);
   q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 : 0.02) + q.base + (q.up || 0), q.y + 0.5);

@@ -141,7 +141,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     asked.current = true;
     setPanel({ kind: "raise" });
   }, [calm, bare, discovered, start.plot]);
-  const free_ = mine && data ? freeLots([data.park, ...data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))]) : [];
+  const free_ = mine && data ? freeLots([data.park, data.play, ...data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))]) : [];
   // They shine as long as I am choosing.
   const offered = panel?.kind === "raise" && !casting ? free_.join() : "";
   useEffect(() => {

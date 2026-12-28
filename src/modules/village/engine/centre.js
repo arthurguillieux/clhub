@@ -198,28 +198,6 @@ function garland(b, p, q, sag = 0.5, n = 12) {
 }
 const post = (b, x, y, h = 2.7) => b.cyl(x, y, 0, 0.05, 0.07, h, "#7a4a2c", "wv", 8).sph(x, y, h + 0.04, 0.08, BRASS, "me");
 
-/** The florist's stand: low, open all round, flowers on every side. */
-function flowers(b, m, x, y) {
-  const C = ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0", "#ff9a4d", "#ff8fb0"];
-  b.at(x, y, 0, 1, 1, () => {
-    b.box(-1.15, -0.55, 0, 2.3, 1.1, 0.62, "#7a3f63", "wv", 0.03).box(-1.22, -0.62, 0.62, 2.44, 1.24, 0.07, "#f4eef0", "wv", 0.02);
-    for (const [u, v] of [[-1.1, -0.5], [1.1, -0.5], [-1.1, 0.5], [1.1, 0.5]]) b.cyl(u, v, 0.66, 0.035, 0.035, 1.05, "#fffaf0", "m", 8);
-    for (let i = 0; i < 10; i++) {
-      const u = -1.35 + i * 0.27,
-        c = i % 2 ? "#fff6f8" : "#e58fb0";
-      for (const v of [-1, 1]) b.slab([[u, v * 0.85, 1.62], [u + 0.27, v * 0.85, 1.62], [u + 0.27, 0, 2.05], [u, 0, 2.05]], 0.04, m.snow ? "#ffffff" : c, m.snow ? "sn" : "m", c).box(u, v * 0.85 - 0.012, 1.46, 0.27, 0.024, 0.16, c, "m", 0.008);
-    }
-    const pot = (u, v, z, k) => {
-      b.cyl(u, v, z, 0.13, 0.095, 0.24, ["#c9ced8", "#8fae9a", "#d9a06a"][k % 3], k % 3 ? "m" : "me", 10);
-      for (let i = 0; i < 7; i++) b.sph(u + Math.cos(i * 0.9) * 0.1 * (i < 6 ? 1 : 0), v + Math.sin(i * 0.9) * 0.1 * (i < 6 ? 1 : 0), z + 0.31 + (i % 2) * 0.07, 0.07, C[(k + (i % 2) * 3) % 6], "m", 1, 1, 1, 6);
-    };
-    for (let i = 0; i < 7; i++) pot(-0.96 + i * 0.32, 0.25 - (i % 2) * 0.5, 0.69, i);
-    for (const v of [-0.88, 0.88]) for (let i = 0; i < 6; i++) pot(-1 + i * 0.4, v, 0, i + (v > 0 ? 2 : 0));
-    for (const u of [-1.45, 1.45]) for (let i = 0; i < 2; i++) pot(u, -0.25 + i * 0.5, 0, i + 4);
-    if (m.lit) b.sph(0, 0, 1.5, 0.09, "#ffd98a", "on").halo(0, 0, 1.4, 2.6, "#7a4a1c");
-  });
-}
-
 /** The badge of the club (public/icons/icon-512.png), its heart and its five friends: sage laid in pale stone, that glows a little at night. */
 function badge(b, m, x, y) {
   const SAGE = m.lit ? "#a5dcbc" : "#8fbfa2",
@@ -273,7 +251,6 @@ export function centre(b, m) {
     for (const s of [-1, 1]) b.rod([s * 1.35, y + 0.13, 0.3], [s * 1.35, y + 0.13, 1.86], 0.028, s < 0 ? "#ff5fa8" : "#58e0ff", "on", 6);
     b.rod([-1.35, y + 0.13, 1.88], [1.35, y + 0.13, 1.88], 0.028, "#ffcf5a", "on", 6);
   });
-  flowers(b, m, 6.35, 1.6);
   // The two terraces, a chair on either side of each table; and bulbs from post to post.
   const tone = { the: "#2f7a5f", bar: "#a83440" },
     shade2 = { the: "#7fb59a", bar: "#c9403a" };

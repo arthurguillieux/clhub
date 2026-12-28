@@ -77,9 +77,9 @@ function News() {
       {days.map((d) => (
         <section key={d.day} aria-label={d.day} className="mb-5">
           <h3 className="mb-2 text-sm font-semibold text-muted first-letter:uppercase">{d.day}</h3>
-          <ul className="space-y-3">
+          <ul className="vg-lines vg-news">
             {d.entries.map((e) => (
-              <li key={e} className="rounded-xl bg-surface-raised p-3.5 text-[15px] leading-relaxed">
+              <li key={e} className="text-[15px] leading-relaxed">
                 {e}
               </li>
             ))}

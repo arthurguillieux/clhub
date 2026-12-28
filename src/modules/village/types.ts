@@ -23,6 +23,8 @@ export interface VillageKid {
   name: string;
   named: boolean;
   baby: boolean;
+  /** Old enough to go and play on their own (modules/children/domain.ts). */
+  alone?: boolean;
   look: Look;
   /** When they are in bed, as their parents have set it. */
   bed: Bedtime | null;
@@ -57,6 +59,8 @@ export interface VillageData {
   me: string;
   /** The plot of the park, where nobody lives (data/park.ts). */
   park: number;
+  /** The plot of the children's park, where nobody lives either. */
+  play: number;
   people: { id: string; name: string; look: Look; made: boolean; /** They have been to the village. */ came: boolean }[];
   homes: VillageHome[];
   trophies: Record<string, Trophy[]>;

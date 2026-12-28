@@ -32,3 +32,5 @@ export function ageLabel(bornOn: string | null, today: string): string | null {
 
 /** Too small for the shopping list: the calculator leaves them out. */
 export const isBaby = (bornOn: string | null, today: string): boolean => (ageInMonths(bornOn, today) ?? 99) < 12;
+/** From three years old, or when nobody has said their age: they walk about the village and go and play by themselves. */
+export const goesAlone = (bornOn: string | null, today: string): boolean => (ageInMonths(bornOn, today) ?? 99) >= 36;

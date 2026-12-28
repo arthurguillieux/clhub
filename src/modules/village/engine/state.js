@@ -22,6 +22,7 @@ export const world = {
   offer: [],
   /** The plot of the park (domain/park.ts). */
   park: 5,
+  play: 6,
   ground: [],
   gates: [],
   roads: [],

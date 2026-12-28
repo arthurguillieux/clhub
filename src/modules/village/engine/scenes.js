@@ -34,6 +34,7 @@ import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
 import { gateOf, lotOf, PLOT, ROAD, WAYS } from "../domain/lots";
 import { parkAt } from "../domain/park";
+import { playAt, playBlocks } from "../domain/playground";
 import { glade, gladeBlocks, gladesOf } from "./glades";
 import { onSouthRoad } from "../domain/south";
 import { barred, farTower, farWoods, veil } from "./aura";
@@ -47,6 +48,8 @@ import { AT_GATE, EDGE, FOREST, GATE, HILLS, inForest, LOST_AT, onEdge, towardsT
 import { SITES, opensTo } from "../domain/sites";
 import { AGORA_DOOR, NOTICES, SEATS, SHOPS, WALLED } from "../domain/square";
 import { parkActs, parkGround, parkSeats, parkWalls } from "./park";
+import { edgeWithLight } from "./newslight";
+import { playActs, playGround } from "./playground";
 import { isRoom } from "../domain/rooms";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
@@ -173,6 +176,9 @@ function groundOf(k) {
     // Drawn apart, each only while it is in sight: the square, the park, and the trees all around, those before one and those behind.
     square = new Batch(),
     park = new Batch(),
+    play = new Batch(),
+    crown = new Batch(),
+    loft = new Batch(),
     trees = [new Batch(), new Batch()];
   world.seed = 11;
   soil(b, 21, 21, m.g);
@@ -259,6 +265,13 @@ function groundOf(k) {
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
   square.at(21, 21, 0.08, 0, 1, () => centre(square, m));
   park.at(parkAt(world.park).x, parkAt(world.park).y, 0.02, 0, 1, () => parkGround(park, m));
+  {
+    const { x, y } = playAt(world.play);
+    let apart;
+    play.at(x, y, 0.02, 0, 1, () => (apart = playGround(play, m)));
+    crown.at(x, y, 0.02, 0, 1, () => apart.leaves(crown));
+    loft.at(x, y, 0.02, 0, 1, () => apart.loft(loft));
+  }
   if (m.dec)
     dressStreets(
       b,
@@ -269,7 +282,8 @@ function groundOf(k) {
   const G = new T.Group();
   G.userData.trunks = trunks;
   // Apart, so that one isn't drawn while only the other is seen.
-  G.add(...[b, square, park, ...trees].map((q) => q.group()), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
+  Object.assign(G.userData, { crown: crown.group(), loft: loft.group() });
+  G.add(G.userData.crown, G.userData.loft, ...[b, square, park, play, ...trees].map((q) => q.group()), southFields(m), wildGround(m), woodsEdge(m, (x, y) => !near(x, y, 2.4) && Math.hypot(x - pond[0], y - pond[1]) > 9.5));
   G.traverse((o) => {
     if (o.geometry) {
       o.geometry.computeBoundingSphere();
@@ -524,7 +538,7 @@ export function villageScene() {
       smoke.push([ox + h.hx + W / 2 + a, oy + h.hy + DD / 2 + c, 0.7 + ST * (h.lv == 2 ? 2 : 1) + Math.min(q.w, q.d) * OUTSIDE * 0.46 + 0.1]);
     }
   });
-  for (const c of [...WALLED, ...parkWalls()]) bl.add(c + "");
+  for (const c of [...WALLED, ...parkWalls(), ...playBlocks(world.play)]) bl.add(c + "");
   adB(SQUARE, 0, 0, soft);
   if (m.dec) adB(STREET_CELLS, 0, 0, soft);
   squareTrees(m).forEach(([x, y, s], n) => {
@@ -555,6 +569,7 @@ export function villageScene() {
   // The notice board of the town, and its last words, readable from afar.
   {
     const g = D(pieceModel({ k: "panneau", x: 0, y: 0, r: 1, notes: world.board.notes }), "z:affiche");
+    if (world.board.news && !world.edit) edgeWithLight(g);
     g.position.set(NOTICES.x, 0.1, NOTICES.y);
     g.scale.setScalar(NOTICES.s);
     const board = { t: "z:affiche", n: "Les nouveautés" },
@@ -567,6 +582,7 @@ export function villageScene() {
   }
   SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
   parkActs(acts, labs, whole);
+  playActs(acts, labs, whole);
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
   treeCells().forEach((c) => soft.add(c));
   // What is looked after together (commons.js): for those it is open to.
@@ -609,6 +625,7 @@ export function villageScene() {
     acts,
     labs,
     smoke,
+    tree: land.userData,
     seats: [...SEATS, ...parkSeats(), ...(world.commons ? PICNIC : [])],
     name: "Le village",
     ok: (x, y) => (x >= x0 && x < x1 && y >= y0 && y < y1) || inWild(x, y) || onEdge(x, y) || towardsTrees(x, y, y1) || onSouthRoad(x, y, y1),
@@ -1049,16 +1066,11 @@ export const CORNERS = {
   fete: ["L'espace fête", "#39ffb0", 13, 15.5],
 };
 
-/** What stands in the hall, and where: little, against the walls, so that there is room to dance. `s`: larger than anywhere else. */
+/** What stands in the hall, and where: nothing but what the season brings, so that there is room to dance. `s`: larger than anywhere else. */
 function furnished(m) {
   const hall = world.season == "hall",
     all = [],
     a = (k, x, y, z, c = 0, r = 0, s) => all.push({ k, x, y, c, r, z, s });
-  a("chem", 8, 1, "fete");
-  a("canape", 8, 4, "fete", 1, 2);
-  a("pouf", 10, 2, "fete", 1);
-  // To sit down and look at the others.
-  for (const [x, y, c] of [[5, 15, 1], [5, 18, 4], [20, 15, 2], [20, 18, 3]]) a("pouf", x, y, "fete", c);
   if (hall) {
     a("chaud", 13, 12, "fete");
     for (const [x, y] of [[11, 11], [15, 14], [11, 14]]) a("citr", x, y, "fete");
@@ -1076,7 +1088,6 @@ function floorOf(m, items) {
   return hallFloor(m.lit, {
     cloth: hall ? "#3d2158" : m.ny ? "#1f2553" : "#7d1f2e",
     tree: m.dec ? fc : null,
-    rugs: [[7.4, 2.9, 3.8, 3, "#2f5f48"]],
     under: items.map((o) => [o.x, o.y, ...sizeOf(o)]),
   });
 }

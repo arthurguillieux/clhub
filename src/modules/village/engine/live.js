@@ -1,8 +1,11 @@
 import { park } from "./bike";
 import { AT_HOME } from "../domain/whereabouts";
 import { dress, leaveStage, stand, turnTo } from "./actors";
+import { GAMES } from "../domain/playground";
 import { HOWS } from "../domain/spot";
+import { now } from "./bricks";
 import { overheard } from "./antics";
+import { rushing } from "./playthings";
 import { world } from "./state";
 
 /** The others where they really are: their own page says each of their steps (core/presence/link.ts), mine follows them. */
@@ -30,7 +33,10 @@ const settleAs = (q, { pose, how, a, up }) => {
   if (how == "velo") pose = null;
   if (q.bike && how != "velo") park(q);
   q.bike = how == "velo";
-  q.job = pose ? { o: { k: "" }, how: { pose: how ?? pose }, cell: [Math.round(q.x), Math.round(q.y)], a, on: true, until: Infinity } : null;
+  const game = pose && GAMES[how] ? how : null;
+  // Still at the same game: it goes on, it doesn't start again.
+  if (game && q.job?.how.game == game) return;
+  q.job = pose ? { o: { k: "" }, how: game ? { pose: "look", game, since: now() } : { pose: how ?? pose }, cell: [Math.round(q.x), Math.round(q.y)], a, on: true, until: Infinity } : null;
   q.up = up;
 };
 /** On stage, exactly there. */
@@ -73,6 +79,8 @@ const BEHIND = 350;
 export function shadow(q, dt) {
   const { trail } = q;
   if (!trail?.length) return false;
+  // They have said where they get off: here they still have to get there.
+  if (rushing(q)) return false;
   let left = 0,
     [x, y] = [q.x, q.y];
   for (const p of trail) {
@@ -120,10 +128,11 @@ let told = "";
 /** What the club must know of me, when it has changed; null otherwise. */
 export function mySpot(t) {
   if (t < next || !world.me || world.scene.t == "band") return null;
+  // At a game, where one looks comes from the game: a turn on the roundabout isn't news at every moment.
   const { x, y, a, up, job } = world.me,
-    how = world.me.bike ? "velo" : job?.on ? job.how.pose : null,
+    how = world.me.bike ? "velo" : job?.on ? (job.how.game ?? job.how.pose) : null,
     r = (v, n) => Math.round(v * n) / n,
-    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: r(a % (Math.PI * 2), 10), up: r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}) },
+    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: job?.how.game ? 0 : r(a % (Math.PI * 2), 10), up: r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}) },
     key = JSON.stringify(spot);
   if (key == told) return null;
   told = key;

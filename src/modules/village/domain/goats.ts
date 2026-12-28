@@ -78,7 +78,7 @@ export const inMeadow = (x: number, y: number) => x > MEADOW.x0 && x < MEADOW.x1
 /** Each day one of them is out, where it has no business: over the fence in the night, back by itself the next one. */
 export const OUTINGS = [
   { x: 18, y: 24, up: 0.78, where: "debout sur une table du salon de thé" },
-  { x: 25, y: 24, up: 0, where: "le nez dans les fleurs du kiosque" },
+  { x: 25, y: 24, up: 0, where: "sur la place, à lire les nouveautés du panneau" },
   { x: 21, y: -11, up: 0, where: "dans le potager, l'air innocent" },
   { x: 17, y: -24, up: 0.12, where: "au bout du ponton, à regarder les poissons" },
   { x: 39, y: -26, up: 0, where: "tout en haut de la colline, pour la vue" },

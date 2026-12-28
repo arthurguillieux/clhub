@@ -287,7 +287,11 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await page.locator(".vg-lb", { hasText: /^(Le panneau|Du nouveau)/ }).dispatchEvent("click", undefined, { timeout: 90_000 });
   await expect(page.getByRole("heading", { name: "Le panneau du club" })).toBeVisible();
   // First the news of the club, then everyone's words, then the dates.
-  await expect(page.getByRole("tabpanel", { name: "Nouveautés" }).getByRole("listitem").first()).toBeVisible();
+  const news = page.getByRole("tabpanel", { name: "Nouveautés" }).getByRole("listitem").first();
+  await expect(news).toBeVisible();
+  // Dark ink on a pale sheet, whatever the theme.
+  await expect(news).toHaveCSS("background-color", "rgb(255, 250, 240)");
+  await expect(news).toHaveCSS("color", "rgb(47, 33, 20)");
   await page.getByRole("tab", { name: "Dates" }).click();
   await expect(page.getByText("Bientôt à l'agenda")).toBeVisible();
   await page.getByRole("tab", { name: "Petits mots" }).click();
@@ -935,6 +939,23 @@ test("the village: the bar of the square, and a bicycle", { tag: "@v2" }, async 
   await back.click();
   await expect(bike).toBeVisible();
   await expect(page.getByRole("button", { name: "Rendre le vélo" })).toHaveCount(0);
+});
+
+/** The children's park: up the ladder of the tree house, and down along the wire. */
+test("the village: the children's park", { tag: "@v4" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.locator("button.vg-lb", { hasText: "Le parc des enfants" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  const choice = (n: string) => page.locator(".vg-hud").getByRole("button", { name: n });
+  await choice("Monter à la cabane").click({ timeout: 120_000 });
+  await expect(choice("Redescendre par l'échelle")).toBeVisible({ timeout: 60_000 });
+  await choice("Descendre en tyrolienne").click();
+  await expect(choice("Descendre en tyrolienne")).toHaveCount(0);
+  // Back on the grass, one walks about again.
+  await expect(choice("Redescendre par l'échelle")).toHaveCount(0, { timeout: 60_000 });
+  await page.locator("button.vg-lb", { hasText: "Le parc des enfants" }).dispatchEvent("click");
+  await expect(choice("Monter à la cabane")).toBeVisible({ timeout: 90_000 });
 });
 
 /** L'Atelier: a tool at its counter, then the hut of what is given away, up to its page. */

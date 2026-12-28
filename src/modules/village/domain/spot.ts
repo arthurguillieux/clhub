@@ -1,3 +1,5 @@
+import { GAMES } from "./playground";
+
 /** Where a member's villager really stands: the scene, the cell and its fractions, where they look, how high they sit, and what they do there. */
 export interface Spot {
   s: string;
@@ -10,7 +12,7 @@ export interface Spot {
   how?: string | null;
 }
 /** What one does for fun (engine/antics.js), or on their bicycle (engine/bike.js), and what it looks like on a page that doesn't know it. */
-export const HOWS: Record<string, string> = { lie: "sit", bath: "sit", curl: "sit", jump: "look", bend: "look", hide: "look", shower: "look", dance: "look", velo: "look" };
+export const HOWS: Record<string, string> = { lie: "sit", bath: "sit", curl: "sit", jump: "look", bend: "look", hide: "look", shower: "look", dance: "look", velo: "look", ...Object.fromEntries(Object.keys(GAMES).map((g) => [g, "look"])) };
 /** A house by its home, a room of the museum by its name: every page must mean the same one. */
 const SCENE = /^(village|agora|bois|sud|est|tour|salle:(?:the|bar|atelier)|home:[0-9a-f-]{36}|musee:[\w:-]{1,60})$/i;
 const POSES = ["sit", "hands", "warm", "read", "look"];
