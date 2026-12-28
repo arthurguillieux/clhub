@@ -48,6 +48,8 @@ export interface Listeners {
   onFoe?(id: string | number): void;
   /** « Monter dans le petit train », on its platform. */
   onBoard?(): void;
+  /** A bottle hangs at the end of my line: whose, the page finds out, then `giveBack`. */
+  onBottle?(): void;
   /** I got on my bicycle, or off it. */
   onRide?(yes: boolean): void;
   /** The mouse leads the view, or has been given back. */
@@ -131,6 +133,10 @@ export function showWoman(id: string): void;
 export function shownWoman(): string | null;
 /** Straight in front of a veil of the corridor. */
 export function toCorridor(): void;
+/** A bottle I haven't read floats on the pond. */
+export function bottles(waiting: boolean): void;
+/** What hangs at the end of my line goes back to the water. */
+export function giveBack(): void;
 /** The lights on the water of the Source, the oldest first. */
 export function lights(list: { id: string }[]): void;
 /** Is this villager on my screen right now? */

@@ -67,8 +67,24 @@ function hill(b, col) {
 function pond(b, m) {
   const { x, y, rx, ry } = POND,
     at = (a, k) => [x + Math.cos(a) * (rx + k), y + Math.sin(a) * (ry + k)];
-  const disc = (k, z, col, mat) => b.poly(Array.from({ length: 56 }, (_, i) => [...at((i / 56) * -6.283, k), z]), col, mat);
-  disc(0.5, 0.03, m.snow ? "#dfe6f4" : "#c9b184", "sn");
+  // In rings, none of them wide: far away the ground bends (bricks.js), and a large flat piece would sink under the lawn.
+  const disc = (k, z, col, mat, from = 0) => {
+    const P = [],
+      N = [],
+      U = [];
+    for (let r = from; r < 6; r++)
+      for (let i = 0; i < 56; i++)
+        for (const [u, v] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) {
+          const a = ((i + v) / 56) * Math.PI * 2,
+            s = (r + u) / 6,
+            [px, py] = [x + Math.cos(a) * (rx + k) * s, y + Math.sin(a) * (ry + k) * s];
+          P.push(px, z, py);
+          N.push(0, 1, 0);
+          U.push(px, py);
+        }
+    b.raw(P, N, U, col, mat);
+  };
+  disc(0.5, 0.03, m.snow ? "#dfe6f4" : "#c9b184", "sn", 5);
   disc(0, 0.05, m.snow ? "#b8dcf0" : "#4f9fc4", "gl");
   if (m.snow) {
     // Someone has been skating.

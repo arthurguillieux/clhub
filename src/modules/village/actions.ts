@@ -8,6 +8,7 @@ import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
 import { mayEnter } from "./data/builder";
+import { answerBottle, bottlesOf, fishBottle, readAnswers, rewriteBottle, takeBottle, throwBottle, type Bottles } from "./data/bottles";
 import { freeGoat, keepGoat, pickBed, sow, unsow, waterBed } from "./data/commons";
 import { founders, writeMotto } from "./data/founders";
 import { breakGnome, saveGnome } from "./data/gnomes";
@@ -113,6 +114,32 @@ export async function writeNoteAction(homeId: string, text: string, color: numbe
 export async function removeNoteAction(id: string): Promise<void> {
   const { member } = await villager();
   if (typeof id === "string") await removeNote(id, member.id, member.role === "admin");
+}
+
+/** The bottles of the pond. */
+export async function bottlesAction(): Promise<Bottles> {
+  const { member } = await villager();
+  return bottlesOf({ id: member.id, admin: member.role === "admin" });
+}
+export async function readAnswersAction(): Promise<void> {
+  await readAnswers((await villager()).member.id);
+}
+export async function throwBottleAction(text: string, signed: boolean): Promise<"thrown" | "full" | "no"> {
+  return throwBottle((await villager()).member.id, text, signed);
+}
+export async function rewriteBottleAction(id: string, text: string, signed: boolean): Promise<boolean> {
+  return rewriteBottle(String(id), (await villager()).member.id, text, signed);
+}
+export async function takeBottleAction(id: string): Promise<boolean> {
+  const { member } = await villager();
+  return takeBottle(String(id), { id: member.id, admin: member.role === "admin" });
+}
+export async function fishBottleAction(): Promise<string | null> {
+  return fishBottle((await villager()).member.id);
+}
+export async function answerBottleAction(id: string, text: string): Promise<boolean> {
+  const { member, user } = await villager();
+  return answerBottle(String(id), { id: member.id, name: user.name }, text);
 }
 
 /** The lights of the Source. */

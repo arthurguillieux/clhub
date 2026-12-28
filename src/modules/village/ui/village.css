@@ -347,6 +347,21 @@ button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35
 .vg-oval:focus-visible { outline: 3px solid #39ffb0; outline-offset: 3px; border-radius: 12px; }
 /* The Source: rose stone, warm light on the water. */
 .vg-panel[data-look="lotus"] { --surface: #fdf1e9; --surface-raised: #fffaf5; --ink: #4a2c33; --muted: #7d5560; --line: #e3b9ae; --primary: #a5485f; --primary-ink: #fff6f0; border: 2px solid #e2c068; background-image: radial-gradient(90% 60% at 50% 0%, #ffe2b4, transparent 70%), linear-gradient(transparent 60%, #cfece6); }
+.vg-panel[data-look="bottle"] { --surface: #f7e8c6; --surface-raised: #fdf5df; --ink: #3f2f1c; --muted: #6f5937; --line: #d3b782; --primary: #1f6a63; --primary-ink: #f4fffb; border: 2px solid #b98a59; background-image: radial-gradient(120% 70% at 50% 0%, #fff6dc, transparent 70%), linear-gradient(transparent 70%, #cfe3d2); }
+.vg-bottle { display: grid; justify-items: start; gap: 12px; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; }
+.vg-bottle h2 { padding-right: 34px; font: 800 1.45rem/1.15 var(--font-bricolage), sans-serif; }
+.vg-bottle h3 { margin: 8px 0; font: 800 1.1rem/1.2 var(--font-bricolage), sans-serif; }
+.vg-bottle p { font-size: 0.95rem; line-height: 1.5; color: var(--muted); }
+.vg-bottle .vg-small { font-size: 0.85rem; }
+.vg-bottle .vg-reply { padding-left: 12px; border-left: 3px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
+.vg-bottle label { font-size: 0.9rem; font-weight: 600; }
+.vg-bottle .vg-sign { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; }
+.vg-bottle .vg-sign input { width: 20px; height: 20px; accent-color: var(--primary); }
+.vg-bottle form, .vg-bottle section { display: grid; gap: 10px; width: 100%; }
+.vg-bottle textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 1rem; color: var(--ink); background: var(--surface-raised); }
+.vg-bottle blockquote { font-size: 1.15rem; font-weight: 600; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.vg-bottle ul { display: grid; gap: 10px; width: 100%; }
+.vg-bottle li { display: grid; justify-items: start; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-raised); }
 .vg-lotus { display: grid; justify-items: start; gap: 10px; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; }
 .vg-lotus h2 { padding-right: 34px; font: 800 1.45rem/1.15 var(--font-bricolage), sans-serif; }
 .vg-lotus label { font-size: 0.9rem; font-weight: 600; }

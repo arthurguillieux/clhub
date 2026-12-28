@@ -141,7 +141,7 @@ export function getUp(q) {
 }
 /** After the scenery was drawn again: who sits on something that has moved gets up. */
 export function settleDown() {
-  for (const q of world.cast) if (q.job && !isLed(q) && (world.edit || !around(q).some((o) => samePiece(o, q.job.o)))) getUp(q);
+  for (const q of world.cast) if (q.job && !isLed(q) && (world.edit || q.job.o.k != "ponton") && (world.edit || !around(q).some((o) => samePiece(o, q.job.o)))) getUp(q);
 }
 
 /** What next: somewhere near rather than at the other end, never twice the same. */
@@ -231,8 +231,8 @@ export function pose(q, t, dt, k) {
     s = Math.sin(t * 0.006 + q.n.length) * k,
     s2 = Math.sin(t * 0.013) * k;
   I.visible = how != "hide";
-  for (const [i, l] of L.entries()) to(l, { sit: -1.5, bath: -1.3, curl: -1.1, bend: -0.62, hang: -0.35 + s * 0.3 * (i ? 1 : -1), climb: -0.5 + s2 * 0.5 * (i ? 1 : -1), walk: s2 * 0.55 * (i ? 1 : -1) }[how] ?? 0);
-  const arms = { sit: [-0.75, -0.75], hands: [-1.05 + s * 0.22, -1.05 - s * 0.22], warm: [-1.35, -1.35], read: [-1.25, -1.1], look: [0.1, 0.1], lie: [-0.25, -0.25], bath: [-0.7, -0.7], curl: [-1.2, -1.2], jump: [-2.6, -2.6], hang: [-3, -3], climb: [-2.3 + s2 * 0.5, -2.3 - s2 * 0.5], walk: [s2 * 0.5, -s2 * 0.5], bend: [-0.9 + s * 0.2, -0.9 - s * 0.2], shower: [-2.4 + s * 0.35, -2.4 - s * 0.35], dance: [-2.5 + s * 0.5, -2.5 - s * 0.5] }[how] ?? [0.1, 0.1];
+  for (const [i, l] of L.entries()) to(l, { sit: -1.5, peche: -1.3, prise: -1.3, bath: -1.3, curl: -1.1, bend: -0.62, hang: -0.35 + s * 0.3 * (i ? 1 : -1), climb: -0.5 + s2 * 0.5 * (i ? 1 : -1), walk: s2 * 0.55 * (i ? 1 : -1) }[how] ?? 0);
+  const arms = { sit: [-0.75, -0.75], peche: [-0.95, -1.1], prise: [-1.5, -1.7], hands: [-1.05 + s * 0.22, -1.05 - s * 0.22], warm: [-1.35, -1.35], read: [-1.25, -1.1], look: [0.1, 0.1], lie: [-0.25, -0.25], bath: [-0.7, -0.7], curl: [-1.2, -1.2], jump: [-2.6, -2.6], hang: [-3, -3], climb: [-2.3 + s2 * 0.5, -2.3 - s2 * 0.5], walk: [s2 * 0.5, -s2 * 0.5], bend: [-0.9 + s * 0.2, -0.9 - s * 0.2], shower: [-2.4 + s * 0.35, -2.4 - s * 0.35], dance: [-2.5 + s * 0.5, -2.5 - s * 0.5] }[how] ?? [0.1, 0.1];
   A.forEach((a, i) => to(a, arms[i]));
   I.position.y = how == "jump" ? Math.abs(Math.sin(t * 0.0062)) * 0.62 * k : how == "dance" ? Math.abs(s) * 0.16 : Math.sin(t * 0.002 + q.n.length) * 0.008 * k;
   I.rotation.x += (lies[0] - I.rotation.x) * e;

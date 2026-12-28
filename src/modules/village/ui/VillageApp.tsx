@@ -53,6 +53,8 @@ import { freeLots } from "../domain/lots";
 import { SITES } from "../domain/sites";
 import { PLATES } from "../domain/south";
 import { OUTSIDE } from "../domain/square";
+import type { Bottles } from "../data/bottles";
+import { BottleBody, BottlesBody, useBottles } from "./Bottles";
 import { Talk, type Words } from "./Talk";
 import { board } from "./TrainCall";
 import { TrainRide } from "./TrainRide";
@@ -87,14 +89,14 @@ const roomLeft = () => {
 const TRIAL_MS = 40_000;
 
 /** The village, full screen. `night`: come for New Year's Eve; `tv`: on the living room's television, `qr` being the way in for the phones. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
-export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null; veil?: boolean }; discovered: boolean; trying?: string | null }) {
+export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null; veil?: boolean; bottles?: boolean }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
   const engine = useRef<Engine | null>(null);
   const router = useRouter();
   const [flat, setFlat] = useState(false);
-  const [back] = useState(() => (typeof window === "undefined" || start.look || start.chest || start.note || start.plot || start.work || start.veil || trying ? null : roomLeft()));
+  const [back] = useState(() => (typeof window === "undefined" || start.look || start.chest || start.note || start.plot || start.work || start.veil || start.bottles || trying ? null : roomLeft()));
   const [shown, setShown] = useState(false);
   /** On my bicycle: the admins only, for now. */
   const [riding, setRiding] = useState(false);
@@ -181,6 +183,14 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   useEffect(() => {
     if (lights) engine.current?.lights(lights);
   }, [lights]);
+  const { bottles, reload: reloadBottles, fish } = useBottles(scene.t === "village" || !!start.bottles, engine);
+  /** The one at the end of my line goes back to the water once its words are put away. */
+  const reading = panel?.kind === "bottle";
+  const wasReading = useRef(false);
+  useEffect(() => {
+    if (wasReading.current && !reading) engine.current?.giveBack();
+    wasReading.current = reading;
+  }, [reading]);
   const { corridor, reload: reloadCorridor } = useCorridor(scene.t === "musee" || !!start.veil);
   const towards = useRef(!!start.veil);
   useEffect(() => {
@@ -479,6 +489,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             if (!discovered) discoverVillageAction().catch(() => {});
             else if (start.look) openLook(null);
             else if (start.chest) openChest(e);
+            else if (start.bottles) setPanel({ kind: "bottles" });
             else if (start.note && start.home) setPanel({ kind: "piece", piece: "liege", who: null, home: start.home });
           }}
           onFail={() => {
@@ -502,6 +513,12 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onRide={setRiding}
           onMouseLook={mouseLook}
           onBoard={() => void board()}
+          onBottle={async () => {
+            const bottle = await fish();
+            if (bottle) return setPanel({ kind: "bottle", bottle });
+            toast("Un remous, et la bouteille est repartie. Ce sera pour la prochaine fois.");
+            engine.current?.giveBack();
+          }}
           onScene={(s) => {
             setScene(s);
             setPanel(null);
@@ -671,6 +688,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 works={works}
                 lights={lights}
                 onLights={reloadLights}
+                bottles={bottles}
+                onBottles={reloadBottles}
                 corridor={corridor}
                 onCorridor={reloadCorridor}
                 onLight={(light) => setPanel({ kind: "light", light })}
@@ -725,7 +744,7 @@ const LOOKED = "clhub-village-souris";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? (CORNERS[p.corner] ?? FURNITURE_PLACES[p.corner])?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "bottles" || p.kind === "bottle" ? "bottle" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? (CORNERS[p.corner] ?? FURNITURE_PLACES[p.corner])?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -759,6 +778,8 @@ interface BodyProps {
   /** The lights of the Source, to ask again after a change; one of them. */
   lights: Light[] | null;
   onLights: () => Promise<void>;
+  bottles: Bottles | null;
+  onBottles: () => Promise<void>;
   /** The corridor of the wing of Sekhmet, to ask again after a change. */
   corridor: Corridor | null;
   onCorridor: () => Promise<void>;
@@ -797,7 +818,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, bottles, onBottles, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -1012,6 +1033,8 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
         }}
       />
     );
+  if (panel.kind === "bottles") return <BottlesBody bottles={bottles} onChanged={onBottles} />;
+  if (panel.kind === "bottle") return <BottleBody key={panel.bottle} bottle={bottles?.found.find((b) => b.id === panel.bottle)} onChanged={onBottles} onClose={onClose} />;
   if (panel.kind === "lights") return <LightsBody lights={lights ?? []} onLight={onLight} />;
   if (panel.kind === "light") {
     const light = lights?.find((l) => l.id === panel.light);

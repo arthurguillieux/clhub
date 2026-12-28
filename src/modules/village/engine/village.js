@@ -62,6 +62,7 @@ import { LONG, spotOf } from "./corridor";
 import { HALL_ENTRY, MID, MUSEUM_DOOR } from "../domain/hall";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prepareAgora, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
+import { answerPond, clearPond, dismissPond, hearPond, meetPond, pondChoices, pondGroups, pondLife, pondNear, throwBack } from "./fishing";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
 import { anticsOf } from "./antics";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn, takeSeat } from "./life";
@@ -520,6 +521,7 @@ export function go(scene, at, evening = false) {
   endShake(true);
   leaveParty();
   clearIce();
+  clearPond();
   clearWoods();
   leaveRoom();
   if (scene.t != "tour") leaveTower();
@@ -836,6 +838,11 @@ function touch(t) {
     return unlace();
   }
   if (k == "trick") return trick(a);
+  if (k == "peche" || k == "bouteille") {
+    if (skating()) unlace();
+    if (world.me.bike) ride(false);
+  }
+  if (meetPond(k, a, () => getUp(world.me))) return;
   if (meetWonder(k, a) || meetPlay(k, a, lookClose) || meetPark(k, ride)) return;
   if (k == "soft") {
     world.soft = true;
@@ -982,6 +989,7 @@ function found(k) {
   world.found.add(k);
   on.onFind?.(k);
 }
+hearPond({ talk: (words) => on.onTalk?.(words), bottles: () => on.onOpen?.({ kind: "bottles" }), open: () => on.onBottle?.() });
 hearProfessor({
   talk: (words) => on.onTalk?.(words),
   go: (scene) => go(scene),
@@ -1575,6 +1583,14 @@ function lookAround() {
     lightUp();
     return on.onNear?.(games.length ? games : null);
   }
+  const line = scene.t == "village" && pondChoices();
+  if (line) {
+    const n = "ligne" + line.map((c) => c.n);
+    if (near?.n == n) return;
+    near = { t: line[0]?.t ?? "", n };
+    lightUp();
+    return on.onNear?.(line.length ? line : null);
+  }
   if (scene.t == "village" && me.job?.on) {
     if (near?.n == "terrasse") return;
     near = { t: "debout", n: "terrasse" };
@@ -1629,6 +1645,8 @@ function lookAround() {
     if (shared && (!best || shared.d < least)) best = shared;
     const park = parkNear();
     if (park && (!best || park.d < (shared == best ? shared.d : least))) best = park;
+    const pond = pondNear();
+    if (pond && (!best || pond.d < least)) best = pond;
     const train = trainNear();
     if (train) best = best && best.t != train.t && !best.t.startsWith("walk") ? { t: train.t, n: train.n + best.n, all: [{ t: train.t, n: train.n }, ...(best.all ?? [{ t: best.t, n: best.n }])] } : train;
   }
@@ -1732,6 +1750,7 @@ function frame() {
   catsLife(t);
   commonsLife(t, dt);
   parkLife(t);
+  pondLife(t);
   newsLife(t);
   playLife(t, dt);
   roomLife(t);
@@ -1845,7 +1864,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups(), ...trainGroups()],
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups(), ...trainGroups(), ...pondGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -2286,6 +2305,7 @@ function rest() {
   dismissPlay();
   dismissWonders();
   dismissTrain();
+  dismissPond();
   clearSky();
   smoke = gone(smoke);
   flakes = gone(flakes);
@@ -2629,7 +2649,7 @@ export function ride(yes) {
   if (is != was) on.onRide?.(is);
 }
 /** What I answer to who is speaking to me (onTalk). */
-export const answer = answerProfessor;
+export const answer = (c) => void (answerPond(c) || answerProfessor(c));
 export const zoom = (k) => pull(target.d * k);
 /** Where all four walls stand, and step aside for whoever looks from behind them. */
 const turnsFree = () => world.scene.t == "village" || world.scene.t == "train" || world.scene.t == "agora" || !!world.stage.eye;
@@ -2710,6 +2730,10 @@ export function toCorridor() {
   const { side, y } = spotOf(PICTURES.length);
   go({ t: "musee", i: CORRIDOR }, [Math.floor(LONG.w / 2 + side * 2), Math.floor(y)]);
 }
+/** Is there a bottle on the pond that I haven't read? */
+export const bottles = (waiting) => (world.bottles = waiting);
+/** The one I have just read goes back to the water. */
+export const giveBack = throwBack;
 /** What floats on the water of the Source. */
 export function lights(list) {
   if (JSON.stringify(list) == JSON.stringify(world.lights)) return;

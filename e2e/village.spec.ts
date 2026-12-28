@@ -28,6 +28,7 @@ async function reset() {
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
   await sql("delete from club_setting where key in ('village.founders', 'village.east')");
   await sql(`delete from village_tower where member_id = ${ME}`);
+  await sql(`delete from village_bottle where by_member = ${ME}`);
   await sql("delete from village_crop");
   await sql("delete from village_goat");
   await sql(`delete from village_gnome where member_id = ${ME}`);
@@ -1070,6 +1071,59 @@ test("the village: the little train", { tag: "@v3" }, async ({ page, browser, ba
   await shot(page, "train-retour");
   await expect(choice).toBeVisible({ timeout: 60_000 });
   expect(await sql(`select 1 from village_souvenir where member_id = ${ME} and souvenir = 'billet'`)).toHaveLength(1);
+});
+
+/** The pond: a bottle thrown, written again and taken back; then a rod, whatever comes up, until the neighbour's bottle does. */
+test("the village: fishing at the pond", { tag: "@v2" }, async ({ page }) => {
+  test.setTimeout(480_000);
+  await setRole("admin");
+  const [neighbour] = await sql("insert into \"user\" (id, name, email, email_verified) values ($1, 'Voisin Pêche', $2, true) returning id", [randomUUID(), NEXT_DOOR]);
+  const [author] = await sql("insert into member (user_id, role) values ($1, 'admin') returning id", [neighbour!.id]);
+  await sql("insert into village_member (member_id, raised_at) values ($1, now())", [author!.id]);
+  await sql("insert into village_bottle (by_member, text) values ($1, 'Bonjour de l''autre rive')", [author!.id]);
+  const shot = (name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null);
+
+  await page.goto("/village");
+  await page.locator("button.vg-lb", { hasText: /La mare|La patinoire/ }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  const choice = (n: string) => page.locator(".vg-hud").getByRole("button", { name: n });
+  await choice("Les bouteilles à la mer").click({ timeout: 120_000 });
+  const panel = page.getByRole("complementary", { name: "Panneau du village" });
+  await panel.getByRole("button", { name: "Écrire un mot" }).click();
+  await panel.getByLabel("Ton mot, pour qui le trouvera").fill("Un mot pour toi");
+  await panel.getByLabel("Signer de mon prénom").uncheck();
+  await panel.getByRole("button", { name: "Jeter la bouteille à l'eau" }).click();
+  await expect(panel.getByText("Un mot pour toi")).toBeVisible();
+  await expect(panel.getByText("Elle flotte encore")).toBeVisible();
+  await panel.getByRole("button", { name: "Modifier le mot" }).click();
+  await panel.getByLabel("Ton mot", { exact: true }).fill("Un autre mot");
+  await panel.getByRole("button", { name: "Enregistrer le mot" }).click();
+  await expect(panel.getByText("Un autre mot")).toBeVisible();
+  await shot("peche-bouteilles");
+  await panel.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await panel.getByRole("button", { name: "Reprendre la bouteille" }).click();
+  await expect(panel.getByText("Un autre mot")).toHaveCount(0);
+  await page.getByRole("button", { name: "Fermer le panneau" }).click();
+
+  // A few fish at most, given back one after the other.
+  await choice("Pêcher").click();
+  await expect(choice("Ranger la canne")).toBeVisible({ timeout: 60_000 });
+  const word = panel.getByRole("heading", { name: "Un mot dans la bouteille" });
+  const back = page.locator(".vg-talk").getByRole("button", { name: /Le remettre à l'eau|Rendre ça à la mare/ });
+  await expect(async () => {
+    if (await back.isVisible()) await back.click();
+    else if (await choice("Ferrer !").isVisible()) await choice("Ferrer !").dispatchEvent("click");
+    await expect(word).toBeVisible({ timeout: 400 });
+  }).toPass({ timeout: 240_000, intervals: [200] });
+  await expect(panel.getByText("Bonjour de l'autre rive")).toBeVisible();
+  await panel.getByRole("button", { name: "Répondre" }).click();
+  await panel.getByLabel("Ta réponse").fill("Bonjour à toi");
+  await panel.getByRole("button", { name: "Envoyer ma réponse" }).click();
+  await expect(panel.getByRole("button", { name: "Modifier ma réponse" })).toBeVisible();
+  await shot("peche-mot");
+  expect(await sql("select payload from notification where member_id = $1 and kind = 'village.bottle'", [author!.id])).toHaveLength(1);
+  await panel.getByRole("button", { name: "Remettre la bouteille à l'eau" }).click();
+  await choice("Ranger la canne").click({ timeout: 30_000 });
+  await expect(choice("Pêcher")).toBeVisible({ timeout: 30_000 });
 });
 
 /** L'Atelier: a tool at its counter, then the hut of what is given away, up to its page. */

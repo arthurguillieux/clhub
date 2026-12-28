@@ -229,6 +229,9 @@ export type Opened =
   | { kind: "lay" }
   | { kind: "lights" }
   | { kind: "light"; light: string }
+  /** The bottles of the pond: mine and those I have found; the one that hangs at the end of my line. */
+  | { kind: "bottles" }
+  | { kind: "bottle"; bottle: string }
   /** The rooms of the museum still being built. */
   | { kind: "works" }
   /** A wing of the Agora that is still being built. */

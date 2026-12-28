@@ -416,3 +416,15 @@ export function playTrain(k, loud = 1) {
   }
   if (k == "surprise") for (const [n, f] of [311, 370, 440, 523].entries()) note(out, { type: "triangle", f, f2: f * 1.5, at: at + n * 0.03, last: 0.55, gain: 0.06, attack: 0.02 });
 }
+
+/** By the pond: the line that goes out, the float that goes down, what comes up, and what goes back. */
+export function playPond(k) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.01;
+  if (k == "lance") noise(out, { at, last: 0.45, gain: 0.05, f: 2600, f2: 900, q: 1.2, attack: 0.05 });
+  if (k == "touche") for (const d of [0, 0.16]) note(out, { f: 420, f2: 190, at: at + d, last: 0.14, gain: 0.13 });
+  if (k == "prise" || k == "plouf") {
+    noise(out, { at, last: 0.5, gain: 0.09, f: k == "prise" ? 700 : 1300, f2: k == "prise" ? 1900 : 420, q: 0.8, attack: 0.015 });
+    note(out, { f: k == "prise" ? 220 : 330, f2: k == "prise" ? 440 : 120, at, last: 0.24, gain: 0.1 });
+  }
+}

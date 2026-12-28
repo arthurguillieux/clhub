@@ -177,6 +177,33 @@ export const villageLight = pgTable(
   (t) => [index("village_light_created_idx").on(t.createdAt)],
 );
 
+/** A word thrown into the pond, for whoever fishes it out: each member finds a bottle once, then it is back on the water (modules/village/data/bottles.ts). */
+export const villageBottle = pgTable("village_bottle", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  byMember: uuid("by_member")
+    .notNull()
+    .references(() => member.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  /** Whether those who find it are told whose it is. */
+  signed: boolean("signed").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+/** Who has found it, and what they answered. */
+export const villageBottleFound = pgTable(
+  "village_bottle_found",
+  {
+    bottleId: uuid("bottle_id")
+      .notNull()
+      .references(() => villageBottle.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    reply: text("reply"),
+    foundAt: timestamp("found_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.bottleId, t.memberId] })],
+);
+
 /**
  * The wing of Sekhmet, at the end of its corridor: a woman of their life, hung by a woman of the club; one each. It leaves
  * with who hung it. Kept here for the same reason as the museum (modules/village/data/corridor.ts).
