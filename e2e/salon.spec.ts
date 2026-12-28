@@ -152,7 +152,12 @@ test("La souris: slide a block, start over, next level closed", async ({ page })
   await page.keyboard.press(b.h ? (go === 1 ? "ArrowRight" : "ArrowLeft") : go === 1 ? "ArrowDown" : "ArrowUp");
   await expect(slider).toHaveAttribute("aria-valuenow", String(pos[i]! + go));
   expect(lo).toBeLessThanOrEqual(hi);
+  // It asks first: nothing would bring back what was done.
   await page.getByRole("button", { name: "Recommencer" }).click();
+  await page.getByRole("button", { name: "Continuer ma partie" }).click();
+  await expect(slider).toHaveAttribute("aria-valuenow", String(pos[i]! + go));
+  await page.getByRole("button", { name: "Recommencer" }).click();
+  await page.getByRole("button", { name: "Recommencer le niveau" }).click();
   await expect(slider).toHaveAttribute("aria-valuenow", String(pos[i]));
 });
 
@@ -191,10 +196,17 @@ test("Les flacons: nudged to the end, without waiting", async ({ page }) => {
     await flasks.and(page.getByRole("button", { name: /à remplir/ })).click({ force: true });
     pours++;
     expect(pours).toBeLessThan(40);
-    if (pours === 4) await page.screenshot({ path: "test-results/flacons-plusieurs.png" });
+    if (pours === 4) {
+      // Starting again asks first; going on loses nothing.
+      await page.getByRole("button", { name: "Recommencer" }).click();
+      await expect(page.getByText("Tes 4 versements seront perdus.")).toBeVisible();
+      await page.screenshot({ path: "test-results/flacons-recommencer.png", fullPage: true });
+      await page.getByRole("button", { name: "Continuer ma partie" }).click();
+      await expect(page.getByText("Tes 4 versements seront perdus.")).toHaveCount(0);
+    }
   }
   // Asked for quicker than they could be played one after the other.
-  expect(Date.now() - began).toBeLessThan(pours * 1380);
+  expect(Date.now() - began).toBeLessThan(pours * 1380 + 1500);
   await expect(page.getByText("Chaque couleur a trouvé son flacon")).toBeVisible({ timeout: 40_000 });
   await page.getByRole("button", { name: "Niveau suivant", exact: true }).last().click();
   await expect(page.getByText("6 couleurs · 8 flacons sur 2 étagères")).toBeVisible();

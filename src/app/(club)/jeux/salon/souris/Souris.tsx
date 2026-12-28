@@ -5,6 +5,7 @@ import { EXIT_ROW, N, isWon, makeSouris, positionsOf, slideRange, type Positions
 import { LEVEL_COUNT } from "@/modules/salon/domain/sourisLevels";
 import { LevelBar } from "../LevelBar";
 import { P, SERIF, WOOLS } from "../palette";
+import { StartOver } from "../StartOver";
 import { useLevels } from "../useLevels";
 
 const KEY = "salon-souris-v1";
@@ -156,9 +157,13 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
         {won ? "La souris est passée par la porte 🧀" : ""}
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        <button type="button" className={btn} style={{ background: P.paper, borderColor: "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }} onClick={restart}>
-          Recommencer
-        </button>
+        <StartOver
+          question="Recommencer ce niveau depuis le début ? Les pelotes reprendront leur place."
+          className={btn}
+          style={{ background: P.paper, borderColor: "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }}
+          loses={!won && String(pos) !== String(positionsOf(blocks))}
+          onRestart={restart}
+        />
         {won && hasNext && (
           <button type="button" className={btn} style={{ background: P.peach, borderColor: P.peachD, color: P.sageInk, outlineColor: P.sageD }} onClick={onNext}>
             Niveau suivant

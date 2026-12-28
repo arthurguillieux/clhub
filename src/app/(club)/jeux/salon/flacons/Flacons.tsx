@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CAP, isSolved, makeFlacons, pour, poursToTakeBack, solve, specOf, type Move, type Tubes } from "@/modules/salon/domain/flacons";
 import { LevelBar } from "../LevelBar";
 import { LIQUIDS, P, SERIF } from "../palette";
+import { StartOver } from "../StartOver";
 import { useLevels } from "../useLevels";
 
 const KEY = "salon-flacons-v1";
@@ -286,9 +287,13 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
         <button type="button" className={btn} style={plain} onClick={() => takeBack(1)} disabled={hist.length === 0 || over}>
           Un coup en arrière
         </button>
-        <button type="button" className={btn} style={plain} onClick={restart}>
-          Recommencer
-        </button>
+        <StartOver
+          question={hist.length === 1 ? "Recommencer ce niveau depuis le début ? Ton versement sera perdu." : `Recommencer ce niveau depuis le début ? Tes ${hist.length} versements seront perdus.`}
+          className={btn}
+          style={plain}
+          loses={hist.length > 0 && !over}
+          onRestart={restart}
+        />
         {solved && hasNext && (
           <button type="button" className={btn} style={strong} onClick={onNext}>
             Niveau suivant
