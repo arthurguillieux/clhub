@@ -36,7 +36,97 @@ function ammonite(b, x, y, z, s) {
   }
 }
 
+/** Leaves that climb along a wall, from `x0` to `x1` and up to `top`, thinner as they rise; `bloom`: the colours of its flowers. */
+function climber(b, m, x0, x1, top, y, bloom = [], n = 90) {
+  const green = m.dec == "hall" ? ["#b5562f", "#c9772f", "#8a3f2a"] : m.snow ? ["#3f6b55", "#4c7a5f", "#335a48"] : ["#4f9a4f", "#62ab55", "#3f8347"];
+  for (let i = 0; i < n; i++) {
+    // Always the same leaves, whatever was drawn before.
+    const u = (i * 0.618034) % 1,
+      v = ((i * 0.754877 + 0.3) % 1) ** 1.35,
+      sway = Math.sin(v * 5 + x0) * 0.16,
+      x = x0 + (x1 - x0) * (0.5 + (u - 0.5) * (1 - v * 0.55)) + sway,
+      z = 0.2 + v * top;
+    b.leaf(x, y + 0.05 + (i % 3) * 0.03, z, 0.13 + (i % 4) * 0.022, green[i % 3], 1, 0.55, 1);
+    if (bloom.length && !m.snow && (i * i * 7 + i * 3) % 11 < 3) b.sph(x + 0.05, y + 0.14, z + 0.05, 0.055, bloom[i % bloom.length], "m", 1, 1, 1, 6);
+    if (m.snow && i % 5 == 0) b.sph(x, y + 0.1, z + 0.08, 0.075, "#ffffff", "sn", 1.2, 0.8, 0.6, 6);
+  }
+}
+const BLOOMS = ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0", "#ff9a4d"];
+/** A long box of stone, full of flowers; of box trees under the snow. */
+function planter(b, m, x, y, w) {
+  b.box(x - w / 2, y, 0.05, w, 0.34, 0.34, STONE, "st", 0.02);
+  for (let i = 0, n = Math.round(w / 0.24); i < n; i++) {
+    const u = x - w / 2 + (w * (i + 0.5)) / n;
+    b.sph(u, y + 0.17, 0.42, 0.15, m.snow ? "#dfeaf0" : ["#5fa757", "#549a50"][i % 2], m.snow ? "sn" : "m", 1, 1, 0.9, 7);
+    if (!m.snow) b.sph(u + 0.03, y + 0.2, 0.56, 0.07, BLOOMS[i % 5], "m", 1, 1, 0.8, 6);
+  }
+}
+/** The sky as one reads it: a night laid in stone, its stars in brass, the ones one knows tied together. */
+function planisphere(b, m, z, r) {
+  b.at(0, 0, 0, 0, 1, () => {
+    const disc = (R, y, c, k) => b.poly(Array.from({ length: 40 }, (_, i) => [Math.cos(-i * 0.15708) * R, y, z + Math.sin(-i * 0.15708) * R]), c, k);
+    disc(r + 0.16, 0.03, STONE, "m");
+    disc(r, 0.05, "#1b2450", "m");
+  });
+  b.tor(0, 0.06, z, r + 0.08, 0.09, STONE, 0).tor(0, 0.09, z, r - 0.03, 0.035, BRASS, 0, "me").tor(0.1, 0.07, z + 0.08, r * 0.62, 0.016, BRASS, 0, "me");
+  for (let i = 0; i < 24; i++) {
+    const a = i * 0.2618,
+      l = i % 6 ? 0.07 : 0.14;
+    b.rod([Math.cos(a) * (r - 0.05), 0.09, z + Math.sin(a) * (r - 0.05)], [Math.cos(a) * (r - 0.05 - l), 0.09, z + Math.sin(a) * (r - 0.05 - l)], 0.012, BRASS, "me", 4);
+  }
+  const star = ([u, v], s) => b.sph(u * r, 0.075, z + v * r, s, m.lit ? "#ffe9b8" : "#f0dca8", m.lit ? "on" : "me", 1, 0.5, 1, 7);
+  // The great bear and its star of the north; the hunter; the swan.
+  for (const line of [
+    [[-0.72, 0.12], [-0.55, 0.26], [-0.4, 0.27], [-0.24, 0.22], [-0.2, 0.05], [-0.02, 0.09], [0.02, 0.28], [-0.24, 0.22]],
+    [[0.24, -0.02], [0.33, -0.27], [0.41, -0.3], [0.49, -0.33], [0.36, -0.62]],
+    [[0.49, -0.33], [0.6, -0.06]],
+    [[-0.52, -0.2], [-0.36, -0.38], [-0.2, -0.56]],
+    [[-0.55, -0.46], [-0.36, -0.38], [-0.14, -0.3]],
+  ]) {
+    line.forEach((p, i) => {
+      star(p, 0.034 + (i % 3) * 0.008);
+      if (i) b.rod([line[i - 1][0] * r, 0.065, z + line[i - 1][1] * r], [p[0] * r, 0.065, z + p[1] * r], 0.007, "#9fb0e0", "m", 4);
+    });
+  }
+  star([0.2, 0.66], 0.06);
+  for (let i = 0; i < 26; i++) star([Math.cos(i * 2.4) * (0.2 + ((i * 7) % 17) / 26), Math.sin(i * 2.4) * (0.2 + ((i * 7) % 17) / 26)], 0.013);
+  if (m.lit) b.halo(0, 0.4, z, 3.4, "#2a3470");
+}
+/** The sides of the palace one only sees by walking round it: as looked after as its front. */
+function behind(b, m) {
+  // Its back: the galleries go on, and the sky is over the middle.
+  b.at(0, -7.3, 0, 2, 1, () => {
+    for (const s of [-1, 1]) {
+      for (const x of [2.95, 3.95, 4.95]) arched(b, m, s * x, 0.02, 0.95, 0.56, 1.25);
+      for (const x of [2.45, 3.45, 4.45]) b.box(s * x - 0.08, -0.06, 0.42, 0.16, 0.16, 2.7, STONE);
+      planter(b, m, s * 3.7, 0.3, 2.6);
+    }
+  });
+  b.at(0, -7.4, 0, 2, 1, () => {
+    for (const s of [-1, 1]) b.box(s * 2.02 - 0.13, -0.04, 0.42, 0.26, 0.16, 3.46, STONE).box(s * 2.02 - 0.18, -0.04, 3.3, 0.36, 0.2, 0.14, STONE);
+    b.box(-2.25, -0.05, 3.72, 4.5, 0.26, 0.2, STONE);
+    b.at(0, 0.07, 0, 0, 1, () => planisphere(b, m, 2.36, 1.12));
+    for (const x of [-1.25, 0, 1.25]) b.box(x - 0.34, 0, 0.55, 0.68, 0.08, 0.36, shade(BRICK, 0.8), "br", 0.02);
+    b.box(-1.9, 0, 0.98, 3.8, 0.12, 0.1, STONE);
+    planter(b, m, 0, 0.2, 3.2);
+  });
+  // The pavilions: their back, and their two outer sides.
+  for (const s of [-1, 1]) {
+    b.at(s * 6.25, -7.55, 0, 2, 1, () => {
+      for (const u of [-1.05, 0.87]) for (let i = 0; i < 8; i++) b.box(u - 0.03, 0, 0.45 + i * 0.4, 0.24, 0.05, 0.22, STONE, "m", 0.02);
+      arched(b, m, 0, 0.02, 0.95, 0.86, 1.35);
+    });
+    b.at(s * 7.3, -4.95, 0, -s, 1, () => {
+      for (const u of [-2.6, 2.4]) for (let i = 0; i < 8; i++) b.box(u, 0, 0.45 + i * 0.4, 0.22, 0.05, 0.22, STONE, "m", 0.02);
+      for (const x of [-1.55, 0, 1.55]) arched(b, m, x, 0.02, 0.95, 0.72, 1.3);
+      for (const x of [-0.78, 0.78]) b.box(x - 0.08, -0.02, 0.42, 0.16, 0.12, 3.1, STONE);
+      climber(b, m, s * 1.7, s * 2.75, 2.7, 0.02, ["#e6d3ff", "#b98bf0"], 80);
+    });
+  }
+}
+
 export function palace(b, m) {
+  behind(b, m);
   const snow = (x, y, z, w, d) => m.snow && b.box(x, y, z, w, d, 0.09, "#ffffff", "sn", 0.04);
   // The steps, then the body.
   for (let i = 0; i < 4; i++) b.box(-2.3 - (3 - i) * 0.24, -2.1, 0, 4.6 + (3 - i) * 0.48, 1 + (3 - i) * 0.26 - 0.8, 0.1 + i * 0.1, i % 2 ? STONE : shade(STONE, 0.94), "st", 0.02);
@@ -127,7 +217,7 @@ export function bicycle(b, c, s = 1, x = 0, y = 0, z = 0) {
 }
 
 /** A shop, facing south, its door in the middle of its own (0, 0). `c`: walls, front, awning, roof. */
-function shop(b, m, { w = 3.3, d = 2.5, h = 2, wall, front, awn, roof, k = "pl" }, dress) {
+function shop(b, m, { w = 3.3, d = 2.5, h = 2, wall, front, awn, roof, k = "pl" }, dress, back) {
   const y = d / 2,
     x = -w / 2;
   b.box(x - 0.08, -y - 0.05, 0, w + 0.16, d + 0.1, 0.16, "#b9b2a6", "st");
@@ -164,6 +254,21 @@ function shop(b, m, { w = 3.3, d = 2.5, h = 2, wall, front, awn, roof, k = "pl" 
   b.box(x + 0.06, y - 0.02, 1.96, w - 0.12, 0.14, 0.3, shade(front, 0.82), "wv", 0.02);
   if (m.lit) b.halo(0, y + 0.7, 1.1, 3.6, "#8a5420").pool(-w / 2, y + 0.1, 0.11, w, 2.2, "#c07a35");
   dress?.(y, w);
+  // What one sees from the park.
+  if (back) b.at(0, 0, 0, 2, 1, () => back(y, w));
+}
+/** A window with its shutters open, and flowers on its sill. */
+function shuttered(b, m, x, y, z, w, h, c) {
+  b.box(x - w / 2 - 0.07, y - 0.03, z - 0.07, w + 0.14, 0.09, h + 0.14, "#fffaf0", "m", 0.02).pane(x - w / 2, y + 0.067, z, w, h, m.lit ? "wi" : "gl", m.lit ? "#ffffff" : "#8fb8d4");
+  b.box(x - 0.02, y + 0.06, z, 0.04, 0.03, h, "#fffaf0", "m", 0).box(x - w / 2, y + 0.06, z + h * 0.55, w, 0.03, 0.04, "#fffaf0", "m", 0);
+  for (const s of [-1, 1]) {
+    const u = x + s * (w * 0.75 + 0.1);
+    b.box(u - w / 4, y, z - 0.04, w / 2, 0.06, h + 0.08, c, "wv", 0.02);
+    for (let i = 0; i < 4; i++) b.box(u - w / 4 + 0.05, y + 0.055, z + 0.06 + (i * h) / 4, w / 2 - 0.1, 0.02, h / 4 - 0.07, shade(c, 0.86), "wv", 0);
+  }
+  b.box(x - w / 2 - 0.06, y + 0.04, z - 0.2, w + 0.12, 0.18, 0.13, c, "wv", 0.02);
+  for (let i = 0; i < 6; i++) b.sph(x - w / 2 + 0.06 + (i * (w - 0.12)) / 5, y + 0.13, z - 0.04, 0.075, m.snow ? "#ffffff" : BLOOMS[i % 5], m.snow ? "sn" : "m", 1, 1, 1, 6);
+  if (m.lit) b.halo(x, y + 0.3, z + h / 2, w * 2.4, "#7a4a1c");
 }
 
 const chair = (b, x, y, r, c) =>
@@ -225,8 +330,8 @@ export function centre(b, m) {
   badge(b, m, 1.4, 2.7);
   palace(b, m);
   // The shops stand along the west side, their windows to the square, where one always sees them.
-  const front = (y, o, dress) => b.at(-6.45, y, 0.05, -1, 1, () => shop(b, m, o, dress));
-  front(-0.78, { w: 3.1, wall: "#dfe6dc", front: "#3f6f8a", awn: ["#f2b632", "#fffaf0"], roof: "#3f6f8a" }, (y, w) => {
+  const front = (y, o, dress, back) => b.at(-6.45, y, 0.05, -1, 1, () => shop(b, m, o, dress, back));
+  front(-0.78, { w: 3.1, wall: "#dfe6dc", front: "#3f6f8a", awn: ["#f2b632", "#fffaf0"], roof: "#3f6f8a" }, (y) => {
     // A spanner and a hammer crossed over the door; a ladder, and a crate of things to give outside.
     const steel = "#c9ced8";
     b.rod([-0.32, y + 0.14, 2.36], [0.26, y + 0.14, 2.86], 0.045, steel, "me", 8).tor(0.33, y + 0.14, 2.92, 0.1, 0.04, steel, 0, "me", 4.4).tor(-0.37, y + 0.14, 2.31, 0.07, 0.03, steel, 0, "me");
@@ -234,22 +339,75 @@ export function centre(b, m) {
     for (const s of [-1, 1]) b.rod([-1.18 + s * 0.17, y + 0.62, 0], [-1.18 + s * 0.13, y + 0.16, 1.75], 0.03, "#c08a4e", "wv", 6);
     for (let i = 0; i < 6; i++) b.rod([-1.33, y + 0.58 - i * 0.075, 0.2 + i * 0.27], [-1.03, y + 0.58 - i * 0.075, 0.2 + i * 0.27], 0.02, "#c08a4e", "wv", 6);
     b.box(0.82, y + 0.28, 0, 0.74, 0.5, 0.36, "#a8703f", "wv", 0.02).sph(1.02, y + 0.5, 0.42, 0.15, "#ff8a6b", "m", 1, 1, 1, 10).box(1.16, y + 0.4, 0.3, 0.13, 0.26, 0.3, "#4a90d9", "m", 0.02).box(1.32, y + 0.4, 0.3, 0.1, 0.26, 0.24, "#e8b33a", "m", 0.02).cyl(1.0, y + 0.36, 0.3, 0.02, 0.02, 0.42, "#7a5230", "m", 6).sph(1.0, y + 0.36, 0.74, 0.06, "#8fbfa2");
+  }, (y) => {
+    // The workshop goes on outside: its wood is stacked under a small roof, its tools hang on the wall.
+    shuttered(b, m, 0.76, y, 1.98, 0.54, 0.74, "#3f6f8a");
+    shuttered(b, m, -0.76, y, 1.98, 0.54, 0.74, "#3f6f8a");
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 6 - (r % 2); i++) {
+      const u = -1.3 + (r % 2) * 0.1 + i * 0.2;
+      b.rod([u, y + 0.02, 0.28 + r * 0.175], [u, y + 0.36, 0.28 + r * 0.175], 0.092, ["#9a6b3f", "#86592f"][(i + r) % 2], "wv", 8).rod([u, y + 0.355, 0.28 + r * 0.175], [u, y + 0.37, 0.28 + r * 0.175], 0.07, "#e2bd86", "m", 8);
+    }
+    b.slab([[-1.5, y, 1.36], [-0.14, y, 1.36], [-0.14, y + 0.48, 1.14], [-1.5, y + 0.48, 1.14]].reverse(), -0.05, m.snow ? "#ffffff" : "#3f6f8a", m.snow ? "sn" : "wv", "#8a5a35");
+    for (const u of [-1.46, -0.18]) b.box(u - 0.03, y + 0.38, 0.05, 0.06, 0.06, 1.12, "#8a5a35", "wv", 0.01);
+    b.box(0.14, y, 0.62, 1.26, 0.04, 0.9, "#c99a5f", "wv", 0.02);
+    b.rod([0.36, y + 0.08, 0.74], [0.36, y + 0.08, 1.24], 0.03, "#a8703f", "wv", 6).box(0.24, y + 0.05, 1.2, 0.24, 0.08, 0.11, "#5a5f6c", "me", 0.02);
+    b.rod([0.68, y + 0.08, 0.76], [0.68, y + 0.08, 1.2], 0.028, "#c9ced8", "me", 6).tor(0.68, y + 0.08, 1.28, 0.075, 0.03, "#c9ced8", 0, "me", 4.4);
+    b.slab([[0.92, y + 0.07, 0.8], [1.02, y + 0.07, 0.8], [1.16, y + 0.07, 1.34], [0.92, y + 0.07, 1.34]], 0.015, "#d9dde6", "me").box(0.95, y + 0.05, 1.3, 0.16, 0.06, 0.14, "#d9443f", "m", 0.03);
+    b.cyl(1.24, y + 0.24, 0.05, 0.15, 0.13, 0.36, "#8aa0ad", "me", 12);
   });
-  front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70" }, (y, w) => {
+  front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70" }, (y) => {
     // A cup, large, over the door; and books, in the window and on a crate outside.
     b.cyl(0, y + 0.16, 2.34, 0.24, 0.16, 0.3, "#ffffff", "gl", 18).cyl(0, y + 0.16, 2.635, 0.205, 0.205, 0.025, "#8a5a24", "m", 18).tor(0.27, y + 0.16, 2.5, 0.09, 0.03, "#ffffff", 0, "gl").cyl(0, y + 0.16, 2.31, 0.33, 0.28, 0.035, "#ffffff", "gl", 20);
     const books = ["#d9443f", "#e8b33a", "#4a90d9", "#8f57c9", "#4fae76", "#f0e2c4"];
     b.box(-1.55, y + 0.24, 0, 0.62, 0.36, 0.5, "#8a5a35", "wv", 0.02);
     for (let i = 0; i < 5; i++) b.box(-1.5 + i * 0.11, y + 0.3, 0.44, 0.09, 0.24, 0.26 + (i % 3) * 0.05, books[i], "m", 0.01);
     for (let i = 0; i < 4; i++) b.box(1.08 - (i % 2) * 0.04, y + 0.28, i * 0.09, 0.44, 0.32, 0.085, books[(i + 2) % 6], "m", 0.01);
+  }, (y) => {
+    // Roses climb up to the windows, and a teapot pours over the wall.
+    shuttered(b, m, 0.86, y, 1.98, 0.62, 0.74, "#2f6b58");
+    shuttered(b, m, -0.86, y, 1.98, 0.62, 0.74, "#2f6b58");
+    const wood = "#fffaf0";
+    for (let i = 0; i < 6; i++) b.box(-1.52 + i * 0.22, y, 0.2, 0.035, 0.05, 1.5, wood, "wv", 0);
+    for (let i = 0; i < 5; i++) b.box(-1.56, y + 0.03, 0.34 + i * 0.3, 1.2, 0.03, 0.035, wood, "wv", 0);
+    climber(b, m, -1.6, -0.3, 1.75, y + 0.02, ["#ff8fb0", "#ff6f7d", "#ffd9e4"], 90);
+    b.box(0.02, y, 0.62, 1.44, 0.05, 1, "#2f6b58", "wv", 0.03).box(0.08, y + 0.03, 0.68, 1.32, 0.03, 0.88, "#f7efdc", "m", 0.02);
+    b.sph(0.62, y + 0.06, 1.12, 0.24, "#7fb59a", "gl", 1.1, 0.22, 0.9, 16).sph(0.62, y + 0.08, 1.35, 0.045, BRASS, "me").tor(0.34, y + 0.07, 1.13, 0.12, 0.028, "#7fb59a", 0, "gl");
+    b.rod([0.82, y + 0.08, 1.06], [1.04, y + 0.08, 1.3], 0.036, "#7fb59a", "gl", 8);
+    b.cyl(1.16, y + 0.1, 0.78, 0.13, 0.09, 0.16, "#ffffff", "gl", 14).tor(1.3, y + 0.1, 0.87, 0.045, 0.016, "#ffffff", 0, "gl");
+    for (let i = 0; i < 3; i++) b.sph(1.1 + i * 0.06, y + 0.07, 1.04 + i * 0.09, 0.026, "#8a5a24", "m", 1, 0.4, 1, 6);
+    planter(b, m, 0.74, y + 0.02, 1.4);
   });
-  front(5.9, { w: 3.3, wall: "#7b4436", front: "#1c2438", awn: ["#b32636", "#16203a"], roof: "#39323f" }, (y, w) => {
+  front(5.9, { w: 3.3, wall: "#7b4436", front: "#1c2438", awn: ["#b32636", "#16203a"], roof: "#39323f" }, (y) => {
     // A die and two cards over the door, edged with light.
     b.box(-0.42, y + 0.06, 2.3, 0.44, 0.3, 0.44, "#fff6e2", "gl", 0.06);
     for (const [u, v] of [[-0.11, -0.11], [0.11, 0.11], [0, 0], [-0.11, 0.11], [0.11, -0.11]]) b.sph(-0.2 + u, y + 0.362, 2.52 + v, 0.036, "#1c2438", "m", 1, 0.3, 1, 8);
     b.box(0.1, y + 0.1, 2.31, 0.3, 0.03, 0.42, "#ffffff", "m", 0.02).box(0.24, y + 0.15, 2.33, 0.3, 0.03, 0.42, "#ffffff", "m", 0.02).sph(0.39, y + 0.19, 2.54, 0.07, "#d9443f", "m", 1, 0.3, 1.2, 8);
     for (const s of [-1, 1]) b.rod([s * 1.35, y + 0.13, 0.3], [s * 1.35, y + 0.13, 1.86], 0.028, s < 0 ? "#ff5fa8" : "#58e0ff", "on", 6);
     b.rod([-1.35, y + 0.13, 1.88], [1.35, y + 0.13, 1.88], 0.028, "#ffcf5a", "on", 6);
+  }, (y) => {
+    // A hand of cards painted across the wall, a target, and the barrels of the cellar.
+    shuttered(b, m, 0.98, y, 1.98, 0.56, 0.74, "#1c2438");
+    shuttered(b, m, -0.98, y, 1.98, 0.56, 0.74, "#1c2438");
+    const RED = "#d9443f",
+      INK = "#1c2438";
+    for (let i = 0; i < 5; i++) {
+      const a = (i - 2) * 0.27,
+        [c, d] = [Math.cos(a), Math.sin(a)],
+        at = (u, v) => [0.45 + u * c + v * d, y + 0.02 + i * 0.012, 0.32 + v * c - u * d],
+        face = (u, v, W, H) => [at(u - W, v - H), at(u + W, v - H), at(u + W, v + H), at(u - W, v + H)];
+      b.slab(face(0, 1.02, 0.27, 0.4), 0.02, i % 2 ? "#fff6e2" : "#ffffff", "m");
+      const [p, , q] = [at(0, 1.02), 0, at(0, 1.3)],
+        ink = i % 2 ? RED : INK;
+      b.sph(p[0], p[1] + 0.02, p[2], 0.1, ink, "m", 1, 0.2, 1.15, 8).sph(q[0], q[1] + 0.02, q[2], 0.036, ink, "m", 1, 0.3, 1, 6);
+    }
+    for (const [r, c] of [[0.36, INK], [0.3, "#fff6e2"], [0.23, RED], [0.15, "#fff6e2"], [0.07, RED]])
+      b.poly(Array.from({ length: 24 }, (_, i) => [-1.08 + Math.cos(-i * 0.2618) * r, y + 0.05 + (0.36 - r) * 0.12, 1.32 + Math.sin(-i * 0.2618) * r]), c);
+    for (const [u, v, z] of [[-1.28, 0.28, 0.05], [-0.72, 0.28, 0.05]]) {
+      b.cyl(u, y + v, z, 0.19, 0.19, 0.17, "#8a5a35", "wv", 14).cyl(u, y + v, z + 0.17, 0.235, 0.19, 0.17, "#9a6b3f", "wv", 14).cyl(u, y + v, z + 0.34, 0.19, 0.235, 0.17, "#8a5a35", "wv", 14);
+      for (const k of [0.07, 0.42]) b.tor(u, y + v, z + k, 0.205, 0.018, "#5a5f6c", Math.PI / 2, "me");
+      if (m.snow) b.cyl(u, y + v, z + 0.51, 0.17, 0.19, 0.05, "#ffffff", "sn", 12);
+    }
+    for (const s of [-1, 1]) b.rod([s * 1.5, y + 0.05, 0.3], [s * 1.5, y + 0.05, 2.9], 0.024, s < 0 ? "#58e0ff" : "#ff5fa8", "on", 6);
   });
   // The two terraces, a chair on either side of each table; and bulbs from post to post.
   const tone = { the: "#2f7a5f", bar: "#a83440" },

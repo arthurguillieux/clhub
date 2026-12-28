@@ -1,4 +1,6 @@
 import { FRAMES, OUTSIDE, ROOF_COLORS, WALL_COLORS, doorRoom, roomAt, spanOf } from "../domain/house";
+import { paneShift } from "../domain/panes";
+import { upstairs } from "../domain/storey";
 import { Batch, shade } from "./bricks";
 import { pumpkin } from "./nature";
 
@@ -33,12 +35,16 @@ export const rects = (rs) => {
   return o;
 };
 
-function winB(b, st, z, m, h, door, lit) {
+/** The window of a wall, in the room `a` it belongs to, and the front door next to it. */
+function winB(b, st, z, m, h, door, lit, a, side) {
   const fc = FRAMES[h.fr],
     w = door ? (st == 2 ? 0.96 : 0.62) : [0.8, 1.4, 1.86][st],
     q = [0.85, 1.12, 1.42][st],
     o = [0.62, 0.42, 0.1][st],
-    x = door ? 0.48 - w / 2 + (st == 2 ? 0.02 : 0) : -w / 2;
+    // Bay windows take the whole wall.
+    off = st == 2 ? (door ? 0.5 : 0) : paneShift(a, side, w, !!door),
+    x = off - w / 2;
+  if (off != null) {
   b.box(x - 0.06, -0.02, z + o - 0.06, w + 0.12, 0.08, q + 0.12, fc, "m", 0.015);
   if (lit) b.pane(x, 0.075, z + o, w, q);
   else b.pane(x, 0.075, z + o, w, q, "gl", "#8fb8d4");
@@ -49,6 +55,7 @@ function winB(b, st, z, m, h, door, lit) {
   if (lit) {
     b.halo(x + w / 2, 0.25, z + o + q * 0.5, st == 2 ? 2.6 : 1.7, "#8a5420");
     if (z < 1) b.pool(x - 0.5, 0.05, 0.2, w + 1, 2.4, st == 2 ? "#e08a3a" : "#a8622a");
+  }
   }
   if (door) {
     b.box(-0.86, -0.02, z, 0.74, 0.09, 1.42, fc, "m", 0.015)
@@ -253,6 +260,7 @@ export function buildHouse(b, h, m) {
     roofB(b, q, h, m, Z, !n, li);
   });
   const inM = (a) => a.x >= mn.x && a.y >= mn.y && a.x < mn.x + mn.w && a.y < mn.y + mn.d;
+  const top = upstairs(h);
   h.rooms.forEach((a) => {
     const X = a.x * OUTSIDE,
       V = a.y * OUTSIDE;
@@ -263,9 +271,9 @@ export function buildHouse(b, h, m) {
       [X + OUTSIDE, V + 1, 3, 1, 0],
     ].forEach(([x, y, r, dx, dy]) => {
       const s = r == 0 ? h.win : h.win == 1 ? 1 : 0;
-      if (!roomAt(h, a.x + dx, a.y + dy)) b.at(x, y, 0, r, 1, () => winB(b, s, B0, m, h, a == dr && r == 0, m.lit));
+      if (!roomAt(h, a.x + dx, a.y + dy)) b.at(x, y, 0, r, 1, () => winB(b, s, B0, m, h, a == dr && r == 0, m.lit, a, "swne"[r]));
       if (h.lv == 2 && inM(a) && !(roomAt(h, a.x + dx, a.y + dy) && inM(roomAt(h, a.x + dx, a.y + dy))))
-        b.at(x, y, 0, r, 1, () => winB(b, Math.min(s, 1), B0 + ST, m, h, 0, m.lit));
+        b.at(x, y, 0, r, 1, () => winB(b, Math.min(s, 1), B0 + ST, m, h, 0, m.lit, (top && roomAt(top, a.x, a.y)) ?? {}, "swne"[r]));
     });
   });
   if (h.sh != 1) {

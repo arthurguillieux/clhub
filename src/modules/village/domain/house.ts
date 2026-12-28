@@ -26,6 +26,8 @@ export interface Room {
   /** Painted cell by cell (domain/paint.ts): a sign per cell for the floor, four per cell for the walls. None: all of it as above. */
   fs?: string;
   ws?: string;
+  /** Where the window of each of its outer walls was put (domain/panes.ts). None: each where it goes by itself. */
+  wn?: string;
 }
 
 /** Something placed: what, where, its colour, its quarter turns. In a garden, to the quarter of a cell and the eighth of a turn. */

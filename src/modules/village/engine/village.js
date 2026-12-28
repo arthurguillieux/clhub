@@ -763,8 +763,12 @@ export function setWalling(yes) {
 }
 /** Painting inside: what the finger paints, or null. */
 export function setPaint(paint) {
+  const windows = (p) => p?.what == "windows",
+    marked = windows(world.paint) != windows(paint);
   world.paint = paint;
   endPaint();
+  // Those of the low walls show, or no longer.
+  if (marked && world.edit == "in") build();
   canvas.style.cursor = paint ? "crosshair" : "";
 }
 export function select(tag) {

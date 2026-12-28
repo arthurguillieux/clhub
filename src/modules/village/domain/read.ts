@@ -3,6 +3,7 @@ import { COATS, furniture, PIECE_COLORS, STYLE_NAMES, WOODS } from "./catalog";
 import { GRID, MAX_DOGS, MAX_ITEMS, MAX_YARD, joined } from "./edit";
 import { CLADDINGS, FENCES, FLOORS, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, ROOF_COLORS, ROOF_SHAPES, ROOM, ROOM_KINDS, WALL_COLORS, soundHouse, type House, type RoomKind } from "./house";
 import { PLOT } from "./lots";
+import { PANES } from "./panes";
 import { soundStorey, withStorey } from "./storey";
 import { CAT_COATS, FISH, MAX_CATS, MAX_FISH } from "./pets";
 
@@ -17,7 +18,7 @@ const outdoor = z.object({ ...more, x: quarter, y: quarter, r: z.number().min(0)
 const painted = (per: number, of: number) => z.string().length(ROOM * ROOM * per).regex(/^[0-9a-z]+$/).refine((s) => [...s].every((c) => parseInt(c, 36) < of)).optional();
 /** A floor: its rooms, what they hold, its walls. */
 const floor = {
-  rooms: z.array(z.object({ x: upTo(GRID[0]), y: upTo(GRID[1]), t: z.enum(Object.keys(ROOM_KINDS) as [RoomKind, ...RoomKind[]]), w: upTo(INSIDE_COLORS.length), f: upTo(FLOORS.length), fs: painted(1, FLOORS.length), ws: painted(4, INSIDE_COLORS.length) })).min(1).max(MAX_ROOMS),
+  rooms: z.array(z.object({ x: upTo(GRID[0]), y: upTo(GRID[1]), t: z.enum(Object.keys(ROOM_KINDS) as [RoomKind, ...RoomKind[]]), w: upTo(INSIDE_COLORS.length), f: upTo(FLOORS.length), fs: painted(1, FLOORS.length), ws: painted(4, INSIDE_COLORS.length), wn: z.string().regex(PANES).optional() })).min(1).max(MAX_ROOMS),
   items: z.array(item).max(MAX_ITEMS),
   walls: z.array(z.string().regex(/^[vh],\d{1,2},\d{1,2}$/)).max(300).optional(),
   gaps: z.array(z.string().regex(/^([vh],)?\d{1,2},\d{1,2}$/)).max(300).optional(),

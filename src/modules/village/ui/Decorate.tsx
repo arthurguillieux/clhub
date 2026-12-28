@@ -12,6 +12,7 @@ import {
   CLADDINGS, FENCES, FLOORS, FRAME_NAMES, FRAMES, INSIDE_COLORS, INSIDE_NAMES, MAX_ROOMS, OPENINGS, PLANS, ROOF_COLOR_NAMES, ROOF_COLORS, ROOF_SHAPES, piecesOf, ROOM_KINDS, STAIRS, WALL_COLOR_NAMES, WALL_COLORS, type House, type Placed, type RoomKind,
 } from "../domain/house";
 import { allCells, facesOf, paintFloor, paintWalls } from "../domain/paint";
+import { firstPanes, panesMoved } from "../domain/panes";
 import { isWon, prizeKey, PRIZES, type Progress } from "../domain/prizes";
 import { asleep } from "../domain/seasonal";
 import { opensTo } from "../domain/sites";
@@ -19,7 +20,7 @@ import { upstairs } from "../domain/storey";
 import type { HomeGnome, VillageHome } from "../types";
 import { useSaveTrouble, useVillageData, type loadEngine } from "./store";
 import { useDrawn } from "./useDrawn";
-import { numberOf, type Brush, type Decorating } from "./useDecorating";
+import { numberOf, type Decorating } from "./useDecorating";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
@@ -53,6 +54,7 @@ const FACADE = "Façade";
 const ROOF = "Toit";
 const PAINT = "Peinture";
 const WALLS = "Murs";
+const WINDOWS = "Fenêtres";
 const ABOVE = "Étage";
 
 interface Props {
@@ -502,7 +504,7 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
     ...(gifts.length ? [["Reçus", gifts] as [string, string[]]] : []),
     ...(festivity && feast.length ? [[FEASTS[festivity].name, feast] as [string, string[]]] : []),
     ...CATALOGUE[where].slice(0, 1),
-    ...(where === "in" ? [PAINT, WALLS, ABOVE].map((n): [string, string[]] => [n, []]) : []),
+    ...(where === "in" ? [PAINT, WALLS, WINDOWS, ABOVE].map((n): [string, string[]] => [n, []]) : []),
     ...CATALOGUE[where].slice(1),
     ...(gnomes.length ? [[GNOMES, []] as [string, string[]]] : []),
     ...(where === "out" ? [HOUSE, FACADE, ROOF].map((n): [string, string[]] => [n, []]) : []),
@@ -550,6 +552,8 @@ function Catalogue({ decor, engine, house, where, portraits, festivity, granted,
         <Above {...props} onAdd={() => add(STAIRS)} />
       ) : name === WALLS ? (
         <Walls decor={decor} house={house} />
+      ) : name === WINDOWS ? (
+        <Windows decor={decor} house={house} />
       ) : where === "in" ? (
         <Paint decor={decor} />
       ) : (
@@ -640,6 +644,22 @@ function Walls({ decor, house }: Pick<ShelfProps, "decor" | "house">) {
   );
 }
 
+/** While this shelf is open, a finger on a wall puts its window there, or takes it away. */
+function Windows({ decor, house }: Pick<ShelfProps, "decor" | "house">) {
+  const brush = useEffectEvent(decor.brush);
+  useEffect(() => {
+    brush({ what: "windows", whole: false, color: 0 });
+    return () => brush(null);
+  }, []);
+  return (
+    <div className="flex flex-1 flex-col items-start gap-3 overflow-y-auto px-4 pt-2 pb-3 text-sm">
+      <p>Touche un mur : sa fenêtre vient là. Touche la fenêtre : elle s&apos;enlève.</p>
+      <p className="text-muted">Dehors, elle change de place aussi. Celles des murs bas sont dessinées en bleu.</p>
+      {panesMoved(house) && <Word onClick={() => decor.apply(firstPanes)}>Remettre les fenêtres du début</Word>}
+    </div>
+  );
+}
+
 const Choice = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (
   <button type="button" aria-pressed={on} onClick={onClick} className={`min-h-10 shrink-0 rounded-full px-3 font-semibold ${on ? "bg-ink text-surface" : "text-muted hover:text-ink"}`}>
     {children}
@@ -652,7 +672,7 @@ const FLOOR_KINDS = { wood: "Bois", tiles: "Carrelage", carpet: "Moquette" } as 
 
 /** While this shelf is open, a finger on the picture paints: a room up to its walls, as they stand now, or one cell after the other. */
 function Paint({ decor }: Pick<ShelfProps, "decor">) {
-  const [what, setWhat] = useState<Brush["what"]>("walls");
+  const [what, setWhat] = useState<"floor" | "walls">("walls");
   const [whole, setWhole] = useState(true);
   const [colors, setColors] = useState({ floor: 0, walls: 4 });
   const color = colors[what];

@@ -629,6 +629,17 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   }
   await expect(tray.getByRole("button", { name: "Remettre les murs du début" })).toBeVisible();
   await page.screenshot({ path: "test-results/murs.png" });
+  // A window comes where its wall is touched.
+  await shelf("Fenêtres");
+  await page.waitForTimeout(1500);
+  const again = tray.getByRole("button", { name: "Remettre les fenêtres du début" });
+  for (const [x, y] of [[560, 120], [600, 140], [700, 170], [760, 200], [800, 230]] as const) {
+    if (await again.isVisible()) break;
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(400);
+  }
+  await expect(again).toBeVisible();
+  await page.screenshot({ path: "test-results/fenetres.png" });
   await press("Terminer");
   await expect(start).toBeVisible();
 
@@ -641,6 +652,7 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   expect((await kept()).rooms.some((r: { ws?: string }) => r.ws?.includes("i"))).toBe(true);
   expect((await kept()).yard.some((o: { k: string; r: number }) => o.k === "banc" && o.r === 0.5)).toBe(true);
   expect((await kept()).walls.length + (await kept()).gaps.length).toBeGreaterThan(0);
+  expect((await kept()).rooms.some((r: { wn?: string }) => /[-0-4]/.test(r.wn ?? ""))).toBe(true);
 
   // The server can't be reached, then the page is loaded again: what was done comes back, and is saved.
   const poufs = async () => (await kept()).items.filter((o: { k: string }) => o.k === "pouf").length;

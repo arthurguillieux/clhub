@@ -1954,6 +1954,13 @@
       "when": 1798495992181,
       "tag": "0278_portes_du_village",
       "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1798500467251,
+      "tag": "0279_facades_et_fenetres",
+      "breakpoints": true
     }
   ]
 }

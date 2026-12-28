@@ -417,10 +417,17 @@ export function playTrain(k, loud = 1) {
   if (k == "surprise") for (const [n, f] of [311, 370, 440, 523].entries()) note(out, { type: "triangle", f, f2: f * 1.5, at: at + n * 0.03, last: 0.55, gain: 0.06, attack: 0.02 });
 }
 
-/** By the pond: the line that goes out, the float that goes down, what comes up, and what goes back. */
+/** By the pond: the line that goes out, the float that goes down, what comes up, and what goes back; and the ice one breaks, stroke after stroke. */
 export function playPond(k) {
   if (!open()) return;
   const at = audio.currentTime + 0.01;
+  if (k == "coup" || k == "brise") {
+    note(out, { f: 190, f2: 70, at, last: 0.16, gain: 0.2 });
+    noise(out, { at, last: 0.12, gain: 0.12, f: 3600, f2: 1800, q: 1.1 });
+    // It runs away under the ice.
+    for (const d of k == "brise" ? [0.05, 0.11, 0.16, 0.24] : [0.09, 0.17]) noise(out, { at: at + d, last: 0.07, gain: 0.05, f: 5200 - d * 6000, f2: 2400, q: 3 });
+  }
+  if (k == "brise") noise(out, { at: at + 0.12, last: 0.55, gain: 0.08, f: 900, f2: 380, q: 0.8, attack: 0.03 });
   if (k == "lance") noise(out, { at, last: 0.45, gain: 0.05, f: 2600, f2: 900, q: 1.2, attack: 0.05 });
   if (k == "touche") for (const d of [0, 0.16]) note(out, { f: 420, f2: 190, at: at + d, last: 0.14, gain: 0.13 });
   if (k == "prise" || k == "plouf") {

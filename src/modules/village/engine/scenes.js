@@ -2,6 +2,7 @@ import { centre, palace } from "./centre";
 import { strew, weld } from "./weld";
 import { heightOf } from "../domain/heights";
 import { floorAt, floorColor, wallAt } from "../domain/paint";
+import { paneAt, wantedPane } from "../domain/panes";
 import { PLANTS } from "../domain/plants";
 import * as T from "three";
 import {
@@ -463,7 +464,7 @@ export function villageScene() {
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
     const first = G.length;
-    const shell = [h.rooms.map((a) => [a.x, a.y, a.t]), h.clad, h.wall, h.fr, h.win, h.lv, h.roof, h.sh, h.hr];
+    const shell = [h.rooms.map((a) => [a.x, a.y, a.t, a.wn]), h.top?.rooms.map((a) => a.wn), h.clad, h.wall, h.fr, h.win, h.lv, h.roof, h.sh, h.hr];
     D(
       keep(() => plotModel(i, m), "plot", h.id, ox, oy, shell, h.hx, h.hy, h.fence, h.yard),
       "mail:" + i,
@@ -793,10 +794,15 @@ function useOf(o) {
 
 /** Upstairs, one sees the front of the ground floor below: its walls, its windows, alight in the evening. */
 const OUT = 0.05;
-function facadeBelow(b, h, m) {
+function facadeBelow(b, h, m, ground) {
   const c = WALL_COLORS[h.wall],
     k = CLAD_MATERIAL[h.clad],
     f = FRAMES[h.fr],
+    // Two by themselves, one where it was put, or none.
+    panesOf = (a, side) => {
+      const k = wantedPane(roomAt(ground, a.x, a.y) ?? {}, side);
+      return k === undefined || (side == "s" && h.win == 2) ? [1.6, 4.4] : k === null ? [] : [k + 1];
+    },
     glass = (x, y, east) => b.at(x, y, 0, east ? 3 : 0, 1, () => b.box(-0.75, 0, -2.3, 1.5, 0.06, 1.3, f, "m", 0.02).pane(-0.66, 0.08, -2.21, 0.62, 1.12, "on", m.lit ? "#ffd98a" : "#a9cfe6").pane(0.04, 0.08, -2.21, 0.62, 1.12, "on", m.lit ? "#ffd98a" : "#a9cfe6"));
   for (const a of h.rooms) {
     const [X, V] = [a.x * ROOM, a.y * ROOM];
@@ -804,11 +810,11 @@ function facadeBelow(b, h, m) {
       // Just outside the floor: the shaft of the staircase may run along it.
       const w = ROOM + (roomAt(h, a.x + 1, a.y) ? 0 : OUT);
       b.box(X, V + ROOM, -HIGH, w, OUT, HIGH - 0.3, c, k, 0).box(X, V + ROOM, -0.32, w, OUT + 0.06, 0.2, f, "m", 0.01);
-      for (const j of [1.6, 4.4]) glass(X + j, V + ROOM + OUT, false);
+      for (const j of panesOf(a, "s")) glass(X + j, V + ROOM + OUT, false);
     }
     if (!roomAt(h, a.x + 1, a.y)) {
       b.box(X + ROOM, V, -HIGH, OUT, ROOM, HIGH - 0.3, shade(c, 0.94), k, 0).box(X + ROOM, V, -0.32, OUT + 0.06, ROOM, 0.2, f, "m", 0.01);
-      for (const j of [1.6, 4.4]) glass(X + ROOM + OUT, V + j, true);
+      for (const j of panesOf(a, "e")) glass(X + ROOM + OUT, V + j, true);
     }
   }
 }
@@ -829,17 +835,6 @@ export function homeScene(i, up = false) {
     labs = [],
     LT = [],
     slept = [];
-  const tall = new Set(
-    h.items
-      .filter((o) => /tableau|ardoise|biblio|chem|borne|armoire|frigo|sapin|lavabo|ecran|cadres|etagere|miroir|horloge|pothos/.test(o.k))
-      .flatMap((o) => cellsOf(o))
-      .map(String),
-  );
-  /** Curtains hang at a window: how far along this wall of the room, null without any. */
-  const curtained = (X, V, r) => {
-    const o = h.items.find((c) => c.k == "rideaux" && c.r == r && Math.floor(c.x / ROOM) * ROOM == X && Math.floor(c.y / ROOM) * ROOM == V);
-    return o ? (r ? o.y - V : o.x - X) : null;
-  };
   const around = keep(() => {
     const q = new Batch();
     surroundings(q, m, ROOM * 5, ROOM);
@@ -904,8 +899,8 @@ export function homeScene(i, up = false) {
       b.box(X, V, 0, ROOM, 0.05, 0.16, "#fbf7ee", "m", 0.01);
       if (z > 1) {
         b.box(X - 0.15, V - 0.17, z, ROOM + 0.17, 0.2, 0.07, "#fbf7ee", "m", 0.01);
-        const drawn = curtained(X, V, 0),
-          k = drawn ?? [2, 3, 1, 4].find((x) => !tall.has(X + x + "," + V) && !tall.has(X + x + 1 + "," + V) && x < 5);
+        const drawn = h.items.some((o) => o.k == "rideaux" && !o.r && Math.floor(o.x / ROOM) == a.x && Math.floor(o.y / ROOM) == a.y),
+          k = paneAt(h, a, "n");
         if (k != null)
           b.at(X + k, V, 0, 0, 1, () => {
             const c = wallColor(X + k, V, "n");
@@ -913,7 +908,7 @@ export function homeScene(i, up = false) {
               .pane(0.15, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
               .pane(1.03, 0.06, 1.1, 0.82, 1.2, "on", windowSky())
               .box(-0.12, 0.02, 0.92, 2.24, 0.16, 0.08, "#fbf7ee");
-            if (drawn == null)
+            if (!drawn)
               b.box(-0.2, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
               .box(1.88, 0.05, 0.95, 0.32, 0.08, 1.62, shade(c, 0.72), "pl", 0.03)
               .box(-0.3, 0.08, 2.55, 2.6, 0.05, 0.05, "#8a6a3a", "me");
@@ -927,7 +922,7 @@ export function homeScene(i, up = false) {
       b.box(X, V, 0, 0.05, ROOM, 0.16, "#fbf7ee", "m", 0.01);
       if (z > 1) {
         b.box(X - 0.17, V - 0.02, z, 0.2, ROOM + 0.02, 0.07, "#fbf7ee", "m", 0.01);
-        const k = curtained(X, V, 3) ?? [2, 3, 1, 4, 0].find((y) => !tall.has(X + "," + (V + y)) && !tall.has(X + "," + (V + y + 1)) && y < 5);
+        const k = paneAt(h, a, "w");
         if (k != null)
           b.at(X, V + k + 2, 0, 3, 1, () =>
             b
@@ -966,9 +961,17 @@ export function homeScene(i, up = false) {
         b.box(X, V + ROOM - 0.06, 2.32, ROOM, 0.07, 0.07, fc, "m", 0.01);
       } else stretches((j) => wallColor(X + j, V + ROOM - 1, "s"), (j, n, c) => b.box(X + j, V + ROOM - 0.08, 0, n, 0.08, 0.2, c, "pl", 0), a == dr ? 2 : 0);
     }
+    // While one moves the windows, those of the low walls are shown too, as if one saw them from above.
+    if (world.edit == "in" && world.paint?.what == "windows")
+      for (const [side, there] of [["s", n2 || (h.win == 2 && !up)], ["e", n1]]) {
+        const k = there ? null : paneAt(h, a, side);
+        if (k == null) continue;
+        if (side == "s") b.box(X + k + 0.05, V + ROOM - 0.12, 0, 1.9, 0.16, 0.28, "#fbf7ee", "m", 0.02).box(X + k + 0.15, V + ROOM - 0.1, 0.27, 1.7, 0.12, 0.03, "#8fd0f5", "on", 0.01);
+        else b.box(X + ROOM - 0.12, V + k + 0.05, 0, 0.16, 1.9, 0.28, "#fbf7ee", "m", 0.02).box(X + ROOM - 0.1, V + k + 0.15, 0.27, 0.12, 1.7, 0.03, "#8fd0f5", "on", 0.01);
+      }
     if (!n1) stretches((j) => wallColor(X + ROOM - 1, V + j, "e"), (j, n, c) => b.box(X + ROOM - 0.08, V + j, 0, 0.08, n, 0.2, shade(c, 0.94), "pl", 0));
   });
-  if (up) facadeBelow(b, h, m);
+  if (up) facadeBelow(b, h, m, home);
   else {
     b.box(e[0] - 0.4, e[1] + 0.3, 0.01, 1.3, 0.56, 0.04, "#8a5a35", "pl", 0.01);
     G.push(wayOut("home", e[0] + 0.25, e[1] + 1).group());

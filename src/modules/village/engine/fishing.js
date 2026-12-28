@@ -39,6 +39,12 @@ const RODS = {
   short: () => mk((b) => b.rod(TIP, [TIP[0], TIP[1], 1.02], 0.006, "#ffffff", "m", 4)),
   float: () => mk((b) => b.sph(0, 0, 0.05, 0.085, "#e4483c", "gl", 1, 1, 1, 12).sph(0, 0, 0.005, 0.083, "#ffffff", "gl", 1, 1, 0.8, 12).cyl(0, 0, 0.1, 0.012, 0.012, 0.12, "#e4483c", "m", 6)),
   ring: () => mk((b) => b.tor(0, 0, 0, 0.2, 0.014, "#ffffff", Math.PI / 2, "m")),
+  // The ice one breaks: a long bar with a tip of steel, what runs through the ice at each stroke, and what flies off.
+  bar: () => mk((b) => b.cyl(0, 0, 0, 0.045, 0.012, 0.2, "#c9ced8", "me", 6).cyl(0, 0, 0.18, 0.035, 0.035, 0.5, "#6a7180", "me", 8).cyl(0, 0, 0.66, 0.036, 0.036, 1.6, "#a8703f", "wv", 8).cyl(0, 0, 2.24, 0.055, 0.045, 0.07, "#d8503f", "m", 10)),
+  crack0: () => mk((b) => cracks(b, 4, 0.34)),
+  crack1: () => mk((b) => cracks(b, 6, 0.6)),
+  crack2: () => mk((b) => cracks(b, 9, 0.86, 0.38)),
+  chip: () => mk((b) => b.box(-0.09, -0.06, 0, 0.18, 0.12, 0.09, "#e6f5ff", "gl", 0.03).box(-0.02, -0.09, 0.02, 0.1, 0.1, 0.09, "#cfe9fb", "gl", 0.03)),
   hole: () => mk((b) => b.cyl(0, 0, 0, 0.36, 0.36, 0.012, "#2c6a92", "gl", 20).tor(0, 0, 0.012, 0.37, 0.04, "#f4faff", Math.PI / 2, "m")),
   bottle: () =>
     mk((b) => {
@@ -46,6 +52,17 @@ const RODS = {
       b.rod([-0.18, 0, 0.1], [0.08, 0, 0.12], 0.075, "#fff3d6", "m", 10).tor(-0.05, 0, 0.11, 0.078, 0.014, "#d8503f", 0, "m");
     }),
 };
+/** So many cracks from one point, or from around a hole `from` wide; each that long or so, never straight. */
+function cracks(b, n, long, from = 0) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (i % 3) * 0.23,
+      l = long * (0.72 + ((i * 5) % 7) / 14),
+      at = (k, off) => [Math.cos(a + off) * (from + (l - from) * k), Math.sin(a + off) * (from + (l - from) * k), 0],
+      p = [at(0, 0), at(0.36, 0.2), at(0.68, -0.1), at(1, 0.08)];
+    for (let j = 0; j < 3; j++) b.rod(p[j], p[j + 1], 0.017 - j * 0.004, "#5b97c0", "m", 4);
+    if (i % 2) b.rod(p[2], at(0.92, 0.36), 0.008, "#5b97c0", "m", 4);
+  }
+}
 /** Head up, hung by the mouth: the origin is the hook. */
 function fish(b, { c, b: belly, l, h, more }) {
   const m = -0.06 - l / 2,
@@ -91,6 +108,8 @@ const sets = new Map();
 let drifting = null;
 export const pondGroups = () => (drifting?.visible ? [drifting] : []);
 export function clearPond() {
+  since = 0;
+  for (const q of world.cast) q.lift = 0;
   for (const s of sets.values()) space.remove(s.g);
   sets.clear();
   if (drifting) space.remove(drifting);
@@ -106,12 +125,73 @@ export function dismissPond() {
 }
 const poseOf = (q) => (q.job?.on && (q.job.how.pose == "peche" || q.job.how.pose == "prise") ? q.job.how.pose : null);
 const WATER = 0.08;
+
+// ───────── Through the ice ─────────
+
+/** Three strokes, so far apart; and when the line goes out, in ms. */
+const STROKE = 760;
+const OPEN = STROKE * 3 + 520;
+/** Since when I have been looking at the pond: who was fishing before has already broken the ice. */
+let since = 0;
+let joked = false;
+const icy = () => !!air().snow;
+/** Those that fly off: at which stroke, which way, how far, how high. */
+const CHIPS = [[1, 0.6, 0.42, 0.3], [2, 3.6, 0.5, 0.36], [2, 5.2, 0.44, 0.3], [3, 0.2, 0.85, 0.7], [3, 1.5, 0.7, 0.9], [3, 2.7, 0.95, 0.62], [3, 4.1, 0.74, 0.85], [3, 5.6, 0.9, 0.7]];
+const HANDS = new T.Vector3(0.02, 0.66, 0.42);
+const UPRIGHT = new T.Vector3(0, 1, 0);
+/** One moment of it, `u` ms after they sat down. True as long as there is no hole. */
+function breaking(q, s, u, low) {
+  const done = Math.min(3, Math.floor(u / STROKE)),
+    on = u < OPEN,
+    f = (u % STROKE) / STROKE;
+  // Slowly up, down at once; after the last one, it is taken back.
+  q.lift = done == 3 ? (on ? Math.min(1, (u - 3 * STROKE) / 400) * 0.5 : 0) : f < 0.78 ? Math.sin((f / 0.78) * Math.PI * 0.5) : 1 - ((f - 0.78) / 0.22) ** 2;
+  s.bar.visible = on;
+  if (on) {
+    const tip = new T.Vector3(0, low - 0.02, CAST),
+      way = HANDS.clone().sub(tip).normalize();
+    s.bar.quaternion.setFromUnitVectors(UPRIGHT, way);
+    s.bar.position.copy(tip).addScaledVector(way, q.lift * 0.62);
+  }
+  [0, 1, 2].forEach((i) => {
+    s["crack" + i].visible = done == i + 1;
+    s["crack" + i].position.set(0, low - 0.004, CAST);
+  });
+  s.chips.forEach((c, i) => {
+    const [n, a, far, high] = CHIPS[i],
+      v = Math.min(1, (u - n * STROKE) / (380 + high * 240));
+    c.visible = v >= 0;
+    if (v < 0) return;
+    const r = (n == 3 ? 0.2 : 0.05) + far * v;
+    c.position.set(Math.cos(a) * r, low + Math.sin(v * Math.PI) * high, CAST + Math.sin(a) * r);
+    c.rotation.set(v * a * 2, a + v * 3, v < 1 ? v * 4 : 0);
+    c.scale.setScalar(n == 3 ? 0.8 + (i % 3) * 0.22 : 0.45);
+  });
+  if (done != s.done && q == world.me && done) playPond(done == 3 ? "brise" : "coup");
+  s.done = done;
+  if (q == world.me && done == 3 && !joked) {
+    joked = true;
+    say(q, "Voilà, la glace est brisée.", 2600);
+  }
+  // The hole opens at once, water and all.
+  s.hole.visible = done == 3;
+  s.hole.scale.setScalar(Math.min(1, 0.4 + (u - 3 * STROKE) / 200));
+  return on;
+}
 function rodOf(q) {
   if (sets.has(q.id)) return sets.get(q.id);
   const g = new T.Group(),
     s = { g, held: null, k: null };
   for (const k of ["rod", "line", "short", "float", "ring", "hole"]) g.add((s[k] = model(k)));
   s.ring.visible = false;
+  if (icy()) {
+    for (const k of ["bar", "crack0", "crack1", "crack2"]) g.add((s[k] = model(k)));
+    s.chips = CHIPS.map(() => model("chip"));
+    g.add(...s.chips);
+    // Already there when I came, or less movement was asked for: the hole is made.
+    const t = now();
+    s.born = still || (q != world.me && t - since < 3000) ? t - OPEN : t;
+  }
   space.add(g);
   sets.set(q.id, s);
   return s;
@@ -128,15 +208,17 @@ function draw(q, s, t) {
   g.position.set(q.g.position.x, deck - 0.42, q.g.position.z);
   g.rotation.y = q.a;
   const low = WATER - g.position.y;
-  s.line.visible = s.float.visible = !up;
-  s.hole.visible = !up && !!air().snow;
+  const shut = !!s.chips && breaking(q, s, t - s.born, low);
+  s.rod.visible = !shut;
+  s.line.visible = s.float.visible = !up && !shut;
+  if (!s.chips) s.hole.visible = false;
   s.short.visible = up;
   const breath = still ? 0 : Math.sin(t * 0.0021 + g.position.z) * 0.012,
     dip = bite ? -0.13 + (still ? 0 : Math.sin(t * 0.03) * 0.05) : q == world.me && mine?.nibble > t ? -0.045 : 0;
   s.float.position.set(0, low + breath + dip, CAST);
   s.hole.position.set(0, low - 0.012, CAST);
   s.rod.rotation.x = bite ? 0.03 : 0;
-  const u = bite || (q == world.me && mine?.plop > t - 900) ? ((t - (bite ? mine.bite : mine.plop)) % 900) / 900 : null;
+  const u = bite || (q == world.me && mine?.plop <= t && mine.plop > t - 900) ? ((t - (bite ? mine.bite : mine.plop)) % 900) / 900 : null;
   s.ring.visible = u != null;
   if (u != null) {
     s.ring.position.set(0, low + 0.02, CAST);
@@ -199,6 +281,7 @@ export function pondNear() {
 export function pondChoices() {
   if (!poseOf(world.me) || !mine) return null;
   if (mine.held || mine.back) return [];
+  if (mine.opens > now()) return [{ t: "peche:range", n: "Ranger la canne" }];
   return [{ t: "peche:tire", n: mine.bite && now() > mine.bite ? "Ferrer !" : "Remonter la ligne" }, { t: "peche:range", n: "Ranger la canne" }];
 }
 /** « peche… » and « bouteille… »; false when it is none of that. `rise`: gets up. */
@@ -255,14 +338,19 @@ export function pondLife(t) {
     if (mine) stop();
     return;
   }
+  since ||= t;
   const { me } = world,
     pose = me && !world.edit ? poseOf(me) : null;
   if (pose && !mine) {
-    mine = { tries: 0, caught: 0, last: null };
-    cast(t);
-    playPond("lance");
+    mine = { tries: 0, caught: 0, last: null, opens: icy() && !still ? t + OPEN : t };
+    // Through the ice, there is a hole to make first.
+    cast(mine.opens);
   } else if (!pose && mine) stop();
   if (mine) {
+    if (!mine.out && t >= mine.opens) {
+      mine.out = true;
+      playPond("lance");
+    }
     if (mine.back && t > mine.back + 520) {
       playPond("plouf");
       me.job.how = { ...me.job.how, pose: "peche" };
@@ -283,6 +371,8 @@ export function pondLife(t) {
   const fishers = world.cast.filter((q) => q.g && poseOf(q));
   for (const [id, s] of sets)
     if (!fishers.some((q) => q.id == id)) {
+      const gone = world.cast.find((q) => q.id == id);
+      if (gone) gone.lift = 0;
       space.remove(s.g);
       sets.delete(id);
     }

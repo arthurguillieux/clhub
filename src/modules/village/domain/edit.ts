@@ -6,6 +6,7 @@ import {
 } from "./house";
 import { PLOT } from "./lots";
 import { mergePaint } from "./paint";
+import { mergePanes } from "./panes";
 import { KEPT, onStorey, reseat, stash, storey, upstairs } from "./storey";
 import { isTank, MAX_CATS, MAX_FISH, type Pet } from "./pets";
 import { holds, overlaps, type Shape } from "./shape";
@@ -310,7 +311,7 @@ function mergeFloor(base: Storey, mine: Storey, theirs: Storey): Pick<Storey, "r
   const h: Pick<Storey, "rooms" | "walls" | "gaps"> = {
     rooms: theirs.rooms.map((a) => {
       const [was, is] = [roomAt(base, a.x, a.y), roomAt(mine, a.x, a.y)];
-      return is ? mergePaint(was, is, { ...a, t: is.t === was?.t ? a.t : is.t }) : a;
+      return is ? mergePanes(was, is, mergePaint(was, is, { ...a, t: is.t === was?.t ? a.t : is.t })) : a;
     }),
   };
   for (const k of ["walls", "gaps"] as const) {

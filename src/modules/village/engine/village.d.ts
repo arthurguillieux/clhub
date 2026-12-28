@@ -116,7 +116,7 @@ export function setGrowing(yes: boolean): void;
 export function setGrid(yes: boolean): void;
 export function setWalling(yes: boolean): void;
 /** What a finger paints inside, a whole room at a time or not, and the rank of the colour; null: nothing any more. */
-export function setPaint(paint: { what: "floor" | "walls"; whole: boolean; color: number } | null): void;
+export function setPaint(paint: { what: "floor" | "walls" | "windows"; whole: boolean; color: number } | null): void;
 /** An arrow of the panel, as those of the keyboard: right, left, up, down as one sees it. */
 export function nudge(way: "r" | "l" | "u" | "d"): void;
 export function select(tag: string | null): void;

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { FLOORS, INSIDE_COLORS, ROOM, innerLines, lineKey, roomOf, walling } from "../domain/house";
 import { allCells, areaOf, facesOf } from "../domain/paint";
+import { outer } from "../domain/panes";
 import { bas } from "./bricks";
 import { home } from "./decorate";
 import { space } from "./space";
@@ -8,7 +9,8 @@ import { world } from "./state";
 
 /**
  * Painting inside: the finger on a floor or on a wall, and what it is about to paint, in its colour. `world.paint`:
- * { what: "floor" | "walls", whole: a room at a time or not, color: its rank }.
+ * { what: "floor" | "walls", whole: a room at a time or not, color: its rank }; or { what: "windows" }: a finger on
+ * a wall puts its window there (domain/panes.ts).
  */
 export const TALL = 2.9;
 export const LOW = 0.92;
@@ -68,7 +70,9 @@ let stroke = null;
 /** Takes the brush where the ray (o, d) goes; false: nothing to paint there. */
 export function startPaint(o, d, ground) {
   const h = home();
-  stroke = { h, all: standing(h), spots: [], seen: new Set() };
+  const all = standing(h);
+  // Windows are in the walls of the house, not in those between two rooms.
+  stroke = { h, all: world.paint.what == "windows" ? all.filter((w) => outer(h, roomOf(h, w.face), w.face[2])) : all, spots: [], seen: new Set() };
   drawPaint(o, d, ground);
   if (stroke.spots.length) return true;
   endPaint();
@@ -80,7 +84,15 @@ export function drawPaint(o, d, ground) {
     { h, all, spots, seen } = stroke,
     add = (list) => list.forEach((s) => !seen.has(s + "") && (seen.add(s + ""), spots.push(s))),
     floor = ground && roomOf(h, ground.map(Math.floor)) ? ground.map(Math.floor) : null,
-    face = what == "walls" ? (faceOn(all, o, d) ?? (floor && faceBy(all, ground))) : null;
+    face = what != "floor" ? (faceOn(all, o, d) ?? (floor && faceBy(all, ground))) : null;
+  if (what == "windows") {
+    // It follows the finger: only the last wall counts.
+    if (!face) return;
+    spots.length = 0;
+    seen.clear();
+    add([face.face]);
+    return show();
+  }
   // A room at a time, the first one touched is the one: the finger may tremble.
   if (whole) {
     if (spots.length) return;
@@ -110,7 +122,7 @@ function show() {
       m.renderOrder = 3;
       marks.add(m);
     };
-  wet.color.set(what == "walls" ? INSIDE_COLORS[color] : FLOORS[color].c).convertSRGBToLinear();
+  wet.color.set(what == "windows" ? "#8fd0f5" : what == "walls" ? INSIDE_COLORS[color] : FLOORS[color].c).convertSRGBToLinear();
   if (what == "floor")
     for (const [x, y] of stroke.spots) put(FLAT, x + 0.5, y + 0.5, 0.03, 1, 1, 0);
   else

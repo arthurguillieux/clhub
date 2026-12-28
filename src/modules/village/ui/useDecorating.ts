@@ -7,6 +7,7 @@ import { choicesOf, furniture } from "../domain/catalog";
 import { FINE, type House, type Line } from "../domain/house";
 import { gateOf, lotOf } from "../domain/lots";
 import { paintFloor, paintWalls, type Face } from "../domain/paint";
+import { touchPane } from "../domain/panes";
 import { heldAbove, onStorey, upstairs } from "../domain/storey";
 import type { VillageHome } from "../types";
 import { changeHouse, onCrossed, saveHouseNow, villageNow, type loadEngine } from "./store";
@@ -19,9 +20,9 @@ const NO_ROOM = "Pas la place ici.";
 export const numberOf = (tag: string | null) => Number(tag?.split(":")[1] ?? -1);
 const isPiece = (tag: string | null): tag is string => !!tag && /^(yard|it):/.test(tag);
 
-/** What the finger paints inside: floors or walls, a whole room at a time or not, in which colour. */
+/** What the finger does on the walls or the floor inside: paints them, a whole room at a time or not, in which colour; or puts the windows where they go. */
 export interface Brush {
-  what: "floor" | "walls";
+  what: "floor" | "walls" | "windows";
   whole: boolean;
   color: number;
 }
@@ -223,6 +224,7 @@ export function useDecorating(engine: RefObject<Engine | null>, mine: VillageHom
     // Already that colour: nothing to do, and nothing to say.
     onPaint: (spots) => {
       const b = held.current;
+      if (b?.what === "windows") return void apply((h) => touchPane(h, spots.at(-1) as Face), "Touche un mur qui donne dehors.");
       if (b) apply((h) => ({ house: b.what === "floor" ? paintFloor(h, spots as Cell[], b.color) : paintWalls(h, spots as Face[], b.color) }));
     },
   };
