@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blocks, defaultHouse, entryOf, fits, houseFits, passage, settle, shutCells, soundHouse, welcome, type Dweller, type House } from "./house";
-import { gateOf, lots, opensNorth, PLOT, roads } from "./lots";
+import { gateOf, lots, opensNorth, PLOT, ROAD, roads } from "./lots";
 
 const homes = Array.from({ length: 60 }, (_, i) => `maison-${i}`);
 const family: Dweller[] = [{ id: "a" }, { id: "b", baby: true, girl: true }];
@@ -88,7 +88,7 @@ describe("the plots", () => {
     expect(all.some((l) => l.x === 13 && l.y === 13)).toBe(false);
     for (const l of all) {
       const gate = l.y + gateOf(l)[1];
-      expect(roads(all).some((r) => (opensNorth(l) ? gate - r === 2 : r - gate === 1)), `${l.x},${l.y}`).toBe(true);
+      expect(roads(all).some((r) => (opensNorth(l) ? gate - r === ROAD : r - gate === 1)), `${l.x},${l.y}`).toBe(true);
     }
     expect(lots(3)).toEqual(all.slice(0, 3));
   });

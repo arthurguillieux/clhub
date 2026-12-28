@@ -67,10 +67,13 @@ export const CORNERS: Record<string, Corner> = {
     preview: "arene",
     links: [{ label: "Entrer dans l'arène", href: "/jeux/arene" }],
   },
-  velos: {
-    name: "Les vélos", look: "store",
-    text: "La boutique est en travaux, mais les prix sont déjà en vitrine. Le vélo de ville : 1 000 000 €. La sonnette est en option. Tu fouilles tes poches : deux boutons et un ticket de caisse.",
-    links: [],
+  atelier: {
+    name: "L'Atelier", look: "store",
+    text: "On aménage encore l'intérieur. Bientôt, la Prêtothèque et la cabane à dons s'installent ici.",
+    links: [
+      { label: "Aller à la Prêtothèque", href: "/pretotheque" },
+      { label: "Les cabanes à dons", href: "/dons" },
+    ],
   },
   pret: {
     name: "La Prêtothèque", look: "store",

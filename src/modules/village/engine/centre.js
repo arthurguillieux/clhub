@@ -255,12 +255,14 @@ export function centre(b, m) {
   palace(b, m);
   // The shops stand along the west side, their windows to the square, where one always sees them.
   const front = (y, o, dress) => b.at(-6.45, y, 0.05, -1, 1, () => shop(b, m, o, dress));
-  front(-0.78, { w: 3.1, wall: "#cfe0e6", front: "#c8342f", awn: ["#f2b632", "#fffaf0"], roof: "#3f6f8a" }, (y, w) => {
-    // One of gold, on its stand above the door; the others are outside, chained.
-    b.box(-0.6, y + 0.02, 2.3, 1.2, 0.24, 0.05, IRON);
-    bicycle(b, "#ffc933", 1.05, 0, y + 0.14, 2.34);
-    bicycle(b, "#2f9e6b", 0.92, -1.05, y + 0.62, 0);
-    bicycle(b, "#3f7fe0", 0.92, 1.05, y + 0.62, 0);
+  front(-0.78, { w: 3.1, wall: "#dfe6dc", front: "#3f6f8a", awn: ["#f2b632", "#fffaf0"], roof: "#3f6f8a" }, (y, w) => {
+    // A spanner and a hammer crossed over the door; a ladder, and a crate of things to give outside.
+    const steel = "#c9ced8";
+    b.rod([-0.32, y + 0.14, 2.36], [0.26, y + 0.14, 2.86], 0.045, steel, "me", 8).tor(0.33, y + 0.14, 2.92, 0.1, 0.04, steel, 0, "me", 4.4).tor(-0.37, y + 0.14, 2.31, 0.07, 0.03, steel, 0, "me");
+    b.rod([0.34, y + 0.2, 2.32], [-0.24, y + 0.2, 2.84], 0.042, "#a8703f", "wv", 8).at(-0.27, y + 0.2, 2.86, 0, 1, () => b.box(-0.2, -0.07, -0.02, 0.36, 0.14, 0.15, "#5a5f6c", "me", 0.03));
+    for (const s of [-1, 1]) b.rod([-1.18 + s * 0.17, y + 0.62, 0], [-1.18 + s * 0.13, y + 0.16, 1.75], 0.03, "#c08a4e", "wv", 6);
+    for (let i = 0; i < 6; i++) b.rod([-1.33, y + 0.58 - i * 0.075, 0.2 + i * 0.27], [-1.03, y + 0.58 - i * 0.075, 0.2 + i * 0.27], 0.02, "#c08a4e", "wv", 6);
+    b.box(0.82, y + 0.28, 0, 0.74, 0.5, 0.36, "#a8703f", "wv", 0.02).sph(1.02, y + 0.5, 0.42, 0.15, "#ff8a6b", "m", 1, 1, 1, 10).box(1.16, y + 0.4, 0.3, 0.13, 0.26, 0.3, "#4a90d9", "m", 0.02).box(1.32, y + 0.4, 0.3, 0.1, 0.26, 0.24, "#e8b33a", "m", 0.02).cyl(1.0, y + 0.36, 0.3, 0.02, 0.02, 0.42, "#7a5230", "m", 6).sph(1.0, y + 0.36, 0.74, 0.06, "#8fbfa2");
     closed(b, y, w, "#f2b632");
   });
   front(2.5, { w: 3.3, wall: "#f0e2c4", front: "#2f6b58", awn: ["#7fb59a", "#fff6e2"], roof: "#4b5a70" }, (y, w) => {

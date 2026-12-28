@@ -1,5 +1,6 @@
 import * as T from "three";
 import { Batch, bentVertex, clamp, now, rand, shade, still, uB, uG } from "./bricks";
+import { ROAD } from "../domain/lots";
 import { burst } from "./dust";
 import { playAura } from "./sound";
 import { haze, standFar } from "./horizon";
@@ -14,10 +15,10 @@ import { air } from "./sun";
 
 const TAU = Math.PI * 2;
 /** Where it stands across the roads, one after the other; and the road I am on. */
-const veils = () => world.roads.map((y) => [world.bounds.x1 + 0.9, y + 1]);
+const veils = () => world.roads.map((y) => [world.bounds.x1 + 0.9, y + ROAD / 2]);
 const wayOf = (y) => world.roads.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
 /** The forest and its tower, seen from the village: at the end of its second road, or nearly. */
-const woodsAt = () => [world.bounds.x1 + 0.9, world.roads[1] + 1];
+const woodsAt = () => [world.bounds.x1 + 0.9, world.roads[1] + ROAD / 2];
 export const barred = () => world.east?.way != "open";
 
 /** How far behind the gate it stands, and how small it looks from here. */
@@ -114,12 +115,12 @@ export function veil() {
   const g = new T.Group();
   sheet ??= new T.ShaderMaterial({ uniforms, vertexShader: bentVertex, fragmentShader: FLAMES, transparent: true, depthWrite: false, side: T.DoubleSide });
   for (const [x, y] of veils())
-    for (const [dx, w, h] of [[0, 10.4, 5.2], [1.5, 13, 6.6]]) {
+    for (const [dx, w, h] of [[0, 11.4, 5.2], [1.5, 14, 6.6]]) {
       const m = new T.Mesh(new T.PlaneGeometry(w, h), sheet);
       m.rotation.y = Math.PI / 2 + (dx ? 0.12 : -0.08);
       m.position.set(x + dx, h / 2 - 0.05, y);
       m.renderOrder = 3 - dx;
-      m.userData.t = "aller:aura:" + (y - 1);
+      m.userData.t = "aller:aura:" + (y - ROAD / 2);
       g.add(m);
     }
   return g;
@@ -137,7 +138,7 @@ export function repel(tell) {
   if (shove) return;
   me.path = null;
   const way = wayOf(me.y),
-    to = [world.bounds.x1 - 5.2, clamp(me.y, way - 0.4, way + 1.2)];
+    to = [world.bounds.x1 - 5.2, clamp(me.y, way - 0.4, way + ROAD - 0.8)];
   shove = { t0: now(), from: [me.x, me.y], to, tell };
   me.a = Math.PI / 2;
   playAura();

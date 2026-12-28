@@ -54,6 +54,8 @@ export interface Trophy {
 /** What /api/village answers: the village without what changes every minute (who is here comes from the presence). */
 export interface VillageData {
   me: string;
+  /** The plot of the park, where nobody lives (data/park.ts). */
+  park: number;
   people: { id: string; name: string; look: Look; made: boolean; /** They have been to the village. */ came: boolean }[];
   homes: VillageHome[];
   trophies: Record<string, Trophy[]>;

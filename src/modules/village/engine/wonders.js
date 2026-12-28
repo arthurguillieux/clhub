@@ -9,6 +9,7 @@ import { burst } from "./dust";
 import { beside, hail } from "./friends";
 import { pieceModel } from "./furniture";
 import { lyingThing } from "./keepsakes";
+import { bellAt, snowmanAt } from "./park";
 import { ring } from "./sound";
 import { space } from "./space";
 import { nameOf, together, world } from "./state";
@@ -47,9 +48,6 @@ export function dismissWonders() {
 }
 const act = (x, y, t, n, more) => world.stage.acts.push({ x: x - 0.5, y: y - 0.5, t, n, ...more });
 
-/** Where the bell hangs, and where the snowman grows: on either side of the square of the Agora. */
-export const BELL = [23, 27];
-export const SNOWMAN = [25, 25];
 const PARTS = ["Rouler une grosse boule de neige", "Rouler la deuxième boule", "Rouler la tête", "Lui faire un visage", "Lui trouver un chapeau"];
 
 function bell() {
@@ -146,7 +144,9 @@ export function callWonders() {
     }
   }
   if (t != "village") return;
-  const [g, hung] = bell();
+  const [g, hung] = bell(),
+    BELL = bellAt(),
+    SNOWMAN = snowmanAt();
   put("bell", g, BELL[0] + 0.5, BELL[1] + 0.5, 0.08, { t: "bell", hung });
   world.stage.soft.add(BELL + "");
   act(BELL[0] + 0.5, BELL[1] + 0.5, "bell", "Sonner la cloche", { rd: 1.7 });
@@ -155,7 +155,7 @@ export function callWonders() {
     const old = grown;
     grown = n;
     if (n) {
-      put("snowman", snowman(n), SNOWMAN[0] + 0.5, SNOWMAN[1] + 0.5, 0.06, { t: "snow", from: n > old && old >= 0 ? now() : 0 });
+      put("snowman", snowman(n), SNOWMAN[0] + 0.5, SNOWMAN[1] + 0.5, 0.12, { t: "snow", from: n > old && old >= 0 ? now() : 0 });
       world.stage.soft.add(SNOWMAN + "");
     }
     act(SNOWMAN[0] + 0.5, SNOWMAN[1] + 0.5, "snow", n < PARTS.length ? PARTS[n] : "Admirer le bonhomme de neige", { rd: 1.7 });
@@ -237,7 +237,7 @@ export function runTurkey() {
   remove(find("turkey"));
   const { x0, x1 } = world.bounds,
     { me } = world,
-    road = [...world.roads].sort((a, b) => Math.abs(a - me.y) - Math.abs(b - me.y))[0] ?? 12,
+    road = [...world.roads].sort((a, b) => Math.abs(a - me.y) - Math.abs(b - me.y))[0] ?? 10,
     way = Math.random() < 0.5 ? 1 : -1;
   // It appears at the edge of what one sees.
   const from = clamp(me.x - way * 17, x0, x1),
@@ -403,6 +403,8 @@ export function wonderNear() {
 
 /** Something was touched, or chosen beside it. False when it is none of these. */
 export function meetWonder(k, a) {
+  const BELL = bellAt(),
+    SNOWMAN = snowmanAt();
   if (k == "keep") {
     const p = find("keep:" + a);
     if (!p) return true;

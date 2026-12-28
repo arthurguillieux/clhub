@@ -23,9 +23,11 @@ export function roofs(members: { id: string; householdId: string | null; ownHous
  * Each home keeps its plot for good; a new one gets the first that nobody lives on. `known`: the plots given so far,
  * those of homes that are gone included. `changed`: what to write down.
  */
-export function plots(homes: string[], known: Map<string, number>): { at: Map<string, number>; changed: Map<string, number> } {
+/** `kept`: a plot nobody new settles on, the park's. */
+export function plots(homes: string[], known: Map<string, number>, kept: number | null = null): { at: Map<string, number>; changed: Map<string, number> } {
   const at = new Map(homes.flatMap((id) => (known.has(id) ? [[id, known.get(id)!] as const] : [])));
   const taken = new Set(at.values());
+  if (kept !== null) taken.add(kept);
   const changed = new Map<string, number>();
   let next = 0;
   for (const id of homes) {

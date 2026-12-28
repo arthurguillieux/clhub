@@ -67,10 +67,14 @@ describe("a house of the village", () => {
       return { up, plot, came: v.people.find((p) => p.id === me)!.came, chests: v.chests.length };
     };
     expect(await seen(lea)).toEqual({ up: false, plot: null, came: false, chests: 0 });
-    const taken = (await loadVillage(lea)).homes.flatMap((h) => (h.plot === null ? [] : [h.plot]));
+    const { homes, park } = await loadVillage(lea);
+    const taken = [park, ...homes.flatMap((h) => (h.plot === null ? [] : [h.plot]))];
     const [first, second, third] = freeLots(taken) as [number, number, number];
     // Not one of those that are offered.
     expect(await raiseHouse(lea, 5000)).toBe("taken");
+    // Nor the park, that stays where it is.
+    expect(await raiseHouse(lea, park)).toBe("taken");
+    expect((await loadVillage(noe)).park).toBe(park);
     expect((await seen(lea)).up).toBe(false);
     expect(await raiseHouse(lea, second)).toBe("up");
     expect(await seen(lea)).toMatchObject({ up: true, plot: second, came: true });
@@ -104,7 +108,8 @@ describe("a house of the village", () => {
         await db.insert(user).values({ id: userId, email: `village-${userId}@example.com`, name, emailVerified: true });
         two.push((await db.insert(member).values({ userId }).returning())[0]!.id);
       }
-      const [plot] = freeLots((await loadVillage(lea)).homes.flatMap((h) => (h.plot === null ? [] : [h.plot])));
+      const now = await loadVillage(lea);
+      const [plot] = freeLots([now.park, ...now.homes.flatMap((h) => (h.plot === null ? [] : [h.plot]))]);
       expect((await Promise.all(two.map((id) => raiseHouse(id, plot)))).sort()).toEqual(["taken", "up"]);
     } finally {
       await db.delete(member).where(inArray(member.userId, more));

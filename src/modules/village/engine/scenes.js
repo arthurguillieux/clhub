@@ -32,7 +32,8 @@ import { NOTE_COLORS, stopsOne } from "../domain/catalog";
 import { chestSpot } from "../domain/chests";
 import { letterboxOf, slabsOf } from "../domain/path";
 import { roomSpots } from "../domain/edit";
-import { gateOf, lotOf, PLOT, WAYS } from "../domain/lots";
+import { gateOf, lotOf, PLOT, ROAD, WAYS } from "../domain/lots";
+import { parkAt } from "../domain/park";
 import { glade, gladeBlocks, gladesOf } from "./glades";
 import { onSouthRoad } from "../domain/south";
 import { barred, farTower, farWoods, veil } from "./aura";
@@ -45,6 +46,7 @@ import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wil
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
 import { AGORA_DOOR, NOTICES, SEATS, SHOPS, WALLED } from "../domain/square";
+import { parkActs, parkGround, parkSeats, parkWalls } from "./park";
 import { isRoom } from "../domain/rooms";
 import { Batch, base, pick, rand, shade } from "./bricks";
 import { PIECES, colorOf, pieceModel } from "./furniture";
@@ -162,9 +164,9 @@ function groundOf(k) {
   world.seed = 11;
   soil(b, 21, 21, m.g);
   const far = Math.max(102, world.bounds.y1 + 60);
-  for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, 2.16, 3, 0.24, m.rd, "pv", 0);
+  for (const a of WAYS) for (let q = -9; q < far; q += 3) b.box(a - 0.08, q, -0.2, ROAD + 0.16, 3, 0.24, m.rd, "pv", 0);
   // To the west, the roads stop at the forest.
-  for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, 2.16, 0.241, m.rd, "pv", 0);
+  for (const a of world.roads) for (let q = -30; q < 102; q += 3) b.box(q, a - 0.08, -0.2, 3, ROAD + 0.16, 0.241, m.rd, "pv", 0);
   const near = (x, y, d) => world.ground.some(([a, c]) => x > a - d && x < a + PLOT + d && y > c - d && y < c + PLOT + d);
   const pond = [
     [-17, 41],
@@ -179,12 +181,12 @@ function groundOf(k) {
   for (let i = 0; i < (coarse || world.width <= 640 ? 150 : 270); i++) {
     const x = -40 + rand() * 122,
       y = -40 + rand() * 122,
-      v = (x > -7 && x < 49 && y > -7 && y < 49) || near(x, y, 1.6),
-      ro = WAYS.some((a) => Math.abs(x - a - 1) < 2.6) || world.roads.some((a) => Math.abs(y - a - 1) < 2.6);
+      v = (x > -8 && x < 50 && y > -8 && y < 50) || near(x, y, 1.6),
+      ro = WAYS.some((a) => Math.abs(x - a - ROAD / 2) < 3.1) || world.roads.some((a) => Math.abs(y - a - ROAD / 2) < 3.1);
     // Nothing tall between the camera and the houses, nor on the pond.
     if (v || ro || inForest(x - 2, y) || (x < EDGE.x1 && y > EDGE.y0 - 2 && y < EDGE.y1 + 6) || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
     // To the south, along the two roads, others are planted (southroad.js).
-    if (y > world.bounds.y1 && y < world.bounds.y1 + 66 && x > -8 && x < 50) continue;
+    if (y > world.bounds.y1 && y < world.bounds.y1 + 66 && x > -9 && x < 51) continue;
     const s = 0.9 + rand() * 1.1;
     if (m.snow || rand() < 0.45)
       pine(b, x, y, s, m.snow, 0, ["#2c6b4a", "#357553", "#2a5f56"][i % 3])
@@ -202,9 +204,9 @@ function groundOf(k) {
       const x = -10 + rand() * 62,
         y = -10 + rand() * 62;
       if (
-        ((x < -6 || x > 48) && y > 12 && y < 30) ||
-        WAYS.some((a) => (x > a - 0.4 && x < a + 2.4) || (y > a - 0.4 && y < a + 2.4)) ||
-        (x > -5 && x < 47 && y > -5 && y < 47 && !(x > 13 && x < 29 && y > 13 && y < 29 && Math.hypot(x - 21, y - 21) > 5.3))
+        ((x < -7 || x > 49) && y > 12 && y < 30) ||
+        WAYS.some((a) => (x > a - 0.4 && x < a + ROAD + 0.4) || (y > a - 0.4 && y < a + ROAD + 0.4)) ||
+        (x > -6 && x < 48 && y > -6 && y < 48 && !(x > 13 && x < 29 && y > 13 && y < 29 && Math.hypot(x - 21, y - 21) > 5.3))
       )
         continue;
       const c = ["#ff6f7d", "#ffd23f", "#ffffff", "#b98bf0", "#ff9a4d"][i % 5];
@@ -223,26 +225,27 @@ function groundOf(k) {
     b.cyl(0, 0, -0.1, 7.4, 7.6, 0.16, shade(m.g, 1.06), "m", 40).cyl(0, 0, -0.05, 6.6, 6.6, 0.13, m.snow ? "#b8dcf0" : "#4f9fc4", "gl", 40),
   );
   for (const [x, y] of [
-    [10.4, 5],
+    [9.4, 5],
     [13.6, 19],
-    [10.4, 36],
+    [9.4, 36],
     [28.4, 5],
-    [31.6, 21],
+    [32.6, 21],
     [28.4, 36],
-    [4, 10.4],
+    [4, 9.4],
     [18, 13.4],
-    [37, 10.4],
+    [37, 9.4],
     [4, 28.4],
     [37, 28.4],
     [5, 13.6],
-    [36, 31.6],
-    [54.4, 31.6],
-    [-9.6, 31.6],
+    [36, 32.6],
+    [54.4, 32.6],
+    [-9.6, 32.6],
     [-7.6, 13.6],
-    [48.6, 10.4],
+    [49.6, 9.4],
   ])
     if (!near(x, y, 0)) lampPost(b, x, y, m.lit);
   b.at(21, 21, 0.08, 0, 1, () => centre(b, m));
+  b.at(parkAt(world.park).x, parkAt(world.park).y, 0.02, 0, 1, () => parkGround(b, m));
   if (m.dec)
     dressStreets(
       b,
@@ -499,7 +502,7 @@ export function villageScene() {
       smoke.push([ox + h.hx + W / 2 + a, oy + h.hy + DD / 2 + c, 0.7 + ST * (h.lv == 2 ? 2 : 1) + Math.min(q.w, q.d) * OUTSIDE * 0.46 + 0.1]);
     }
   });
-  for (const c of WALLED) bl.add(c + "");
+  for (const c of [...WALLED, ...parkWalls()]) bl.add(c + "");
   adB(SQUARE, 0, 0, soft);
   if (m.dec) adB(STREET_CELLS, 0, 0, soft);
   squareTrees(m).forEach(([x, y, s], n) => {
@@ -539,6 +542,7 @@ export function villageScene() {
     if (!word && !world.edit) labs.push({ x: 25, y: 21.3, z: 2.2, n: "Le panneau", t: "z:affiche", c: "far" });
   }
   SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
+  parkActs(acts, labs, whole);
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
   treeCells().forEach((c) => soft.add(c));
   // What is looked after together (commons.js): for those it is open to.
@@ -554,7 +558,7 @@ export function villageScene() {
   acts.push({ x: gx, y: gy, rd: 3, ...(opensTo("bois", world.builder) ? { t: "bois", n: SITES.bois.open ? "Entrer dans les Bois perdus" : "Passer derrière le panneau" } : { t: "site:bois", n: "Lire le panneau" }) });
   const { x0, y0, x1, y1 } = world.bounds;
   // At the end of the two roads to the south, the other town on its hill. A few steps out of the village, on either, the professor comes running (professor.js).
-  if (!world.edit) for (const x of WAYS) labs.push({ x: x + 1, y: y1 + 4, z: 0.5, n: SITES.sud.n, t: "walk:" + [x, y1 + 4], c: "far" });
+  if (!world.edit) for (const x of WAYS) labs.push({ x: x + ROAD / 2, y: y1 + 4, z: 0.5, n: SITES.sud.n, t: "walk:" + [x + 1, y1 + 4], c: "far" });
   G.push(farTown());
   // To the east, the tower over the trees, and across each road what keeps people away from it (data/east.ts).
   {
@@ -563,13 +567,13 @@ export function villageScene() {
     G.push(farTower());
     if (barred()) G.push(veil());
     for (const y of world.roads) {
-      if (!world.edit) labs.push({ x: x1 + 0.4, y: y + 1, z: 3, n: "La forêt de l'est", t: "aller:" + eastDoor(y), c: "far" });
-      acts.push({ x: x1 - 1, y, rd: 2.6, t: eastDoor(y), n: barred() ? "Avancer vers l'aura" : "Entrer dans la forêt de l'est" });
+      if (!world.edit) labs.push({ x: x1 + 0.4, y: y + ROAD / 2, z: 3, n: "La forêt de l'est", t: "aller:" + eastDoor(y), c: "far" });
+      acts.push({ x: x1 - 1, y: y + 1, rd: 2.6, t: eastDoor(y), n: barred() ? "Avancer vers l'aura" : "Entrer dans la forêt de l'est" });
       G.push(threshold(x1 + 0.6, y));
     }
   }
   return {
-    doors: [...world.roads.map((y) => ({ x: x1 - 1, y: y + 0.5, side: "e", t: eastDoor(y), wide: 1.6 })), ...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy + 0.5, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 0.5, y: y1 + 4, side: "s", t: "sud", wide: 1.6 })) : [])],
+    doors: [...world.roads.map((y) => ({ x: x1 - 1, y: y + 1, side: "e", t: eastDoor(y), wide: 2.1 })), ...(opensTo("bois", world.builder) ? [{ x: EDGE.x0, y: gy, side: "w", t: "bois", wide: 2 }] : []), ...(SITES.sud.open ? WAYS.map((x) => ({ x: x + 1, y: y1 + 4, side: "s", t: "sud", wide: 2.1 })) : [])],
     x0: Math.min(x0, WILD.x0, EDGE.x0),
     y0: WILD.y0,
     w: Math.max(x1, WILD.x1),
@@ -581,7 +585,7 @@ export function villageScene() {
     acts,
     labs,
     smoke,
-    seats: SEATS,
+    seats: [...SEATS, ...parkSeats()],
     name: "Le village",
     ok: (x, y) => (x >= x0 && x < x1 && y >= y0 && y < y1) || inWild(x, y) || onEdge(x, y) || onSouthRoad(x, y, y1),
     pass: () => true,

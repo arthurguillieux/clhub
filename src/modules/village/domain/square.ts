@@ -29,7 +29,7 @@ export const AGORA_DOOR: [number, number] = [21, 20];
 
 /** The shops, their door on the square. */
 export const SHOPS = {
-  velos: { n: "Les vélos", at: [16, 20], z: 4.1 },
+  atelier: { n: "L'Atelier", at: [16, 20], z: 4.1 },
   the: { n: "Le salon de thé", at: [16, 23], z: 4.1 },
   bar: { n: "Le bar à jeux", at: [16, 26], z: 4.1 },
 } as const satisfies Record<string, { n: string; at: [number, number]; z: number }>;

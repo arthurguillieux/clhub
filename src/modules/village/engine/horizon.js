@@ -155,7 +155,7 @@ export function farTown() {
     }
     b.halo(0, -2, 2.5, 26, "#3d2f1c");
   }
-  return standFar("town", veiled(b.group(), haze() + 0.1), WAYS[0] + 10, world.bounds.y1 + FAR, { small: SMALL, lift: 9, low: -4, high: 9, wide: 0.9 });
+  return standFar("town", veiled(b.group(), haze() + 0.1), (WAYS[0] + WAYS[1] + 3) / 2, world.bounds.y1 + FAR, { small: SMALL, lift: 9, low: -4, high: 9, wide: 0.9 });
 }
 /** Where one goes when it is touched: a few steps out, on the nearest road. */
-export const towardsTown = () => "walk:" + [roadOf(world.me.x), world.bounds.y1 + 4];
+export const towardsTown = () => "walk:" + [roadOf(world.me.x) + 1, world.bounds.y1 + 4];

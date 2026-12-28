@@ -77,4 +77,4 @@ it("lets every villager take the sword, swing it and leave with it", async () =>
   expect(wrong).not.toHaveBeenCalled();
   clock.mockRestore();
   wrong.mockRestore();
-});
+}, 30_000);

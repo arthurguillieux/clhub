@@ -3,8 +3,8 @@ import { bicycle } from "./centre";
 import { world } from "./state";
 
 /**
- * The bicycle: twice as fast as on foot, in the streets of the village and nowhere else. For now only the admins have one;
- * the others know its price (ui/places.ts › velos). Everyone sees who rides (domain/spot.ts › HOWS).
+ * The bicycle: twice as fast as on foot, in the streets of the village and nowhere else. There are three, for everyone, in
+ * the rack of the park (engine/park.js). Everyone sees who rides (domain/spot.ts › HOWS).
  */
 const FASTER = 1.9;
 const HIGH = 0.4;
@@ -12,18 +12,18 @@ let model = null;
 const make = () => {
   if (!model) {
     const b = new Batch();
-    bicycle(b, "#ffc933", 1.2);
+    bicycle(b, "#6fbf9b", 1.2);
     model = b.group();
     model.rotation.y = -Math.PI / 2;
   }
   return model.clone();
 };
 
-/** Gets on, or off; false when there is no bicycle to be had here. */
+/** Gets on, or off; false when one can't ride here. */
 export function ride(yes) {
-  const { me, scene, builder } = world;
+  const { me, scene } = world;
   if (!me) return false;
-  me.bike = !!yes && builder && scene.t == "village";
+  me.bike = !!yes && scene.t == "village";
   if (!me.bike) park(me);
   return me.bike;
 }

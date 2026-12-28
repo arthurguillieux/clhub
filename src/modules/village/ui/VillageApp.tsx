@@ -126,7 +126,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     asked.current = true;
     setPanel({ kind: "raise" });
   }, [calm, bare, discovered, start.plot]);
-  const free_ = mine && data ? freeLots(data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))) : [];
+  const free_ = mine && data ? freeLots([data.park, ...data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))]) : [];
   // They shine as long as I am choosing.
   const offered = panel?.kind === "raise" && !casting ? free_.join() : "";
   useEffect(() => {
@@ -493,8 +493,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                     💬
                   </Bubble>
                 )}
-                {free && data?.builder && scene.t === "village" && (
-                  <Bubble label={riding ? "Ranger mon vélo" : "Prendre mon vélo"} hint={riding ? "Descendre du vélo" : "Vélo"} pressed={riding} onClick={() => engine.current?.ride(!riding)}>
+                {free && riding && (
+                  <Bubble label="Rendre le vélo" hint="Descendre du vélo" pressed onClick={() => engine.current?.ride(false)}>
                     🚲
                   </Bubble>
                 )}

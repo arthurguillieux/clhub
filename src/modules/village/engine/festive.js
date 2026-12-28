@@ -194,12 +194,12 @@ export const FESTIVE_INSIDE = {
 /** Lights over a road, from one side to the other: `r` 0 across a road running north to south. */
 const overRoad = (b, x, y, r, hall) =>
   b.at(x, y, 0, r, 1, () => {
-    for (const q of [-1.35, 1.35]) {
+    for (const q of [-1.85, 1.85]) {
       b.cyl(q, 0, 0, 0.05, 0.07, 2.5, "#33334a", "me", 8).cyl(q, 0, 0, 0.13, 0.16, 0.14, "#33334a", "me", 8);
       if (hall) pumpkin(b, q, 0.32, 0.75);
       else b.box(q - 0.12, 0.05, 1.5, 0.24, 0.07, 0.12, RED, "gl", 0.03).box(q - 0.03, 0.06, 1.32, 0.06, 0.05, 0.24, RED, "gl", 0.02);
     }
-    for (const z of [2.5, 2.2]) string(b, [-1.35, 0, z], [1.35, 0, z], 0.35, 13, hall ? SPOOKY : 0);
+    for (const z of [2.5, 2.2]) string(b, [-1.85, 0, z], [1.85, 0, z], 0.4, 17, hall ? SPOOKY : 0);
     if (hall) b.at(0, 0, 1.75, 0, 1, () => pumpkin(b, 0, 0, 0.8));
     else b.sph(0, 0, 2.05, 0.2, GOLD, "on", 1, 1, 1, 6).halo(0, 0, 2.05, 2.2, "#8a5a20");
   });
@@ -215,8 +215,8 @@ export const STREET_CELLS = [
 /** The streets, dressed: strings of lights over the roads, and the square of the Agora. */
 export function dressStreets(b, dec, roads, free) {
   const hall = dec == "hall";
-  for (const x of [12, 30]) for (const y of [4, 38]) overRoad(b, x, y, 0, hall);
-  for (const y of roads) for (const x of [0, 18, 24, 42]) if (free(x, y + 1)) overRoad(b, x, y + 1, 1, hall);
+  for (const x of [11.5, 30.5]) for (const y of [4, 38]) overRoad(b, x, y, 0, hall);
+  for (const y of roads) for (const x of [0, 18, 24, 42]) if (free(x, y + 1.5)) overRoad(b, x, y + 1.5, 1, hall);
   STREET_CELLS.forEach(([x, y], i) => {
     if (!hall) cane(b, x + 0.5, y + 0.5, 1.25);
     else if (i % 3 == 0) ghost(b, x + 0.5, y + 0.5, 1);

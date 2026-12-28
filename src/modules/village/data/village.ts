@@ -22,6 +22,7 @@ import type { Trophy, VillageData, VillageKid } from "../types";
 import { givenTo, markOpened, openedBy, sentChests } from "./chests";
 import { founders } from "./founders";
 import { countUnread, papers } from "./notes";
+import { layPark, parkOf } from "./park";
 import { homeOf, progressOf } from "./prizes";
 import { wateredIn } from "./plants";
 import { albumOf, birthdaysOn, snowmanOf } from "./souvenirs";
@@ -111,22 +112,25 @@ async function give(tx: Tx, homes: Living[], at: Map<string, number>) {
 /** A home goes with those whose id it has. */
 const ownerOf = (id: string, members: string[]) => (members.includes(id) ? { memberId: id } : { householdId: id });
 
-/** Every house that stands, on its plot. A plot is chosen when the house appears (`raiseHouse`); who takes a house of their own later is given one here. */
-async function settled(all: Living[]): Promise<Map<string, Saved>> {
+/** Every house that stands, on its plot, and the park on its own. A plot is chosen when the house appears (`raiseHouse`); who takes a house of their own later is given one here. */
+async function settled(all: Living[]): Promise<{ saved: Map<string, Saved>; park: number }> {
   const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, house: villageHome.house, rev: villageHome.rev, updatedAt: villageHome.updatedAt }).from(villageHome);
   const up = (list: Living[]) => list.filter((r) => r.up).map((r) => r.id);
   const known = (rows: Saved[]) => new Map(rows.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
-  let rows = await read();
-  if (plots(up(all), known(rows)).changed.size) {
+  let [rows, park] = await Promise.all([read(), parkOf()]);
+  if (park === null || plots(up(all), known(rows), park).changed.size) {
+    let laid = park;
     await db.transaction(async (tx) => {
       const homes = await whoLivesWhere(tx);
       const now = await tx.select({ id: villageHome.id, plot: villageHome.plot }).from(villageHome);
-      const { changed } = plots(up(homes), new Map(now.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const]))));
+      const given = new Map(now.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
+      laid = await layPark(tx, up(homes).flatMap((id) => given.get(id) ?? []));
+      const { changed } = plots(up(homes), given, laid);
       if (changed.size) await give(tx, homes, changed);
     });
-    rows = await read();
+    [rows, park] = [await read(), laid];
   }
-  return new Map(rows.map((r) => [r.id, r]));
+  return { saved: new Map(rows.map((r) => [r.id, r])), park: park! };
 }
 
 /** The whole village, as this member sees it; whether they lead the works depends on who asks (data/builder.ts). */
@@ -164,7 +168,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     kidsAt.set(roof.id, [...(kidsAt.get(roof.id) ?? []), { id: k.id, name, named: !!k.name, baby: isBaby(k.bornOn, now), look, bed: readBedtime(k.bedtime), mine: theirs.includes(me), girl: k.kind === "fille" }]);
   }
   const feast = festivityOf(decorOn(await decorMode(), now));
-  const saved = await settled(all);
+  const { saved, park } = await settled(all);
   const homes = all.flatMap((r) => {
     const children = kidsAt.get(r.id) ?? [];
     const own = saved.get(r.id);
@@ -181,6 +185,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
   const mates = at?.members ?? [me];
   return {
     me,
+    park,
     people: people.map((p) => ({ id: p.id, name: p.name, look: p.look ? readLook(p.look) : defaultLook(p.id), made: !!p.look, came: !!p.raisedAt })),
     homes,
     trophies: boards,
@@ -216,7 +221,8 @@ export async function raiseHouse(memberId: string, wish?: number, move = false):
     if (mine && (!mine.up || (move && wish !== undefined))) {
       const theirs = homes.filter((r) => r.up).map((r) => r.id);
       const rows = theirs.length ? await tx.select({ plot: villageHome.plot }).from(villageHome).where(inArray(villageHome.id, theirs)) : [];
-      const free = freeLots(rows.flatMap((r) => (r.plot === null ? [] : [r.plot])));
+      const lived = rows.flatMap((r) => (r.plot === null ? [] : [r.plot]));
+      const free = freeLots([...lived, await layPark(tx, lived)]);
       const plot = wish ?? free[0]!;
       if (!free.includes(plot)) return "taken";
       await give(tx, homes, new Map([[mine.id, plot]]));

@@ -1,4 +1,4 @@
-import { WAYS } from "./lots";
+import { ROAD, WAYS } from "./lots";
 import type { Point } from "./wild";
 
 /**
@@ -111,9 +111,9 @@ export const PROFESSOR = "Le professeur Saule";
 /** The road that runs south nearest to here: there are two of them. */
 export const roadOf = (x: number): number => (Math.abs(x - WAYS[0]) <= Math.abs(x - WAYS[1]) ? WAYS[0] : WAYS[1]);
 /** A few steps out of the village, on either of them; `south`: where the village ends. */
-export const onSouthRoad = (x: number, y: number, south: number) => y >= south && y < south + 6 && (x === roadOf(x) || x === roadOf(x) + 1);
+export const onSouthRoad = (x: number, y: number, south: number) => y >= south && y < south + 6 && x >= roadOf(x) && x < roadOf(x) + ROAD;
 /** Where he stops people, once they have really set off. */
-export const atSouthGate = (x: number, y: number, south: number) => y > south + 2.2 && x > roadOf(x) - 1.2 && x < roadOf(x) + 2.2;
+export const atSouthGate = (x: number, y: number, south: number) => y > south + 2.2 && x > roadOf(x) - 1.2 && x < roadOf(x) + ROAD + 0.2;
 
 export const HALT = [
   "Halte ! Pas un pas de plus !",
@@ -128,9 +128,10 @@ export const HELLO = "Nous y voilà. Suis-moi, ce sera rapide. J'ai dit ça auss
 /** The visit: round the square first (`out`; domain/square.ts), then the Agora, from one corner to the next (engine/scenes.js › CORNERS), and its doors. */
 export const VISIT: { at: string; text: string; out?: true }[] = [
   { at: "affiche", out: true, text: "Le panneau de la place : les petits mots du club et les dates à retenir. Laisses-en un, ça fait toujours plaisir." },
-  { at: "velos", out: true, text: "Le magasin de vélos. J'ai regardé le prix. J'ai regardé mes chaussures. Je suis reparti à pied." },
+  { at: "atelier", out: true, text: "L'Atelier. Bientôt, on y empruntera des outils et on y donnera ce qui dort au garage. Mon échelle y est sûrement déjà." },
   { at: "the", out: true, text: "Le salon de thé : les livres, les recos, les recettes, et les jeux tranquilles. Un sudoku, un gâteau, et on ne me revoit plus de la journée." },
   { at: "bar", out: true, text: "Le bar à jeux : la table de jeux, les duels, les quiz et la borne d'arcade. Un dindon m'a battu. N'en parlons plus." },
+  { at: "parc", out: true, text: "Le parc, avec sa fontaine et son kiosque. Il y a trois vélos pour tout le monde. J'en ai essayé un. La haie va s'en remettre." },
   { at: "fete", text: "Et voici l'Agora. Au milieu, l'espace fête : anniversaires, Nouvel An, potlucks. Quand quelqu'un prépare quelque chose, c'est ici que ça commence." },
   { at: "pret", text: "La Prêtothèque : on y emprunte ce que les autres prêtent. Si tu croises mon échelle, préviens-moi." },
   { at: "musee", text: "Tout au fond, le musée. Dans le couloir, les portraits te suivent du regard. J'ai vérifié trois fois, puis je suis parti en courant." },

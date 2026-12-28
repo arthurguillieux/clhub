@@ -858,7 +858,7 @@ test("the village: my album and my birthday", async ({ page }) => {
 
 /** The square before the Agora: into the bar by its door, a game from its table and back to the same place; and the bicycle. */
 test("the village: the bar of the square, and a bicycle", { tag: "@v2" }, async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   await setRole("admin");
   await page.goto("/village");
   await page.locator(".vg-lb", { hasText: "Le bar à jeux" }).dispatchEvent("click", undefined, { timeout: 120_000 });
@@ -879,10 +879,14 @@ test("the village: the bar of the square, and a bicycle", { tag: "@v2" }, async 
   await expect(mark("Commander à boire")).toBeAttached({ timeout: 120_000 });
   await page.getByRole("button", { name: "Sortir au village" }).first().dispatchEvent("click");
 
-  const bike = page.getByRole("button", { name: "Prendre mon vélo" });
+  // The park, just next to it: one of the three bicycles, for everybody.
+  await page.locator("button.vg-lb", { hasText: /^Le parc$/ }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  const bike = page.getByRole("button", { name: "Prendre un vélo" });
   await bike.click({ timeout: 90_000 });
-  await page.getByRole("button", { name: "Ranger mon vélo" }).click();
+  const back = page.getByRole("button", { name: "Rendre le vélo" }).first();
+  await back.click();
   await expect(bike).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rendre le vélo" })).toHaveCount(0);
 });
 
 /** The garden: something to pick, then to sow and water in the same bed. */

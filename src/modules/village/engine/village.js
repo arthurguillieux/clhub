@@ -6,6 +6,7 @@ import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
 import { SITES } from "../domain/sites";
 import { ride as mountBike, speedOf } from "./bike";
+import { callPark, dismissPark, meetPark, parkGroups, parkLife, parkNear, parkSeats } from "./park";
 import { AGORA_DOOR, NOTICES, OUTSIDE, SEATS, SHOPS } from "../domain/square";
 import { isRoom, ROOMS } from "../domain/rooms";
 import { hearRooms, leaveRoom, lendRooms, meetRoom, roomLife, roomScene, showCovers } from "./rooms";
@@ -404,6 +405,7 @@ function build() {
   callWild();
   callCommons();
   callWonders();
+  callPark();
   dressParty();
   lightUp();
   mark();
@@ -796,7 +798,7 @@ function touch(t) {
     return unlace();
   }
   if (k == "trick") return trick(a);
-  if (meetWonder(k, a)) return;
+  if (meetWonder(k, a) || meetPark(k, ride)) return;
   if (k == "soft") {
     world.soft = true;
     return say(world.me, "🤫 Chut…");
@@ -842,8 +844,8 @@ function touch(t) {
   if (k == "ville" && world.scene.t == "musee" && world.scene.i == HALLWAY && world.founders.length) return go({ t: "musee", i: -1 }, FROM_ROOMS);
   if (k == "ville" && world.scene.t == "musee") return go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
   if (k == "ville" && world.scene.t == "bois") return go({ t: "village" }, AT_GATE);
-  if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, world.roads.includes(eastWay) ? eastWay : WAYS[1]]);
-  if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0], world.bounds.y1 - 3]);
+  if (k == "ville" && world.scene.t == "est") return go({ t: "village" }, [world.bounds.x1 - 3, (world.roads.includes(eastWay) ? eastWay : WAYS[1]) + 1]);
+  if (k == "ville" && world.scene.t == "sud") return go({ t: "village" }, [WAYS[0] + 1, world.bounds.y1 - 3]);
   if (k == "boutique") return go({ t: "salle", i: a });
   if (k == "ville" && world.scene.t == "salle") return go({ t: "village" }, SHOPS[world.scene.i].at);
   if (k == "ville") return go({ t: "village" }, world.scene.t == "agora" ? AGORA_DOOR : doorOf(world.scene.i));
@@ -869,6 +871,12 @@ function touch(t) {
     ride(false);
     obey();
     if (!takeSeat(world.me, SEATS[+a])) say(world.me, "C'est pris !");
+    return;
+  }
+  if (k == "banc") {
+    ride(false);
+    obey();
+    if (!takeSeat(world.me, parkSeats()[+a])) say(world.me, "C'est pris !");
     return;
   }
   if (k == "debout") return getUp(world.me);
@@ -945,8 +953,12 @@ hearProfessor({
       affiche: { x: 24.4, y: 21.6, d: 15, him: [23, 23], me: [25, 23] },
       the: { x: 16.5, y: 23.5, d: 15, him: [17, 23], me: [19, 23] },
       bar: { x: 16.5, y: 26.5, d: 15, him: [17, 25], me: [19, 25] },
-      velos: { x: 16, y: 20.5, d: 15, him: [17, 20], me: [18, 21] },
+      atelier: { x: 16, y: 20.5, d: 15, him: [17, 20], me: [18, 21] },
     }[at];
+    if (at == "parc") {
+      const { x, y } = lotOf(world.park);
+      return { p: 0.62, x: x + 8, y: y + 7.5, d: 21, him: [x + 9, y + 11], me: [x + 7, y + 12] };
+    }
     if (out) return { p: 0.6, ...out };
     if (at == "musee") // On a phone, from under the great chandelier.
     return { x: MID, y: 3, d: isPhone() ? 11 : 17, p: 0.8, him: [11, 4], me: [14, 5] };
@@ -1551,6 +1563,8 @@ function lookAround() {
     if (wild && (!best || wild.d < 2)) best = wild;
     const shared = commonsNear();
     if (shared && (!best || shared.d < least)) best = shared;
+    const park = parkNear();
+    if (park && (!best || park.d < (shared == best ? shared.d : least))) best = park;
   }
   if (!world.edit && !popping) best = wonderNear() ?? best;
   if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
@@ -1640,6 +1654,7 @@ function frame() {
   getReady(t);
   wildLife(t, dt);
   commonsLife(t, dt);
+  parkLife(t);
   roomLife(t);
   flying(t);
   if (popping) pop(t);
@@ -1741,7 +1756,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...wonderGroups()],
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...wonderGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -2120,6 +2135,7 @@ function rest() {
   prune(discard, true);
   dismissWild();
   dismissCommons();
+  dismissPark();
   dismissWonders();
   clearSky();
   smoke = gone(smoke);
@@ -2159,6 +2175,7 @@ export function update(data) {
   world.chest = data.chest;
   world.builder = data.builder;
   world.commons = data.commons;
+  world.park = data.park ?? 5;
   world.east = data.east;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
   world.unread = data.unread;
@@ -2272,16 +2289,16 @@ export function update(data) {
 function layOut() {
   world.lots = world.homes.map((h) => [lotOf(h.plot).x, lotOf(h.plot).y]);
   world.gates = world.homes.map((h) => gateOf(lotOf(h.plot)));
-  const all = [...new Set([...world.homes.map((h) => h.plot), ...world.offer])].map(lotOf),
+  const all = [...new Set([world.park, ...world.homes.map((h) => h.plot), ...world.offer])].map(lotOf),
     ground = all.map((l) => [l.x, l.y]);
   if (world.roads.length && JSON.stringify(ground.slice().sort()) == JSON.stringify(world.ground.slice().sort())) return;
   world.ground = ground;
   world.roads = roads(all);
   world.bounds = {
-    x0: Math.min(-6, ...all.map((l) => l.x - 1)),
-    y0: -6,
-    x1: Math.max(48, ...all.map((l) => l.x + PLOT + 1)),
-    y1: Math.max(48, ...all.map((l) => l.y + PLOT + 1)),
+    x0: Math.min(-7, ...all.map((l) => l.x - 1)),
+    y0: -7,
+    x1: Math.max(49, ...all.map((l) => l.x + PLOT + 1)),
+    y1: Math.max(49, ...all.map((l) => l.y + PLOT + 1)),
   };
   for (const k in grounds) {
     grounds[k].traverse((o) => o.geometry && o.geometry.dispose());
@@ -2397,9 +2414,10 @@ export function showWork(id) {
 /** There at last, or gone elsewhere meanwhile. */
 function throughDoor() {
   if (!bound || world.me.path) return;
-  const door = bound;
+  // The scene may have been drawn again on the way: the same door, though another object.
+  const door = world.stage.acts.find((a) => a.t == bound.t && atDoor(a));
   bound = null;
-  if (world.stage.acts.includes(door) && atDoor(door)) touch(door.t);
+  if (door) touch(door.t);
 }
 
 export function goTo(scene, homeId) {

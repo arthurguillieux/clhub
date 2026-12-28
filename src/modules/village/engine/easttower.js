@@ -339,7 +339,7 @@ export function threshold(x, y) {
   const b = new Batch();
   world.seed = 31;
   gnarled(b, x, y - 1.1, 3.4, [-0.2, 0.7]);
-  gnarled(b, x + 0.5, y + 3.2, 2.7, [-0.3, -0.7]);
+  gnarled(b, x + 0.5, y + 4.2, 2.7, [-0.3, -0.7]);
   b.cyl(x - 0.7, y - 0.6, 0, 0.06, 0.09, 1.5, "#2b2638", "m", 7).box(x - 0.82, y - 0.72, 1.45, 0.24, 0.24, 0.32, "#b98bff", "on", 0.03).halo(x - 0.7, y - 0.6, 1.62, 2.2, "#5a35a8");
   return b.group();
 }

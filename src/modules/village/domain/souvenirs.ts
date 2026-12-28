@@ -26,7 +26,7 @@ export const SOUVENIRS: Souvenir[] = [
   { k: "as", n: "Un as de cœur", text: "Il manque donc une carte dans un jeu, quelque part.", hint: "Tombé d'une table, en terrasse.", lies: { scene: "village", at: [19.2, 25.3] } },
   { k: "moufle", n: "Une moufle esseulée", text: "Si tu croises une main froide, demande-lui.", hint: "Quand il neige, quelqu'un laisse des traces.", lies: { scene: "village", at: [7, -39], when: "snow" } },
   { k: "plume", n: "Une plume de fuyard", text: "Le dindon court toujours.", hint: "Quelqu'un traverse parfois le village à toutes jambes." },
-  { k: "carotte", n: "Une carotte de rechange", text: "Au cas où le bonhomme de neige perdrait la sienne.", hint: "Quand il neige, devant l'Agora, un bonhomme attend des bras." },
+  { k: "carotte", n: "Une carotte de rechange", text: "Au cas où le bonhomme de neige perdrait la sienne.", hint: "Quand il neige, au parc, un bonhomme attend des bras." },
   { k: "renard", n: "Le renard", text: "Il a posé son museau dans ta main. Une seconde.", hint: "Il aime les gens qui ne sont pas pressés." },
   { k: "herisson", n: "Le hérisson", text: "Il pique, mais il a bon fond.", hint: "Il dort tout l'hiver. Patience." },
   { k: "panorama", n: "Le village vu d'en haut", text: "Cherche ta maison.", hint: "Il y a une longue-vue, là-haut." },

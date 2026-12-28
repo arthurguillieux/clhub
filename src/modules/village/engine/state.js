@@ -20,10 +20,12 @@ export const world = {
   lots: [],
   /** The plots offered to me, by their number, while I choose mine; every plot of the ground, those included. */
   offer: [],
+  /** The plot of the park (domain/park.ts). */
+  park: 5,
   ground: [],
   gates: [],
   roads: [],
-  bounds: { x0: -6, y0: -6, x1: 48, y1: 48 },
+  bounds: { x0: -7, y0: -7, x1: 49, y1: 49 },
   /** A chest waits at my door; one has just been opened, and stays there until its panel closes. */
   chest: false,
   unlocked: false,

@@ -224,6 +224,7 @@ export function useVillageWorld(wanted = true): VillageWorld | null {
       unread: village.unread,
       builder: village.builder,
       commons: village.commons,
+      park: village.park,
       east: village.east,
       found: village.souvenirs.map((s) => s.k),
       snowman: village.snowman,

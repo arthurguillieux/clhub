@@ -7,8 +7,8 @@ import type { Point } from "./wild";
  */
 
 /** The end of the road, in cells: where one walks, and the way in, between two old trees. */
-export const EDGE = { x0: -28, x1: -4, y0: 9, y1: 15 } as const;
-export const GATE = { x: -29.2, y: 12 } as const;
+export const EDGE = { x0: -28, x1: -4, y0: 9, y1: 14 } as const;
+export const GATE = { x: -29.2, y: 11.5 } as const;
 /** In front of the way in. */
 export const AT_GATE: Point = [-26, 11];
 export const onEdge = (x: number, y: number) => x >= EDGE.x0 && x < EDGE.x1 && y >= EDGE.y0 && y < EDGE.y1;

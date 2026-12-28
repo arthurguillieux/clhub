@@ -3,6 +3,7 @@ import * as T from "three";
 import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
 import { rise } from "../domain/wild";
+import { parkLift } from "./park";
 import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
 import { dogModel, villager } from "./people";
 import { bfs } from "./scenes";
@@ -91,8 +92,10 @@ export function leaveStage(q, forGood) {
   q.e = q.b = null;
 }
 
-/** On a terrace, one stands on its boards. */
+/** On a terrace or on the bandstand, one stands on its boards. */
 const onDeck = ({ x, y }) => {
+  const lift = parkLift(x, y);
+  if (lift) return lift;
   for (let i = 0; i < world.lots.length; i++) {
     const u = x + 0.5 - world.lots[i][0],
       v = y + 0.5 - world.lots[i][1];
@@ -172,7 +175,7 @@ export const bringBack = (q) => {
   q.path = null;
   if (q.g) stand(q);
 };
-const inTheMiddle = ([x, y]) => x > -5 && x < 48 && y > -5 && y < 48;
+const inTheMiddle = ([x, y]) => x > -6 && x < 49 && y > -6 && y < 49;
 /** A free cell at random. */
 export const somewhere = () => {
   const { reach } = world.stage;

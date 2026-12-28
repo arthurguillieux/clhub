@@ -1,6 +1,6 @@
 import * as T from "three";
 import { FROM_VILLAGE, LONG, MAP, PLATES, WIDE, hop, inGrass, signOf, steps, walkable } from "../domain/south";
-import { WAYS } from "../domain/lots";
+import { ROAD, WAYS } from "../domain/lots";
 import { Batch, clamp, now, pick, rand, shade, still } from "./bricks";
 import { leafyTree, pine } from "./nature";
 import { air } from "./sun";
@@ -91,7 +91,7 @@ export function hotel(b, x, y, m) {
 const MEADOWS = [[14, 2, 5, 3], [23, 4, 4, 4], [33, 1, 5, 3], [4, 1, 4, 3], [3, 7, 6, 6], [15, 9, 6, 5], [22, 14, 5, 5], [33, 8, 6, 6], [2, 26, 7, 6], [33, 25, 6, 5], [15, 33, 5, 5], [23, 36, 4, 5], [4, 46, 6, 5], [34, 44, 6, 6], [18, 52, 7, 4]];
 const BANKS = [19, 41];
 const POOL = [21.5, 26];
-const roadAt = (x, d = 0) => WAYS.some((a) => x > a - d && x < a + 2 + d);
+const roadAt = (x, d = 0) => WAYS.some((a) => x > a - d && x < a + ROAD + d);
 /** A pine one only sees from afar: the same, with a fifth of the work. */
 function farPine(b, x, y, s, snow, c) {
   b.cyl(x, y, 0, 0.14 * s, 0.18 * s, 0.5 * s, "#8a6244", "m", 5);
@@ -120,19 +120,19 @@ export function southFields(m) {
   // A bank from one edge to the other, that opens on fences where a road goes through.
   const [W0, W1] = WAYS;
   for (const v of BANKS) {
-    for (const [x0, x1] of [[-3, W0 - 2], [W0 + 4, W1 - 2], [W1 + 4, 45]])
+    for (const [x0, x1] of [[-4, W0 - 2], [W0 + ROAD + 2, W1 - 2], [W1 + ROAD + 2, 46]])
       b.box(x0, y0 + v + 0.12, 0, x1 - x0, 0.62, 0.36, shade(m.lot, 0.98), m.snow ? "sn" : "m", 0.1).box(x0, y0 + v + 0.66, 0, x1 - x0, 0.12, 0.26, m.snow ? "#a5968c" : "#a87f52", "m", 0.04);
-    for (const a of WAYS) for (const d of [-2, -1, 2, 3]) fence(b, a + d, y0 + v, m);
+    for (const a of WAYS) for (const d of [-2, -1, ROAD, ROAD + 1]) fence(b, a + d, y0 + v, m);
   }
   // Fences along the road, here and there; and the first sign of each.
-  for (const [x, v, n] of [[10, 4, 5], [13.9, 24, 6], [28, 9, 5], [31.9, 30, 6], [10, 45, 5], [28, 47, 5]]) for (let i = 0; i < n; i++) b.at(x, y0 + v + i, 0, 1, 1, () => fence(b, 0, -0.5, m));
-  for (const a of WAYS) b.at(a + 3.1, y0 + 7.4, 0, 2, 1.15, () => post(b, -0.5, -0.5, m));
+  for (const [x, v, n] of [[9, 4, 5], [13.9, 24, 6], [28, 9, 5], [32.9, 30, 6], [9, 45, 5], [28, 47, 5]]) for (let i = 0; i < n; i++) b.at(x, y0 + v + i, 0, 1, 1, () => fence(b, 0, -0.5, m));
+  for (const a of WAYS) b.at(a + ROAD + 1.1, y0 + 7.4, 0, 2, 1.15, () => post(b, -0.5, -0.5, m));
   b.at(...[POOL[0], y0 + POOL[1]], 0, 0, 1, () => b.mat(new T.Matrix4().makeScale(1, 1, 0.68), () => b.cyl(0, 0, -0.06, 4.6, 4.8, 0.1, shade(m.g, 1.06), "m", 36).cyl(0, 0, -0.02, 4.1, 4.1, 0.08, m.snow ? "#b8dcf0" : "#4f9fc4", "gl", 36)));
   const inPool = (x, v, d) => Math.hypot(x - POOL[0], (v - POOL[1]) / 0.68) < 4.8 + d;
   // Flowers, or small heaps of snow, on both sides of the way.
   for (let i = 0; i < 210; i++) {
     const a = WAYS[i % 2],
-      x = a + 1 + (i % 4 < 2 ? -1 : 1) * (1.7 + rand() * 4.6),
+      x = a + ROAD / 2 + (i % 4 < 2 ? -1 : 1) * (2.2 + rand() * 4.6),
       v = 2 + rand() * 60;
     if (inMeadow(x, v, 0.2) || inPool(x, v, 0) || BANKS.some((q) => Math.abs(v - q - 0.5) < 0.8)) continue;
     if (m.snow) b.sph(x, y0 + v, 0.03, 0.16 + rand() * 0.2, "#ffffff", "sn", 1.3, 1, 0.5, 6);
