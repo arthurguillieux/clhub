@@ -1800,6 +1800,13 @@
       "when": 1798416046003,
       "tag": "0256_chevres_et_potager",
       "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1798445653149,
+      "tag": "0257_nouveautes_chevres_et_potager",
+      "breakpoints": true
     }
   ]
 }

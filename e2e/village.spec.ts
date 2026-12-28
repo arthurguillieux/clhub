@@ -873,7 +873,7 @@ test("the village: the square, a table outside and a bicycle", { tag: "@v2" }, a
   await expect(bike).toBeVisible();
 });
 
-/** The garden, open to the admins only for now: something to pick, then to sow and water in the same bed. */
+/** The garden: something to pick, then to sow and water in the same bed. */
 test("the village: the garden everybody shares", { tag: "@v3" }, async ({ page }) => {
   test.setTimeout(300_000);
   await sql(`insert into village_crop (bed, kind, sown_by, sown_on) select bed, 'radis', ${ME}, current_date - 30 from generate_series(0, 7) bed`);
@@ -901,7 +901,7 @@ test("the village: the pot of the square", { tag: "@v1" }, async ({ page }) => {
   await expect(panel).toContainText("encore 5 paniers");
 });
 
-/** A goat to oneself; nobody but the admins sees the meadow yet. */
+/** A goat to oneself. */
 test("the village: my goat", { tag: "@v2" }, async ({ page }) => {
   test.setTimeout(300_000);
   await setRole("admin");
@@ -919,10 +919,4 @@ test("the village: my goat", { tag: "@v2" }, async ({ page }) => {
   await panel.getByRole("button", { name: "Ne plus la parrainer" }).click();
   await panel.getByRole("button", { name: "La laisser repartir" }).click();
   await expect(panel.getByRole("button", { name: "Parrainer une chèvre" })).toBeVisible();
-
-  // Nobody else sees any of it yet.
-  await setRole("member");
-  const seen = await (await page.request.get("/api/village")).text();
-  await setRole("admin");
-  expect(seen).not.toContain("roquefort");
 });
