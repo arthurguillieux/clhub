@@ -1,4 +1,5 @@
-import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { child } from "./child";
 import { household } from "./household";
 import { member } from "./member";
@@ -216,4 +217,42 @@ export const villageClimb = pgTable(
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.memberId, t.day] }), index("village_climb_day_idx").on(t.day, t.score)],
+);
+
+/** A goat of the village's meadow, and the member who looks after it (modules/village/domain/goats.ts). It stays when they leave the club, for someone else to take. */
+export const villageGoat = pgTable("village_goat", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sponsorId: uuid("sponsor_id")
+    .unique()
+    .references(() => member.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  look: jsonb("look").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** What was sown in a bed of the shared garden (modules/village/domain/garden.ts); once picked, it is in the pot and its bed is free. */
+export const villageCrop = pgTable(
+  "village_crop",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    bed: integer("bed").notNull(),
+    kind: text("kind").notNull(),
+    sownBy: uuid("sown_by").references(() => member.id, { onDelete: "set null" }),
+    sownOn: date("sown_on", { mode: "string" }).notNull(),
+    pickedBy: uuid("picked_by").references(() => member.id, { onDelete: "set null" }),
+    pickedAt: timestamp("picked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("village_crop_bed_idx").on(t.bed).where(sql`${t.pickedAt} is null`), index("village_crop_picked_idx").on(t.pickedAt)],
+);
+/** The days it was watered, once each, whoever did it. */
+export const villageWaterday = pgTable(
+  "village_waterday",
+  {
+    cropId: uuid("crop_id")
+      .notNull()
+      .references(() => villageCrop.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    memberId: uuid("member_id").references(() => member.id, { onDelete: "set null" }),
+  },
+  (t) => [primaryKey({ columns: [t.cropId, t.day] })],
 );

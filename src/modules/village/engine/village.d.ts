@@ -37,6 +37,8 @@ export interface Listeners {
   onBuild?(step: number): void;
   /** A plant has just been watered (domain/plants.ts › plantsOf). */
   onWater?(home: string, plant: string): void;
+  /** Done to a bed of the shared garden. */
+  onGarden?(bed: number, what: "arroser" | "cueillir"): void;
   /** I have moved: for the others to see me there. */
   onSpot?(spot: Spot): void;
   /** Someone of the village speaks to me, until I answer (`answer`); null: they are done. */

@@ -85,6 +85,7 @@ import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "
 import { abed, online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { plantsOf } from "../domain/plants";
+import { callCommons, commonsGroups, commonsLife, commonsNear, dismissCommons, doCommons, hearCommons } from "./commons";
 import { beastGroups, beastNear, callWild, dismissWild, meetBeast, pinCry, wildLife } from "./wildlife";
 import { callWonders, dismissWonders, hearWonders, meetWonder, runTurkey, settleSnowman, strikeMidnight, turnOver, wonderGroups, wonderNear, wondersLife } from "./wonders";
 
@@ -399,6 +400,7 @@ function build() {
   nameAgora();
   world.cast.forEach(dress);
   callWild();
+  callCommons();
   callWonders();
   dressParty();
   lightUp();
@@ -789,6 +791,7 @@ function touch(t) {
     return say(world.me, "🤫 Chut…");
   }
   if (k == "beast") return meetBeast(a, found);
+  if (doCommons(k, a)) return;
   // From room to room, through the doors.
   if (k == "musee") return walkThrough("vernissage");
   if (k == "salle") return walkThrough("vers:" + a);
@@ -937,6 +940,7 @@ hearProfessor({
 });
 hearWonders({ found, build: (step) => on.onBuild?.(step) });
 hearWatering((home, plant) => on.onWater?.(home, plant));
+hearCommons({ open: (what) => on.onOpen?.(what), garden: (bed, what) => on.onGarden?.(bed, what) });
 
 // ───────── The loop ─────────
 
@@ -1516,6 +1520,8 @@ function lookAround() {
   if (!world.edit && !popping && scene.t == "village") {
     const wild = beastNear();
     if (wild && (!best || wild.d < 2)) best = wild;
+    const shared = commonsNear();
+    if (shared && (!best || shared.d < least)) best = shared;
   }
   if (!world.edit && !popping) best = wonderNear() ?? best;
   if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
@@ -1604,6 +1610,7 @@ function frame() {
   daylightPasses(t);
   getReady(t);
   wildLife(t, dt);
+  commonsLife(t, dt);
   flying(t);
   if (popping) pop(t);
   castSpell(t);
@@ -1704,7 +1711,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...wonderGroups()],
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...wonderGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -2082,6 +2089,7 @@ function rest() {
   washAway();
   prune(discard, true);
   dismissWild();
+  dismissCommons();
   dismissWonders();
   clearSky();
   smoke = gone(smoke);
@@ -2120,6 +2128,7 @@ export function update(data) {
   world.trophies = data.trophies;
   world.chest = data.chest;
   world.builder = data.builder;
+  world.commons = data.commons;
   world.east = data.east;
   world.board = { notes: data.notes[AGORA_BOARD] ?? [], word: data.words[AGORA_BOARD] ?? null };
   world.unread = data.unread;
@@ -2183,6 +2192,8 @@ export function update(data) {
   loose = false;
   known = now_;
   if (stopped || !world.me) return;
+  // The garden and the goats change by themselves: the village isn't built again for a carrot.
+  if (!changed && callCommons()) shadowsDue = true;
   // Midnight doesn't wait: nothing in the Agora comes from the houses, so it isn't built again for them.
   if (busyParty()) return world.cast.forEach((q) => (q.dog ? null : dress(q)));
   if (!changed) {

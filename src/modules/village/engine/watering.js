@@ -27,6 +27,20 @@ const drop = () => {
   can = null;
 };
 
+/** The can in my hand, over what is there; `then`, once it is empty. */
+function tilt(at, up, then) {
+  const { me } = world,
+    away = Math.hypot(at.x - me.x, at.y - me.y) || 1;
+  can = { g: canModel(), t: now(), at, up, then, scene: world.scene.t, way: Math.atan2(at.x - me.x, at.y - me.y), ux: (at.x - me.x) / away, uy: (at.y - me.y) / away, next: 0 };
+  me.pat = can.t + POUR;
+  // Left alone, I would go about my own business: not with the can in my hand.
+  me.rest = can.t + POUR + 2500;
+  space.add(can.g);
+  pour(POUR / 1000);
+}
+/** I go beside what grows there, and water it. */
+export const waterThere = (at, up, then) => beside(at, () => can || tilt(at, up, then));
+
 /** The plant `j` of the home I am in: watered when it is thirsty, admired when it isn't. False when it is no plant. */
 export function tendPlant(j) {
   const h = world.homes[world.scene.i],
@@ -39,13 +53,12 @@ export function tendPlant(j) {
     if (can) return;
     const { me } = world;
     if (!id || !world.homes[world.scene.i]?.dry.has(j)) return say(me, pick(["Quelle belle plante 🌿", "Elle se plaît, ici.", "Tiens, une nouvelle feuille !"]), 2600);
-    const away = Math.hypot(at.x - me.x, at.y - me.y) || 1;
-    can = { g: canModel(), t: now(), at, id, home: h.id, up: o.k == "pothos" ? 1.95 : { monstera: 1.35, figuier: 1.45, oiseau: 1.3, palmier: 1.3 }[o.k] ?? 1.05, way: Math.atan2(at.x - me.x, at.y - me.y), ux: (at.x - me.x) / away, uy: (at.y - me.y) / away, next: 0 };
-    me.pat = can.t + POUR;
-    // Left alone, I would go about my own business: not with the can in my hand.
-    me.rest = can.t + POUR + 2500;
-    space.add(can.g);
-    pour(POUR / 1000);
+    const up = o.k == "pothos" ? 1.95 : { monstera: 1.35, figuier: 1.45, oiseau: 1.3, palmier: 1.3 }[o.k] ?? 1.05;
+    tilt(at, up, () => {
+      shout({ ...at, up: Math.max(0, up - 0.75) }, pick(["🌿 Ahhh…", "🌱 Merci !", "💚"]), 2600);
+      perked = { t: now(), x: at.x, y: at.y };
+      done(h.id, id);
+    });
   });
   return true;
 }
@@ -55,14 +68,12 @@ export function wateringLife(t) {
   if (can) {
     const s = t - can.t,
       { me } = world;
-    if (world.edit || world.scene.t != "home" || me.path || !world.cast.includes(me)) drop();
+    if (world.edit || world.scene.t != can.scene || me.path || !world.cast.includes(me)) drop();
     else if (s > (still ? 600 : POUR)) {
-      const { id, home, at, up } = can;
+      const { at, up, then } = can;
       drop();
       burst(t, at.x + 0.5, at.y + 0.5, up - 0.2, { n: 18, colors: ["#8fe08a", "#fff3a8", "#bfeaff"], from: 0.15, wide: 0.5, up: 0.9, fall: 0.9, life: 1.8, size: 0.09 });
-      shout({ ...at, up: Math.max(0, up - 0.75) }, pick(["🌿 Ahhh…", "🌱 Merci !", "💚"]), 2600);
-      perked = { t, x: at.x, y: at.y };
-      done(home, id);
+      then();
     } else {
       const lift = clamp(s / 500, 0, 1),
         tilt = clamp((s - 400) / 500, 0, 1) * clamp((POUR - s) / 400, 0, 1),

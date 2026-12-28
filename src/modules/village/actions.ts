@@ -7,6 +7,8 @@ import { getSession } from "@/core/auth/session";
 import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
+import { mayEnter } from "./data/builder";
+import { freeGoat, keepGoat, pickBed, sow, unsow, waterBed } from "./data/commons";
 import { founders, writeMotto } from "./data/founders";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
 import { layLight, lights, putOutLight, rewriteLight, type Light } from "./data/lights";
@@ -18,6 +20,8 @@ import { waveTo, type Waved } from "./data/waves";
 import { markDiscovered, openChest, raiseHouse, saveBedtime, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
 import { readBedtime, type Bedtime } from "./domain/bedtime";
 import { mayBe, readLook, type Look } from "./domain/look";
+import { isKind, type KindKey } from "./domain/garden";
+import { readGoat, type GoatLook } from "./domain/goats";
 import type { Progress } from "./domain/prizes";
 import type { Note } from "./types";
 
@@ -169,4 +173,30 @@ export async function eraseMuseumWordAction(id: string): Promise<boolean> {
 /** The motto under my own portrait, in the founders' wing. */
 export async function writeMottoAction(text: string): Promise<boolean> {
   return writeMotto((await visitor()).id, String(text));
+}
+
+// ───────── The meadow and the garden ─────────
+
+/** Me, if they are open to me. */
+async function gardener(): Promise<string> {
+  const { member } = await villager();
+  if (!(await mayEnter("communs", member.id))) throw new Error("Ce n'est pas encore ouvert.");
+  return member.id;
+}
+/** My goat, new or changed; `id`: one that is waiting for a friend. */
+export async function keepGoatAction(name: string, look: GoatLook, id?: string): Promise<boolean> {
+  return keepGoat(await gardener(), name, readGoat(look), typeof id === "string" ? id : null);
+}
+export async function freeGoatAction(): Promise<void> {
+  await freeGoat(await gardener());
+}
+/** What one does to a bed. False: someone was quicker, or it isn't ripe. */
+export async function gardenAction(bed: number, what: "arroser" | "cueillir" | "retirer"): Promise<boolean> {
+  const me = await gardener();
+  if (!Number.isInteger(bed)) return false;
+  return what === "arroser" ? waterBed(me, bed) : what === "cueillir" ? pickBed(me, bed) : what === "retirer" ? unsow(me, bed) : false;
+}
+export async function sowAction(bed: number, kind: KindKey): Promise<boolean> {
+  const me = await gardener();
+  return Number.isInteger(bed) && isKind(kind) && sow(me, bed, kind);
 }

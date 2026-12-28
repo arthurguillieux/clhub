@@ -28,6 +28,8 @@ async function reset() {
   await sql("delete from village_chest where title = 'Des oiseaux (essai)'");
   await sql("delete from club_setting where key in ('village.founders', 'village.east')");
   await sql(`delete from village_tower where member_id = ${ME}`);
+  await sql("delete from village_crop");
+  await sql("delete from village_goat");
   await sql("delete from notification where kind = 'village.chest' and payload->>'title' = 'Des oiseaux (essai)'");
   await sql(`delete from village_home where member_id = ${ME} or household_id in (select household_id from household_member where member_id = ${ME})`);
   await sql(`delete from village_home where member_id in (select m.id from member m join "user" u on u.id = m.user_id where u.email = '${NEXT_DOOR}')`);
@@ -512,10 +514,11 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
   await page.locator(".vg-out", { hasText: "Retour au couloir" }).dispatchEvent("click");
   await expect(page.locator(".vg-plate.vg-cut")).toHaveCount(6, { timeout: 90_000 });
   // On foot, with the arrows, up to the next hall.
-  await page.keyboard.down("ArrowRight");
-  // Seen while passing in front of it: a slow machine walks by between two looks of `expect`.
-  await page.getByRole("button", { name: /Entrer dans « Souvenirs »/ }).waitFor({ timeout: 90_000 });
-  await page.keyboard.up("ArrowRight");
+  // A few steps at a time: held down, a slow machine would walk past the door between two looks.
+  await expect(async () => {
+    await page.keyboard.press("ArrowRight", { delay: 250 });
+    await expect(page.getByRole("button", { name: /Entrer dans « Souvenirs »/ })).toBeVisible({ timeout: 700 });
+  }).toPass({ timeout: 90_000, intervals: [0] });
 });
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
@@ -858,4 +861,58 @@ test("the village: the square, a table outside and a bicycle", { tag: "@v2" }, a
   await bike.click();
   await page.getByRole("button", { name: "Ranger mon vélo" }).click();
   await expect(bike).toBeVisible();
+});
+
+/** The garden, open to the admins only for now: something to pick, then to sow and water in the same bed. */
+test("the village: the garden everybody shares", { tag: "@v3" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await sql(`insert into village_crop (bed, kind, sown_by, sown_on) select bed, 'radis', ${ME}, current_date - 30 from generate_series(0, 7) bed`);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.locator("button.vg-lb", { hasText: "Le potager" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Cueillir les radis" }).click({ timeout: 150_000 });
+  await expect.poll(async () => (await sql(`select kind from village_crop where picked_at is not null`)).length, { timeout: 60_000 }).toBe(1);
+  await page.getByRole("button", { name: "Semer ici" }).click({ timeout: 60_000 });
+  await page.getByRole("complementary", { name: "Panneau du village" }).getByRole("button", { name: /^Radis/ }).click();
+  await page.getByRole("button", { name: "Arroser les radis" }).click({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Regarder pousser les radis" })).toBeVisible({ timeout: 60_000 });
+});
+
+/** What was picked waits for the rest in the pot, on the square. */
+test("the village: the pot of the square", { tag: "@v1" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await sql(`insert into village_crop (bed, kind, sown_by, sown_on, picked_by, picked_at) values (0, 'radis', ${ME}, current_date - 30, ${ME}, now())`);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.locator("button.vg-lb", { hasText: "La marmite" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Regarder dans la marmite" }).click({ timeout: 150_000 });
+  const panel = page.getByRole("complementary", { name: "Panneau du village" });
+  await expect(panel.getByRole("listitem")).toHaveText(["Radis"]);
+  await expect(panel).toContainText("encore 5 paniers");
+});
+
+/** A goat to oneself; nobody but the admins sees the meadow yet. */
+test("the village: my goat", { tag: "@v2" }, async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await page.goto("/village");
+  const label = (n: string) => page.locator(".vg-lb", { hasText: n });
+  const panel = page.getByRole("complementary", { name: "Panneau du village" });
+  await label("Le parc à chèvres").dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Parrainer une chèvre" }).click({ timeout: 150_000 });
+  await panel.getByRole("button", { name: "Parrainer une chèvre" }).click();
+  await panel.getByLabel("Son nom").fill("Biquette");
+  await panel.getByRole("button", { name: "Enroulées" }).click();
+  await panel.getByRole("button", { name: "Parrainer cette chèvre" }).click();
+  await expect(panel.getByText("La bêtise du jour")).toBeVisible();
+  await panel.getByRole("button", { name: "Aller voir Biquette" }).click();
+  await panel.getByRole("button", { name: "Ne plus la parrainer" }).click();
+  await panel.getByRole("button", { name: "La laisser repartir" }).click();
+  await expect(panel.getByRole("button", { name: "Parrainer une chèvre" })).toBeVisible();
+
+  // Nobody else sees any of it yet.
+  await setRole("member");
+  const seen = await (await page.request.get("/api/village")).text();
+  await setRole("admin");
+  expect(seen).not.toContain("roquefort");
 });

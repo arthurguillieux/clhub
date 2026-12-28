@@ -362,3 +362,17 @@ button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35
 .vg-talk div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .vg-talk button { min-height: 44px; padding: 8px 18px; border: 2px solid #6b4a2a; border-radius: 999px; font-weight: 700; }
 .vg-talk button:first-child { order: 1; background: #2f7d57; border-color: #2f7d57; color: #fff; }
+
+/* The meadow: the red boards of the shed, edged with white. The garden: the wood of a bed, and its earth. The pot: cast iron, on its fire. */
+.vg-panel[data-look="meadow"] { --surface: #8f3b2a; --surface-raised: #a5492f; --ground: #fff6e8; --ink: #fff4e4; --muted: #f6d3bd; --line: #e9c9ab; --line-soft: rgb(255 240 220 / 0.25); --primary: #fff1d8; --primary-ink: #5a2114; border: 7px solid #fff3e0; border-radius: 12px; background-image: repeating-linear-gradient(90deg, rgb(50 14 6 / 0.35) 0 2px, transparent 2px 46px); }
+.vg-panel[data-look="meadow"] input { color: #3a1a10; }
+.vg-panel[data-look="bed"] { --surface: #3d291c; --surface-raised: #523826; --ink: #fff3e2; --muted: #e2c9ac; --line: #8a5a35; --line-soft: rgb(255 226 180 / 0.2); --primary: #a9dc6f; --primary-ink: #1c2a0c; border: 9px solid #8a5a35; border-radius: 12px; background-image: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.16) 0 3px, transparent 3px 26px); }
+.vg-panel[data-look="pot"] { --surface: #272931; --surface-raised: #34373f; --ink: #fff2e2; --muted: #e0c8b2; --line: #565a66; --line-soft: rgb(255 255 255 / 0.14); --primary: #ffab4a; --primary-ink: #2c1503; border: 7px solid #454852; border-radius: 28px 28px 36px 36px; background-image: radial-gradient(90% 46% at 50% 104%, rgb(255 120 40 / 0.5), transparent); }
+.vg-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px; border: 2px solid var(--line); border-radius: 999px; font-size: 0.95rem; }
+.vg-pick[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: var(--primary-ink); font-weight: 700; }
+.vg-pick > span { width: 20px; height: 20px; border: 1px solid rgb(0 0 0 / 0.3); border-radius: 50%; }
+/* A packet of seeds, folded at the top. */
+.vg-seeds { display: flex; width: 100%; min-height: 92px; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 26px 10px 10px; border-radius: 4px 4px 8px 8px; background: linear-gradient(var(--veg, #6fae72) 0 16px, #fdf3df 16px); color: #35220d; text-align: left; box-shadow: 0 3px 0 rgb(0 0 0 / 0.35); }
+.vg-seeds:hover { filter: brightness(1.05); }
+.vg-seeds span { font-size: 0.8rem; line-height: 1.25; }
+[data-kind="radis"] { --veg: #e0386a; } [data-kind="carotte"] { --veg: #f0862e; } [data-kind="pois"] { --veg: #8fce4f; } [data-kind="poireau"] { --veg: #3f8f5a; } [data-kind="chou"] { --veg: #8cc981; } [data-kind="patate"] { --veg: #d9b06a; } [data-kind="tomate"] { --veg: #e5372f; } [data-kind="citrouille"] { --veg: #f08a24; }

@@ -4,6 +4,8 @@ import type { Founder } from "./domain/founders";
 import type { ShelfItem } from "@/modules/recos/data/library";
 import type { Festivity } from "./domain/catalog";
 import type { Chest } from "./domain/chests";
+import type { KindKey, Soup } from "./domain/garden";
+import type { Goat } from "./domain/goats";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
 import type { SiteKey } from "./domain/sites";
@@ -81,10 +83,32 @@ export interface VillageData {
   builder: boolean;
   /** The tower of the east: how far I may go, and the stone by its gate (data/east.ts). */
   east: { way: EastWay; plaque: string };
+  /** The meadow and the garden everybody looks after (data/commons.ts); null: not open to me yet. */
+  commons: Commons | null;
   /** Whose birthday it is today. */
   birthdays: string[];
   /** By home: the plants that would like some water today (domain/plants.ts). */
   thirsty: Record<string, string[]>;
+}
+/** What grows in a bed of the garden. */
+export interface Bed {
+  bed: number;
+  kind: KindKey;
+  /** From 0, just sown, to 1, ready. */
+  ripe: number;
+  stage: 0 | 1 | 2 | 3;
+  /** Days left without any more water. */
+  left: number;
+  /** Nobody has watered it today, and it would grow quicker. */
+  dry: boolean;
+  /** Who sowed it; I did. */
+  by: string;
+  mine: boolean;
+}
+export interface Commons {
+  goats: Goat[];
+  beds: Bed[];
+  soup: Soup;
 }
 export interface Word {
   text: string;
@@ -140,7 +164,7 @@ export interface Note {
 }
 
 /** What the engine is given (engine/village.js › update). */
-export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder" | "east"> {
+export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophies" | "notes" | "words" | "unread" | "snowman" | "birthdays" | "founders" | "thirsty" | "builder" | "east" | "commons"> {
   /** The souvenirs I have. */
   found: string[];
   season: Season;
@@ -164,6 +188,11 @@ export type Opened =
   | { kind: "site"; site: SiteKey }
   /** What is written on a sign or a door of the southern road (domain/south.ts). */
   | { kind: "plate"; plate: PlateKey }
+  /** One of the goats, or the sign of their meadow; a bed of the garden; the big pot. */
+  | { kind: "goat"; goat: string }
+  | { kind: "meadow" }
+  | { kind: "bed"; bed: number }
+  | { kind: "pot" }
   /** At the foot of the tower of the east: its gate, the stone beside it, one of the four statues. */
   | { kind: "tower" }
   | { kind: "stone" }

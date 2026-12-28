@@ -1,3 +1,6 @@
+import { GARDEN } from "./garden";
+import { MEADOW } from "./goats";
+
 /**
  * The nature north of the village, where nobody will ever have a plot: a forest and its glade, a pond, a hill from which
  * one sees everything. The same for all, in every season; engine/wild.js draws it.
@@ -73,6 +76,7 @@ export const TREES: Tree[] = (() => {
     [0, 1, 2, 3].some((k) => {
       const [u, v] = [x - k, y - k];
       return (
+        [GARDEN, MEADOW].some((r) => u > r.x0 - 1 && u < r.x1 + 1 && v > r.y0 - 1 && v < r.y1 + 1) ||
         walks.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1.35) ||
         clears.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1.7) ||
         Math.hypot(u - GLADE.x, v - GLADE.y) < GLADE.r ||

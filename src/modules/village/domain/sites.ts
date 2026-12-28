@@ -11,6 +11,8 @@ export interface Site {
 export const SITES = {
   bois: { n: "Les Bois perdus", open: false, text: "Le chantier est fermé au public. Ceux qui y sont entrés pour poser le panneau ont mis trois jours à retrouver la sortie." },
   sud: { n: "La route du sud", open: false, text: "Le professeur Saule monte la garde." },
+  // Nothing is seen of them until they open: no sign either.
+  communs: { n: "Le potager et les chèvres", open: false, text: "" },
 } as const satisfies Record<string, Site>;
 export type SiteKey = keyof typeof SITES;
 /** May one go in? `builder`: the signs let them through. */

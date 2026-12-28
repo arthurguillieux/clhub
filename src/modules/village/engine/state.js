@@ -63,6 +63,8 @@ export const world = {
   board: { notes: [], word: null },
   /** I lead the works: the « en construction » signs let me through (domain/sites.ts). */
   builder: false,
+  /** The goats, the garden and its pot (engine/commons.js); null: not for me yet. */
+  commons: null,
   /** The tower of the east: how far I may go (`way`), and what its stone says. */
   east: { way: "shut", plaque: "" },
   /** The rooms of the museum (domain/museum.ts › roomsOf). */

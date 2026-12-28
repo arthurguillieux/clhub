@@ -1,3 +1,4 @@
+import type { GoatLook } from "../domain/goats";
 import type { House } from "../domain/house";
 import type { Look } from "../domain/look";
 
@@ -7,6 +8,7 @@ export function pieceThumb(where: "in" | "out", k: string, c?: number, t?: numbe
 export function keepThumb(k: string): string;
 /** Something carried (domain/bag.ts), or the album. */
 export function bagThumb(k: string): string;
+export function goatThumb(look: GoatLook): string;
 export function houseThumb(house: House, size?: number): string;
 /** The living room, as it is furnished. */
 export function insideThumb(house: House): string;

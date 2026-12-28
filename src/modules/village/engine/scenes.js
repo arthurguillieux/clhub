@@ -40,6 +40,8 @@ import { barred, farTower, farWoods, veil } from "./aura";
 import { farTown } from "./horizon";
 import { southFields } from "./southroad";
 import { threshold } from "./easttower";
+import { gardenBlocks, POT } from "../domain/garden";
+import { meadowBlocks } from "../domain/goats";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, GATE, HILLS, inForest, onEdge } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
@@ -539,6 +541,11 @@ export function villageScene() {
   SEATS.forEach((s, i) => acts.push({ x: s.x, y: s.y, t: "chaise:" + i, n: "M'asseoir en terrasse", rd: 1.6, k: 0.35 }));
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
   treeCells().forEach((c) => soft.add(c));
+  // What is looked after together (commons.js): for those it is open to.
+  if (world.commons) {
+    [...gardenBlocks(), ...meadowBlocks(), `${POT.x},${POT.y}`].forEach((c) => bl.add(c));
+    if (!world.edit) labs.push({ x: POT.x + 0.5, y: POT.y + 0.5, z: 1.9, n: "La marmite", t: "walk:" + POT.at, c: "far" }, { x: 22.5, y: -10.5, z: 2, n: "Le potager", t: "walk:" + [22, -9], c: "far" }, { x: 42, y: -11.5, z: 2.2, n: "Le parc à chèvres", t: "walk:" + [34, -12], c: "far" });
+  }
   if (!world.edit) for (const p of PLACES) labs.push({ x: p.x, y: p.y, z: p.z, n: m.snow && p.n == "La mare" ? "La patinoire" : p.n, t: "walk:" + p.at, c: "far" });
   acts.push({ x: HILL.x + 0.6, y: HILL.y + 1, rd: 2.2, t: "view", n: "Regarder dans la longue-vue" });
   // The Lost Woods: everyone comes up to the sign, and the admins walk past it.

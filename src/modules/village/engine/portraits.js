@@ -3,6 +3,7 @@ import { FURNITURE } from "../domain/catalog";
 import { FLOORS, INSIDE_COLORS, ROOM } from "../domain/house";
 import { carried } from "./bag";
 import { Batch, DG, MAT, shade } from "./bricks";
+import { goatModel } from "./goat";
 import { pieceModel } from "./furniture";
 import { houseModel } from "./houses";
 import { isScene, keepsake } from "./keepsakes";
@@ -71,6 +72,8 @@ export const pieceThumb = (where, k, c = 0, t, b, s) =>
 export const keepThumb = (k) => picture("k" + k, () => keepsake(k), { size: 220, a: isScene(k) ? 0.35 : 0.3, p: isScene(k) ? 0.16 : 0.42, zoom: 1.12 });
 /** Something carried in the bag. */
 export const bagThumb = (k) => picture("b" + k, () => carried(k), { size: 160, a: 0.4, p: 0.3, zoom: 0.92 });
+/** A goat of the meadow. */
+export const goatThumb = (look) => picture("g" + JSON.stringify(look), () => goatModel(look), { size: 260, a: 0.95, p: 0.14, zoom: 0.8 });
 /** A whole house, from its front. */
 export const houseThumb = (house, size = 140) => picture("h" + JSON.stringify(house) + world.season, () => houseModel(house, { ...SEASONS[world.season], lit: 0, off: 1 }), { size, a: 0.45, p: 0.42 });
 /** The living room, as it is furnished. */

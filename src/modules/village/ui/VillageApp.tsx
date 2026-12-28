@@ -13,6 +13,7 @@ import type { Opened, Scene, VillageData, VillageHome, VillageWorld } from "../t
 import { AlbumBody, FoundCard } from "./Album";
 import { BoardBody } from "./Board";
 import { ChestBody } from "./Chest";
+import { BedBody, GoatBody, MeadowBody, PotBody, tendBed } from "./Commons";
 import { Decorate } from "./Decorate";
 import { BedtimeChoice } from "./Bedtime";
 import { HouseholdBody } from "./Household";
@@ -410,6 +411,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onFind={keep}
           onBuild={build}
           onWater={water}
+          onGarden={tendBed}
           onSpot={(spot) => !trying && !tv && iAm(spot)}
           onTalk={setTalk}
           onAway={leave}
@@ -418,7 +420,12 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             setScene(s);
             setPanel(null);
           }}
-          onOpen={(what) => (what.kind === "chest" ? openChest() : what.kind === "person" && what.wave ? wave(what.who) : setPanel(what))}
+          onOpen={(what) => {
+            if (what.kind === "chest") return openChest();
+            if (what.kind === "person" && what.wave) return wave(what.who);
+            if (what.kind === "goat" || what.kind === "meadow") openWorkshop();
+            setPanel(what);
+          }}
           {...decor.listeners}
           onLift={(tag) => {
             setPanel(null);
@@ -573,6 +580,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 onPick={(plot) => setPanel({ kind: "raise", plot })}
                 onRaise={summon}
                 onMuseum={reloadMuseum}
+                onGoat={(goat) => setPanel(goat ? { kind: "goat", goat } : { kind: "meadow" })}
                 onHang={(place) => setPanel({ kind: "hang", place })}
                 onHung={(work) => {
                   wanted.current = work;
@@ -617,7 +625,7 @@ const LED = "clhub-village-glisse";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? CORNERS[p.corner]?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -658,6 +666,8 @@ interface BodyProps {
   onRaise: (plot: number) => Promise<unknown>;
   engine: React.RefObject<Engine | null>;
   onMuseum: () => Promise<void>;
+  /** That goat, or all of them. */
+  onGoat: (goat: string | null) => void;
   onHang: (place: string) => void;
   onHung: (work: string) => Promise<void>;
   onEnter: (home: string) => void;
@@ -683,7 +693,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -734,6 +744,26 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
         <p>{PLATES[panel.plate].text}</p>
       </div>
     );
+  if (panel.kind === "meadow" || panel.kind === "goat" || panel.kind === "bed" || panel.kind === "pot") {
+    const { commons } = data;
+    if (!commons) return null;
+    const nameOf = (id: string) => data.people.find((p) => p.id === id)?.name ?? "un ancien membre";
+    if (panel.kind === "pot") return <PotBody commons={commons} />;
+    if (panel.kind === "bed")
+      return (
+        <BedBody
+          bed={panel.bed}
+          commons={commons}
+          onDo={(choice) => {
+            onClose();
+            engine.current?.act(choice);
+          }}
+          onClose={onClose}
+        />
+      );
+    const shared = { commons, me: data.me, nameOf, portraits };
+    return panel.kind === "goat" ? <GoatBody key={panel.goat} {...shared} goat={panel.goat} onMeadow={() => onGoat(null)} /> : <MeadowBody {...shared} onGoat={onGoat} />;
+  }
   if (panel.kind === "bag")
     return (
       <>
