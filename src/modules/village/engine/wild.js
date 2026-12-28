@@ -141,7 +141,7 @@ function glade(b, m) {
   for (let i = 0; i < 16; i++) b.sph(hx + (rand() - 0.5) * 1, hy - 0.55 + (rand() - 0.5) * 0.6, 0.06 + rand() * 0.16, 0.2, ["#b4642d", "#d98a35", "#96532b", "#c9a03f"][i % 4], "m", 1.2, 1, 0.45, 6);
   if (!m.snow)
     for (let i = 0; i < 22; i++) {
-      const t = TREES[(i * 7) % 60],
+      const t = TREES[(i * 7) % TREES.length],
         u = t.x + 0.5,
         v = t.y + 0.55,
         s = 0.7 + rand() * 0.6;

@@ -25,7 +25,8 @@ export function Toaster() {
   const show = useCallback((text: string) => {
     setMessage(text);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMessage(null), 4500);
+    // The time to read it: a long one stays longer.
+    timer.current = setTimeout(() => setMessage(null), Math.max(4500, text.length * 75));
   }, []);
 
   // A flash left by the server for this page (read on the next tick, so the page has settled).

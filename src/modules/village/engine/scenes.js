@@ -51,6 +51,8 @@ import { meadowBlocks } from "../domain/goats";
 import { HILL, PLACES, WILD, inWild, treeCells, wildBlocks } from "../domain/wild";
 import { AT_GATE, EDGE, FOREST, GATE, HILLS, inForest, LOST_AT, onEdge, towardsTrees } from "../domain/woods";
 import { SITES, opensTo } from "../domain/sites";
+import { stationBlocks } from "../domain/train";
+import { station } from "./station";
 import { AGORA_DOOR, NOTICES, SEATS, SHOPS, WALLED } from "../domain/square";
 import { parkActs, parkGround, parkSeats, parkWalls } from "./park";
 import { edgeWithLight } from "./newslight";
@@ -582,6 +584,13 @@ export function villageScene() {
   playActs(acts, labs, whole);
   wildBlocks(!!m.snow).forEach((c) => bl.add(c));
   treeCells().forEach((c) => soft.add(c));
+  // The station, north of the pond (train.js brings its train).
+  stationBlocks().forEach((c) => bl.add(c));
+  G.push(keep(() => ((world.seed = 91), station(m)), "gare"));
+  whole(6.2, -43.5, 8.4, 3.3, 5, "gare:quai");
+  whole(11.5, -43.6, 2.2, 2.2, 8, "gare:quai");
+  whole(14.8, -43.2, 3.4, 2.5, 2.8, "gare:quai");
+  acts.push({ x: 6, y: -42, t: "gare:porte", n: "Frapper chez le chef de gare", rd: 1.7 }, { x: 15, y: -42, t: "gare:hublot", n: "Regarder par le hublot", rd: 1.7 });
   // What is looked after together (commons.js): for those it is open to.
   if (world.commons) {
     [...gardenBlocks(), ...meadowBlocks(), ...hutBlocks()].forEach((c) => bl.add(c));

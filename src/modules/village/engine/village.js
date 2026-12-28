@@ -1,4 +1,5 @@
 import * as T from "three";
+import { aboard, clearSeats, dismissTrain, hearTrain, lendTrain, meetStation, thickAir, trainGroups, trainLife, trainNear, trainScene } from "./train";
 import { chestSpot } from "../domain/chests";
 import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf, STAIRS, WELL } from "../domain/house";
@@ -366,12 +367,12 @@ function build() {
       delete grounds[k];
     }
   const { t, i, up } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i, up));
+  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "train" ? trainScene() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i, up));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(homeHere()) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(homeHere()) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" || t == "train" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band" && !isLed(q)) bringBack(q);
@@ -442,7 +443,7 @@ const belongs = (q) => {
   const { t, i } = world.scene;
   if (q == world.me || q.npc || q.kid || q.dog || shaking()) return true;
   // Everyone climbs a tower of their own.
-  if (t == "tour") return false;
+  if (t == "tour" || t == "train") return false;
   if (isLed(q) && q.on && t != "band" && !partying()) return isHere(q);
   if (t == "musee" || t == "bois" || isAway()) return false;
   if (t == "salle") return q.on && !partying() && cornerOf(q) == i;
@@ -527,6 +528,7 @@ export function go(scene, at, evening = false) {
   before = null;
   sky.material.color.setScalar(1);
   sweepDust();
+  clearSeats();
   if (world.scene.t != scene.t) settleSnowman();
   world.evening = evening;
   world.scene = scene;
@@ -604,7 +606,8 @@ export function go(scene, at, evening = false) {
   } else if (scene.t == "bois" || isAway()) {
     enter(me, ...(at ?? (scene.t == "sud" ? SOUTH_ENTRY : scene.t == "est" ? FROM_VILLAGE : scene.t == "tour" ? towerEntry() : arriveBy(cameBy(scene)))));
     others().filter(belongs).slice(0, 12).forEach(appear);
-  } else if (scene.t == "salle") {
+  } else if (scene.t == "train") enter(me, 0, 0);
+  else if (scene.t == "salle") {
     enter(me, ...(at ?? ROOMS[scene.i].exit));
     others()
       .filter(belongs)
@@ -798,7 +801,9 @@ function touch(t) {
   const [k, a] = [t.slice(0, (t + ":").indexOf(":")), t.slice(t.indexOf(":") + 1)];
   const home = homeHere();
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
-  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled() || climbing()) return;
+  if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled() || climbing() || aboard()) return;
+  if (k == "train") return on.onBoard?.();
+  if (meetStation(k, a, walk)) return;
   if (k == "bois") return cross();
   if (k == "sud") return go({ t: "sud" });
   if (k == "est" || k == "aura") eastWay = +a;
@@ -1126,7 +1131,7 @@ function wanted() {
 /** The arrows move me: along the road in the band, anywhere elsewhere. True when I walk. */
 function steer(dt) {
   const { me, scene, stage } = world;
-  if (world.edit || takingSword() || suiting() || punished() || led() || repelled() || climbing() || inTower()) return false;
+  if (world.edit || takingSword() || suiting() || punished() || led() || repelled() || climbing() || inTower() || aboard()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
   if (scene.t == "band") {
@@ -1410,6 +1415,7 @@ function aim(t, dt) {
   space.fog.near = view.d + a * 0.75;
   space.fog.far = view.d + b;
   if (scene == "village") thicken(space.fog, view.d);
+  if (scene == "train") thickAir(space.fog, view.d);
   uS.value = (world.height * renderer.getPixelRatio()) / 2 / Math.tan((lens.fov * Math.PI) / 360);
 }
 
@@ -1465,7 +1471,7 @@ function pinAll() {
     const under = t == "agora" && world.cast.slice(0, n).some((z) => Math.abs(z.x - q.x) + Math.abs(z.y - q.y) < 2.5);
     const [x, y, up] = seenAt(q);
     pin(q.e, x, y, (q.base || 0) + up - 0.05, ` translateY(${under ? 32 : 9}px)`);
-    q.e.style.opacity = far && q != world.me ? 0 : 1;
+    q.e.style.opacity = (far && q != world.me) || q.g?.visible === false ? 0 : 1;
     pin(q.b, x, y, (q.base || 0) + up + (q.up || 0) + (q.dog ? 1.2 : world.voices[q.id] ? 2.15 : 2) * f, world.voices[q.id] ? " translateY(calc(-50% - 8px))" : " translateY(-16px)");
   });
   pinCry(pin);
@@ -1623,6 +1629,8 @@ function lookAround() {
     if (shared && (!best || shared.d < least)) best = shared;
     const park = parkNear();
     if (park && (!best || park.d < (shared == best ? shared.d : least))) best = park;
+    const train = trainNear();
+    if (train) best = best && best.t != train.t && !best.t.startsWith("walk") ? { t: train.t, n: train.n + best.n, all: [{ t: train.t, n: train.n }, ...(best.all ?? [{ t: best.t, n: best.n }])] } : train;
   }
   if (!world.edit && !popping) best = wonderNear() ?? best;
   if (!best && called?.till > now() && onStage(called.q)) best = meet(called.q);
@@ -1634,7 +1642,7 @@ function lookAround() {
   if (up) best = best ? { t: best.t, n: best.n + up.n, all: [...(best.all ?? [{ t: best.t, n: best.n }]), up] } : up;
   // With the sword in hand, it is always there to be used.
   if (armed() && !popping) best = best ? { t: best.t, n: best.n + "⚔", all: [...(best.all ?? [{ t: best.t, n: best.n }]), { t: "coup", n: "Donner un coup d'épée" }] } : { t: "coup", n: "Donner un coup d'épée" };
-  if (takingSword() || suiting() || punished() || led() || repelled() || climbing()) best = null;
+  if (takingSword() || suiting() || punished() || led() || repelled() || climbing() || aboard()) best = null;
   best = armourChoice(best);
   if (best == near || (best && near && best.t == near.t && best.n == near.n)) return;
   near = best;
@@ -1675,6 +1683,8 @@ function frame() {
   for (const q of [...world.cast]) {
     // The dancer first, then all of them: they only listen to the music.
     if (fete || (dancing && (q == world.me || dancing == 2 || !q.g?.visible))) continue;
+    // In the little train: train.js sees to them.
+    if (q.aboard != null) continue;
     const sits = seated && q == world.me;
     const theirs = isLed(q);
     const walking = theirs ? shadow(q, dt) : !sits && (follow(q, q == world.me ? mine_dt : dt) || (q == world.me && byHand));
@@ -1737,6 +1747,7 @@ function frame() {
     ball.visible = !partying();
     if (!still) ball.rotation.y += dt * 0.00025;
   }
+  trainLife(t, dt, { daylight, sun, lamps, sky: sky.material.color });
   aim(t, dt);
   drift(t);
   chestLife(t);
@@ -1780,7 +1791,8 @@ function frame() {
     near = null;
     on.onNear?.(null);
   }
-  if (frames % 6 == 0 && !dancing && !fete) {
+  if (frames % 6 == 0 && !dancing && !fete && aboard()) lookAround();
+  else if (frames % 6 == 0 && !dancing && !fete) {
     outOrIn();
     lookAround();
     doorway();
@@ -1833,7 +1845,7 @@ const hit = (X, V) => {
   ray(X, V);
   const o = caster
     .intersectObjects(
-      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups()],
+      [...world.stage.G.filter((g) => g != grounds[airKey()]), ...beastGroups(), ...commonsGroups(), ...parkGroups(), ...playGroups(), ...wonderGroups(), ...trainGroups()],
       true,
     )
     .find((i) => i.object.material != MAT.gs && i.object.material != MAT.po);
@@ -2091,7 +2103,7 @@ function release(e) {
   }
   if (world.walling || world.paint) return;
   if (world.edit && !moved && e.type != "pointercancel") return found?.startsWith("new:") ? touch(found) : choose(found);
-  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led() || repelled() || climbing()) return;
+  if (moved || e.type == "pointercancel" || popping || takingSword() || suiting() || punished() || led() || repelled() || climbing() || aboard()) return;
   if (aloft()) return descend();
   // In the tower, one only points at a foe; or one hurries them along.
   if (inTower()) {
@@ -2273,6 +2285,7 @@ function rest() {
   dismissPark();
   dismissPlay();
   dismissWonders();
+  dismissTrain();
   clearSky();
   smoke = gone(smoke);
   flakes = gone(flakes);
@@ -2397,6 +2410,7 @@ export function update(data) {
   }
   // A fight is not interrupted by who comes and goes in the village.
   if (t == "tour") return dress(world.me);
+  if (t == "train") return world.cast.forEach(dress);
   // Someone took the staircase away: down again.
   if (t == "home" && world.scene.up && world.homes[i] && !topOf(world.homes[i])) return go({ t: "home", i });
   if ((t == "home" && !world.homes[i]) || (t == "est" && world.east.way == "shut")) return go({ t: "village" });
@@ -2459,7 +2473,7 @@ function layOut() {
 function comeAndGo() {
   const { t, i } = world.scene;
   for (const q of [...world.cast]) {
-    if (q.npc) continue;
+    if (q.npc || q.aboard != null) continue;
     // Their own page says where they are now: no need to see them off.
     if (isLed(q) && !belongs(q)) {
       vanish(q);
@@ -2618,7 +2632,7 @@ export function ride(yes) {
 export const answer = answerProfessor;
 export const zoom = (k) => pull(target.d * k);
 /** Where all four walls stand, and step aside for whoever looks from behind them. */
-const turnsFree = () => world.scene.t == "village" || world.scene.t == "agora" || !!world.stage.eye;
+const turnsFree = () => world.scene.t == "village" || world.scene.t == "train" || world.scene.t == "agora" || !!world.stage.eye;
 export const turnView = (a) => (target.a = turnsFree() ? target.a + a : clamp(target.a + a, 0.1, 1.47));
 /** What was just written in the grimoire goes into the fire, and nowhere else. */
 export const burn = burnPaper;
@@ -2634,6 +2648,31 @@ export function voices(all, asides = {}) {
   world.asides = asides;
   world.people.forEach(voiced);
 }
+// ───────── The little train of the station ─────────
+
+lendTrain({
+  go,
+  ride: (yes) => ride(yes),
+  discard,
+  lit: () => air().lit,
+  holding: () => pointers.size > 0 || looking(),
+  /** Into the dark, and out of it. */
+  dim(f) {
+    canvas.style.transition = still ? "" : "opacity 0.3s";
+    canvas.style.opacity = 0;
+    setTimeout(
+      () => {
+        if (!stopped) f();
+        canvas.style.opacity = "";
+      },
+      still ? 0 : 310,
+    );
+  },
+});
+/** What the club says of the little train; `at`: when it leaves, for Date.now(). */
+export const train = (told) => hearTrain(told && { ...told, at: told.at - Date.now() + now() });
+export { trainSound } from "./train";
+
 /** Where the others are now, by member; null: they have left the village. `all`: nobody else is in it. */
 export function spots(list, all) {
   const doors = hearSpots(list, all);

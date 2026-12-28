@@ -400,3 +400,19 @@ export function playHome(k) {
   if (k == "outil") for (const [f, d] of [[1250, 0], [1680, 0.11], [1250, 0.24]]) note(out, { type: "triangle", f, at: at + d, last: 0.12, gain: 0.035, attack: 0.003 });
   if (k == "boing") for (const d of [0, 0.22]) note(out, { type: "sine", f: 170, f2: 420, at: at + d, last: 0.24, gain: 0.05, attack: 0.01 });
 }
+
+/** The little train: its whistle, a puff of steam, the wind of a descent, the wood of a bridge. */
+export function playTrain(k, loud = 1) {
+  if (!open()) return;
+  const at = audio.currentTime + 0.01;
+  if (k == "siffle")
+    for (const [from, last] of [[0, 0.28], [0.4, 0.95]])
+      for (const f of [622, 740, 932]) note(out, { type: "triangle", f: f * 0.97, f2: f, at: at + from, last, gain: 0.055, attack: 0.05 });
+  if (k == "tchou") noise(out, { at, last: 0.2, gain: 0.05 * loud, f: 900, f2: 380, q: 0.7, attack: 0.012 });
+  if (k == "vent") noise(out, { at, last: 6.5, gain: 0.07, f: 420, f2: 1500, q: 0.6, attack: 1.6 });
+  if (k == "craque") {
+    for (const d of [0, 0.09, 0.16, 0.34]) noise(out, { at: at + d, last: 0.07, gain: 0.1, f: 1500, f2: 500, q: 2 });
+    note(out, { type: "sawtooth", f: 92, f2: 58, at: at + 0.4, last: 0.9, gain: 0.03, attack: 0.1 });
+  }
+  if (k == "surprise") for (const [n, f] of [311, 370, 440, 523].entries()) note(out, { type: "triangle", f, f2: f * 1.5, at: at + n * 0.03, last: 0.55, gain: 0.06, attack: 0.02 });
+}

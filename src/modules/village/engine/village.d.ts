@@ -4,6 +4,7 @@ import type { Spot } from "../domain/spot";
 import type { Face } from "../domain/paint";
 import type { Opened, Scene, VillageWorld } from "../types";
 import type { Words } from "../ui/Talk";
+import type { Ride } from "../ui/trainStore";
 import type { Beat, Run } from "../domain/tower";
 
 /** What can be done here, the first one being Enter's. */
@@ -45,6 +46,8 @@ export interface Listeners {
   onTalk?(words: Words | null): void;
   /** In the tower, a foe was pointed at, or a door (its number). */
   onFoe?(id: string | number): void;
+  /** « Monter dans le petit train », on its platform. */
+  onBoard?(): void;
   /** I got on my bicycle, or off it. */
   onRide?(yes: boolean): void;
   /** The mouse leads the view, or has been given back. */
@@ -80,6 +83,10 @@ export function showWork(id: string): boolean;
 export function act(choice?: string): void;
 /** On my bicycle, or off it: in the village, and for the admins only. */
 export function ride(yes: boolean): void;
+/** Where the little train is, who sits in it: my villager follows my seat, wherever they are. Null: it is at its platform. */
+export function train(ride: Ride | null): void;
+/** Its whistle and its steam, for me alone. */
+export function trainSound(yes: boolean): void;
 /** The sword: a stroke at once; kept down then let go, all the way round. */
 export function press(down: boolean): void;
 export function answer(choice: string): void;

@@ -189,7 +189,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour" | "salle";
+export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour" | "salle" | "train";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =

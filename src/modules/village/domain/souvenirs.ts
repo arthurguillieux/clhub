@@ -24,11 +24,12 @@ export const SOUVENIRS: Souvenir[] = [
   { k: "cle", n: "Une vieille clé", text: "Elle n'ouvre aucune porte du village. Toutes ont été essayées.", hint: "À l'est de la place, là où personne ne passe.", lies: { scene: "village", at: [28, 22] } },
   { k: "jeton", n: "Un jeton d'arcade", text: "Bon pour une partie, sur une borne qui n'existe plus.", hint: "Il a roulé, dans l'Agora.", lies: { scene: "agora", at: [15.4, 19.4] } },
   { k: "as", n: "Un as de cœur", text: "Il manque donc une carte dans un jeu, quelque part.", hint: "Tombé d'une table, en terrasse.", lies: { scene: "village", at: [19.2, 25.3] } },
-  { k: "moufle", n: "Une moufle esseulée", text: "Si tu croises une main froide, demande-lui.", hint: "Quand il neige, quelqu'un laisse des traces.", lies: { scene: "village", at: [7, -39], when: "snow" } },
+  { k: "moufle", n: "Une moufle esseulée", text: "Si tu croises une main froide, demande-lui.", hint: "Quand il neige, quelqu'un laisse des traces.", lies: { scene: "village", at: [7, -38], when: "snow" } },
   { k: "plume", n: "Une plume de fuyard", text: "Le dindon court toujours.", hint: "Quelqu'un traverse parfois le village à toutes jambes." },
   { k: "carotte", n: "Une carotte de rechange", text: "Au cas où le bonhomme de neige perdrait la sienne.", hint: "Quand il neige, au parc, un bonhomme attend des bras." },
   { k: "renard", n: "Le renard", text: "Il a posé son museau dans ta main. Une seconde.", hint: "Il aime les gens qui ne sont pas pressés." },
   { k: "herisson", n: "Le hérisson", text: "Il pique, mais il a bon fond.", hint: "Il dort tout l'hiver. Patience." },
+  { k: "billet", n: "Un billet poinçonné", text: "Bon pour un tour. Le professeur ne compte pas les suivants.", hint: "Au nord, quelque chose siffle avant de partir." },
   { k: "panorama", n: "Le village vu d'en haut", text: "Cherche ta maison.", hint: "Il y a une longue-vue, là-haut." },
   { k: "voeu", n: "Une étoile filante", text: "Le vœu, lui, reste secret.", hint: "La nuit, lève parfois la tête." },
   { k: "arc", n: "Un arc-en-ciel", text: "Personne n'a trouvé où il se pose.", hint: "En plein jour, à la belle saison." },
@@ -40,7 +41,7 @@ export const lying = (scene: string, found: ReadonlySet<string>, dark: boolean, 
   SOUVENIRS.filter((s) => s.lies?.scene === scene && !found.has(s.k) && (!s.lies.when || (s.lies.when === "dark" ? dark : snow)));
 
 /** The steps in the snow, from the road to the mitten, one after the other. */
-export const FOOTSTEPS: Point[] = [[12.6, -9.6], [9.5, -13.2], [8.6, -18], [7.3, -23], [7.2, -28.5], [7.8, -33], [7.6, -36.2], [7.5, -38.2]];
+export const FOOTSTEPS: Point[] = [[12.6, -9.6], [9.5, -13.2], [8.6, -18], [7.3, -23], [7.2, -28.5], [7.8, -33], [7.7, -35.4], [7.5, -37.2]];
 
 // ───────── The rare moments: worked out from the hour, so that everyone sees them together ─────────
 

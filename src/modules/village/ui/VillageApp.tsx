@@ -54,6 +54,9 @@ import { SITES } from "../domain/sites";
 import { PLATES } from "../domain/south";
 import { OUTSIDE } from "../domain/square";
 import { Talk, type Words } from "./Talk";
+import { board } from "./TrainCall";
+import { TrainRide } from "./TrainRide";
+import { hushTrain, iRide, useTrain } from "./trainStore";
 import { SWORD } from "../domain/woods";
 import { AGORA_BOARD } from "../domain/catalog";
 import { ClubBoard } from "./ClubBoard";
@@ -124,7 +127,9 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const editing = !!decor.where;
 
   // The others see me where I am: at home, decorating it, or in the Agora; not strolling in the streets meanwhile.
-  const spot = editing ? "/village/deco" : scene.t === "home" && scene.home === mine?.id ? "/village/maison" : scene.t === "bois" || scene.t === "sud" || scene.t === "agora" ? `/village/${scene.t}` : scene.part ? `/village/${scene.part}` : null;
+  const train = useTrain();
+  const aboard = !!train?.mine;
+  const spot = aboard ? "/village/train" : editing ? "/village/deco" : scene.t === "home" && scene.home === mine?.id ? "/village/maison" : scene.t === "bois" || scene.t === "sud" || scene.t === "agora" ? `/village/${scene.t}` : scene.part ? `/village/${scene.part}` : null;
   useEffect(() => {
     beThere(spot);
     if (!spot) void beatNow();
@@ -363,6 +368,20 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     };
   }, []);
 
+  // The little train: my villager follows my seat, whether I got on from here or from another page.
+  const id = data?.me;
+  useEffect(() => {
+    if (id) iRide(id);
+  }, [id]);
+  useEffect(() => {
+    if (shown && !trying) engine.current?.train(train);
+  }, [train, shown, trying]);
+  const quiet = !shown || revealing || editing || casting || tv || !!trying || scene.t === "tour";
+  useEffect(() => {
+    hushTrain(quiet);
+    return () => hushTrain(false);
+  }, [quiet]);
+
   // The panel pushes the picture aside instead of hiding what it is about.
   useEffect(() => {
     const el = side.current;
@@ -429,7 +448,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
     engine.current?.walkTo(t, home, enters);
   };
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : room ? ROOMS[room].n : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "train" ? "Le petit train" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : room ? ROOMS[room].n : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -482,6 +501,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onAway={leave}
           onRide={setRiding}
           onMouseLook={mouseLook}
+          onBoard={() => void board()}
           onScene={(s) => {
             setScene(s);
             setPanel(null);
@@ -626,7 +646,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             </>
           )}
 
-          {talk && !panel && !editing && !lost && <Talk words={talk} onAnswer={(c) => engine.current?.answer(c)} />}
+          {train?.mine && shown && !lost && !panel && <TrainRide key={train.seed} ride={train} onSound={(yes) => engine.current?.trainSound(yes)} onReturn={() => data && !data.souvenirs.some((s) => s.k === "billet") && keep("billet")} />}
+          {talk && !panel && !editing && !lost && !train?.mine && <Talk words={talk} onAnswer={(c) => engine.current?.answer(c)} />}
           {editing && mine && !lost && <Decorate festivity={data?.festivity ?? null} granted={data?.granted ?? []} decor={decor} engine={engine} mine={mine} portraits={portraits} tray={side} />}
           {panel && !editing && !lost && data && world && (
             <aside

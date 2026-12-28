@@ -1,6 +1,7 @@
 import { GARDEN, HUT } from "./garden";
 import { MEADOW } from "./goats";
 import { swell } from "./slopes";
+import { cleared, onPlatform, PLATFORM } from "./train";
 
 /**
  * The nature north of the village, where nobody will ever have a plot: a forest and its glade, a pond, a hill from which
@@ -23,7 +24,9 @@ export const PATHS: Point[][] = [
   [[11.6, -7.5], [11.2, -11], [6.5, -15], [1.5, -19.5], [-0.8, -24]],
   [[11.6, -10], [15, -14.5], [17.5, -18.2], [24.5, -18.6], [30.5, -21], [35.5, -23.6], [38.8, -26.8]],
   [[30.6, -7.5], [30.8, -12], [29.4, -17], [30.5, -21]],
-  [[0.8, -30.5], [5.5, -34.5], [12.5, -36.6], [20, -36.2], [27.6, -32.6], [29.4, -25.5], [30.5, -21]],
+  [[0.8, -30.5], [5.5, -34.2], [12.5, -35.6], [20, -35.6], [27.6, -32.6], [29.4, -25.5], [30.5, -21]],
+  // To the crossing of the station.
+  [[5.5, -34.2], [1.5, -35.2], [-2.5, -37.2]],
 ];
 /** What lives or lies there, off the paths. */
 export const DENS = { fox: [6, -26], hedgehog: [-5, -25], owl: [-5, -32] } as const satisfies Record<string, Point>;
@@ -49,6 +52,7 @@ export const WALKS: Point[][] = PATHS.map(along);
 
 /** How high the ground is there: the hill, gently, and flat at its top. */
 export function rise(x: number, y: number): number {
+  if (onPlatform(x, y)) return PLATFORM.z;
   const d = Math.hypot(x - HILL.x, y - HILL.y);
   // Under the trees of the west, the first slopes of the hills behind.
   if (d >= HILL.r) return swell(x, y);
@@ -83,10 +87,11 @@ export const TREES: Tree[] = (() => {
         clears.some((p) => Math.hypot(p[0] - u, p[1] - v) < 1.7) ||
         Math.hypot(u - GLADE.x, v - GLADE.y) < GLADE.r ||
         inPond(u, v, 1.2) ||
+        (k < 3 && cleared(u, v)) ||
         Math.hypot(u - HILL.x, v - HILL.y) < HILL.r - 1.5
       );
     });
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 3000; i++) {
     const x = WILD.x0 + 0.6 + dice() * (WILD.x1 - WILD.x0 - 1.2),
       y = WILD.y0 + 0.6 + dice() * (WILD.y1 - WILD.y0 - 5),
       s = 1 + dice() * 0.75,
@@ -114,5 +119,6 @@ export const inWild = (x: number, y: number) => x >= WILD.x0 && x < WILD.x1 && y
 export const PLACES = [
   { n: "La clairière", at: [-1, -25], x: GLADE.x, y: GLADE.y, z: 2.6 },
   { n: "La mare", at: [17, -21], x: POND.x, y: POND.y, z: 1.6 },
+  { n: "La gare d'Illumis", at: [6, -41], x: 6.2, y: -43.5, z: 7.2 },
   { n: "La colline", at: [39, -27], x: HILL.x, y: HILL.y, z: HILL.top + 2.4 },
 ] as const;

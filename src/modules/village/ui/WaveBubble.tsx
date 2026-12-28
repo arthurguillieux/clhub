@@ -7,6 +7,7 @@ import { hearWaves, waveSeen, usePresence } from "@/core/presence/store";
 import { waveAction } from "../actions";
 import { ChatLines } from "./Chat";
 import { say } from "./Say";
+import { TrainCall } from "./TrainCall";
 
 const STAYS_MS = 9000;
 /** Words take longer to read, and call for an answer. */
@@ -86,6 +87,7 @@ export function WaveBubble() {
           </div>
         </div>
       )}
+      <TrainCall />
       <ChatLines />
     </div>
   );

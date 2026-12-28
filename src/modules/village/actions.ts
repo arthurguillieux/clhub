@@ -19,6 +19,7 @@ import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
 import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
+import { getOff, getOn, trainFor, type Boarded } from "./data/train";
 import { waveTo, type Waved } from "./data/waves";
 import { markDiscovered, openChest, raiseHouse, saveBedtime, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
 import { readBedtime, type Bedtime } from "./domain/bedtime";
@@ -26,6 +27,7 @@ import { mayBe, readLook, type Look } from "./domain/look";
 import { isKind, type KindKey } from "./domain/garden";
 import { readGoat, type GoatLook } from "./domain/goats";
 import type { Progress } from "./domain/prizes";
+import type { Train } from "./domain/train";
 import type { Note } from "./types";
 
 async function villager() {
@@ -44,6 +46,18 @@ export async function discoverVillageAction(): Promise<void> {
 /** My house appears on the plot I have chosen, or moves there; « taken » when someone was quicker. */
 export async function raiseHouseAction(plot?: number, move?: boolean): Promise<"up" | "taken"> {
   return raiseHouse((await villager()).member.id, typeof plot === "number" ? plot : undefined, move === true);
+}
+
+/** On the little train, in the first free seat; what the train has become comes back at once. */
+export async function boardTrainAction(): Promise<{ how: Boarded; train: Train | null; me: string }> {
+  const { member, user } = await villager();
+  const how = getOn({ id: member.id, name: user.name, shown: member.showPresence });
+  return { how, train: trainFor(member.id), me: member.id };
+}
+export async function leaveTrainAction(): Promise<Train | null> {
+  const { member } = await villager();
+  getOff(member.id);
+  return trainFor(member.id);
 }
 
 /** « Coucou ! » to someone, wherever they are in the club. */

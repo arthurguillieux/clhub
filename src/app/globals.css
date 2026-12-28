@@ -2792,6 +2792,8 @@ body {
 
 /* The Toaster's confirmation pill (core/ui/components/Toaster.tsx). */
 /* The villager who says hello (modules/village/ui/WaveBubble.tsx). */
+/* « Le petit train va partir ! »: a ticket of card, punched on both sides. */
+.vg-ticket { position: relative; width: min(100%, 21rem); padding: 12px 40px 14px 26px; border-radius: 10px; background: linear-gradient(#17443a 0 7px, transparent 7px), #fdf3d6; color: #3b2a1c; box-shadow: 0 10px 28px rgb(10 8 20 / 0.45); mask: radial-gradient(circle 8px at 0 58%, transparent 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 58%, transparent 97%, #000) right / 51% 100% no-repeat; }
 @keyframes vg-hop { 50% { transform: translateY(-7px) rotate(-4deg); } }
 @keyframes toast-in {
   from {

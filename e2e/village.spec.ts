@@ -730,9 +730,9 @@ test("the village: my animals, and the mouse that looks around", async ({ page }
 
   // On a computer, the mouse leads the view, until it is given back.
   const looks = page.getByRole("button", { name: "Caméra à la souris" });
-  await looks.click();
+  // Watched from before the click: it only stays a few seconds, less than a slow machine takes to look.
+  await Promise.all([page.getByText(/avance avec Z Q S D/).waitFor({ timeout: 60_000 }), looks.click()]);
   await expect(looks).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(/avance avec Z Q S D/)).toBeVisible();
   await page.keyboard.press("c");
   await expect(looks).toHaveAttribute("aria-pressed", "false");
 });
@@ -1023,6 +1023,53 @@ test("the village: the children's park", { tag: "@v4" }, async ({ page }) => {
   await expect(choice("Redescendre par l'échelle")).toHaveCount(0, { timeout: 60_000 });
   await page.locator("button.vg-lb", { hasText: "Le parc des enfants" }).dispatchEvent("click");
   await expect(choice("Monter à la cabane")).toBeVisible({ timeout: 90_000 });
+});
+
+/** I get on; someone reading the recos is told, joins me in the wagon, and gets off. I go all the way round. */
+test("the village: the little train", { tag: "@v3" }, async ({ page, browser, baseURL }) => {
+  test.setTimeout(480_000);
+  await setRole("admin");
+  const [neighbour] = await sql("insert into \"user\" (id, name, email, email_verified) values ($1, 'Voisine Essai', $2, true) returning id", [randomUUID(), NEXT_DOOR]);
+  await sql("insert into member (user_id, role) values ($1, 'admin')", [neighbour!.id]);
+  const other = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const friend = await other.newPage();
+  await friend.goto("/sign-in");
+  await friend.getByLabel("Ton adresse mail").fill(NEXT_DOOR);
+  await friend.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await expect(friend.getByText("Vérifie ta boîte mail")).toBeVisible();
+  await friend.goto(await waitForLoggedUrl(`Magic link for ${NEXT_DOOR}:`));
+  await friend.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  // The first village takes this server a while: not what is looked at here.
+  await friend.goto("/village");
+  await expect(friend.getByRole("button", { name: "Dire quelque chose" })).toBeVisible({ timeout: 120_000 });
+  await friend.goto("/recos");
+
+  const shot = (p: Page, name: string) => (process.env.SHOTS ? p.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null);
+  await page.goto("/village");
+  await page.locator("button.vg-lb", { hasText: "La gare d'Illumis" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  const choice = page.locator(".vg-hud").getByRole("button", { name: "Monter dans le petit train" });
+  await choice.click({ timeout: 120_000 });
+  const says = page.getByRole("region", { name: "Le professeur Saule" });
+  await expect(says).toContainText("Départ dans");
+
+  // Wherever they are in the club: the ticket, and they are in the wagon.
+  await expect(friend.getByText("Le petit train va partir !")).toBeVisible({ timeout: 10_000 });
+  await shot(friend, "train-appel");
+  await friend.getByRole("button", { name: "Monter à bord" }).click();
+  await expect(friend).toHaveURL(/\/village$/, { timeout: 60_000 });
+  await expect(page.locator(".vg-nm", { hasText: "Voisine Essai" })).toHaveCount(1, { timeout: 15_000 });
+  await shot(page, "train-quai");
+  await friend.getByRole("button", { name: "Descendre du train" }).click({ timeout: 120_000 });
+  await expect(friend.getByRole("button", { name: "Descendre du train" })).toHaveCount(0, { timeout: 15_000 });
+  await other.close();
+
+  // The ride goes on without them; at the end, my ticket, and the platform again.
+  await shot(page, "train-tour");
+  await expect(says).toContainText("Terminus", { timeout: 120_000 });
+  await expect(page.getByText("Un billet poinçonné")).toBeVisible();
+  await shot(page, "train-retour");
+  await expect(choice).toBeVisible({ timeout: 60_000 });
+  expect(await sql(`select 1 from village_souvenir where member_id = ${ME} and souvenir = 'billet'`)).toHaveLength(1);
 });
 
 /** L'Atelier: a tool at its counter, then the hut of what is given away, up to its page. */

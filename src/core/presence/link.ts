@@ -10,6 +10,7 @@ interface Hello {
   others: unknown;
   lines: unknown;
   spots: unknown;
+  train: unknown;
   village: boolean;
 }
 const URL = "/api/direct";
@@ -72,7 +73,7 @@ function hello(h: Hello) {
   if (mine) void step();
 }
 
-const EVENTS = ["here", "beat", "voices", "line", "face", "unsaid", "spot"];
+const EVENTS = ["here", "beat", "voices", "line", "face", "unsaid", "spot", "train"];
 function open() {
   clearTimeout(timer);
   source?.close();

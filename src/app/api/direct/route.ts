@@ -6,6 +6,7 @@ import { mayVisit } from "@/modules/village/data/access";
 import { chatSince } from "@/modules/village/data/chat";
 import { recall } from "@/modules/village/data/chatKept";
 import { holderOf, holdsLine, keyFor, spotsFor } from "@/modules/village/data/spots";
+import { trainFor } from "@/modules/village/data/train";
 
 /**
  * The line kept open with a page of the club (core/presence/ears.ts): first « hello », then whatever happens. `since`:
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
   const since = Number(asked.get("since")) || Infinity;
   const old = asked.get("key");
   const key = old && holderOf(old)?.member === member.id ? old : keyFor(member.id, member.showPresence);
-  const hello = () => ({ key, now: Date.now(), others: othersThan(member.id), lines: village ? chatSince(since) : [], spots: village ? spotsFor(member.id) : {}, village });
+  const hello = () => ({ key, now: Date.now(), others: othersThan(member.id), lines: village ? chatSince(since) : [], spots: village ? spotsFor(member.id) : {}, train: village ? trainFor(member.id) : null, village });
   if (asked.has("once")) return Response.json(hello(), { headers: { "Cache-Control": "no-store" } });
 
   let close = () => {};
