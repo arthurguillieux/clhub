@@ -165,12 +165,17 @@ export const PIECES = {
   ...Object.fromEntries(Object.keys(PLANT_DRAWINGS).map((k) => [k, { b: () => [], x3: (b, i) => drawPlant(b, k, i.dry) }])),
   aqua: {
     b: () => [
-      [0.1, 0.1, 0, 1.8, 0.7, 0.6, WD],
-      [0.2, 0.15, 0.6, 1.6, 0.6, 0.75, "#6fc6ea"],
-      [0.5, 0.75, 0.85, 0.22, 0.02, 0.12, "#ff7a29"],
-      [1.1, 0.75, 1.05, 0.2, 0.02, 0.1, "#ffcc29"],
-      [1.5, 0.75, 0.62, 0.08, 0.02, 0.5, "#3f8f5a"],
+      [0.1, 0.1, 0, 1.8, 0.8, 0.56, WD],
     ],
+    x3: (b) => tank(b, 2, 0.56, 0.78),
+  },
+  grandaqua: {
+    b: () => [[0.06, 0.06, 0, 2.88, 0.88, 0.5, WD]],
+    x3: (b) => tank(b, 3, 0.5, 1.3),
+  },
+  bocal: {
+    b: () => [[0.14, 0.14, 0, 0.72, 0.72, 0.6, WD]],
+    x3: (b) => bowl(b),
   },
   panier: {
     b: (f) => {
@@ -386,6 +391,38 @@ export function dyeOf(piece, i) {
   return (c) => (tint?.includes(c) ? like(pieceColor(i.t), c, tint[0]) : wood && WOOD_TONES.includes(c) ? like(WOODS[i.b], c, "#a8703f") : c);
 }
 
+/** Sand, stones and weeds, x from `a` to `c`. */
+const seabed = (b, a, c, y0, y1, z, tall) => {
+  b.box(a, y0, z, c - a, y1 - y0, 0.07, "#ecd9a6", "m", 0.01);
+  const n = Math.round((c - a) * 7);
+  for (let i = 0; i < n; i++) {
+    const x = a + 0.08 + ((i * 0.618) % 1) * (c - a - 0.16),
+      y = y0 + 0.1 + ((i * 0.377) % 1) * (y1 - y0 - 0.2);
+    if (i % 3) b.sph(x, y, z + 0.075, 0.025 + (i % 4) * 0.012, ["#9aa3ad", "#c9b48a", "#7d8894"][i % 3], "m", 1.2, 1, 0.7, 7);
+    else
+      for (let j = 0; j < 3; j++) {
+        const h = tall * (0.5 + ((i * 0.37 + j * 0.29) % 0.5)),
+          u = x + (j - 1) * 0.035,
+          lean = (j - 1) * 0.05;
+        for (const s of [1, -1]) b.poly([[u - 0.018 * s, y, z + 0.05], [u + 0.018 * s, y, z + 0.05], [u + lean, y + 0.02, z + 0.05 + h]], i % 2 ? "#3f9a5a" : "#5bb36a");
+      }
+  }
+};
+/** An aquarium `w` cells long, on its cabinet: the glass, its frame, a lid with its light. The water and the fish are alive: tanks.js. */
+const tank = (b, w, z, h) => {
+  const [a, c, y0, y1] = [0.12, w - 0.12, 0.12, 0.88];
+  seabed(b, a + 0.03, c - 0.03, y0 + 0.03, y1 - 0.03, z + 0.03, h * 0.62);
+  if (w > 2) b.sph(w / 2 + 0.55, 0.45, z + 0.16, 0.2, "#8d97a3", "m", 1.2, 0.9, 1, 9).tor(w / 2 + 0.2, 0.5, z + 0.12, 0.17, 0.055, "#a3adb8", Math.PI / 2, "m");
+  b.box(a, y0, z, c - a, y1 - y0, 0.04, "#2a2c36", "m", 0.01);
+  for (const x of [a, c - 0.03]) for (const y of [y0, y1 - 0.03]) b.box(x, y, z, 0.03, 0.03, h, "#2a2c36", "m", 0.005);
+  b.box(a, y0, z + h, c - a, y1 - y0, 0.06, "#2a2c36", "m", 0.015).box(a + 0.1, y0 + 0.08, z + h - 0.02, c - a - 0.2, 0.12, 0.02, "#e9fbff", "on", 0.005);
+  b.box(a + 0.01, y0 + 0.01, z + 0.04, c - a - 0.02, y1 - y0 - 0.02, h - 0.04, "#cdeefb", "gs", 0).halo(w / 2, 0.8, z + h * 0.55, w * 0.8, "#12384a");
+};
+const bowl = (b) => {
+  seabed(b, 0.34, 0.66, 0.34, 0.66, 0.66, 0.2);
+  b.sph(0.5, 0.5, 0.86, 0.29, "#dff5fd", "gs", 1, 1, 0.92, 22).tor(0.5, 0.5, 1.09, 0.17, 0.016, "#dff5fd", 0, "gl").cyl(0.5, 0.5, 0.6, 0.15, 0.17, 0.04, "#dff5fd", "gl", 18);
+};
+
 const DETAILS = {
   chat: (b) =>
     b
@@ -479,7 +516,6 @@ const DETAILS = {
       .halo(0.5, 0.5, 1.5, 3, "#b8782c"),
   bougies: (b) => b.halo(0.4, 0.42, 1.05, 1.1, "#b8782c").halo(0.62, 0.56, 0.9, 1.1, "#b8782c"),
   chem: (b) => b.halo(1, 0.8, 0.45, 2.4, "#c9561a").pool(-0.4, 0.4, 0.03, 2.8, 2.4, "#c9561a"),
-  aqua: (b) => b.halo(1, 0.8, 1, 1.8, "#1f5f78"),
   borne: (b, i) =>
     b
       .halo(0.5, 0.75, 1.4, 1.5, "#3a4a9a")

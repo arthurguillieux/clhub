@@ -3,6 +3,7 @@ import { COATS, furniture, PIECE_COLORS, STYLE_NAMES, WOODS } from "./catalog";
 import { GRID, MAX_DOGS, MAX_ITEMS, MAX_YARD, joined } from "./edit";
 import { CLADDINGS, FENCES, FLOORS, FRAMES, INSIDE_COLORS, MAX_ROOMS, OPENINGS, ROOF_COLORS, ROOF_SHAPES, ROOM, ROOM_KINDS, WALL_COLORS, soundHouse, type House, type RoomKind } from "./house";
 import { PLOT } from "./lots";
+import { CAT_COATS, FISH, MAX_CATS, MAX_FISH } from "./pets";
 
 /** A house as a browser or the database gives it (server side). */
 const upTo = (n: number) => z.number().int().min(0).max(n - 1);
@@ -29,6 +30,8 @@ const house = z.object({
   hy: upTo(PLOT),
   hr: upTo(4),
   dogs: z.array(z.object({ n: z.string().trim().max(20), c: upTo(COATS.length) })).max(MAX_DOGS),
+  cats: z.array(z.object({ n: z.string().trim().max(20), c: upTo(CAT_COATS.length) })).max(MAX_CATS).optional(),
+  fish: z.array(z.object({ n: z.string().trim().max(20), c: upTo(FISH.length) })).max(MAX_FISH).optional(),
   lights: z.boolean().optional(),
   store: z.array(item).max(300),
   ystore: z.array(outdoor).max(300),
@@ -42,7 +45,8 @@ export function readHouse(raw: unknown): House | null {
   if (!r.success) return null;
   // Of what a house has only one of, the first is kept.
   const seen = new Set<string>();
-  const first = (o: { k: string }) => !furniture(o.k)?.one || (!seen.has(o.k) && !!seen.add(o.k));
+  // Cats were once placed like a chair: they are adopted now.
+  const first = (o: { k: string }) => o.k !== "chat" && (!furniture(o.k)?.one || (!seen.has(o.k) && !!seen.add(o.k)));
   const items = r.data.items.filter(first);
   return { ...r.data, items, store: r.data.store.filter(first) };
 }

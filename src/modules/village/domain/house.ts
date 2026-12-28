@@ -2,6 +2,7 @@ import { FURNITURE, furniture, garden, PIECE_COLORS, type Piece } from "./catalo
 import { heightOf } from "./heights";
 import { diceOf, seedOf } from "./look";
 import { PLOT } from "./lots";
+import type { Pet } from "./pets";
 import { holds, overlaps, slimmer, within, type Shape } from "./shape";
 
 /**
@@ -71,6 +72,9 @@ export interface House {
   hy: number;
   hr: number;
   dogs: Dog[];
+  /** The cats, and the fish: none said, those the aquarium was drawn with (domain/pets.ts). */
+  cats?: Pet[];
+  fish?: Pet[];
   /** Strings of lights at Christmas. None said: those of before the chests, which all had them. */
   lights?: boolean;
   /** What had to be put away, kept for later. */
@@ -331,7 +335,7 @@ const FURNISHED: Record<RoomKind, (s: number) => Spot[]> = {
   salon: (s) => [["tapis", 2, 2, s], ["chem", 4, 0], ["canape", 2, 4, s + 2, 2], ["table", 3, 2], ["lampe", 5, 5], ["monstera", 5, 2], ["biblio", 0, 4, 0, 3]],
   cuisine: (s) => [["fourneau", 0, 0], ["frigo", 2, 0, s + 1], ["ilot", 3, 0, s], ["manger", 1, 3], ["pilea", 5, 4], ["ardoise", 5, 0], ["recettes", 5, 5]],
   chambre: (s) => [["lit", 0, 0, s], ["commode", 2, 0], ["armoire", 4, 0, s + 3], ["tapis", 2, 3, s + 4], ["fauteuil", 4, 4, s, 2], ["oxalis", 0, 5, s]],
-  bureau: (s) => [["bureau", 1, 0], ["biblio", 3, 0], ["fauteuil", 1, 1, s, 2], ["sanse", 5, 0], ["chat", 4, 4]],
+  bureau: (s) => [["bureau", 1, 0], ["biblio", 3, 0], ["fauteuil", 1, 1, s, 2], ["sanse", 5, 0]],
   jeux: (s) => [["borne", 0, 0, s, 0, "dindon"], ["tv", 3, 0], ["tapis", 2, 2, s + 1], ["pouf", 3, 3, s], ["pouf", 4, 4, s + 2], ["lampe", 5, 5]],
   cellier: (s) => [["armoire", 0, 0, s], ["machine", 4, 0]],
   coin: () => [["bureau", 1, 0], ["figuier", 5, 0]],

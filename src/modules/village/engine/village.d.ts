@@ -47,6 +47,8 @@ export interface Listeners {
   onFoe?(id: string | number): void;
   /** I got on my bicycle, or off it. */
   onRide?(yes: boolean): void;
+  /** The mouse leads the view, or has been given back. */
+  onMouseLook?(yes: boolean): void;
 }
 export function update(world: VillageWorld): void;
 export function mount(element: HTMLElement, scene: Scene, homeId: string | null, listeners: Listeners, asReveal?: boolean): void;
@@ -93,6 +95,8 @@ export function aimAt(id: string | null): void;
 /** What is to be held over the head of each foe. */
 export function setCards(cards: Map<string, HTMLElement>): void;
 export function zoom(k: number): void;
+/** On a computer: the mouse leads the view, until Escape (Listeners › onMouseLook). */
+export function look(yes: boolean): void;
 export function turnView(a: number): void;
 export function setInset(right: number, bottom: number): void;
 export function setEdit(mode: "in" | "out" | null): void;

@@ -75,7 +75,9 @@ export const FURNITURE = {
   pouf: { n: "Pouf", w: 1, d: 1, col: true },
   tv: { n: "Télévision", w: 2, d: 1, wood: true },
   piano: { n: "Piano", w: 2, d: 1, tint: ["#26242b"] },
+  bocal: { n: "Bocal à poissons", w: 1, d: 1, wood: true },
   aqua: { n: "Aquarium", w: 2, d: 1, wood: true },
+  grandaqua: { n: "Grand aquarium", w: 3, d: 1, wood: true },
   photo: { n: "Appareil photo sur pied", w: 1, d: 1 },
   fourneau: { n: "Cuisinière", w: 2, d: 1, tint: ["#eef2f7"] },
   frigo: { n: "Réfrigérateur", w: 1, d: 1, col: true },
@@ -102,7 +104,8 @@ export const FURNITURE = {
   sechelinge: { n: "Sèche-linge", w: 1, d: 1, tint: ["#ffffff"] },
   panier: { n: "Panier en palettes", w: 2, d: 1, col: true, wood: true },
   gamelle: { n: "Gamelles", w: 1, d: 1, wood: true },
-  chat: { n: "Le chat", w: 1, d: 1, tint: ["#c04d6a"] },
+  // The one of the tea room. In the homes, cats are adopted (domain/pets.ts), never placed.
+  chat: { n: "Le chat", w: 1, d: 1, made: true, tint: ["#c04d6a"] },
   sapin: { n: "Sapin de Noël", w: 1, d: 1, dec: "noel", l: [0.5, 1, 1.4] },
   cadeaux: { n: "Cadeaux", w: 1, d: 1, dec: "noel" },
   bougies: { n: "Bougies", w: 1, d: 1, dec: "noel" },
@@ -187,7 +190,7 @@ export const garden = (key: string): Piece | undefined => (Object.hasOwn(GARDEN,
 
 /** What stops one's steps: the furniture, and what is as large as it. */
 const STOPS = {
-  in: "canape fauteuil table manger biblio borne tableau lit berceau bureau chem tv piano aqua fourneau frigo ilot armoire commode baignoire douche lavabo wc machine sechelinge lavevaisselle microondes cafegrains cafedosettes cafefiltre cafeitalienne percolateur bouilloire grillepain robotpatissier juke trone comptoir outils ecran duel gradin panneau grand",
+  in: "canape fauteuil table manger biblio borne tableau lit berceau bureau chem tv piano bocal aqua grandaqua fourneau frigo ilot armoire commode baignoire douche lavabo wc machine sechelinge lavevaisselle microondes cafegrains cafedosettes cafefiltre cafeitalienne percolateur bouilloire grillepain robotpatissier juke trone comptoir outils ecran duel gradin panneau grand",
   out: "banc salonext bassin barbecue balancoire voiture niche traineau fontaine fusee",
 };
 const STOPPING = { in: new Set(STOPS.in.split(" ")), out: new Set(STOPS.out.split(" ")) };

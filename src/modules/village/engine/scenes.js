@@ -69,6 +69,7 @@ import { abed, deName, nameOf, online, personOf, together, world } from "./state
 /** Everyone who lives there, for the label over the roof. */
 const family = (h) => together([...h.names, ...h.kids.filter((k) => k.named).map((k) => k.n)]);
 const awake = (h) => h.who.some(online);
+const toDo = (k) => (PLANTS[k].does ?? "Arroser") + " " + PLANTS[k].the;
 const gate = (i) => world.gates[i];
 const isMine = (i) => i === mine();
 /** « Chez nous » or « chez moi ». */
@@ -953,8 +954,8 @@ export function homeScene(i) {
       });
     if (dry) {
       const at = { x: o.x + w / 2, y: o.y + d / 2, t: "it:" + j };
-      acts.push({ ...at, x: at.x - 0.5, y: at.y - 0.5, n: "Arroser " + PLANTS[o.k].the, rd: 1.7 });
-      labs.push({ ...at, z: heightOf("in", o.k) + 0.3, n: "💧", c: "use dry", al: "Arroser " + PLANTS[o.k].the });
+      acts.push({ ...at, x: at.x - 0.5, y: at.y - 0.5, n: toDo(o.k), rd: PIECES[o.k].w > 1 ? 2.2 : 1.7 });
+      labs.push({ ...at, z: heightOf("in", o.k) + 0.3, n: PLANTS[o.k].does ? "🧽" : "💧", c: "use dry", al: toDo(o.k) });
     }
     // What opens something says so: a mark floats over it.
     if (!f.use) return;

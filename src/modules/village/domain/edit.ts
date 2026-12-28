@@ -6,6 +6,7 @@ import {
 } from "./house";
 import { PLOT } from "./lots";
 import { mergePaint } from "./paint";
+import { isTank, MAX_CATS, MAX_FISH, type Pet } from "./pets";
 import { holds, overlaps, type Shape } from "./shape";
 
 /**
@@ -334,7 +335,7 @@ export function mergeHouses(base: House, mine: House, theirs: House, gate: Cell)
   // The furniture is counted from the first room: with other rooms, the two can't be told apart piece by piece.
   if (!same(plan(mine), plan(theirs))) return same(plan(base), plan(mine)) ? theirs : mine;
   const h: House = { ...theirs };
-  for (const k of ["clad", "wall", "fr", "win", "lv", "roof", "sh", "fence", "lights", "dogs"] as const) if (!same(base[k], mine[k])) Object.assign(h, { [k]: mine[k] });
+  for (const k of ["clad", "wall", "fr", "win", "lv", "roof", "sh", "fence", "lights", "dogs", "cats", "fish"] as const) if (!same(base[k], mine[k])) Object.assign(h, { [k]: mine[k] });
   if (base.hx !== mine.hx || base.hy !== mine.hy || base.hr !== mine.hr) Object.assign(h, { hx: mine.hx, hy: mine.hy, hr: mine.hr });
   h.rooms = theirs.rooms.map((a) => {
     const [was, is] = [roomAt(base, a.x, a.y), roomAt(mine, a.x, a.y)!];
@@ -483,6 +484,19 @@ export function setDogs(before: House, dogs: Dog[]): Change {
     const [w, d] = [Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM, Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM];
     const q = nearestItem({ k: "panier", x: 0, y: 0, c: 9, r: 0 }, h, [w / 2, d / 2]);
     if (q) h.items = [...h.items, q];
+  }
+  return { house: h };
+}
+
+export const setCats = (h: House, cats: Pet[]): Change => ({ house: { ...h, cats: cats.slice(0, MAX_CATS) } });
+/** The fish of the house. The first ones get their aquarium, or a bowl when there is only room for that. */
+export function setFish(before: House, fish: Pet[]): Change | null {
+  const h: House = { ...before, fish: fish.slice(0, MAX_FISH) };
+  if (h.fish!.length && !h.items.some((o) => isTank(o.k))) {
+    const [w, d] = [Math.max(...h.rooms.map((a) => a.x + 1)) * ROOM, Math.max(...h.rooms.map((a) => a.y + 1)) * ROOM];
+    const q = ["aqua", "bocal"].map((k) => nearestItem({ k, x: 0, y: 0, c: 0, r: 0 }, h, [w / 2, d / 2])).find(Boolean);
+    if (!q || h.items.length >= MAX_ITEMS) return null;
+    h.items = [...h.items, q];
   }
   return { house: h };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { installAll } from "./chests";
-import { addPiece, addRoom, copyPiece, firstWalls, installStore, joined, mergeHouses, moveHouse, movePiece, paintPiece, removePiece, removeRoom, restyle, restyleRoom, roomSpots, setDogs, setRoom, setRooms, setWalls, turnHouse, turnPiece, type Change } from "./edit";
+import { addPiece, addRoom, copyPiece, firstWalls, installStore, joined, mergeHouses, moveHouse, movePiece, paintPiece, removePiece, removeRoom, restyle, restyleRoom, roomSpots, setCats, setDogs, setFish, setRoom, setRooms, setWalls, turnHouse, turnPiece, type Change } from "./edit";
 import { defaultHouse, doorstep, fits, houseShapes, kitOf, openRooms, passage, PLANS, risen, settle, shutCells, soundHouse, walling, wayIn, welcome, yardCellsOf, yardFits, type House, type Line } from "./house";
 import { PLOT } from "./lots";
 import { furniture, STYLE_NAMES } from "./catalog";
@@ -296,6 +296,14 @@ describe("the furniture", () => {
     const h = setDogs(made("a", SOUTH, 0), [{ n: "Filou", c: 1 }]).house;
     expect(h.items.filter((o) => o.k === "panier")).toHaveLength(1);
     expect(setDogs(h, [...h.dogs, { n: "Rex", c: 2 }]).house.items.filter((o) => o.k === "panier")).toHaveLength(1);
+  });
+  it("gives the first fish an aquarium, once, and lets the cats in as they are", () => {
+    const h = setFish(made("a", SOUTH, 0), [{ n: "Bulle", c: 0 }])!.house;
+    const tanks = (x: House) => x.items.filter((o) => ["bocal", "aqua", "grandaqua"].includes(o.k)).length;
+    expect(tanks(h)).toBe(1);
+    expect(tanks(setFish(h, [...h.fish!, { n: "", c: 3 }])!.house)).toBe(1);
+    expect(setCats(h, Array(5).fill({ n: "", c: 0 })).house.cats).toHaveLength(3);
+    expect(setCats(h, [{ n: "Moka", c: 0 }]).house.items).toEqual(h.items);
   });
 });
 

@@ -6,8 +6,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/core/db/client";
-import { arcadeScore, child, childParent, recipe, household, householdMember, member, notification, user, villageChest, villageMember, villageHome, villageSnowman } from "@/core/db/schema";
-import { addPiece, movePiece, turnHouse } from "../domain/edit";
+import { arcadeScore, child, childParent, recipe, household, householdMember, member, notification, user, villageChest, villageMember, villageHome, villageSnowman, villageWatering } from "@/core/db/schema";
+import { addPiece, movePiece, setCats, setFish, turnHouse } from "../domain/edit";
+import { isTank } from "../domain/pets";
 import { plots } from "../domain/homes";
 import { freeLots, gateOf, lotOf, PLOT } from "../domain/lots";
 import { WELCOME } from "../domain/chests";
@@ -391,6 +392,24 @@ describe("a house of the village", () => {
     // Noé is a neighbour, and touches it twice.
     expect(await Promise.all([waterPlant(before.id, "monstera#0"), waterPlant(before.id, "monstera#0")])).toEqual([true, true]);
     expect(await dry()).toBeUndefined();
+  });
+
+  it("keeps the animals one adopts, no cat placed like a chair, and an aquarium clean on its first day", async () => {
+    const before = await home(lea);
+    const house = setFish(setCats(before.house, [{ n: "Moka", c: 0 }]).house, [{ n: "Bulle", c: 1 }])!.house;
+    house.items = [...house.items, { k: "chat", x: 0, y: 0, c: 0, r: 0 }];
+    expect(await saveHouse(lea, homeId, house, before.rev)).toBe(before.rev + 1);
+    const now = (await loadVillage(noe)).homes.find((h) => h.id === before.id)!.house;
+    expect([now.cats, now.fish]).toEqual([[{ n: "Moka", c: 0 }], [{ n: "Bulle", c: 1 }]]);
+    expect(now.items.some((o) => o.k === "chat")).toBe(false);
+    const tank = now.items.find((o) => isTank(o.k))!;
+    const green = async () => ((await loadVillage(noe)).thirsty[before.id] ?? []).filter((id) => isTank(id.split("#")[0]!));
+    expect(await green()).toEqual([]);
+    // Days later its water has turned; whoever comes by may clean it.
+    await db.update(villageWatering).set({ day: "2026-01-01" }).where(eq(villageWatering.homeId, before.id));
+    expect(await green()).toEqual([`${tank.k}#0`]);
+    expect(await waterPlant(before.id, `${tank.k}#0`)).toBe(true);
+    expect(await green()).toEqual([]);
   });
 
   it("puts a child to bed when their parents say so, whatever they look like", async () => {

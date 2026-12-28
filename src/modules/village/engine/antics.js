@@ -2,6 +2,7 @@ import { dance, say } from "./actors";
 import { now, pick } from "./bricks";
 import { playHome } from "./sound";
 import { world } from "./state";
+import { feed } from "./tanks";
 
 /**
  * What one does for fun with the furniture, at home as at the others'. Nobody does it by themselves (engine/life.js is for
@@ -23,6 +24,9 @@ export const ANTICS = {
   panier: [{ n: "Me rouler en boule dans le panier", pose: "curl", seat: 0.72, v: 0.12, at: [0.72], stay: true, lines: ["Ouaf.", "C'est confortable, en fait.", "Qui est un bon chien ?"] }],
   gamelle: [{ n: "Goûter les croquettes", pose: "bend", lines: ["Croquant.", "Ça manque de sauce.", "Je ne recommande pas."] }],
   miroir: [{ n: "M'admirer dans le miroir", pose: "look", lines: ["Quelle allure !", "Pas mal, hein ?", "J'ai un truc entre les dents ?"] }],
+  ...Object.fromEntries(
+    ["bocal", "aqua", "grandaqua"].map((k) => [k, [{ n: "Nourrir les poissons", pose: "hands", feeds: true, lines: ["À table !", "Juste une pincée.", "Doucement, il y en aura pour tout le monde."] }]]),
+  ),
   chat: [{ n: "Caresser le chat", pose: "bend", lines: ["Ronron…", "Qui c'est, le plus beau ?", "Il m'a griffé !"] }],
   tv: [{ n: "Zapper", pose: "look", lines: ["Rien à la télé…", "Encore une rediffusion !", "Oh, un dindon !", "Chut, c'est la fin du film."] }],
   machine: [{ n: "Regarder tourner le linge", pose: "bend", lines: ["Ça tourne… ça tourne…", "Tiens, une chaussette toute seule.", "J'ai le tournis."] }],
@@ -58,7 +62,8 @@ export function quip(q, how, o) {
   say(q, pick(lines), 3200);
   if (q == world.me && how.sound) playHome(how.sound);
   const soon = (who, f) => who && who != q && setTimeout(() => world.cast.includes(who) && f(who), 900);
-  if (o.k == "panier") soon(world.cast.find((z) => z.dog), (z) => say(z, "Ouaf ?!"));
+  if (how.feeds) feed(o);
+  if (o.k == "panier") soon(world.cast.find((z) => z.dog && !z.cat), (z) => say(z, "Ouaf ?!"));
   if (how.pose == "jump") soon(world.cast.find((z) => z.kid && !z.job), (z) => (say(z, "Moi aussi !"), dance(z, 6000)));
 }
 /** One goes on with it: a word now and then. */

@@ -1,7 +1,7 @@
 import type { Placed } from "./house";
 
 /** The plants of the house: how they are called in a sentence, and how many days they go without water. */
-export const PLANTS: Record<string, { the: string; days: number }> = {
+export const PLANTS: Record<string, { the: string; days: number; does?: "Nettoyer" }> = {
   plante: { the: "la plante verte", days: 5 },
   monstera: { the: "la monstera", days: 7 },
   oxalis: { the: "l'oxalis", days: 3 },
@@ -16,6 +16,10 @@ export const PLANTS: Record<string, { the: string; days: number }> = {
   cactus: { the: "le cactus", days: 16 },
   grasses: { the: "les petites grasses", days: 14 },
   pothos: { the: "le pothos", days: 6 },
+  // Not plants, but what grows on their glass is one.
+  bocal: { the: "le bocal", days: 5, does: "Nettoyer" },
+  aqua: { the: "l'aquarium", days: 7, does: "Nettoyer" },
+  grandaqua: { the: "le grand aquarium", days: 9, does: "Nettoyer" },
 };
 export const isPlant = (k: string) => Object.hasOwn(PLANTS, k);
 
@@ -38,7 +42,11 @@ export function thirsty(items: Pick<Placed, "k">[], watered: Record<string, stri
   const ids = [...plantsOf(items).keys()];
   const done = ids.filter((id) => watered[id] === day).length;
   return ids
-    .map((id) => ({ id, late: watered[id] ? today - dayNumber(watered[id]) - PLANTS[id.split("#")[0]!]!.days : 0 }))
+    .map((id) => {
+      const { days, does } = PLANTS[id.split("#")[0]!]!;
+      // Never seen to: a plant that arrives is thirsty, an aquarium is clean.
+      return { id, late: watered[id] ? today - dayNumber(watered[id]) - days : does ? -1 : 0 };
+    })
     .filter((p) => p.late >= 0)
     .sort((a, b) => b.late - a.late)
     .slice(0, Math.max(0, A_DAY - done))

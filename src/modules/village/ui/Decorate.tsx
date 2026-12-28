@@ -26,7 +26,7 @@ type Portraits = typeof import("../engine/portraits");
 const pieceOf = (where: Where, k: string) => (where === "in" ? furniture(k) : garden(k));
 const catalogOf = (where: Where) => (where === "in" ? FURNITURE : GARDEN) as Record<string, Piece>;
 const SHELVES: [name: string, kinds: string][] = [
-  ["Salon", "canape fauteuil pouf table manger tapis chem lampe tv piano biblio aqua liege"],
+  ["Salon", "canape fauteuil pouf table manger tapis chem lampe tv piano biblio liege"],
   ["Plantes", "monstera figuier oiseau palmier fougere calathea oxalis pilea orchidee sanse cactus grasses pothos plante"],
   ["Chambre", "lit berceau armoire commode bureau"],
   ["Au mur", "cadres etagere miroir rideaux horloge pothos liege"],
@@ -34,7 +34,7 @@ const SHELVES: [name: string, kinds: string][] = [
   ["Café", "cafegrains cafedosettes cafefiltre cafeitalienne percolateur"],
   ["Salle de bain", "baignoire douche lavabo wc machine sechelinge"],
   ["Loisirs", "borne photo"],
-  ["Animaux", "panier gamelle chat"],
+  ["Animaux", "panier gamelle bocal aqua grandaqua"],
 ];
 const shelved = new Set(SHELVES.flatMap(([, k]) => k.split(" ")));
 const named = (where: Where) => Object.entries(catalogOf(where)).flatMap(([k, p]) => (p.n && !p.dec && !p.prize && !p.gift && !p.made && k !== "tableau" ? [k] : []));

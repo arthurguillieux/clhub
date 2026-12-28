@@ -25,7 +25,7 @@ import { gnomesOf } from "./gnomes";
 import { countUnread, papers } from "./notes";
 import { layPark, parkOf } from "./park";
 import { homeOf, progressOf } from "./prizes";
-import { wateredIn } from "./plants";
+import { fillTanks, wateredIn } from "./plants";
 import { albumOf, birthdaysOn, snowmanOf } from "./souvenirs";
 
 /** The shelf shows the first twelve; the panel lists them all. */
@@ -272,6 +272,7 @@ export async function saveHouse(memberId: string, homeId: string, raw: unknown, 
     .set({ house, rev: rev + 1, updatedAt: new Date() })
     .where(and(eq(villageHome.id, homeId), eq(villageHome.rev, rev)))
     .returning({ rev: villageHome.rev });
+  if (done) await fillTanks(homeId, readHouse(home.house), house);
   return done?.rev ?? "stale";
 }
 

@@ -7,6 +7,7 @@ import { rise } from "../domain/wild";
 import { parkLift } from "./park";
 import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
 import { dogModel, villager } from "./people";
+import { catModel } from "./pets";
 import { bfs } from "./scenes";
 import { space, target, wholeDistance } from "./space";
 import { world } from "./state";
@@ -29,7 +30,7 @@ const tag = (cls) => {
   return e;
 };
 
-const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.74 : q.dog ? 0.7 : 1);
+const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.74 : q.cat ? 0.47 : q.dog ? 0.7 : 1);
 /** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
 /** Sekhmet's dresses don't bend by themselves, as legs do: seated, she is another figure (sekhmet.js). */
 export function fold(q) {
@@ -44,7 +45,7 @@ export function dress(q) {
     look = JSON.stringify(o);
   if (!q.g || q.worn != look) {
     if (q.g) undress(q);
-    q.g = q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(o));
+    q.g = q.cat ? catModel(q.o.coat) : q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(o));
     q.g.traverse((m) => (m.castShadow = false));
     q.g.add(shadow.clone());
     q.worn = look;
@@ -487,7 +488,8 @@ export function dogLife(q, w, t, k, dt) {
     Q.rotation.z = Math.sin(t * (f ? 0.012 : 0.021)) * (f ? 0.25 : 0.55) * k;
   }
   if (z && world.scene.t == "home" && q.lit) turnTo(q, Math.PI / 2 - (q.lit.r * Math.PI) / 2, dt * 0.6);
-  if (w || q.tag > t || q.heels) return;
+  if (w || q.tag > t || q.heels || q.play > t) return;
+  if (q.mind) return q.mind(q, t);
   if (q.but) {
     const b = q.but;
     q.but = null;

@@ -22,7 +22,7 @@ export function meet(q) {
   if (q.meet?.n == name) return q.meet;
   const all = q.dog
     ? [
-        { t: "pet:" + q.id, n: "Caresser " + (q.n || "le chien") },
+        { t: "pet:" + q.id, n: "Caresser " + (q.n || (q.cat ? "le chat" : "le chien")) },
         { t: "treat:" + q.id, n: "Offrir une friandise" },
         ...(mine ? [{ t: "heel:" + q.id, n: told() ? "On va se balader ?" : "Lui dire de rester" }] : []),
       ]
@@ -65,7 +65,7 @@ export const waveTo = (q) => beside(q, () => hail(world.me));
 const glad = (q, how, ms) => {
   q.joy = now() + ms;
   q.glee = how;
-  say(q, "❤️", ms);
+  say(q, q.cat ? pick(["Ronron…", "❤️", "Prrrr…"]) : "❤️", ms);
 };
 export function stroke(q) {
   wait(q);
@@ -151,6 +151,11 @@ export function masterOf(q) {
 }
 /** At their heels: a trot, a dash when left behind, and it sits down when they stop. */
 export function heel(q, master, t, dt) {
+  // It plays with a friend, as long as I stay around.
+  if (q.play > t) {
+    if (master != world.me || Math.hypot(master.x - q.x, master.y - q.y) < 9) return;
+    q.play = 0;
+  }
   if (!master) {
     if (q.heels) q.heels = q.pace = 0;
     return;

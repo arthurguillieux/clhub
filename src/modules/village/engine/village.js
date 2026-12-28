@@ -92,6 +92,8 @@ import { MUSEUM_ENTRY, museumScene } from "./museum";
 import { FROM_ROOMS, gazes, paintAhead, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { abed, online, world } from "./state";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
+import { catMind, catsLife } from "./cats";
+import { hearScrubbing, tanksLife } from "./tanks";
 import { plantsOf } from "../domain/plants";
 import { callCommons, commonsGroups, commonsLife, commonsNear, dismissCommons, doCommons, hearCommons } from "./commons";
 import { beastGroups, beastNear, callWild, dismissWild, meetBeast, pinCry, wildLife } from "./wildlife";
@@ -728,6 +730,7 @@ function outOrIn() {
   away = out;
   before = null;
   if (scene.t != "village") return;
+  if (looking()) return light(), void (shadowsDue = true);
   target.p = out ? 0.88 : 0.52;
   target.d = out ? Math.min(target.d, 27) : Math.max(target.d, 34);
   target.follow = true;
@@ -981,6 +984,7 @@ hearProfessor({
 });
 hearWonders({ found, build: (step) => on.onBuild?.(step) });
 hearWatering((home, plant) => on.onWater?.(home, plant));
+hearScrubbing((home, tank) => on.onWater?.(home, tank));
 hearRooms({ open: (what) => on.onOpen?.(what) });
 lendRooms(busyWith);
 hearCommons({ open: (what) => on.onOpen?.(what), garden: (bed, what) => on.onGarden?.(bed, what) });
@@ -1351,7 +1355,7 @@ function aim(t, dt) {
       rim = along ? Math.min(w / 2, along[+isPhone()] * (isPhone() ? 0.1 : 0.3)) : 0;
     if (along) target.x = clamp(target.x, rim, w - rim);
   }
-  const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : 0.0065)),
+  const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : looking() ? 0.018 : 0.0065)),
     [ox, oy] = shift();
   const rising = arrive();
   for (const k of ["x", "y", "d", "a", "p", "u"]) if (rising == null) view[k] += (target[k] - view[k]) * e;
@@ -1674,6 +1678,7 @@ function frame() {
   daylightPasses(t);
   getReady(t);
   wildLife(t, dt);
+  catsLife(t);
   commonsLife(t, dt);
   parkLife(t);
   roomLife(t);
@@ -1698,6 +1703,7 @@ function frame() {
   if (flakes) flakes.visible = round < 0.05;
   labels.style.opacity = round ? clamp(1 - round * 12, 0, 1) : "";
   wateringLife(t);
+  tanksLife(t, dt);
   woodsLife(t);
   mistLife(dt, (words) => {
     // What led me there has to be let go: I would walk straight into the woods.
@@ -1735,6 +1741,7 @@ function frame() {
     outOrIn();
     lookAround();
     doorway();
+    lendMouse();
     throughDoor();
     if (!led() && !world.edit && !popping && !partying() && !SITES.sud.open && metAtGate()) callProfessor();
     const end = atEnd();
@@ -1818,6 +1825,57 @@ canvas.addEventListener("pointermove", (e) => {
 /** The marks of what is near me, or under the mouse. */
 function lightUp() {
   for (const l of signs) if (l.t) l.e.classList.toggle("vg-on", l.t == near?.t || l.t == pointed);
+}
+/**
+ * On a computer, the mouse can lead the view by itself, without holding anything: one walks with ZQSD (or the arrows) and looks
+ * around with the mouse, as in the games seen from behind one's character. A click does what is near; Escape gives the mouse back.
+ */
+export const looking = () => document.pointerLockElement == canvas;
+/** Given back for a panel or for decorating: the next click on the picture takes it again. */
+let paused = false;
+export function look(yes) {
+  if (!yes) return paused = false, void (looking() && document.exitPointerLock());
+  if (looking() || world.edit || world.scene.t == "band" || inTower()) return;
+  paused = false;
+  // A promise, or nothing at all in some browsers; refused, everything stays as it was.
+  Promise.resolve(canvas.requestPointerLock()).catch(() => {});
+}
+document.addEventListener("pointerlockchange", () => {
+  if (looking()) {
+    if (aloft()) descend();
+    pointed = null;
+    canvas.style.cursor = "";
+    lightUp();
+    obey();
+    Object.assign(target, { d: Math.min(target.d, 17), p: Math.min(target.p, 0.42), follow: true });
+  } else press(false);
+  on.onMouseLook?.(looking() || paused);
+});
+document.addEventListener("mousemove", (e) => {
+  if (!looking()) return;
+  // Some browsers answer one move with a leap.
+  const [mx, my] = [e.movementX, e.movementY].map((v) => clamp(v, -160, 160));
+  target.a = turnsFree() ? target.a - mx * 0.0032 : clamp(target.a - mx * 0.0032, 0.1, 1.47);
+  target.p = clamp(target.p + my * 0.0024, 0.16, 1.35);
+});
+canvas.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!looking()) return void (paused && e.pointerType == "mouse" && e.button == 0 && look(true));
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    if (e.button) return;
+    if (armed()) press(true);
+    else if (near) act();
+  },
+  true,
+);
+canvas.addEventListener("pointerup", () => looking() && press(false), true);
+/** What opens needs the mouse. */
+function lendMouse() {
+  if (!looking() || !(world.edit || inTower() || document.querySelector(".vg-panel, dialog[open]"))) return;
+  paused = !inTower();
+  document.exitPointerLock();
 }
 /** A finger that stays on something of mine takes hold of it, to move it; done from the start with what is chosen already. */
 const HELD_MS = 420;
@@ -2058,13 +2116,19 @@ function everyoneDances() {
 }
 
 const ARROWS = { ArrowRight: "r", ArrowLeft: "l", ArrowUp: "u", ArrowDown: "d" };
+/** The same under the left hand, wherever these letters are printed: ZQSD here, WASD elsewhere. */
+const LETTERS = { KeyW: "u", KeyA: "l", KeyS: "d", KeyD: "r" };
+const way = (e) => ARROWS[e.key] ?? (world.edit ? undefined : LETTERS[e.code]);
 function keydown(e) {
   const at = document.activeElement;
   // On its own page, a button just clicked doesn't keep the arrows: only what is written in or chosen from does.
   const free = !at || at == document.body || host?.contains(at) || (world.scene.t != "band" && !at.closest("input, textarea, select, [contenteditable], [role=radiogroup], .vg-panel"));
+  // Written in a field that let go of itself on « Enter »: that key was its own.
+  if (e.target != at && e.target.closest?.("input, textarea, select, [contenteditable]")) return;
   if (stopped || hidden || !free || e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
-  const k = ARROWS[e.key];
-  if (!e.repeat) secret(k ?? e.key.toLowerCase());
+  const k = way(e);
+  // « B » and « A » of the code are letters, even where one of them also leads somewhere.
+  if (!e.repeat) secret(ARROWS[e.key] ?? e.key.toLowerCase());
   if (shaking()) return k && e.preventDefault();
   if (k) obey();
   if (k && (world.scene.t != "band" || k == "l" || k == "r")) {
@@ -2082,14 +2146,14 @@ function keydown(e) {
   } else if (e.key == " " && armed() && !at?.closest?.("button, a")) {
     e.preventDefault();
     if (!e.repeat) press(true);
-  } else if (e.key == "Enter" && at == document.body && near) {
+  } else if ((e.key == "Enter" ? at == document.body : e.code == "KeyE" && !e.repeat && !world.edit) && near) {
     e.preventDefault();
     act();
-  }
+  } else if (e.code == "KeyC" && !e.repeat && !coarse && !world.edit) look(!looking());
 }
 addEventListener("keydown", keydown);
 addEventListener("keyup", (e) => {
-  keys.delete(ARROWS[e.key]);
+  keys.delete(ARROWS[e.key] ?? LETTERS[e.code]);
   if (e.key == " ") press(false);
 });
 addEventListener("blur", () => {
@@ -2210,7 +2274,7 @@ export function update(data) {
   data.found.forEach((k) => world.found.add(k));
   world.snowman = data.snowman;
   world.birthdays = data.birthdays;
-  const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs]).map((q) => [q.id, q]));
+  const actors = new Map(world.homes.flatMap((h) => [...h.kids, ...h.dogs, ...h.cats]).map((q) => [q.id, q]));
   const inside = world.scene.t == "home" ? world.homes[world.scene.i]?.id : null;
   // Those that stand: who hasn't chosen a plot yet has no house anywhere.
   const all = data.homes.map((h, n) => ({ ...h, n })).filter((h) => h.up && h.plot != null);
@@ -2235,6 +2299,11 @@ export function update(data) {
     dogs: h.house.dogs.map((d, j) => {
       const id = `${h.id}-${j}`;
       return Object.assign(actors.get(id) ?? { id, dog: 1, x: 0, y: 0, a: 0, seg: 0 }, { n: d.n, o: { coat: d.c }, home });
+    }),
+    // `dog`: an animal, with the same joints and the same gestures; what it feels like doing is its own.
+    cats: (h.house.cats ?? []).map((c, j) => {
+      const id = `${h.id}-chat${j}`;
+      return Object.assign(actors.get(id) ?? { id, dog: 1, cat: 1, mind: catMind, x: 0, y: 0, a: 0, seg: 0 }, { n: c.n, o: { coat: c.c }, home, homeId: h.id });
     }),
   }));
   // I am in the same house, whatever its rank has become.

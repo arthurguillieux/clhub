@@ -5,6 +5,7 @@ import { burst } from "./dust";
 import { beside } from "./friends";
 import { pour } from "./sound";
 import { space } from "./space";
+import { scrubTank } from "./tanks";
 import { shout } from "./wildlife";
 import { world } from "./state";
 import { PLANTS } from "../domain/plants";
@@ -46,6 +47,7 @@ export function tendPlant(j) {
   const h = world.homes[world.scene.i],
     o = h?.items[j];
   if (!o || !PLANTS[o.k]) return false;
+  if (PLANTS[o.k].does) return scrubTank(j);
   const id = h.dry.get(j),
     [w, d] = sizeOf(o),
     at = { x: o.x + w / 2 - 0.5, y: o.y + d / 2 - 0.5 };

@@ -636,6 +636,42 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
   await expect.poll(poufs).toBe(before + 1);
 });
 
+/** A cat and a fish of my own, adopted and never placed like a chair; and the view led by the mouse. */
+test("the village: my animals, and the mouse that looks around", async ({ page }) => {
+  test.setTimeout(300_000);
+  await setRole("admin");
+  await page.goto("/village");
+  await page.getByRole("button", { name: "Personnaliser" }).click({ timeout: 120_000 });
+  await page.getByRole("button", { name: /^Le foyer/ }).click();
+  const cats = page.getByRole("region", { name: "Les chats" });
+  await cats.getByRole("button", { name: "Adopter un chat" }).click();
+  await cats.getByLabel("Son nom").fill("Moka");
+  await cats.getByLabel("Son nom").press("Enter");
+  await cats.getByRole("button", { name: "Tigré" }).click();
+  const fish = page.getByRole("region", { name: "Les poissons" });
+  await fish.getByRole("button", { name: "Adopter un poisson" }).click();
+  await expect(fish.getByRole("listitem")).toHaveCount(1);
+  // Kept, with somewhere to swim; and nothing asks to be cleaned on the first day.
+  const kept = async () => {
+    const v = await (await page.request.get("/api/village")).json();
+    const h = v.homes.find((o: { members: string[] }) => o.members.includes(v.me));
+    return { cats: h.house.cats, fish: h.house.fish?.length, tank: h.house.items.some((o: { k: string }) => ["bocal", "aqua"].includes(o.k)), dirty: (v.thirsty[h.id] ?? []).filter((id: string) => /^(bocal|aqua)/.test(id)) };
+  };
+  await expect.poll(kept).toEqual({ cats: [{ n: "Moka", c: 4 }], fish: 1, tank: true, dirty: [] });
+  await cats.getByRole("button", { name: "Retirer" }).click();
+  await fish.getByRole("button", { name: "Retirer" }).click();
+  await expect.poll(async () => (await kept()).cats).toEqual([]);
+  await page.getByRole("button", { name: "Fermer le panneau" }).click();
+
+  // On a computer, the mouse leads the view, until it is given back.
+  const looks = page.getByRole("button", { name: "Caméra à la souris" });
+  await looks.click();
+  await expect(looks).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/avance avec Z Q S D/)).toBeVisible();
+  await page.keyboard.press("c");
+  await expect(looks).toHaveAttribute("aria-pressed", "false");
+});
+
 /** A bare house, the chest at its door, everything placed at once; then a word on the cork board. On a phone. */
 test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }) => {
   test.setTimeout(300_000);

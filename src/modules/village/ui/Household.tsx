@@ -6,14 +6,15 @@ import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import { chooseHouseAction } from "../actions";
 import { COAT_NAMES, COATS } from "../domain/catalog";
-import { MAX_DOGS, setDogs } from "../domain/edit";
+import { MAX_DOGS, setCats, setDogs, setFish } from "../domain/edit";
 import { householdLabel } from "../domain/homes";
 import type { House } from "../domain/house";
+import { CAT_COATS, CAT_NAMES, FISH, FISH_NAMES, MAX_CATS, MAX_FISH, type Pet } from "../domain/pets";
 import type { VillageData, VillageHome } from "../types";
 import { BedtimeChoice } from "./Bedtime";
 import { changeHouse, reloadVillage } from "./store";
 
-/** Who lives with me: the children, the dogs, and whether we share a roof. */
+/** Who lives with me: the children, the animals, and whether we share a roof. */
 export function HouseholdBody({ data, mine, onLook, onMoved }: { data: VillageData; mine: VillageHome; onLook: (child: string) => void; onMoved: () => void }) {
   const kids = mine.kids.filter((k) => k.mine);
   return (
@@ -46,25 +47,47 @@ export function HouseholdBody({ data, mine, onLook, onMoved }: { data: VillageDa
         </Link>
         .
       </p>
-      <h3 className="mt-6 mb-1 font-semibold">Les chiens</h3>
-      <Dogs house={mine.house} onChange={(house) => changeHouse(mine.id, house)} />
+      {KINDS.map((kind) => (
+        <Pets key={kind.title} kind={kind} house={mine.house} onChange={(house) => changeHouse(mine.id, house)} />
+      ))}
       {data.household.length > 0 && <Roof data={data} onMoved={onMoved} />}
     </div>
   );
 }
 
-function Dogs({ house, onChange }: { house: House; onChange: (house: House) => void }) {
-  const { dogs } = house;
-  const save = (list: House["dogs"]) => {
-    const change = setDogs(house, list);
+interface Kind {
+  title: string;
+  about: string;
+  /** « Ajouter un chien » */
+  add: string;
+  most: number;
+  coats: readonly (readonly string[])[];
+  names: string[];
+  legend: string;
+  of: (h: House) => Pet[];
+  set: (h: House, list: Pet[]) => { house: House } | null;
+  full: string;
+}
+const KINDS: Kind[] = [
+  { title: "Les chiens", about: "Un chien se promène au village et chez toi. Son panier est dedans.", add: "Adopter un chien", most: MAX_DOGS, coats: COATS, names: COAT_NAMES, legend: "Pelage", of: (h) => h.dogs, set: setDogs, full: "Il n'y a plus de place pour son panier dans la maison." },
+  { title: "Les chats", about: "Un chat va où il veut : chez toi, dans le village, ou sur le lit des autres. La nuit, il rentre.", add: "Adopter un chat", most: MAX_CATS, coats: CAT_COATS, names: CAT_NAMES, legend: "Pelage", of: (h) => h.cats ?? [], set: setCats, full: "" },
+  { title: "Les poissons", about: "Ils vivent dans les aquariums et les bocaux de ta maison. L'eau verdit au bout de quelques jours : un coup d'éponge et c'est reparti.", add: "Adopter un poisson", most: MAX_FISH, coats: FISH, names: FISH_NAMES, legend: "Espèce", of: (h) => h.fish ?? [], set: setFish, full: "Il n'y a plus de place pour un aquarium dans la maison." },
+];
+
+/** Everyone who has no hands: adopted here, never placed like a chair. */
+function Pets({ kind, house, onChange }: { kind: Kind; house: House; onChange: (house: House) => void }) {
+  const list = kind.of(house);
+  const save = (next: Pet[]) => {
+    const change = kind.set(house, next);
     if (change) onChange(change.house);
-    else toast("Il n'y a plus de place pour son panier dans la maison.");
+    else toast(kind.full);
   };
   return (
-    <>
-      <p className="text-sm text-muted">Un chien se promène au village et chez toi. Son panier est dedans.</p>
+    <section aria-label={kind.title}>
+      <h3 className="mt-6 mb-1 font-semibold">{kind.title}</h3>
+      <p className="text-sm text-muted">{kind.about}</p>
       <ul className="mt-3 space-y-3">
-        {dogs.map((d, i) => (
+        {list.map((d, i) => (
           <li key={i} className="rounded-xl border border-line p-3">
             <div className="flex items-end gap-2">
               <label className="min-w-0 flex-1 text-sm font-semibold">
@@ -77,32 +100,43 @@ function Dogs({ house, onChange }: { house: House; onChange: (house: House) => v
                   onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
                   onBlur={(e) => {
                     const n = e.target.value.trim();
-                    if (n !== d.n) save(dogs.map((o, j) => (j === i ? { ...o, n } : o)));
+                    if (n !== d.n) save(list.map((o, j) => (j === i ? { ...o, n } : o)));
                   }}
                   className="mt-1 block min-h-11 w-full rounded-lg border border-line bg-ground px-3 text-base font-normal"
                 />
               </label>
-              <Button variant="ghost" className="min-h-11" onClick={() => save(dogs.filter((_, j) => j !== i))}>
+              <Button variant="ghost" className="min-h-11" onClick={() => save(list.filter((_, j) => j !== i))}>
                 Retirer
               </Button>
             </div>
             <fieldset className="mt-3">
-              <legend className="mb-2 text-sm font-semibold">Pelage</legend>
+              <legend className="mb-2 text-sm font-semibold">
+                {kind.legend} : <span className="font-normal">{kind.names[d.c]}</span>
+              </legend>
               <div className="flex flex-wrap gap-2">
-                {COATS.map(([coat], c) => (
-                  <button key={c} type="button" aria-pressed={d.c === c} aria-label={COAT_NAMES[c]} title={COAT_NAMES[c]} onClick={() => save(dogs.map((o, j) => (j === i ? { ...o, c } : o)))} className={`h-11 w-11 rounded-full border-2 ${d.c === c ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: coat }} />
+                {kind.coats.map(([main, light, dark], c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={d.c === c}
+                    aria-label={kind.names[c]}
+                    title={kind.names[c]}
+                    onClick={() => save(list.map((o, j) => (j === i ? { ...o, c } : o)))}
+                    className={`h-11 w-11 rounded-full border-2 ${d.c === c ? "border-primary ring-2 ring-primary/50" : "border-line"}`}
+                    style={{ background: kind.coats === COATS ? main : `linear-gradient(120deg, ${main} 55%, ${light} 55% 78%, ${dark} 78%)` }}
+                  />
                 ))}
               </div>
             </fieldset>
           </li>
         ))}
       </ul>
-      {dogs.length < MAX_DOGS && (
-        <Button variant="ghost" className="mt-3 min-h-11" onClick={() => save([...dogs, { n: "", c: dogs.length }])}>
-          Ajouter un chien
+      {list.length < kind.most && (
+        <Button variant="ghost" className="mt-3 min-h-11" onClick={() => save([...list, { n: "", c: list.length % kind.coats.length }])}>
+          {kind.add}
         </Button>
       )}
-    </>
+    </section>
   );
 }
 

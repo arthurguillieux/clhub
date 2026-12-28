@@ -1877,6 +1877,13 @@
       "when": 1798471171463,
       "tag": "0267_nouveautes_flacons",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1798472169634,
+      "tag": "0268_animaux",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { DENS, POND, rise } from "../domain/wild";
 import { clamp, now, pick, still } from "./bricks";
 import { follow, layer, reached, turnTo, walk } from "./actors";
 import { duck, fox, hedgehog, owl } from "./creatures";
+import { playing, playTogether } from "./cats";
 import { beside } from "./friends";
 import { space } from "./space";
 import { world } from "./state";
@@ -108,6 +109,13 @@ function live(z, t) {
   const { me } = world,
     d = Math.hypot(z.x - me.x, z.y - me.y),
     calm = z.k == "fox" ? 0.0016 : 0.0007;
+  if (playing(z)) return;
+  // It isn't afraid of a dog, whoever comes with it: they play for a while.
+  if (z.k == "fox" && z.mode != "flee") {
+    const dog = world.cast.find((q) => q.dog && !q.cat && q.mode != "dodo" && !(q.joy > t) && !(q.tag > t) && Math.hypot(q.x - z.x, q.y - z.y) < 6);
+    const over = () => (Object.assign(z, { pace: calm, mode: "glad", till: now() + 2500 }), shout(z, "❤️", 2000));
+    if (dog && playTogether(z, dog, t, over)) return void shout(z, "❗", 700);
+  }
   if (z.mode == "ball") {
     if (d > 4 || (mine.v < 0.0004 && t - mine.since > 2600)) z.mode = "";
     return;

@@ -95,6 +95,16 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   const [shown, setShown] = useState(false);
   /** On my bicycle: the admins only, for now. */
   const [riding, setRiding] = useState(false);
+  /** On a computer: the mouse can lead the view; whether it does. */
+  const [mouse, setMouse] = useState(false);
+  const [looks, setLooks] = useState(false);
+  const mouseLook = (yes: boolean) => {
+    setLooks(yes);
+    if (yes && !localStorage.getItem(LOOKED)) {
+      localStorage.setItem(LOOKED, "1");
+      toast("Regarde avec la souris, avance avec Z Q S D, agis d'un clic ou avec E. Échap te rend la souris.");
+    }
+  };
   const [near, setNear] = useState<Near>(null);
   const [talk, setTalk] = useState<Words | null>(null);
   const [scene, setScene] = useState<{ t: Scene; home: string | null; part: string | null }>({ t: "village", home: null, part: null });
@@ -436,6 +446,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
             engine.current = e;
             sessionStorage.removeItem(LEFT);
             setShown(true);
+            setMouse(matchMedia("(hover: hover) and (pointer: fine)").matches);
             setUntold(matchMedia("(pointer: coarse)").matches && !localStorage.getItem(LED));
             // The television waits for a click: without one, a browser keeps silent.
             if (night) {
@@ -470,6 +481,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
           onTalk={setTalk}
           onAway={leave}
           onRide={setRiding}
+          onMouseLook={mouseLook}
           onScene={(s) => {
             setScene(s);
             setPanel(null);
@@ -518,6 +530,11 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 {free && riding && (
                   <Bubble label="Rendre le vélo" hint="Descendre du vélo" pressed onClick={() => engine.current?.ride(false)}>
                     🚲
+                  </Bubble>
+                )}
+                {free && mouse && (
+                  <Bubble label="Caméra à la souris" hint="Caméra à la souris (C)" pressed={looks} onClick={() => engine.current?.look(!looks)}>
+                    🖱️
                   </Bubble>
                 )}
                 {free && (
@@ -683,6 +700,7 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
 
 /** This device has already led its villager with a finger. */
 const LED = "clhub-village-glisse";
+const LOOKED = "clhub-village-souris";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
@@ -695,7 +713,7 @@ const CALL = "pointer-events-auto inline-flex min-h-11 items-center gap-2 rounde
 /** What can be done anywhere: a small round thing with its sign; its name comes under the mouse. */
 function Bubble({ label, hint, pressed, onClick, children }: { label: string; hint: string; pressed?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} data-hint={hint} onClick={onClick} className={`vg-bubble${pressed ? " vg-pressed" : ""}`}>
+    <button type="button" aria-label={label} aria-pressed={pressed} data-hint={hint} onClick={onClick} className={`vg-bubble${pressed ? " vg-pressed" : ""}`}>
       <span aria-hidden="true">{children}</span>
     </button>
   );
@@ -1093,7 +1111,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
           </div>
           <div className="mt-3 grid gap-2">
             <RowButton label="Mon avatar" onClick={() => onLook(null)} />
-            <RowButton label="Le foyer" note={data.household.length ? "enfants, chiens, toit" : "enfants, chiens"} onClick={onHousehold} />
+            <RowButton label="Le foyer" note={data.household.length ? "enfants, animaux, toit" : "enfants, animaux"} onClick={onHousehold} />
             <RowButton label="Changer de terrain" note="pour déménager" onClick={onMove} />
             <RowButton label="Revoir la découverte" onClick={onReplay} />
           </div>
