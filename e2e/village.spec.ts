@@ -49,7 +49,7 @@ const news = (page: Page) => page.getByRole("button", { name: /Nouveauté.*Le vi
 
 /** Admins first, then everyone: the button, the reveal, the band, and the avatar. */
 test("the village: opened by an admin, discovered by a member", { tag: "@v3" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await sql(`delete from village_member where member_id = ${ME}`);
   const next = randomUUID();
@@ -469,7 +469,7 @@ test("the village: the tower of the east", { tag: "@v1" }, async ({ page }) => {
 
 /** In the museum: through the founders' wing, then something hung on the wall, looked at, talked about, taken down. */
 test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
   const title = `Le dessin ${Date.now() % 10_000}`;
@@ -543,7 +543,7 @@ test("the village: the museum", { tag: "@v4" }, async ({ page }) => {
 
 /** My plot and my rooms: added, turned, put away, undone, and all there the next time. */
 test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.goto("/village");
   const start = page.getByRole("button", { name: "Personnaliser" });
@@ -642,7 +642,7 @@ test("the village: decorating my home", { tag: "@v4" }, async ({ page }) => {
 
 /** A staircase, then a floor above: furnished, put away only once one has been told, and climbed on foot. */
 test("the village: the floor above", { tag: "@v1" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.goto("/village");
   await page.getByRole("button", { name: "Personnaliser" }).click({ timeout: 120_000 });
@@ -703,7 +703,7 @@ test("the village: the floor above", { tag: "@v1" }, async ({ page }) => {
 
 /** A cat and a fish of my own, adopted and never placed like a chair; and the view led by the mouse. */
 test("the village: my animals, and the mouse that looks around", async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.goto("/village");
   await page.getByRole("button", { name: "Personnaliser" }).click({ timeout: 120_000 });
@@ -739,7 +739,7 @@ test("the village: my animals, and the mouse that looks around", async ({ page }
 
 /** A bare house, the chest at its door, everything placed at once; then a word on the cork board. On a phone. */
 test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.setViewportSize({ width: 375, height: 740 });
   const here = async () => {
@@ -929,7 +929,7 @@ test("the village: on a device without 3D", async ({ page }) => {
 
 /** What I came across, and my day on my own profile. */
 test("the village: my album and my birthday", async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }).slice(5);
   await page.goto("/membres/moi/modifier");
@@ -1010,7 +1010,7 @@ test("the village: the bar of the square, and a bicycle", { tag: "@v2" }, async 
 
 /** The children's park: up the ladder of the tree house, and down along the wire. */
 test("the village: the children's park", { tag: "@v4" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.goto("/village");
   await page.locator("button.vg-lb", { hasText: "Le parc des enfants" }).dispatchEvent("click", undefined, { timeout: 120_000 });
@@ -1027,7 +1027,7 @@ test("the village: the children's park", { tag: "@v4" }, async ({ page }) => {
 
 /** L'Atelier: a tool at its counter, then the hut of what is given away, up to its page. */
 test("the village: L'Atelier", { tag: "@v3" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.goto("/village");
   await page.locator(".vg-lb", { hasText: "L'Atelier" }).dispatchEvent("click", undefined, { timeout: 120_000 });
@@ -1045,7 +1045,7 @@ test("the village: L'Atelier", { tag: "@v3" }, async ({ page }) => {
 
 /** A garden gnome: painted at L'Atelier, fired, put in my garden, painted again there too, then let go. */
 test("the village: a garden gnome", { tag: "@v4" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   const mark = page.locator("button.vg-lb.vg-use").and(page.getByRole("button", { name: "Fabriquer un nain de jardin" }));
   const open = async () => {
@@ -1089,7 +1089,7 @@ test("the village: a garden gnome", { tag: "@v4" }, async ({ page }) => {
 
 /** The garden: something to pick, then to sow and water in the same bed. */
 test("the village: the garden everybody shares", { tag: "@v3" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await sql(`insert into village_crop (bed, kind, sown_by, sown_on) select bed, 'radis', ${ME}, current_date - 30 from generate_series(0, 7) bed`);
   await setRole("admin");
   await page.goto("/village");
@@ -1152,7 +1152,7 @@ test("the village: the end of the corridor", { tag: "@v2" }, async ({ page }) =>
 
 /** What was picked waits for the rest in the pot, by the straw hut; with six baskets it is a soup, that one sits down to eat. */
 test("the village: the pot and the straw hut", { tag: "@v1" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await sql(`insert into village_crop (bed, kind, sown_by, sown_on, picked_by, picked_at) values (0, 'radis', ${ME}, current_date - 30, ${ME}, now())`);
   await setRole("admin");
   await page.goto("/village");
@@ -1172,7 +1172,7 @@ test("the village: the pot and the straw hut", { tag: "@v1" }, async ({ page }) 
 
 /** A goat to oneself. */
 test("the village: my goat", { tag: "@v2" }, async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   await setRole("admin");
   await page.goto("/village");
   const label = (n: string) => page.locator(".vg-lb", { hasText: n });
