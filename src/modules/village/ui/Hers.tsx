@@ -3,29 +3,9 @@
 import { useState } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
-import { pictureOf } from "../domain/pictures";
 import type { loadEngine } from "./store";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
-
-/** In the corridor of the wing of Sekhmet: a picture and what it tells; or its veil. */
-export function PictureBody({ id }: { id: string }) {
-  const p = pictureOf(id);
-  if (!p) return null;
-  return (
-    <div className="min-h-0 overflow-y-auto px-5 pt-14 pb-7 md:px-8">
-      <span className="vg-work mx-auto block w-fit">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a picture of the village, already at its size */}
-        {p.src ? <img src={p.src} alt="" className="block h-auto w-full" /> : <span role="img" aria-label="Un voile de velours violet" className="vg-veil" />}
-      </span>
-      <div className="vg-cartel mx-auto mt-6">
-        <h2 className="font-display text-xl font-extrabold">{p.name}</h2>
-        <p>{p.when}</p>
-      </div>
-      <p className="mx-auto mt-4 max-w-[44ch] text-base leading-relaxed">{p.text}</p>
-    </div>
-  );
-}
 
 /** Her grimoire: what a woman of the club writes there goes into the fire, and nowhere else. It never leaves this page. */
 export function GrimoireBody({ may, engine, onClose }: { may: boolean; engine: React.RefObject<Engine | null>; onClose: () => void }) {

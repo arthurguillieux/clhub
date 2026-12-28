@@ -8,12 +8,14 @@ const MAX_ROWS = 200;
 
 /**
  * Once at start-up (Node only): the Babelio covers a restart interrupted start again, a little
- * after the server is up; and the clock that invites everyone to the Agora on New Year's Eve.
+ * after the server is up; and the clocks of the village: New Year's Eve in the Agora, the 8th of March.
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { watchForMidnight } = await import("@/modules/village/data/midnight");
   watchForMidnight();
+  const { watchForMarch } = await import("@/modules/village/data/corridor");
+  watchForMarch();
   const { resumeCovers } = await import("@/modules/recos/data/import");
   setTimeout(() => {
     resumeCovers().catch((error) => console.error("[bibliothèque] reprise des couvertures", error));

@@ -966,6 +966,54 @@ test("the village: the garden everybody shares", { tag: "@v3" }, async ({ page }
   await expect(page.getByRole("button", { name: "Regarder pousser les radis" })).toBeVisible({ timeout: 60_000 });
 });
 
+/** The corridor of the wing of Sekhmet: a woman of the club hangs a portrait and suggests a moment; whoever chooses puts one under a veil. */
+test("the village: the end of the corridor", { tag: "@v2" }, async ({ page }) => {
+  test.setTimeout(420_000);
+  await setRole("admin");
+  const clean = async () => {
+    await sql("delete from march_picture");
+    await sql("delete from march_idea");
+    await sql("delete from woman_portrait");
+    await sql("delete from club_setting where key in ('village.women', 'village.founders')");
+  };
+  await clean();
+  await sql(`insert into club_setting (key, value) select 'village.women', jsonb_build_array(id) from member where id = ${ME}`);
+  const panel = page.getByRole("complementary", { name: "Panneau du village" });
+  await page.goto("/village?voile=1");
+  await panel.getByLabel("La femme ou l'évènement").fill("La grève", { timeout: 180_000 });
+  await panel.getByRole("button", { name: "Proposer ce moment" }).click();
+  await expect(panel.getByRole("listitem").filter({ hasText: "La grève" })).toBeVisible();
+  await panel.getByRole("button", { name: "Fermer le panneau" }).click();
+
+  // At the end, no portrait yet: hers is the first.
+  await expect(async () => {
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(500);
+    await page.keyboard.up("ArrowUp");
+    await page.getByRole("button", { name: "Regarder le dernier cadre" }).click({ timeout: 1500 });
+  }).toPass({ timeout: 120_000 });
+  await panel.getByRole("button", { name: "Accrocher le portrait d'une femme de ma vie" }).click();
+  await panel.locator("input[type=file]").setInputFiles("public/village/aile/curie.webp");
+  await panel.getByLabel("Son prénom").fill("Rose");
+  await panel.getByLabel(/Quelques mots/).fill("Elle répare tout.");
+  await panel.getByRole("button", { name: "Accrocher son portrait" }).click();
+  await expect(panel.getByRole("img", { name: "Portrait de Rose" })).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByText("Elle répare tout.")).toBeVisible();
+  await panel.getByRole("button", { name: "Décrocher" }).click();
+  await panel.getByRole("button", { name: "Décrocher le portrait" }).click();
+  await expect(panel.getByRole("heading", { name: "Le dernier cadre" })).toBeVisible();
+
+  // The founder of this wing sees what was suggested, and chooses.
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 3, 'totem', 13, 'motto', null)) from member where id = ${ME}`);
+  await page.goto("/village?voile=1");
+  await panel.getByRole("listitem").filter({ hasText: "La grève" }).getByRole("button", { name: "Le mettre sous ce voile" }).click({ timeout: 180_000 });
+  await expect(panel.getByText("Il manque son image")).toBeVisible();
+  await panel.locator("input[type=file]").setInputFiles("public/village/aile/vote.webp");
+  await panel.getByRole("button", { name: "Mettre cette image sous le voile" }).click();
+  await expect(panel.getByRole("img", { name: "La grève" })).toBeVisible({ timeout: 60_000 });
+  await clean();
+});
+
 /** What was picked waits for the rest in the pot, by the straw hut; with six baskets it is a soup, that one sits down to eat. */
 test("the village: the pot and the straw hut", { tag: "@v1" }, async ({ page }) => {
   test.setTimeout(300_000);

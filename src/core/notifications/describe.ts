@@ -40,6 +40,7 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind === "village.chest") return "/village?coffre=1";
   if (n.kind === "village.light") return "/village";
   if (n.kind === "village.midnight") return "/village?minuit=1";
+  if (n.kind === "village.moment" || n.kind === "village.choose") return "/village?voile=1";
   const byId = (n.payload as { byId?: unknown }).byId;
   if (n.kind === "village.wave") return typeof byId === "string" && /^[0-9a-f-]{36}$/i.test(byId) ? `/membres/${byId}` : null;
   const announcementPath = (n.payload as { path?: unknown }).path;
@@ -63,6 +64,10 @@ export function describeNotification(n: Notification): string {
       return `🧰 Un coffre t'attend devant chez toi, au village : « ${String((n.payload as { title?: unknown }).title ?? "Surprise")} ».`;
     case "village.midnight":
       return "🎆 Bientôt minuit ! Tout le club t'attend dans l'Agora pour le compte à rebours.";
+    case "village.moment":
+      return "💜 Quel moment féministe t'a le plus marquée : une femme, un évènement, d'hier ou de cette année ? Deux tableaux seront dévoilés le 8 mars dans l'aile de Sekhmet. Propose le tien.";
+    case "village.choose":
+      return "💜 Le 8 mars approche : il reste un voile sans tableau dans ton couloir. Les propositions t'attendent.";
     case "village.wave": {
       const { byName, text } = n.payload as { byName?: unknown; text?: unknown };
       return typeof text === "string" ? `💬 ${String(byName ?? "Quelqu'un")} t'a dit : « ${text} »` : `👋 ${String(byName ?? "Quelqu'un")} t'a fait coucou.`;

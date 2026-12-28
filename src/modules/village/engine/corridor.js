@@ -5,8 +5,8 @@ import { canvas, glow, painted } from "./temple";
 
 /** The corridor of the women: ten pictures, in the order of time, then the two of the next 8th of March under their veil, and at the end the frame of all the others. */
 export const LONG = { w: 11, h: 49 };
-/** The frame at the end, and round it a small oval for each portrait: [x, z]. */
-export const OVALS = [[-3.95, 5.8], [3.95, 5.8], [-3.95, 3.9], [3.95, 3.9], [-3.95, 2.0], [3.95, 2.0]];
+/** Round the frame at the end, a small oval for each portrait: [x, z]. Beyond six, they stand two by two. */
+export const ovals = (n) => [5.8, 3.9, 2.0].flatMap((z) => (n > 6 ? [-3.02, 3.02, -4.58, 4.58] : [-3.95, 3.95]).map((x) => [x, z])).slice(0, n);
 const GOLD = "#d9a43a",
   { sin, cos, PI } = Math,
   HIGH = 7;
@@ -26,7 +26,8 @@ const fine = (url) => {
 /** All of them side by side, small: what one sees of the corridor through its door. */
 let strip = null;
 export function album(art) {
-  if (strip) return strip;
+  const of = art.map((a) => a.src).join();
+  if (strip?.of == of) return strip;
   const [c, g] = canvas(art.length * 160, 120),
     map = new T.CanvasTexture(c);
   map.generateMipmaps = false;
@@ -44,7 +45,7 @@ export function album(art) {
     };
     img.src = a.src;
   });
-  return (strip = { map, n: art.length });
+  return (strip = { map, n: art.length, of });
 }
 function wall(L, seed) {
   const k = 64,
@@ -162,7 +163,8 @@ const veil = (b, w, z0, z1, c) => {
   }
   for (const s of [-1, 1]) b.sph(s * w * 0.5, 0.36, z1, 0.15, GOLD, "me", 1, 0.8, 1, 12).cyl(s * w * 0.5, 0.36, z1 - 0.75, 0.09, 0.05, 0.6, GOLD, "me", 10);
 };
-export function corridorScene(art, women = []) {
+/** `women`: the portraits of the last frame, { big, small }; `first`: the one shown large. */
+export function corridorScene(art, women = [], first = 0) {
   const { w, h } = LONG,
     b = new Batch(),
     G = [],
@@ -241,7 +243,7 @@ export function corridorScene(art, women = []) {
     G.push(g);
     walls.push({ x: side < 0 ? 0 : w, y: h / 2, n: [-side, 0], parts: [g] });
   }
-  // At the end: a frame without a picture yet.
+  // At the end: the women of our lives, one large, all in their oval; as long as there is none, a veil.
   {
     const g = new T.Group(),
       q = new Batch(),
@@ -249,21 +251,22 @@ export function corridorScene(art, women = []) {
     glow(t, w / 2, -3.7, 4.2, "255,200,150", 0.6);
     const p = new T.Mesh(new T.PlaneGeometry(w, HIGH), painted(c));
     p.position.y = HIGH / 2;
-    const m = new T.Mesh(new T.PlaneGeometry(3.2, 4.267), women[0] ? bas({ map: fine(women[0]), vertexColors: false }) : bas({ color: "#1a0f22", vertexColors: false }));
-    if (!women[0]) veil(q, 3.7, 1.65, 6.1, "#7a2f96");
+    const m = new T.Mesh(new T.PlaneGeometry(3.2, 4.267), women.length ? bas({ map: fine(women[first].big), vertexColors: false }) : bas({ color: "#1a0f22", vertexColors: false }));
+    if (!women.length) veil(q, 3.7, 1.65, 6.1, "#7a2f96");
     m.position.set(0, 3.75, 0.1);
-    m.name = "last";
-    G.last = { mesh: m, maps: women.map((_, i) => (i ? null : m.material.map)), show: (i) => ((m.material.map = G.last.maps[i] ??= fine(women[i])), (m.material.needsUpdate = true)) };
+    m.userData.t = "tableau:dernier";
+    const maps = [];
+    maps[first] = m.material.map;
+    G.last = { at: first, show: (i) => women[i] && ((G.last.at = i), (m.material.map = maps[i] ??= fine(women[i].big)), (m.material.needsUpdate = true)), drop: () => maps.forEach((t) => t?.dispose()) };
     frame(q, 3.2, 4.267, 3.75);
-    OVALS.forEach(([x, z], i) => {
-      if (!women[i]) return;
-      const o = new T.Mesh(new T.CircleGeometry(0.5, 40), bas({ map: fine(women[i]), vertexColors: false })),
+    ovals(women.length).forEach(([x, z], i) => {
+      const o = new T.Mesh(new T.CircleGeometry(0.5, 40), bas({ map: fine(women[i].small), vertexColors: false })),
         uv = o.geometry.attributes.uv;
       // The face: the upper middle of the picture.
       for (let k = 0; k < uv.count; k++) uv.setXY(k, 0.5 + (uv.getX(k) - 0.5) * 0.74, 0.6 + (uv.getY(k) - 0.5) * 0.7);
       o.scale.set(1.0, 1.24, 1);
       o.position.set(x, z, 0.12);
-      o.userData.oval = i;
+      o.userData.t = "medaillon:" + i;
       g.add(o);
       for (let k = 0; k < 34; k++) {
         const t = (k / 34) * PI * 2;

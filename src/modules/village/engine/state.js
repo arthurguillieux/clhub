@@ -73,6 +73,8 @@ export const world = {
   rooms: roomsOf([], ""),
   /** Those of the founders' wing: { id, n, seat, totem, look }; no look until the totem is chosen. */
   founders: [],
+  /** The corridor of the wing of Sekhmet: the portraits of its last frame, the one shown large, the pictures of the year once unveiled. */
+  corridor: { women: [], shown: null, unveiled: [null, null] },
   /** I walk softly, so as not to scare anyone. */
   soft: false,
   /** The souvenirs I have already (domain/souvenirs.ts). */

@@ -110,6 +110,13 @@ export function hang(element: HTMLElement | null): void;
 export function spot(): [number, number];
 /** By member, the line over their head; those who say nothing are left out. */
 export function voices(all: Record<string, string>, asides?: Record<string, string>): void;
+/** What hangs in the corridor of the wing of Sekhmet: the portraits of its last frame, by id, and the pictures of the year once unveiled. */
+export function corridor(women: string[], unveiled: (import("../domain/pictures").Picture | null)[]): void;
+/** That portrait, large, in the last frame; the one that is. */
+export function showWoman(id: string): void;
+export function shownWoman(): string | null;
+/** Straight in front of a veil of the corridor. */
+export function toCorridor(): void;
 /** The lights on the water of the Source, the oldest first. */
 export function lights(list: { id: string }[]): void;
 /** Is this villager on my screen right now? */

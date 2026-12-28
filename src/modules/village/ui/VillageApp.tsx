@@ -37,7 +37,9 @@ import { TrophyArt } from "./TrophyArt";
 import { FounderBody } from "./Founder";
 import { InventoryBody } from "./Inventory";
 import { WingBody, WorksBody } from "./Wing";
-import { GrimoireBody, PictureBody } from "./Hers";
+import { PictureBody, useCorridor } from "./Corridor";
+import { GrimoireBody } from "./Hers";
+import type { Corridor } from "../data/corridor";
 import type { Light } from "../data/lights";
 import { LayLightBody, LightBody, LightsBody, useLights } from "./Lights";
 import { HallBody, HangBody, useMuseum, WorkBody } from "./Museum";
@@ -81,14 +83,14 @@ const roomLeft = () => {
 const TRIAL_MS = 40_000;
 
 /** The village, full screen. `night`: come for New Year's Eve; `tv`: on the living room's television, `qr` being the way in for the phones. `start`: straight into a home, to its cork board, to the avatar or to my chest. `trying`: an admin wants to see this surprise (engine › surprise). */
-export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null }; discovered: boolean; trying?: string | null }) {
+export function VillageApp({ start, discovered, trying = null, night = null }: { night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null; veil?: boolean }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
   const failed = useVillageFailed();
   const engine = useRef<Engine | null>(null);
   const router = useRouter();
   const [flat, setFlat] = useState(false);
-  const [back] = useState(() => (typeof window === "undefined" || start.look || start.chest || start.note || start.plot || start.work || trying ? null : roomLeft()));
+  const [back] = useState(() => (typeof window === "undefined" || start.look || start.chest || start.note || start.plot || start.work || start.veil || trying ? null : roomLeft()));
   const [shown, setShown] = useState(false);
   /** On my bicycle: the admins only, for now. */
   const [riding, setRiding] = useState(false);
@@ -163,6 +165,17 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
   useEffect(() => {
     if (lights) engine.current?.lights(lights);
   }, [lights]);
+  const { corridor, reload: reloadCorridor } = useCorridor(scene.t === "musee" || !!start.veil);
+  const towards = useRef(!!start.veil);
+  useEffect(() => {
+    const e = engine.current;
+    if (!shown || !corridor || !e) return;
+    e.corridor(corridor.portraits.map((p) => p.id), corridor.unveiled);
+    if (!towards.current) return;
+    towards.current = false;
+    e.toCorridor(); // changing place closes what was open: the panel comes after
+    setPanel({ kind: "picture", picture: "voile-1" });
+  }, [corridor, shown]);
   /** The frame to stand in front of as soon as it hangs there. */
   const wanted = useRef(start.work ?? null);
   useEffect(() => {
@@ -619,6 +632,8 @@ export function VillageApp({ start, discovered, trying = null, night = null }: {
                 works={works}
                 lights={lights}
                 onLights={reloadLights}
+                corridor={corridor}
+                onCorridor={reloadCorridor}
                 onLight={(light) => setPanel({ kind: "light", light })}
                 engine={engine}
                 free={free_}
@@ -705,6 +720,9 @@ interface BodyProps {
   /** The lights of the Source, to ask again after a change; one of them. */
   lights: Light[] | null;
   onLights: () => Promise<void>;
+  /** The corridor of the wing of Sekhmet, to ask again after a change. */
+  corridor: Corridor | null;
+  onCorridor: () => Promise<void>;
   onLight: (id: string) => void;
   /** The plots I may settle on; choosing one; making my house appear there. */
   free: number[];
@@ -741,7 +759,7 @@ interface BodyProps {
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDates, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -948,7 +966,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
   }
   if (panel.kind === "wing") return <WingBody id={panel.wing} inside={panel.inside} data={data} />;
   if (panel.kind === "works") return <WorksBody />;
-  if (panel.kind === "picture") return <PictureBody key={panel.picture} id={panel.picture} />;
+  if (panel.kind === "picture") return <PictureBody key={panel.picture} id={panel.picture} corridor={corridor} engine={engine} onChanged={onCorridor} />;
   if (panel.kind === "grimoire") return <GrimoireBody may={data.woman} engine={engine} onClose={onClose} />;
   if (panel.kind === "lay")
     return (

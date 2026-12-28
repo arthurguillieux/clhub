@@ -335,6 +335,12 @@ button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35
 .vg-ancestor { padding: 16px; }
 .vg-ancestor canvas { display: block; width: auto; height: min(50dvh, 480px); max-width: 100%; box-shadow: 0 0 0 3px rgb(60 35 8 / 0.7); }
 .vg-veil { display: block; width: min(420px, 100%); min-width: 240px; aspect-ratio: 4 / 3; background: repeating-linear-gradient(90deg, rgb(20 0 34 / 0.55) 0 6px, transparent 14px 24px, rgb(20 0 34 / 0.4) 34px), linear-gradient(#8a3fae, #54206c); box-shadow: inset 0 -10px 0 -4px #d9a43a; }
+/* A woman of the last frame, small, in her oval of gold. */
+.vg-oval { display: grid; justify-items: center; gap: 4px; width: 76px; min-height: 44px; font-size: 0.8rem; font-weight: 600; }
+.vg-oval img { width: 58px; height: 72px; object-fit: cover; border: 4px solid #d9a43a; border-radius: 50%; }
+.vg-oval span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vg-oval[aria-pressed="true"] img { box-shadow: 0 0 0 3px var(--primary); }
+.vg-oval:focus-visible { outline: 3px solid #39ffb0; outline-offset: 3px; border-radius: 12px; }
 /* The Source: rose stone, warm light on the water. */
 .vg-panel[data-look="lotus"] { --surface: #fdf1e9; --surface-raised: #fffaf5; --ink: #4a2c33; --muted: #7d5560; --line: #e3b9ae; --primary: #a5485f; --primary-ink: #fff6f0; border: 2px solid #e2c068; background-image: radial-gradient(90% 60% at 50% 0%, #ffe2b4, transparent 70%), linear-gradient(transparent 60%, #cfece6); }
 .vg-lotus { display: grid; justify-items: start; gap: 10px; min-height: 0; overflow-y: auto; padding: 20px 24px 26px; }

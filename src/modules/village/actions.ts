@@ -11,6 +11,8 @@ import { mayEnter } from "./data/builder";
 import { freeGoat, keepGoat, pickBed, sow, unsow, waterBed } from "./data/commons";
 import { founders, writeMotto } from "./data/founders";
 import { breakGnome, saveGnome } from "./data/gnomes";
+import { putUnder, suggest, takeDownWoman, takeFromUnder, unsuggest } from "./data/corridor";
+import type { Moment } from "./domain/pictures";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
 import { layLight, lights, putOutLight, rewriteLight, type Light } from "./data/lights";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
@@ -170,6 +172,22 @@ export async function writeMuseumWordAction(work: string, text: string, word?: s
 }
 export async function eraseMuseumWordAction(id: string): Promise<boolean> {
   return eraseWord(await visitor(), String(id));
+}
+// The corridor of the wing of Sekhmet. A photo goes through /api/village/aile: it is a file.
+export async function takeDownWomanAction(id: string): Promise<boolean> {
+  return takeDownWoman(await visitor(), String(id));
+}
+export async function suggestMomentAction(m: Moment, id?: string): Promise<"ok" | "full" | "no"> {
+  return suggest(await visitor(), m, id === undefined ? undefined : String(id));
+}
+export async function unsuggestMomentAction(id: string): Promise<boolean> {
+  return unsuggest(await visitor(), String(id));
+}
+export async function putUnderVeilAction(place: number, m: Moment, keepPicture: boolean): Promise<boolean> {
+  return putUnder(await visitor(), Number(place), m, keepPicture === true);
+}
+export async function clearVeilAction(place: number): Promise<boolean> {
+  return takeFromUnder(await visitor(), Number(place));
 }
 /** The motto under my own portrait, in the founders' wing. */
 export async function writeMottoAction(text: string): Promise<boolean> {

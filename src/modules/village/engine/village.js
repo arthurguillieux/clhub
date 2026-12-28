@@ -50,6 +50,8 @@ import { drawPaint, endPaint, startPaint } from "./paint";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
 import { DG, DM, MAT, PUFF, blank, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { sitterOf } from "../domain/founders";
+import { PICTURES } from "../domain/pictures";
+import { LONG, spotOf } from "./corridor";
 import { HALL_ENTRY, MID, MUSEUM_DOOR } from "../domain/hall";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prepareAgora, prune, villageScene } from "./scenes";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
@@ -80,7 +82,7 @@ import {
 import { busyParty, dressParty, endParty, guestsMost, leaveParty, partyLife, partyThrow, partying, startParty } from "./party";
 import { aloft, farthest, land, planetLife, pull, settle } from "./planet";
 import { punished } from "./wrath";
-import { atTheWater, burnPaper, CORRIDOR, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, settle as takePose, SPRING, TEMPLE } from "./hers";
+import { atTheWater, burnPaper, CORRIDOR, getUpAgain, herEntry, herLife, herScene, herWayOut, inPose, isHers, leaveHers, rehang, settle as takePose, SPRING, TEMPLE } from "./hers";
 import { washAway } from "./fresco";
 import { HALLWAY, HALLWAY_ENTRY, hallwayFrom, hallwayScene, TO_COME } from "./halls";
 import { EMPTY_ENTRY, emptyRoomScene, inEmptyRoom, inShell, SHELL_ENTRY, shellOf, shellScene, shellWayOut } from "./shells";
@@ -833,6 +835,8 @@ function touch(t) {
   if (k == "hers") return go({ t: "musee", i: +a }, herEntry(+a, world.scene.t == "musee" ? world.scene.i : null));
   if (k == "pose") return takePose(a);
   if (k == "tableau") return on.onOpen?.({ kind: "picture", picture: a });
+  // Shown large, and what is told of her.
+  if (k == "medaillon") return showWoman(world.corridor.women[+a]), on.onOpen?.({ kind: "picture", picture: "dernier" });
   if (k == "grimoire") return on.onOpen?.({ kind: "grimoire" });
   if (k == "lumiere") return on.onOpen?.({ kind: "lay" });
   if (k == "lumieres") return on.onOpen?.({ kind: "lights" });
@@ -1618,6 +1622,7 @@ function frame() {
   const iced = !dancing && !fete && skateLife(t, dt, wanted());
   if (inPose() && asking()) getUpAgain();
   const seated = herLife(t, dt);
+  gazeUp();
   const byHand = !dancing && !fete && !iced && steer(dt);
   for (const q of [...world.cast]) {
     // The dancer first, then all of them: they only listen to the music.
@@ -2505,6 +2510,35 @@ export function spots(list, all) {
   if (!doors || !world.me || stopped || world.scene.t == "band" || busyParty()) return;
   nameAgora();
   comeAndGo();
+}
+/** Coming to the end of her corridor, one looks up at the last frame and its ovals; walking away, straight ahead again. */
+let gaze = false;
+function gazeUp() {
+  const { scene, me } = world,
+    there = scene.t == "musee" && scene.i == CORRIDOR,
+    up = there && me.y < (gaze ? 9 : 7.6);
+  if (up == gaze) return;
+  gaze = up;
+  if (up) Object.assign(target, { a: 0, p: 0.16, u: 2.2 });
+  else if (there) Object.assign(target, { p: 0.42, u: 0 });
+}
+/** What hangs in the corridor of the wing of Sekhmet: the women of its last frame, by id, and the pictures of the year once unveiled. */
+export function corridor(women, unveiled) {
+  const { corridor: c } = world;
+  if (JSON.stringify([women, unveiled]) == JSON.stringify([c.women, c.unveiled])) return;
+  world.corridor = { women, unveiled, shown: women.includes(c.shown) ? c.shown : (women[Math.floor(Math.random() * women.length)] ?? null) };
+  if (rehang() && !stopped) build();
+}
+/** This one, large, in the last frame. */
+export function showWoman(id) {
+  world.corridor.shown = id;
+  if (world.scene.t == "musee" && world.scene.i == CORRIDOR) world.stage.last.show(world.corridor.women.indexOf(id));
+}
+export const shownWoman = () => world.corridor.shown;
+/** Straight in front of the last veil of the corridor. */
+export function toCorridor() {
+  const { side, y } = spotOf(PICTURES.length);
+  go({ t: "musee", i: CORRIDOR }, [Math.floor(LONG.w / 2 + side * 2), Math.floor(y)]);
 }
 /** What floats on the water of the Source. */
 export function lights(list) {

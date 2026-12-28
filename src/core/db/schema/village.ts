@@ -177,6 +177,56 @@ export const villageLight = pgTable(
   (t) => [index("village_light_created_idx").on(t.createdAt)],
 );
 
+/**
+ * The wing of Sekhmet, at the end of its corridor: a woman of their life, hung by a woman of the club; one each. It leaves
+ * with who hung it. Kept here for the same reason as the museum (modules/village/data/corridor.ts).
+ */
+export const womanPortrait = pgTable("woman_portrait", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  hungBy: uuid("hung_by")
+    .notNull()
+    .unique()
+    .references(() => member.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  words: text("words").notNull(),
+  picture: bytea("picture").notNull(),
+  thumb: bytea("thumb").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** The moment a woman of the club would like to see in the corridor on the 8th of March of that year. */
+export const marchIdea = pgTable(
+  "march_idea",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    year: integer("year").notNull(),
+    byMember: uuid("by_member")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    moment: text("moment").notNull(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("march_idea_year_idx").on(t.year, t.createdAt)],
+);
+
+/** What waits under each of the two veils of that year, 1 or 2; it lifts on the day, if there is a picture. */
+export const marchPicture = pgTable(
+  "march_picture",
+  {
+    year: integer("year").notNull(),
+    place: integer("place").notNull(),
+    name: text("name").notNull(),
+    moment: text("moment").notNull(),
+    text: text("text").notNull(),
+    /** Another one with each picture: a browser keeps them for good. */
+    pictureId: uuid("picture_id"),
+    picture: bytea("picture"),
+  },
+  (t) => [primaryKey({ columns: [t.year, t.place] })],
+);
+
 /** A word left under a frame. */
 export const museumWord = pgTable(
   "museum_word",

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { SEKHMET } from "../domain/look";
-import { PICTURES, VEILED } from "../domain/pictures";
+import { hanging } from "../domain/pictures";
 import { DG, DM, MAT, still } from "./bricks";
 import { album, corridorScene, LONG, spotOf } from "./corridor";
 import { dress, stand, turnTo } from "./actors";
@@ -59,7 +59,7 @@ const ROOMS = {
     labs: { "La Fureur": "porte:" + FURY, "La Source": "porte:" + SPRING },
   },
   [FURY]: {
-    make: () => furyScene(album([...PICTURES, ...VEILED])),
+    make: () => furyScene(album(hanging(world.corridor.unveiled))),
     from: { [CORRIDOR]: [14, 4] },
     in: [15, 23],
     exit: [14.5, 26.9],
@@ -76,11 +76,11 @@ const ROOMS = {
     eye: 21,
   },
   [CORRIDOR]: {
-    make: () => corridorScene([...PICTURES, ...VEILED]),
+    make: () => corridorScene(hanging(world.corridor.unveiled), world.corridor.women.map((id) => ({ big: `/api/village/aile/${id}`, small: `/api/village/aile/${id}?mini` })), Math.max(0, world.corridor.women.indexOf(world.corridor.shown))),
     in: [5, 46],
     exit: [5, 48],
     acts: () => [
-      ...[...PICTURES, ...VEILED].map((p, i) => {
+      ...hanging(world.corridor.unveiled).map((p, i) => {
         const s = spotOf(i);
         return act(LONG.w / 2 + s.side * 3, s.y, 2.6, "tableau:" + p.id, p.src ? `Regarder « ${p.name} »` : "Regarder le tableau voilé");
       }),
@@ -132,18 +132,30 @@ export function herScene(i) {
 }
 const shared = new Set([...Object.values(MAT), ...Object.values(DM)]);
 export function leaveHers() {
-  for (const s of made.values())
-    for (const g of s.G)
-      g.traverse((o) => {
-        if (o.geometry && o.geometry != DG) o.geometry.dispose();
-        for (const m of [o.material].flat()) {
-          if (!m || shared.has(m)) continue;
-          m.map?.dispose();
-          m.emissiveMap?.dispose();
-          m.dispose();
-        }
-      });
-  made.clear();
+  for (const i of [...made.keys()]) forget(i);
+}
+/** What hangs in the corridor has changed: it is made again, and the door through which one sees it. True when I am in one of the two. */
+export function rehang() {
+  const here = isHers() && [CORRIDOR, FURY].includes(world.scene.i);
+  forget(CORRIDOR);
+  forget(FURY);
+  return here;
+}
+function forget(i) {
+  const s = made.get(i);
+  if (!s) return;
+  made.delete(i);
+  s.last?.drop();
+  for (const g of s.G)
+    g.traverse((o) => {
+      if (o.geometry && o.geometry != DG) o.geometry.dispose();
+      for (const m of [o.material].flat()) {
+        if (!m || shared.has(m)) continue;
+        m.map?.dispose();
+        m.emissiveMap?.dispose();
+        m.dispose();
+      }
+    });
 }
 
 // ───────── To sit, to bathe, to lie down ─────────
