@@ -783,7 +783,7 @@ export class Batch {
   }
   /** `flat`: written on the ground, when there are several (hopscotch). */
   decal(x, y, z, s, txt, flat = false) {
-    this.dc.push([x, y, z, s, txt, flat]);
+    this.dc.push([x, y, z, s, txt, flat, this.M]);
     return this;
   }
   group() {
@@ -826,11 +826,12 @@ export class Batch {
     if (this.dc.length > 1 && this.dc.every(([, , , , t]) => cellOf(t) >= 0)) {
       const P = [],
         U = [];
-      for (const [x, y, z, s, t, flat] of this.dc) {
+      for (const [x, y, z, s, t, flat, M] of this.dc) {
         const u = cellOf(t) % 8,
           v = 7 - Math.floor(cellOf(t) / 8);
         for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
-          P.push(x + (a - 0.5) * s, z + (flat ? 0 : (b - 0.5) * s), y - (flat ? (b - 0.5) * s : 0));
+          // Where the thing it is on was put.
+          P.push(...new T.Vector3(x + (a - 0.5) * s, z + (flat ? 0 : (b - 0.5) * s), y - (flat ? (b - 0.5) * s : 0)).applyMatrix4(M).toArray());
           U.push((u + a) / 8, (v + b) / 8);
         }
       }
@@ -840,10 +841,11 @@ export class Batch {
       G.add(new T.Mesh(g, DM[SHEET]));
       return G;
     }
-    for (const [x, y, z, s, t] of this.dc) {
+    for (const [x, y, z, s, t, , M] of this.dc) {
       const m = new T.Mesh(DG, dmat(t));
       m.position.set(x, z, y);
       m.scale.set(s, s, s);
+      m.applyMatrix4(M);
       G.add(m);
     }
     return G;
