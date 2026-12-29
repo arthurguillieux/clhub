@@ -823,13 +823,16 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
   await bed.setViewportSize({ width: 375, height: 740 });
   await bed.goto(`/village?chez=${after.home.id}`);
   const doing = (name: string) => bed.getByRole("button", { name, exact: true });
-  await doing("M'allonger")
-    .click({ timeout: 120_000 })
-    .catch(async (e: Error) => {
-      throw new Error(`${e.message}\nWhat there was instead:\n${await bed.locator("main").ariaSnapshot()}`);
-    });
-  // Once there: a slow machine takes its time to walk to the bed.
-  await doing("Sauter sur le lit").click({ timeout: 90_000 });
+  // Its bed is touched, just above me and to the right whatever the plan of the house: one goes and lies down on it.
+  // (At the door, what is offered is to go out: the bed only came by chance, once the villager had been left alone.)
+  await doing("Sortir au village").first().waitFor({ timeout: 120_000 });
+  const jump = doing("Sauter sur le lit");
+  await expect(async () => {
+    if (!(await jump.isVisible())) await bed.mouse.click(280, 343);
+    // Once there: a slow machine takes its time to walk to the bed.
+    await expect(jump).toBeVisible({ timeout: 40_000 });
+  }).toPass({ timeout: 150_000 });
+  await jump.click();
   await expect(bed.getByText(/^(Youhou !|Boing !|Encore plus haut !)$/)).toBeVisible({ timeout: 90_000 });
   if (process.env.SHOTS) await bed.screenshot({ path: `${process.env.SHOTS}/lit.png` });
   await doing("Me lever").click();
