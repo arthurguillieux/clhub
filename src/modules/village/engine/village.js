@@ -5,7 +5,7 @@ import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf, STAIRS, WELL } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
-import { askPrograms, forgetPrograms, programsReady } from "./programs";
+import { askAhead, askPrograms, forgetPrograms, programsReady } from "./programs";
 import { behindDoor, builtBehind, doorLife, dropDoor, shutDoor } from "./door";
 import { lamp, paintLamps } from "./lamplight";
 import { clearQuarters, joinOne, takeApart } from "./quarters";
@@ -65,12 +65,13 @@ import { appear, cornerOf, face, hearSpots, isHere, isLed, mySpot, sayAgain, sce
 import { crown, drag, drawWall, drop, endWall, grab, holding, layGrid, letGo, mark, slide, startWall, touched } from "./decorate";
 import { drawPaint, endPaint, startPaint } from "./paint";
 import { blowDust, burst, dots, gone, sweepDust } from "./dust";
-import { DG, DM, MAT, PUFF, clamp, linear, now, pick, still, uB, uO, uS } from "./bricks";
+import { DG, DM, MAT, PUFF, clamp, fromAfar, linear, now, pick, still, uB, uO, uS } from "./bricks";
 import { sitterOf } from "../domain/founders";
 import { PICTURES } from "../domain/pictures";
 import { LONG, spotOf } from "./corridor";
 import { HALL_ENTRY, MID, MUSEUM_DOOR } from "../domain/hall";
 import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune, villageScene } from "./scenes";
+import { samples } from "./samples";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { answerPond, clearPond, dismissPond, hearPond, meetPond, pondChoices, pondGroups, pondLife, pondNear, throwBack } from "./fishing";
 import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
@@ -395,7 +396,7 @@ function build() {
       delete grounds[k];
     }
   const { t, i, up } = world.scene;
-  const stage = (world.stage = t == "band" ? bandScene() : t == "village" ? villageScene() : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "train" ? trainScene() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i, up));
+  const stage = (world.stage = t == "band" ? fromAfar(bandScene) : t == "village" ? fromAfar(villageScene) : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "train" ? trainScene() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i, up));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
@@ -2395,6 +2396,8 @@ export function mount(element, scene, homeId, listeners, asReveal, back = null) 
     const [k, a] = (back?.s ?? scene).split(":");
     shutDoor(host, ...doorTo({ t: k == "home" || k == "train" ? "village" : k, i: k == "salle" ? a : k == "musee" ? +a : undefined }));
     builtBehind();
+    // While the village is being built, the graphics card gets ready to draw it.
+    askAhead(renderer, [sun, daylight], samples());
   }
   if (asReveal) reveal();
   else if (back) goBackTo(back);

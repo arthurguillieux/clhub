@@ -84,6 +84,8 @@ const TRIAL_MS = 40_000;
 export function VillageApp({ start, back: left = null, discovered, trying = null, night = null }: { /** Where I was the last time I left. */ back?: Spot | null; night?: { tv: boolean; qr?: string } | null; start: { home: string | null; look: boolean; chest: boolean; note: boolean; plot?: boolean; work?: string | null; veil?: boolean; bottles?: boolean }; discovered: boolean; trying?: string | null }) {
   const world = useVillageWorld();
   const data = useVillageData();
+  // On its way while the village's own data are: neither waits for the other.
+  useEffect(() => void loadEngine().catch(() => {}), []);
   const failed = useVillageFailed();
   const engine = useRef<Engine | null>(null);
   const router = useRouter();

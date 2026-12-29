@@ -49,7 +49,7 @@ let cars = null,
 const PUFFS = 8;
 /** What is painted on the wagons, from the first to the last. */
 const NAMES = ["L'INTRÉPIDE", "LE PRUDENT", "LE REGRET"];
-const SHADE = bas({ vertexColors: false, color: "#17142c", map: tex(radial, 1, 128), transparent: true, opacity: 0.6, depthWrite: false });
+export const SHADE = bas({ vertexColors: false, color: "#17142c", map: tex(radial, 1, 128), transparent: true, opacity: 0.6, depthWrite: false });
 function takeDown() {
   if (!cars) return;
   for (const g of [...cars, ...puffs, ...shades, driver]) {

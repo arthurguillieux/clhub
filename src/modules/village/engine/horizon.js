@@ -17,6 +17,16 @@ import { air } from "./sun";
 export const haze = () => (air().lit ? 0.47 : 0.24);
 /** Their materials: those of everything else, without its mist. */
 const clear = {};
+export function mistless(m, solid) {
+  if (clear[m.uuid]) return clear[m.uuid];
+  const own = (clear[m.uuid] = m.clone());
+  if (solid) {
+    own.fog = false;
+    own.onBeforeCompile = m == MAT.m ? (s) => shine(s) : () => {};
+  } else own.uniforms = { ...m.uniforms, uB: { value: new T.Vector2(900, 0) } };
+  own.userData.kept = true;
+  return own;
+}
 /** By name: { g, small, lift, low, high }; `lift`: how high it stands over that line, `low` to `high`: where it can be touched. */
 const standing = {};
 export function standFar(name, g, x, y, how) {
@@ -27,16 +37,7 @@ export function standFar(name, g, x, y, how) {
     o.castShadow = o.receiveShadow = false;
     o.raycast = () => {};
     if (!o.material) return;
-    const { uuid } = o.material;
-    if (!clear[uuid]) {
-      clear[uuid] = o.material.clone();
-      if (o.isMesh) {
-        clear[uuid].fog = false;
-        clear[uuid].onBeforeCompile = o.material == MAT.m ? (s) => shine(s) : () => {};
-      } else clear[uuid].uniforms = { ...o.material.uniforms, uB: { value: new T.Vector2(900, 0) } };
-      clear[uuid].userData.kept = true;
-    }
-    o.material = clear[uuid];
+    o.material = mistless(o.material, o.isMesh);
   });
   standing[name] = { g, ...how };
   return g;

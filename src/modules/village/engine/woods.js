@@ -166,10 +166,10 @@ function gate(m) {
   return G;
 }
 
-const PLAIN = bend(new T.MeshLambertMaterial({ vertexColors: true }));
+export const PLAIN = bend(new T.MeshLambertMaterial({ vertexColors: true }));
 /** The same, but what stands between the camera and me opens up: one sees who walks into the trees. Only used from close by. */
 const uMe = { value: new T.Vector3() };
-const OPEN = (() => {
+export const OPEN = (() => {
   const m = bend(new T.MeshLambertMaterial({ vertexColors: true })),
     bent = m.onBeforeCompile;
   m.onBeforeCompile = (s) => {

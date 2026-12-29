@@ -110,13 +110,14 @@ const FLAMES = `
   }`;
 const uniforms = { uB, uG, t: { value: 0 }, force: { value: 0 } };
 let sheet = null;
+export const veilStuff = () =>
+  (sheet ??= new T.ShaderMaterial({ uniforms, vertexShader: bentVertex, fragmentShader: FLAMES, transparent: true, depthWrite: false, side: T.DoubleSide }));
 /** Two curtains of it, one behind the other, right across each road. */
 export function veil() {
   const g = new T.Group();
-  sheet ??= new T.ShaderMaterial({ uniforms, vertexShader: bentVertex, fragmentShader: FLAMES, transparent: true, depthWrite: false, side: T.DoubleSide });
   for (const [x, y] of veils())
     for (const [dx, w, h] of [[0, 11.4, 5.2], [1.5, 14, 6.6]]) {
-      const m = new T.Mesh(new T.PlaneGeometry(w, h), sheet);
+      const m = new T.Mesh(new T.PlaneGeometry(w, h), veilStuff());
       m.rotation.y = Math.PI / 2 + (dx ? 0.12 : -0.08);
       m.position.set(x + dx, h / 2 - 0.05, y);
       m.renderOrder = 3 - dx;

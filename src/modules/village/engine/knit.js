@@ -6,7 +6,7 @@ import { MAT } from "./bricks";
  * people, children and animals, a phone can no longer keep up. Knitted, all that is plain in them is drawn in one stroke;
  * the joints stay where they are and move as before.
  */
-const YARN = Object.assign(MAT.m.clone(), { skinning: true, onBeforeCompile: MAT.m.onBeforeCompile, customProgramCacheKey: MAT.m.customProgramCacheKey });
+export const YARN = Object.assign(MAT.m.clone(), { skinning: true, onBeforeCompile: MAT.m.onBeforeCompile, customProgramCacheKey: MAT.m.customProgramCacheKey });
 /** Pieces that are knitted aren't drawn by themselves any more; whatever hangs from them still is. */
 const HIDDEN = 31;
 

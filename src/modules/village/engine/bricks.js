@@ -474,11 +474,22 @@ const boxModel = (ch) => {
 };
 let sharp = null;
 let blunt = null;
+/** Every cylinder of so many sides too, wide or thin, straight or pointed: there are thousands of them, hardly two alike. */
+const rounds = {};
+const roundModel = (n, top, low) => {
+  const g = new T.CylinderGeometry(1, 1, 2, n).toNonIndexed(),
+    { position, normal, uv } = g.attributes,
+    keep = [];
+  // A pointed end has no lid.
+  for (let i = 0; i < position.count; i++) if (normal.getY(i) > 0.5 ? top : normal.getY(i) < -0.5 ? low : true) keep.push(i);
+  const all = (a, size) => Float32Array.from(keep.flatMap((i) => Array.from({ length: size }, (_, k) => a.array[i * size + k])));
+  return { at: all(position, 3), faces: all(normal, 3), U: all(uv, 2), P: new Float32Array(keep.length * 3), N: new Float32Array(keep.length * 3) };
+};
 
 const place = (o, k, n) => {
   let b = o[k];
   if (b && b.len + n <= b.cap) return b;
-  const cap = Math.max(b ? Math.ceil(b.cap * 1.6) : 600, (b ? b.len : 0) + n),
+  const cap = Math.max(b ? b.cap * 2 : 600, (b ? b.len : 0) + n),
     q = {
       len: b ? b.len : 0,
       cap,
@@ -491,6 +502,25 @@ const place = (o, k, n) => {
   return (o[k] = q);
 };
 
+/**
+ * What is only ever seen from as high as the street: a cut edge or a curve that wouldn't fill one point of the screen is left
+ * out. Nobody can tell, and there are thousands of them to build, to hand over and to draw.
+ */
+let distant = false;
+export function fromAfar(make) {
+  const was = distant;
+  distant = true;
+  try {
+    return make();
+  } finally {
+    distant = was;
+  }
+}
+const FAINT = 0.016;
+const sidesOf = (n, r) => (distant && r < 0.2 ? Math.min(n, r < 0.08 ? 6 : r < 0.12 ? 7 : 8) : n);
+/** Where a shape lies in what it is part of: only read while it is being added. */
+const both = new T.Matrix4();
+const stretched = new T.Matrix4();
 export class Batch {
   constructor() {
     this.bk = {};
@@ -524,49 +554,61 @@ export class Batch {
       how = SHINE[stuff],
       k = how ? "m" : stuff,
       b = place(this.bk, k, nv),
+      { p, n, c, u } = b,
       hu = !!MAT[k].map,
-      cr = l.r * 65535,
-      cg = l.g * 65535,
-      cb = l.b * 65535;
-    let was0, was1, was2, n0, n1, n2;
-    for (let i = 0; i < P.length; i += 3) {
-      const s = b.len + i / 3;
+      cr = (l.r * 65535) | 0,
+      cg = (l.g * 65535) | 0,
+      cb = (l.b * 65535) | 0,
+      ca = how ?? 65535,
+      [e0, e1, e2, , e4, e5, e6, , e8, e9, e10, , e12, e13, e14] = e;
+    let was0 = NaN,
+      was1 = 0,
+      was2 = 0,
+      n0 = 0,
+      n1 = 0,
+      n2 = 0,
+      s = b.len * 3,
+      q = b.len * 4;
+    for (let i = 0; i < P.length; i += 3, s += 3, q += 4) {
       const x = P[i],
         y = P[i + 1],
         z = P[i + 2];
-      b.p[s * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
-      b.p[s * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-      b.p[s * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-      const a = N[i],
-        c = N[i + 1],
-        d = N[i + 2];
+      p[s] = e0 * x + e4 * y + e8 * z + e12;
+      p[s + 1] = e1 * x + e5 * y + e9 * z + e13;
+      p[s + 2] = e2 * x + e6 * y + e10 * z + e14;
+      const f = N[i],
+        g = N[i + 1],
+        h = N[i + 2];
       // Three points in a row often face the same way.
-      if (a !== was0 || c !== was1 || d !== was2) {
-        const X = e[0] * a + e[4] * c + e[8] * d,
-          Y = e[1] * a + e[5] * c + e[9] * d,
-          Z = e[2] * a + e[6] * c + e[10] * d,
-          q = 127 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); // Far quicker than Math.hypot, and this runs for every point of the village
-        [was0, was1, was2] = [a, c, d];
-        n0 = X * q;
-        n1 = Y * q;
-        n2 = Z * q;
+      if (f !== was0 || g !== was1 || h !== was2) {
+        const X = e0 * f + e4 * g + e8 * h,
+          Y = e1 * f + e5 * g + e9 * h,
+          Z = e2 * f + e6 * g + e10 * h,
+          w = 127 / (Math.sqrt(X * X + Y * Y + Z * Z) || 1); // Far quicker than Math.hypot, and this runs for every point of the village
+        was0 = f;
+        was1 = g;
+        was2 = h;
+        n0 = (X * w) | 0;
+        n1 = (Y * w) | 0;
+        n2 = (Z * w) | 0;
       }
-      b.n[s * 4] = n0;
-      b.n[s * 4 + 1] = n1;
-      b.n[s * 4 + 2] = n2;
-      b.c[s * 4] = cr;
-      b.c[s * 4 + 1] = cg;
-      b.c[s * 4 + 2] = cb;
-      b.c[s * 4 + 3] = how ?? 65535;
+      n[q] = n0;
+      n[q + 1] = n1;
+      n[q + 2] = n2;
+      c[q] = cr;
+      c[q + 1] = cg;
+      c[q + 2] = cb;
+      c[q + 3] = ca;
     }
-    if (hu) for (let i = 0; i < U.length; i++) b.u[b.len * 2 + i] = U[i];
+    if (hu) u.set(U, b.len * 2);
     b.len += nv;
   }
   box(x, y, z, w, d, h, col, k = "m", ch = 0.04) {
     const a = w / 2,
       b = h / 2,
       e = d / 2,
-      c = Math.min(ch, a * 0.45, b * 0.45, e * 0.45);
+      cut = Math.min(ch, a * 0.45, b * 0.45, e * 0.45),
+      c = distant && cut < FAINT ? 0 : cut;
     if (!(a > 0 && b > 0 && e > 0)) this.raw(...corners(x, y, z, w, d, h, ch), col, k);
     else {
       const { side, faces, P, N, U } = c > 0 ? (blunt ??= boxModel(0.1)) : (sharp ??= boxModel(0)),
@@ -586,23 +628,35 @@ export class Batch {
   }
   geo(g, m, col, k) {
     const o = this.M;
-    this.M = o.clone().multiply(m);
+    this.M = both.multiplyMatrices(o, m);
     this.raw(g.attributes.position.array, g.attributes.normal.array, g.attributes.uv.array, col, k);
     this.M = o;
   }
   cyl(x, y, z, a, b, h, col, k = "m", n = 14) {
-    this.geo(
-      base("c" + [a, b, h, n], () => new T.CylinderGeometry(a, b, h, n)),
-      new T.Matrix4().makeTranslation(x, z + h / 2, y),
-      col,
-      k,
-    );
+    const { at, faces, P, N, U } = (rounds[n * 4 + (a > 0) + (b > 0) * 2] ??= roundModel(n, a > 0, b > 0)),
+      // The more pointed, the more its side looks up.
+      slope = (b - a) / h,
+      out = 1 / Math.sqrt(1 + slope * slope),
+      Y = z + h / 2;
+    for (let i = 0; i < P.length; i += 3) {
+      const up = at[i + 1] > 0,
+        r = up ? a : b,
+        lid = faces[i + 1];
+      P[i] = x + at[i] * r;
+      P[i + 1] = Y + (up ? h / 2 : -h / 2);
+      P[i + 2] = y + at[i + 2] * r;
+      N[i] = lid ? 0 : faces[i] * out;
+      N[i + 1] = lid || slope * out;
+      N[i + 2] = lid ? 0 : faces[i + 2] * out;
+    }
+    this.raw(P, N, U, col, k);
     return this;
   }
-  sph(x, y, z, r, col, k = "m", sx = 1, sy = 1, sz = 1, n = 12) {
+  sph(x, y, z, r, col, k = "m", sx = 1, sy = 1, sz = 1, sides = 12) {
+    const n = sidesOf(sides, r * Math.max(sx, sy, sz));
     this.geo(
       base("s" + n, () => new T.SphereGeometry(1, n, Math.max(5, (n * 0.7) | 0))),
-      new T.Matrix4().compose(new T.Vector3(x, z, y), new T.Quaternion(), new T.Vector3(r * sx, r * sz, r * sy)),
+      stretched.set(r * sx, 0, 0, x, 0, r * sz, 0, z, 0, 0, r * sy, y, 0, 0, 0, 1),
       col,
       k,
     );

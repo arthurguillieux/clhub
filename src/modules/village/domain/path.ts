@@ -15,6 +15,9 @@ const SIDE: [number, number] = [0.72, 0.68];
 const NUDGES = [0, 0.13, 0.24].flatMap((far) => (far ? [[1, 0], [0, 1], [-1, 0], [0, -1], [0.7, 0.7], [-0.7, 0.7], [-0.7, -0.7], [0.7, -0.7]] : [[0, 0]]).map(([x, y]) => [x! * far, y! * far] as const));
 const inPlot = ([x, y]: Cell) => x >= 0 && y >= 0 && x < PLOT && y < PLOT;
 const key = (c: Cell) => c.join();
+/** The same as a number: far quicker to look up. */
+const id = ([x, y]: Cell) => (x + 8) * 64 + y + 8;
+const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
 /** What touches the ground: feet rather than what they carry. */
 export const footings = (h: Pick<House, "yard">): Shape[] => h.yard.flatMap((o) => (garden(o.k)?.flat ? [shapeOf(o)] : partsOf(o).filter((p) => p.from < 0.12).map(({ x, y, w, d, r }) => ({ x, y, w, d, r }))));
@@ -35,27 +38,35 @@ export function slabsOf(whole: House, gate: Cell): Slab[] {
   const shut = takenOutside(h, gate);
   const start = doorstep(h)[0];
   const open = new Set([key(gate), ...doorstep(h).map(key)]);
+  // Looked at again and again: whether one may walk there, and what it costs, is worked out once for each cell.
+  const steps = new Map<number, number>();
+  const step = (c: Cell): number => {
+    const known = steps.get(id(c));
+    if (known) return known;
+    const slab = { x: c[0] + 0.5, y: c[1] + 0.5, w: SIDE[0], d: SIDE[1], r: 0 };
+    const is = !inPlot(c) || (shut.has(key(c)) && !open.has(key(c))) ? Infinity : around.some((s) => overlaps(s, slab)) ? 3 : 1;
+    steps.set(id(c), is);
+    return is;
+  };
   // The shortest way, unless a small detour finds clear ground.
-  const cost = new Map([[key(start), 0]]);
-  const from = new Map<string, Cell>();
+  const cost = new Map([[id(start), 0]]);
+  const from = new Map<number, Cell>();
   const queue: Cell[] = [start];
   while (queue.length) {
-    queue.sort((a, b) => cost.get(key(a))! - cost.get(key(b))!);
+    queue.sort((a, b) => cost.get(id(a))! - cost.get(id(b))!);
     const a = queue.shift()!;
-    if (key(a) === key(gate)) break;
-    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+    if (id(a) === id(gate)) break;
+    for (const [dx, dy] of WAYS) {
       const c: Cell = [a[0] + dx, a[1] + dy];
-      if (!inPlot(c) || (shut.has(key(c)) && !open.has(key(c)))) continue;
-      const slab = { x: c[0] + 0.5, y: c[1] + 0.5, w: SIDE[0], d: SIDE[1], r: 0 };
-      const at = cost.get(key(a))! + (around.some((s) => overlaps(s, slab)) ? 3 : 1);
-      if (at >= (cost.get(key(c)) ?? Infinity)) continue;
-      cost.set(key(c), at);
-      from.set(key(c), a);
-      if (!queue.some((q) => key(q) === key(c))) queue.push(c);
+      const at = cost.get(id(a))! + step(c);
+      if (at >= (cost.get(id(c)) ?? Infinity)) continue;
+      cost.set(id(c), at);
+      from.set(id(c), a);
+      if (!queue.some((q) => id(q) === id(c))) queue.push(c);
     }
   }
   const way: Cell[] = [];
-  if (from.has(key(gate))) for (let c: Cell | undefined = gate; c; c = from.get(key(c))) way.unshift(c);
+  if (from.has(id(gate))) for (let c: Cell | undefined = gate; c; c = from.get(id(c))) way.unshift(c);
   else way.push(start);
   return way.map(place).filter((s) => !!s);
 }

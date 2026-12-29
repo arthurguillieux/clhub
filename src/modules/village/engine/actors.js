@@ -18,7 +18,7 @@ import { world } from "./state";
 
 /** Those on stage: members, children, dogs. How they stand, walk, bump into things and talk. */
 
-const shadow = new T.Mesh(
+export const shadow = new T.Mesh(
   new T.CircleGeometry(0.52, 24),
   bend(new T.MeshBasicMaterial({ map: tex(radial, 1, 128), color: "#17142c", transparent: true, opacity: 0.62, depthWrite: false })),
 );
