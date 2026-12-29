@@ -33,7 +33,6 @@ export function standFar(name, g, x, y, how) {
   g.position.set(x, 0, y);
   g.scale.setScalar(how.small);
   g.traverse((o) => {
-    o.frustumCulled = false;
     o.castShadow = o.receiveShadow = false;
     o.raycast = () => {};
     if (!o.material) return;

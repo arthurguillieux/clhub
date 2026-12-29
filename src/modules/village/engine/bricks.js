@@ -167,8 +167,11 @@ export const shine = (s) => {
   s.fragmentShader = s.fragmentShader
     .replace("#include <color_fragment>", "#include <color_fragment>\n#ifdef USE_COLOR_ALPHA\ndiffuseColor.a=opacity;\n#endif")
     .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n#ifdef USE_COLOR_ALPHA\nif(vColor.a<.5)roughnessFactor=.32;else if(vColor.a<.83)roughnessFactor=.28;\n#endif")
-    .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n#ifdef USE_COLOR_ALPHA\nif(vColor.a<.5)metalnessFactor=.45;\n#endif");
+    .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\n#ifdef USE_COLOR_ALPHA\nif(vColor.a<.5)metalnessFactor=.45;\n#endif")
+    .replace("gl_FragColor = vec4( outgoingLight, diffuseColor.a );", "#ifdef USE_COLOR_ALPHA\nif(vColor.a<.25)outgoingLight=diffuseColor.rgb;\n#endif\ngl_FragColor = vec4( outgoingLight, diffuseColor.a );");
 };
+/** In someone knitted (knit.js), a glint in the eye or a lit lantern: its own colour, whatever the light. */
+export const LUCENT = 10922;
 const plain = (m) => {
   const bent = m.onBeforeCompile;
   m.onBeforeCompile = (s) => (bent(s), shine(s));
@@ -778,8 +781,9 @@ export class Batch {
     this.sph(x, y, z, r, c, i % 2 ? "tw" : "tw2", 1, 1, 1, 6);
     return this.halo(x, y, z, r * 9, shade(c, 0.55));
   }
-  decal(x, y, z, s, txt) {
-    this.dc.push([x, y, z, s, txt]);
+  /** `flat`: written on the ground, when there are several (hopscotch). */
+  decal(x, y, z, s, txt, flat = false) {
+    this.dc.push([x, y, z, s, txt, flat]);
     return this;
   }
   group() {
@@ -819,6 +823,23 @@ export class Batch {
       p.raycast = () => {};
       G.add(p);
     }
+    if (this.dc.length > 1 && this.dc.every(([, , , , t]) => cellOf(t) >= 0)) {
+      const P = [],
+        U = [];
+      for (const [x, y, z, s, t, flat] of this.dc) {
+        const u = cellOf(t) % 8,
+          v = 7 - Math.floor(cellOf(t) / 8);
+        for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+          P.push(x + (a - 0.5) * s, z + (flat ? 0 : (b - 0.5) * s), y - (flat ? (b - 0.5) * s : 0));
+          U.push((u + a) / 8, (v + b) / 8);
+        }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(P, 3));
+      g.setAttribute("uv", new T.Float32BufferAttribute(U, 2));
+      G.add(new T.Mesh(g, DM[SHEET]));
+      return G;
+    }
     for (const [x, y, z, s, t] of this.dc) {
       const m = new T.Mesh(DG, dmat(t));
       m.position.set(x, z, y);
@@ -845,6 +866,24 @@ export function handOver(G) {
 
 export const DM = {};
 
+/** Several signs on one thing: drawn from one sheet, in one stroke. -1: it is full. */
+const SHEET = "\n";
+const cells = new Map();
+function cellOf(t) {
+  if (cells.has(t)) return cells.get(t);
+  if (cells.size > 63) return -1;
+  DM[SHEET] ??= bend(new T.MeshBasicMaterial({ map: Object.assign(new T.CanvasTexture(Object.assign(document.createElement("canvas"), { width: 1024, height: 1024 })), { encoding: T.sRGBEncoding }), transparent: true }));
+  const i = cells.size,
+    { map } = DM[SHEET],
+    g = map.image.getContext("2d");
+  g.font = "92px sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(t, (i % 8) * 128 + 64, Math.floor(i / 8) * 128 + 70);
+  map.needsUpdate = true;
+  cells.set(t, i);
+  return i;
+}
 const dmat = (t) =>
   DM[t] ||
   (DM[t] = bend(new T.MeshBasicMaterial({

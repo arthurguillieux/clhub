@@ -1,5 +1,5 @@
 import { centre, palace } from "./centre";
-import { strew, weld } from "./weld";
+import { inOnePiece, strew, weld } from "./weld";
 import { heightOf } from "../domain/heights";
 import { floorAt, floorColor, wallAt } from "../domain/paint";
 import { paneAt, wantedPane } from "../domain/panes";
@@ -552,7 +552,7 @@ export function villageScene() {
   if (m.dec) adB(STREET_CELLS, 0, 0, soft);
   squareTrees(m).forEach(([x, y, s], n) => {
     const g = D(
-      keep(() => squareTree(n, m, s), "tree", n),
+      keep(() => inOnePiece(squareTree(n, m, s)), "tree", n),
       "shake:" + n,
     );
     g.position.set(x, 0.05, y);
@@ -577,7 +577,7 @@ export function villageScene() {
   }
   // The notice board of the town, and its last words, readable from afar.
   {
-    const g = D(pieceModel({ k: "panneau", x: 0, y: 0, r: 1, notes: world.board.notes }), "z:affiche");
+    const g = D(inOnePiece(pieceModel({ k: "panneau", x: 0, y: 0, r: 1, notes: world.board.notes })), "z:affiche");
     if (world.board.news && !world.edit) edgeWithLight(g);
     g.position.set(NOTICES.x, 0.1, NOTICES.y);
     g.scale.setScalar(NOTICES.s);

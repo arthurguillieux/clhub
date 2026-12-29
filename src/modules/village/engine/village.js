@@ -49,6 +49,7 @@ import {
   enter,
   follow,
   layer,
+  layShadows,
   leaveStage,
   nearest,
   reached,
@@ -142,6 +143,7 @@ renderer.debug.checkShaderErrors = process.env.NODE_ENV != "production";
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
+space.autoUpdate = false;
 const labels = document.createElement("div");
 labels.className = "vg-labels";
 layer.el = labels;
@@ -1881,6 +1883,9 @@ function frame() {
   unseen = false;
   paintLamps(lamps);
   const shadowed = renderer.shadowMap.needsUpdate || all.length;
+  // Each thing is placed once: the shadows on the ground need it before the picture does.
+  space.updateMatrixWorld();
+  layShadows();
   renderer.render(space, lens);
   // What this picture cost, for the budget of each place (e2e/village.spec.ts); not when shadows were drawn with it, nor before all is joined.
   const { calls, triangles } = renderer.info.render;

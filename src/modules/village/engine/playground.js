@@ -234,7 +234,7 @@ export function playGround(b, m) {
   // Hopscotch, chalked on the way in: earth, eight squares, heaven.
   MARELLE.forEach(([x, y], i) => {
     b.box(x - 0.31, y - 0.31, 0.1, 0.62, 0.62, 0.012, m.snow ? "#ffffff" : GAY[i % 5], "m", 0.005);
-    b.decal(x, y, 0.118, 0.42, String(i + 1));
+    b.decal(x, y, 0.16, 0.5, String(i + 1), true);
   });
   PARENTS.forEach((o) => bench(b, o));
   // Mushrooms to hop on, from the way to the sand.

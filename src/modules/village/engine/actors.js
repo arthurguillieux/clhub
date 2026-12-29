@@ -25,6 +25,60 @@ export const shadow = new T.Mesh(
 shadow.rotation.x = -Math.PI / 2;
 shadow.position.y = 0.03;
 
+/**
+ * There is one under everybody: they are drawn in one stroke, each where its own spot on the ground is. `spots`: those, on a
+ * layer nobody looks at; whoever hides, sits or grows takes theirs along.
+ */
+const spots = new Set();
+const UNSEEN = 31;
+const under = () => {
+  const o = shadow.clone();
+  o.layers.set(UNSEEN);
+  spots.add(o);
+  return o;
+};
+let all = null;
+let room = 0;
+const R = 0.52,
+  CORNERS = [[-R, -R], [R, -R], [R, R], [-R, -R], [R, R], [-R, R]];
+/** Once everything is in its place, and before it is drawn. */
+export function layShadows() {
+  if (spots.size > room) {
+    room = Math.ceil(spots.size / 32) * 32;
+    all?.geometry.dispose();
+    const g = new T.BufferGeometry(),
+      uv = new Float32Array(room * 12);
+    for (let i = 0; i < room * 6; i++) CORNERS[i % 6].forEach((v, k) => (uv[i * 2 + k] = v / R / 2 + 0.5));
+    g.setAttribute("position", new T.BufferAttribute(new Float32Array(room * 18), 3).setUsage(T.DynamicDrawUsage));
+    g.setAttribute("uv", new T.BufferAttribute(uv, 2));
+    all ??= new T.Mesh(g, shadow.material);
+    all.geometry = g;
+    all.frustumCulled = false;
+    all.raycast = () => {};
+    // On the ground: under all else one can see through.
+    all.renderOrder = -1;
+  }
+  if (!all) return;
+  if (!all.parent) space.add(all);
+  const at = all.geometry.attributes.position,
+    p = at.array;
+  let n = 0;
+  for (const o of spots) {
+    let g = o;
+    while (g && g != space && g.visible) g = g.parent;
+    if (g != space) continue;
+    const e = o.matrixWorld.elements;
+    for (const [x, y] of CORNERS) {
+      p[n++] = e[0] * x + e[4] * y + e[12];
+      p[n++] = e[1] * x + e[5] * y + e[13];
+      p[n++] = e[2] * x + e[6] * y + e[14];
+    }
+  }
+  all.geometry.setDrawRange(0, n / 3);
+  at.updateRange.count = n;
+  at.needsUpdate = n > 0;
+}
+
 /** The layer of the page that holds the names and the bubbles; village.js sets it. */
 export const layer = { el: null };
 const tag = (cls) => {
@@ -52,7 +106,7 @@ export function dress(q) {
     q.g = q.cat ? catModel(q.o.coat) : q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(o));
     q.g.traverse((m) => (m.castShadow = false));
     knit(q.g);
-    q.g.add(shadow.clone());
+    q.g.add(under());
     q.worn = look;
   }
   space.add(q.g);
@@ -91,7 +145,7 @@ export function label(q) {
 function undress(q) {
   space.remove(q.g);
   unravel(q.g);
-  q.g.traverse((m) => m.geometry && m.geometry != shadow.geometry && m.geometry.dispose());
+  q.g.traverse((m) => (spots.delete(m), m.geometry && m.geometry != shadow.geometry && m.geometry.dispose()));
   q.g = null;
 }
 /** Off the stage; `forGood` when they won't be back. */

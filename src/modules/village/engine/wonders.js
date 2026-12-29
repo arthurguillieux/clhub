@@ -14,6 +14,7 @@ import { space } from "./space";
 import { nameOf, together, world } from "./state";
 import { air } from "./sun";
 import { shout } from "./wildlife";
+import { inOnePiece } from "./weld";
 
 /**
  * The small surprises: what lies about, what answers when it is touched, who only passes by. None of it is needed, none
@@ -123,7 +124,7 @@ export function callWonders() {
     const [x, y] = s.lies.at,
       wood = JETTY.some((c) => c[0] == x && c[1] == y);
     if (!reached([x, y])) continue;
-    put("keep:" + s.k, lyingThing(s.k), x + 0.5, y + 0.5, (t == "village" ? 0.08 : 0.02) + (t != "village" ? 0 : wood ? 0.16 : rise(x + 0.5, y + 0.5)), { t: "keep:" + s.k, a0: x * 1.3 });
+    put("keep:" + s.k, inOnePiece(lyingThing(s.k)), x + 0.5, y + 0.5, (t == "village" ? 0.08 : 0.02) + (t != "village" ? 0 : wood ? 0.16 : rise(x + 0.5, y + 0.5)), { t: "keep:" + s.k, a0: x * 1.3 });
     act(x + 0.5, y + 0.5, "keep:" + s.k, "Ramasser", { k: -0.6, rd: 1.6 });
   }
   if (t != "village") return;

@@ -1388,7 +1388,7 @@ test("the village: my goat", { tag: "@v2" }, async ({ page }) => {
  * only go up knowingly, after a walk on a phone.
  */
 const BUDGET: Record<string, [strokes: number, triangles: number]> = {
-  village: [265, 600],
+  village: [180, 480],
   agora: [50, 185],
   home: [35, 70],
   "salle:the": [42, 140],

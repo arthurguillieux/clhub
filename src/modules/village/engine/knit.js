@@ -1,5 +1,5 @@
 import * as T from "three";
-import { MAT } from "./bricks";
+import { LUCENT, MAT } from "./bricks";
 
 /**
  * Someone is made of several pieces, one for each joint, and each of them would be drawn on its own: with a street full of
@@ -10,9 +10,28 @@ export const YARN = Object.assign(MAT.m.clone(), { skinning: true, onBeforeCompi
 /** Pieces that are knitted aren't drawn by themselves any more; whatever hangs from them still is. */
 const HIDDEN = 31;
 
+class Joints extends T.Skeleton {
+  /** Those who don't move aren't sent again to the graphics card at each picture. */
+  update() {
+    const { bones, boneMatrices, boneTexture } = this;
+    // three makes that picture after the first drawing: it still has to be sent once.
+    let moved = this.sent != boneTexture;
+    for (let i = 0, at = 0; i < bones.length; i++) {
+      const { elements } = bones[i].matrixWorld;
+      for (let j = 0; j < 16; j++, at++)
+        if (Math.abs(boneMatrices[at] - elements[j]) > 1e-5) {
+          boneMatrices[at] = elements[j];
+          moved = true;
+        }
+    }
+    if (!moved || !boneTexture) return;
+    boneTexture.needsUpdate = true;
+    this.sent = boneTexture;
+  }
+}
 export function knit(g) {
   const parts = [];
-  g.traverse((o) => o.isMesh && o.material == MAT.m && o.visible && !o.isSkinnedMesh && parts.push(o));
+  g.traverse((o) => o.isMesh && (o.material == MAT.m || o.material == MAT.on) && o.visible && !o.isSkinnedMesh && parts.push(o));
   if (parts.length < 2) return g;
   const n = parts.reduce((s, o) => s + o.geometry.attributes.position.count, 0),
     geo = new T.BufferGeometry(),
@@ -23,8 +42,10 @@ export function knit(g) {
       all = new array.constructor(n * itemSize);
     let at = 0;
     for (const o of parts) {
-      all.set(o.geometry.attributes[k].array, at);
-      at += o.geometry.attributes[k].array.length;
+      const { array: its } = o.geometry.attributes[k];
+      all.set(its, at);
+      if (k == "color" && o.material == MAT.on) for (let i = at + 3; i < at + its.length; i += 4) all[i] = LUCENT;
+      at += its.length;
     }
     geo.setAttribute(k, new T.BufferAttribute(all, itemSize, normalized));
   }
@@ -43,7 +64,7 @@ export function knit(g) {
   const one = new T.SkinnedMesh(geo, YARN),
     still = new T.Matrix4();
   // Each piece is already drawn around its own joint.
-  one.bind(new T.Skeleton(parts, parts.map(() => still)), still);
+  one.bind(new Joints(parts, parts.map(() => still)), still);
   one.castShadow = false;
   one.receiveShadow = true;
   one.raycast = () => {};

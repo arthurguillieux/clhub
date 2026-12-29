@@ -12,6 +12,7 @@ import { playIce } from "./sound";
 import { space } from "./space";
 import { world } from "./state";
 import { air } from "./sun";
+import { inOnePiece } from "./weld";
 
 /** The park (domain/park.ts): what stands there for good is drawn with the ground, the bicycles and the water apart. */
 const STONE = "#e4d8c0";
@@ -180,7 +181,7 @@ export function callPark() {
   if (!shape) {
     const b = new Batch();
     bicycle(b, SAGE, 1.12);
-    shape = b.group();
+    shape = inOnePiece(b.group());
   }
   bikes = RACK.cells.map(([u, v], i) => {
     const g = shape.clone();

@@ -5,6 +5,7 @@ import { duck, fox, hedgehog, owl } from "./creatures";
 import { playing, playTogether } from "./cats";
 import { concertOn } from "./concert";
 import { beside } from "./friends";
+import { knit, unravel } from "./knit";
 import { space } from "./space";
 import { world } from "./state";
 import { air } from "./sun";
@@ -20,6 +21,7 @@ const find = (k) => beasts.find((z) => z.k == k);
 const add = (k, g, x, y, more) => {
   const z = { k, g, x, y, a: 0, mode: "", till: 0, up: 0, n: k, ...more };
   g.userData.t = "beast:" + k;
+  knit(g);
   beasts.push(z);
   space.add(g);
   return z;
@@ -27,6 +29,7 @@ const add = (k, g, x, y, more) => {
 const clear = () => {
   for (const { g } of beasts) {
     space.remove(g);
+    unravel(g);
     g.traverse((m) => m.geometry?.dispose());
   }
   beasts = [];

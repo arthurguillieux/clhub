@@ -138,14 +138,24 @@ function* gather(circle, most, round, glow = false) {
 export const welding = (groups, most = Infinity) => gather([groups], most);
 /** Their halos, their pools of light and their panes, in a stroke each. */
 export const weldingGlow = (groups) => gather([groups], Infinity, false, true);
-export function weld(groups, most = Infinity) {
-  const steps = welding(groups, most);
+const finish = (steps) => {
   let last;
   while (!(last = steps.next()).done);
-  return last.value.all;
+  return last.value;
+};
+export const weld = (groups, most = Infinity) => finish(welding(groups, most)).all;
+/** Something that only moves as a whole, just made and not put anywhere yet: drawn in as few strokes as can be. */
+export function inOnePiece(g) {
+  const { all } = finish(gather([[g]], Infinity)),
+    glow = finish(gather([[g]], Infinity, false, true)).all;
+  for (const o of [all, glow]) if (o.children.length) g.add(o);
+  return g;
 }
 /** How far a square can be from the middle, in squares, on each side. */
 const REACH = 32;
+/** In triangles; and by how many squares, on each side, those are drawn together. */
+const SPARSE = 1000,
+  WIDER = 4;
 /** What never moves over a wide ground: these batches as one, in squares of that size, so that only those in sight are drawn. */
 export function strew(batches, size) {
   if (!allInOne()) {
@@ -173,12 +183,26 @@ export function strew(batches, size) {
       piles.push({ pile, whose, said });
       delete b.bk[k];
     }
+  // Where there is next to nothing but grass, by wider squares: a stroke costs as much for a tuft as for a street.
+  const wide = new Map(),
+    into = counts.map((_, i) => i);
+  for (let s = 0; s < at.length; s++) {
+    const i = at[s];
+    if (i < 0 || counts[i] > SPARSE) continue;
+    const k = [s / 2 / REACH, s % (2 * REACH)].map((v) => Math.floor(v / WIDER)).join();
+    if (!wide.has(k)) wide.set(k, i);
+    else {
+      into[i] = wide.get(k);
+      counts[into[i]] += counts[i];
+      counts[i] = 0;
+    }
+  }
   const squares = counts.map((c) => ({ p: new Float32Array(c * 9), n: new Int8Array(c * 12), c: new Uint16Array(c * 12), u: new Float32Array(c * 6), len: 0 }));
   for (const { pile, whose, said } of piles) {
     const { p, n, c, u } = pile,
       alpha = said.code == null ? null : codeAlpha(said.code);
     for (let i = 0, from = 0; i < whose.length; i++)
-      for (const to = squares[whose[i]], end = from + 3; from < end; from++) {
+      for (const to = squares[into[whose[i]]], end = from + 3; from < end; from++) {
         const v = to.len++,
           f = from * 3,
           g = from * 4,
@@ -201,6 +225,7 @@ export function strew(batches, size) {
   }
   const all = new T.Group();
   for (const { p, n, c, u } of squares) {
+    if (!p.length) continue;
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.BufferAttribute(p, 3));
     g.setAttribute("normal", new T.BufferAttribute(n, 4, true));
@@ -213,14 +238,12 @@ export function strew(batches, size) {
   }
   // Their halos, their pools of light and their panes, in a stroke each.
   const rest = batches.map((b) => b.group()),
-    steps = weldingGlow(rest);
-  let last;
-  while (!(last = steps.next()).done);
-  for (const o of last.value.hidden) {
+    glow = finish(weldingGlow(rest));
+  for (const o of glow.hidden) {
     o.parent.remove(o);
     o.geometry.dispose();
   }
-  all.add(last.value.all, ...rest.filter((g) => g.children.length));
+  all.add(glow.all, ...rest.filter((g) => g.children.length));
   return all;
 }
 /** All around a room: `only(seen)` shows the sides that are seen, side by side as they always are from anywhere. */
