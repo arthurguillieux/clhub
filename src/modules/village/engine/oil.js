@@ -1,5 +1,5 @@
 import * as T from "three";
-import { FURS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
+import { CAPUCHIN, FURS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
 import { Batch, DG, shade } from "./bricks";
 import { awayFromLamps } from "./lamplight";
 import { villager } from "./people";
@@ -99,6 +99,7 @@ const HATS_KEPT = [4, 5, 6, 8];
 
 export function ancestor(look, n) {
   if (look.es == SEKHMET) return villager({ ...look, sm: 3 });
+  if (look.es == CAPUCHIN) return villager(look);
   const o = { ...PLAIN_LOOK, ...look, ta: 1, si: 1, ac: 0, to: 0, mo: 0, bt: 0, ex: look.asleep ? 4 : 2 };
   if (!HATS_KEPT.includes(o.ht)) o.ht = n % 4 == 1 && (o.es || o.hs != 7) ? 8 : 0;
   const g = villager(o),
@@ -143,7 +144,7 @@ function sitting(look, n) {
   scene.add(g);
   // Long ears and tall crowns are painted whole: the painter steps back.
   const top = Math.max(2, new T.Box3().setFromObject(g.userData.head).max.y + 0.12),
-    low = look.es == SEKHMET ? 0.98 : 0.14;
+    low = look.es == SEKHMET ? 0.98 : look.es == CAPUCHIN ? 0.5 : 0.14;
   lens.position.set(0, (top + low) / 2 + 0.05, (top - low) / 2 / Math.tan((8 * Math.PI) / 180) + 0.3);
   lens.lookAt(0, (top + low) / 2, 0);
   awayFromLamps(() => r.render(scene, lens));

@@ -1,11 +1,12 @@
 import * as T from "three";
-import { NATURAL_FUR, PLAIN_LOOK, SEKHMET } from "../domain/look";
-import { WINGS, wingName } from "../domain/wings";
+import { CAPUCHIN, NATURAL_FUR, PLAIN_LOOK, SEKHMET } from "../domain/look";
+import { clothsOf, WINGS, wingName } from "../domain/wings";
 import { Batch, bend, blank, clamp, shade } from "./bricks";
 import { ogive, WALLS } from "./greathall";
 import { portrait } from "./portraits";
 import { mayPass } from "./shells";
 import { world } from "./state";
+import { capuchinBanner } from "./crest";
 import { sekhmetBanner } from "./glyphs";
 import { blaze, brazier, statue } from "./temple";
 import { glimpse } from "./wing";
@@ -17,7 +18,7 @@ export const wings = () =>
     const f = w.seat == null ? null : world.founders.find((q) => q.seat == w.seat),
       totem = f?.totem ?? null;
     // Hers is finished: one goes in.
-    return { ...w, open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), totem, name: wingName(w, totem) };
+    return { ...w, ...clothsOf(w, totem), open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), totem, name: wingName(w, totem) };
   });
 
 const inks = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -83,9 +84,10 @@ function arms(g, o, dry) {
   img.src = portrait({ ...PLAIN_LOOK, es: o.totem, fu: NATURAL_FUR[o.totem] }, { head: true, size: 256, a: 0, p: 0.02, zoom: 1.12 });
 }
 const CLOTH = blank(new T.PlaneGeometry(1, 1));
+const SEWN = { [SEKHMET]: sekhmetBanner, [CAPUCHIN]: capuchinBanner };
 function banner(o) {
-  if (o.totem == SEKHMET) {
-    const t = new T.CanvasTexture(sekhmetBanner(3));
+  if (SEWN[o.totem]) {
+    const t = new T.CanvasTexture(SEWN[o.totem](3));
     t.encoding = T.sRGBEncoding;
     t.anisotropy = 8;
     const m = new T.Mesh(CLOTH, bend(new T.MeshStandardMaterial({ map: t, vertexColors: true, transparent: true, roughness: 0.94, side: T.DoubleSide })));

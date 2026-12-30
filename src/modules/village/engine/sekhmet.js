@@ -303,7 +303,7 @@ export function sekhmet(o) {
   P.rotation.x = -back;
   P.add(I);
   G.add(P);
-  I.scale.setScalar(1.12);
+  I.scale.setScalar(1.12 * (v.pose ? 1 : [0.94, 1, 1.05][o.ta ?? 1]));
   G.userData = { I, L, A, torso, head, eye: [0.113 * H.k, 1.492 * H.k + H.z, 0.27 * H.k] };
   return G;
 }

@@ -3,6 +3,7 @@ import { Batch, DG, shade, still } from "./bricks";
 import { wayOut } from "./exit";
 import { armour, armourAct } from "./armour";
 import { candles, DARK, doorway, GOLD, HIGH, manor, plaque, SILL } from "./manor";
+import { finished, isFinished } from "./finished";
 import { closeSitting, paint } from "./oil";
 import { putAway, takeOut } from "./gallery";
 import { world } from "./state";
@@ -27,9 +28,10 @@ export function painting(look, j, shut = false) {
   const k = keyOf(look, j, shut);
   if (!dry.has(k)) {
     if (dry.size > 24) dry.delete(dry.keys().next().value);
-    const c = look ? paint(shut ? { ...look, asleep: 1 } : look, j) : veiled(j);
+    const c = isFinished(look) ? finished(look, j, shut) : look ? paint(shut ? { ...look, asleep: 1 } : look, j) : veiled(j);
     dry.set(k, c);
-    if (look) void putAway(k, c);
+    if (c.wet) c.wet.push(() => strip.map && glimpse());
+    else if (look) void putAway(k, c);
   }
   return dry.get(k);
 }
@@ -88,11 +90,11 @@ export function glimpse() {
   // Those painted since, in the wing itself.
   strip.left = strip.left.filter(({ f, i }) => {
     const done = dry.get(keyOf(f.look, f.seat, false));
-    if (done) {
+    if (done && !done.wet) {
       put(strip.map.image, done, i);
       strip.map.needsUpdate = true;
     }
-    return !done;
+    return !done || !!done.wet;
   });
   return strip;
 }
@@ -106,6 +108,10 @@ export async function recall() {
       const k = keyOf(look, seat, shut);
       if (dry.has(k) || looked.has(k)) continue;
       looked.add(k);
+      if (isFinished(look)) {
+        painting(look, seat, shut);
+        continue;
+      }
       const c = await takeOut(k);
       if (c && !dry.has(k)) found = !!dry.set(k, c);
     }
@@ -157,7 +163,9 @@ export function wingLife(t, hidden = false) {
   const todo = hung.find((h) => !h.map) ?? (still ? null : hung.find((h) => h.look && !h.shut));
   if (todo) {
     rested = false;
-    const map = new T.CanvasTexture(painting(todo.look, todo.j, !!todo.map));
+    const from = painting(todo.look, todo.j, !!todo.map),
+      map = new T.CanvasTexture(from);
+    from.wet?.push(() => (map.needsUpdate = true));
     map.encoding = T.sRGBEncoding;
     map.anisotropy = 4;
     if (todo.map) todo.shut = map;
@@ -196,7 +204,9 @@ export function portraitOf(id) {
     to = document.createElement("canvas");
   to.width = from.width;
   to.height = from.height;
-  to.getContext("2d").drawImage(from, 0, 0);
+  const copy = () => to.getContext("2d").drawImage(from, 0, 0);
+  copy();
+  from.wet?.push(copy);
   rested = false;
   return to;
 }

@@ -6,22 +6,22 @@ import { linear } from "./bricks";
  * into each other. Measures from its centre: x to her left, y forward, z up.
  */
 const { min, max, hypot, abs, cos, sin, PI } = Math;
-const ball = (x, y, z, c, r) => {
+export const ball = (x, y, z, c, r) => {
   // An ellipsoid, near enough.
   const [a, b, d] = [(x - c[0]) / r[0], (y - c[1]) / r[1], (z - c[2]) / r[2]],
     k0 = hypot(a, b, d),
     k1 = hypot(a / r[0], b / r[1], d / r[2]);
   return k0 < 1e-6 ? -min(...r) : (k0 * (k0 - 1)) / k1;
 };
-const melt = (a, b, k) => {
+export const melt = (a, b, k) => {
   const h = max(k - abs(a - b), 0) / k;
   return min(a, b) - (h * h * k) / 4;
 };
-const dig = (a, b, k) => {
+export const dig = (a, b, k) => {
   const h = max(k - abs(a + b), 0) / k;
   return max(a, -b) + (h * h * k) / 4;
 };
-const bar = (x, y, z, p, q, r0, r1, flat = 1) => {
+export const bar = (x, y, z, p, q, r0, r1, flat = 1) => {
   const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]],
     t = max(0, min(1, ((x - p[0]) * d[0] + (y - p[1]) * d[1] + (z - p[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2)));
   return hypot((x - p[0] - d[0] * t) / flat, y - p[1] - d[1] * t, z - p[2] - d[2] * t) - (r0 + (r1 - r0) * t);

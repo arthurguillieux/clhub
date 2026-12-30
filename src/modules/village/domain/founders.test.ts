@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { MOTTO_MAX, readFounders, sitterOf } from "./founders";
-import { NATURAL_FUR, PLAIN_LOOK, SEKHMET } from "./look";
+import { CAPUCHIN, NATURAL_FUR, PLAIN_LOOK, SEKHMET } from "./look";
 
 it("reads whose portraits hang in the founders' wing: each once, four at most", () => {
   const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -20,5 +20,6 @@ it("paints them as their totem, whatever they are today", () => {
   expect(sitterOf({ ...PLAIN_LOOK, es: 1, fu: 3 }, 1)).toMatchObject({ es: 1, fu: 3 });
   // Sekhmet was painted once: what she wears today changes nothing.
   expect(sitterOf({ ...PLAIN_LOOK, es: SEKHMET, sd: 2, sh: 1, so: 1 }, SEKHMET)).toEqual({ ...PLAIN_LOOK, es: SEKHMET });
+  expect(sitterOf({ ...PLAIN_LOOK, es: CAPUCHIN, cv: 1, cw: 2, cy: 1 }, CAPUCHIN)).toEqual({ ...PLAIN_LOOK, es: CAPUCHIN });
   expect(sitterOf({ ...PLAIN_LOOK, ye: 2 }, 5)).toMatchObject({ es: 5, fu: NATURAL_FUR[5], ye: 2 });
 });

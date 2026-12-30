@@ -3,7 +3,7 @@
  * to the left, two to the right: one each. A founder's totem (domain/founders.ts) gives their wing its name and its arms;
  * what it holds is theirs to decide, and until then one sees its empty room.
  */
-import { SPECIES } from "./look";
+import { CAPUCHIN, SPECIES } from "./look";
 
 export type Side = "n" | "ne" | "e" | "w" | "nw";
 export interface Wing {
@@ -80,9 +80,19 @@ const HEARD: Record<number, string[]> = {
     "Un mot est punaisé là : « Ne pas déplacer les cartons, quelqu'un dort dedans. »",
     "Quelque chose vient de tomber d'une étagère. Exprès, on dirait.",
   ],
+  [CAPUCHIN]: [
+    "Un mot est punaisé là : « Qui a pris le pinceau ? » Dessous, une toute petite empreinte.",
+    "Un ouvrier cherche son béret partout. Il y a un rire, là-haut, dans les poutres.",
+    "Ça sent la peinture à l'huile. Et la banane.",
+    "Une queue dépasse de derrière le chevalet, puis s'enroule, l'air de rien.",
+    "Un mot est punaisé là : « Les plans ont disparu. On a retrouvé un dessin à la place. Il est mieux. »",
+  ],
 };
 /** Of which animal; the list follows SPECIES. */
-const OF = ["", "de l'Ours", "du Chat", "du Chien", "du Lapin", "du Renard", "du Panda", "du Koala", "de la Souris", "de l'Écureuil", "de la Grenouille", "du Canard", "du Pingouin", "de Sekhmet"];
+const OF = ["", "de l'Ours", "du Chat", "du Chien", "du Lapin", "du Renard", "du Panda", "du Koala", "de la Souris", "de l'Écureuil", "de la Grenouille", "du Canard", "du Pingouin", "de Sekhmet", "du Capucin"];
+/** The capuchin came with his own cloths: wine and gold, wherever his door is. */
+const CLOTHS: Partial<Record<number, Pick<Wing, "field" | "metal" | "glow">>> = { [CAPUCHIN]: { field: "#6a1432", metal: "#e2b04a", glow: "#ff9ac0" } };
+export const clothsOf = (wing: Wing, totem: number | null) => (totem != null && CLOTHS[totem]) || { field: wing.field, metal: wing.metal, glow: wing.glow };
 /** « L'aile de l'Ours », or its colour until the totem is chosen. */
 export const wingName = (wing: Wing, totem: number | null): string => (wing.seat != null && totem ? `L'aile ${OF[totem] || "du " + SPECIES[totem]}` : wing.name);
 /** The hint of that day (yyyy-mm-dd): never the same two days running, nor the same mood at every door. */

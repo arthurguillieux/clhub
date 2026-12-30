@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOTH_COLORS, colorBelow, defaultChildLook, defaultLook, LOOK_PARTS, mayBe, PLAIN_LOOK, readLook, RED_BELOW, SEKHMET, SPECIES } from "./look";
+import { CAPUCHIN, CLOTH_COLORS, colorBelow, defaultChildLook, defaultLook, LOOK_PARTS, mayBe, PLAIN_LOOK, readLook, RED_BELOW, SEKHMET, SPECIES } from "./look";
 
 describe("a look", () => {
   it("is always the same for the same person, and always drawable", () => {
@@ -10,9 +10,10 @@ describe("a look", () => {
       expect(readLook(defaultChildLook(`enfant-${i}`)).ta).toBe(0);
     }
   });
-  it("is never Sekhmet by chance: she is one founder's totem", () => {
-    for (let i = 0; i < 400; i++) expect(defaultLook(`m${i}`).es).not.toBe(SEKHMET);
-    expect(SPECIES.every((_, es) => mayBe(es, null) === (es !== SEKHMET))).toBe(true);
+  it("is never Sekhmet nor the capuchin by chance: each is one founder's totem", () => {
+    for (let i = 0; i < 400; i++) expect(defaultLook(`m${i}`).es).toBeLessThan(SEKHMET);
+    expect(SPECIES.every((_, es) => mayBe(es, null) === (es !== SEKHMET && es !== CAPUCHIN))).toBe(true);
+    expect([mayBe(CAPUCHIN, CAPUCHIN), mayBe(CAPUCHIN, SEKHMET), mayBe(SEKHMET, CAPUCHIN)]).toEqual([true, false, false]);
     expect(mayBe(SEKHMET, SEKHMET)).toBe(true);
     expect(mayBe(SEKHMET, 1)).toBe(false);
   });

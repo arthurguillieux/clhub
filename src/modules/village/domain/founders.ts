@@ -2,7 +2,7 @@
  * The founders' wing of the museum: whose portraits hang there, and the motto each may give theirs. Each founder has a
  * totem, an animal of the village: it is their portrait and the arms of their own wing of the Agora (domain/wings.ts).
  */
-import { NATURAL_FUR, PLAIN_LOOK, SEKHMET, SPECIES, type Look } from "./look";
+import { CAPUCHIN, NATURAL_FUR, PLAIN_LOOK, SEKHMET, SPECIES, type Look } from "./look";
 
 export interface Founder {
   id: string;
@@ -31,7 +31,8 @@ export function readFounders(raw: unknown): Founder[] {
   });
   return out.sort((a, b) => a.seat - b.seat);
 }
-/** Sekhmet was painted once and for all, whatever she wears afterwards. */
+/** Those two were painted once and for all, whatever they wear afterwards. */
 const SOVEREIGN: Look = { ...PLAIN_LOOK, es: SEKHMET };
+const GENTLEMAN: Look = { ...PLAIN_LOOK, es: CAPUCHIN };
 /** Who sits for the portrait: their villager as it is today, as their totem if they are something else for a while. */
-export const sitterOf = (look: Look, totem: number): Look => (totem === SEKHMET ? SOVEREIGN : look.es === totem ? look : { ...look, es: totem, fu: NATURAL_FUR[totem] ?? 0, mk: 0 });
+export const sitterOf = (look: Look, totem: number): Look => (totem === SEKHMET ? SOVEREIGN : totem === CAPUCHIN ? GENTLEMAN : look.es === totem ? look : { ...look, es: totem, fu: NATURAL_FUR[totem] ?? 0, mk: 0 });

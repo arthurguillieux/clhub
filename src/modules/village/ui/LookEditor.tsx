@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import {
-  ACCESSORIES, BEARDS, BLOND_NAMES, BLONDS, BOTTOMS, BUILDS, DISCS, HANDS, OUTFITS, SEKHMET, TRESSES, mayBe, CLOTH_COLOR_NAMES, CLOTH_COLORS, EXPRESSIONS, EYE_NAMES, EYES, FUR_NAMES, FURS, GLASSES, HAIR_COLOR_NAMES, HAIR_COLORS, HAIRCUTS, HATS, HEIGHTS, MARKINGS, NATURAL_FUR, PATTERNS,
+  ACCESSORIES, BEARDS, BLOND_NAMES, BLONDS, BOTTOMS, BUILDS, DISCS, HANDS, OUTFITS, SEKHMET, BERETS, CAPE_COLOR_NAMES, CAPE_COLORS, CAPES, CAPUCHIN, HELD, MUZZLES, TRESSES, mayBe, CLOTH_COLOR_NAMES, CLOTH_COLORS, EXPRESSIONS, EYE_NAMES, EYES, FUR_NAMES, FURS, GLASSES, HAIR_COLOR_NAMES, HAIR_COLORS, HAIRCUTS, HATS, HEIGHTS, MARKINGS, NATURAL_FUR, PATTERNS,
   randomLook, RED_BELOW, SKINS, SPECIES, TOPS, type Look, type LookPart,
 } from "../domain/look";
 import { saveChildLookAction, saveLookAction, useLookAsPhotoAction as photoAction } from "../actions";
@@ -22,7 +22,7 @@ interface Row {
   when?: (l: Look) => boolean;
 }
 const human = (l: Look) => l.es === 0;
-const animal = (l: Look) => l.es > 0 && l.es !== SEKHMET;
+const animal = (l: Look) => l.es > 0 && l.es !== SEKHMET && l.es !== CAPUCHIN;
 /** Below, « Rouge » has a number of its own; the dark one stands for who has never chosen. */
 const below = (v: number) => (v === 0 ? RED_BELOW : v);
 const BACKPACK = 3;
@@ -94,6 +94,20 @@ const HERS: typeof TABS = [
   },
 ];
 
+/** So does he. */
+const HIS: typeof TABS = [
+  { name: "Qui", rows: [WHO, { part: "cv", title: "Visage", names: MUZZLES, pictures: "head" }, { part: "ta", title: "Taille", names: HEIGHTS }] },
+  {
+    name: "Tenue",
+    rows: [
+      { part: "cw", title: "Tenue", names: CAPES, pictures: "body" },
+      { part: "cy", title: "Couleurs", names: CAPE_COLOR_NAMES, colors: CAPE_COLORS },
+      { part: "ch", title: "Sur la tête", names: BERETS, pictures: "head" },
+      { part: "cm", title: "Dans la main", names: HELD, pictures: "body" },
+    ],
+  },
+];
+
 /** The portrait as a photo: the villager's head before a soft sky. */
 async function photoOf(portraits: Portraits, look: Look): Promise<string> {
   const size = 512;
@@ -124,7 +138,7 @@ export function LookEditor({ portraits, who, onDone }: Props) {
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   const { portrait } = portraits;
-  const tabs = look.es === SEKHMET ? HERS : TABS;
+  const tabs = look.es === SEKHMET ? HERS : look.es === CAPUCHIN ? HIS : TABS;
   const open = tabs[tab] ?? tabs[0]!;
 
   const set = (part: LookPart, v: number) =>
