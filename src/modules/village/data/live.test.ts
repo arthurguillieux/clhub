@@ -29,6 +29,10 @@ it("only believes what makes sense", () => {
   expect(spotFrom({ ...at("agora"), pose: "sit" })).toEqual({ ...at("agora"), pose: "sit" });
   expect(spotFrom({ ...at("musee:dessins:2"), pose: "nothing" })!.pose).toBeNull();
   expect(spotFrom({ ...at("agora"), pose: "sit", how: "lie" })).toEqual({ ...at("agora"), pose: "sit", how: "lie" });
+  // The skates and the sword, with the last gesture made with them, and no other.
+  expect(spotFrom({ ...at("village"), gear: "patins", act: { k: "saut", n: 4, x: 1 } })).toEqual({ ...at("village"), gear: "patins", act: { k: "saut", n: 4 } });
+  expect(spotFrom({ ...at("bois"), gear: "epee", act: { k: "saut", n: 4 } })).toEqual({ ...at("bois"), gear: "epee" });
+  expect(spotFrom({ ...at("bois"), gear: "toString", act: { k: "coup", n: 4 } })).toEqual(at("bois"));
   expect(spotFrom({ ...at("agora"), pose: "sit", how: "toString" })).toEqual({ ...at("agora"), pose: "sit" });
   for (const v of [null, {}, at("band"), at("home:chez-moi"), { ...at("agora"), x: "1" }, { ...at("agora"), x: 1e9 }, { ...at("agora"), y: NaN }]) expect(spotFrom(v)).toBeNull();
 });

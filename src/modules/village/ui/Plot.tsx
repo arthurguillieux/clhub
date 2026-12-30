@@ -2,13 +2,55 @@
 
 import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
-import { raiseHouseAction } from "../actions";
+import { useTransition } from "react";
+import { keepWoodAction, raiseHouseAction } from "../actions";
+import { besideOf, keptByWoods, openSides, type Side } from "../domain/grove";
 import { householdLabel } from "../domain/homes";
 import { lotOf, nextTo, whereIs } from "../domain/lots";
 import type { VillageData } from "../types";
 import { reloadVillage, type loadEngine } from "./store";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
+
+/** The woods of the others and mine, as plots nobody can choose. */
+export const inWoods = (homes: VillageData["homes"]) => keptByWoods(homes.flatMap((h) => (h.up && h.plot !== null ? [{ lot: lotOf(h.plot), wood: h.wood }] : [])));
+
+const ON: Record<Side, string> = { est: "À l'est", ouest: "À l'ouest", nord: "Au nord", sud: "Au sud" };
+/** The plot beside my house: kept as a wood, whose trees come up to my walls, or given back. */
+export function WoodBody({ data, onDone }: { data: VillageData; onDone: () => void }) {
+  const [pending, start] = useTransition();
+  const mine = data.homes.find((h) => h.members.includes(data.me));
+  if (!mine || mine.plot === null) return null;
+  const others = data.homes.filter((h) => h.up && h.plot !== null);
+  const taken = [...others.map((h) => lotOf(h.plot!)), lotOf(data.park), lotOf(data.play), ...others.flatMap((h) => (h.id !== mine.id && h.wood ? [besideOf(lotOf(h.plot!), h.wood)] : []))];
+  const sides = openSides(lotOf(mine.plot), taken);
+  const keep = (side: Side | null) =>
+    start(async () => {
+      const done = await keepWoodAction(side).catch(() => "no" as const);
+      if (done !== "done") toast(done === "taken" ? "Ce terrain vient d'être pris. Choisis un autre côté." : "Le bois n'a pas pu pousser. Vérifie ta connexion, puis réessaie.");
+      await reloadVillage();
+      if (done === "done") onDone();
+    });
+  return (
+    <div className="overflow-y-auto px-5 pt-4 pb-6">
+      <h2 className="pr-10 font-display text-2xl font-extrabold">Notre bois</h2>
+      <p className="mt-1 text-muted">Le terrain d&apos;à côté reste sans maison, et des arbres y poussent, jusque dans ton jardin, partout où il y a de la place. Rien de ton jardin ne bouge.</p>
+      <div className="mt-4 grid gap-2">
+        {sides.map((side) => (
+          <Button key={side} variant={side === mine.wood ? "primary" : "ghost"} aria-pressed={side === mine.wood} disabled={pending || side === mine.wood} className="min-h-13 w-full" onClick={() => keep(side)}>
+            {side === mine.wood ? `Le bois est ${ON[side].toLowerCase()} de chez toi` : `${ON[side]} de chez toi`}
+          </Button>
+        ))}
+        {!sides.length && <p className="text-sm text-muted">Il n&apos;y a pas de terrain libre à côté du tien.</p>}
+        {mine.wood && (
+          <Button variant="ghost" disabled={pending} className="min-h-13 w-full" onClick={() => keep(null)}>
+            Rendre le terrain au village
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /** Its plot is mine, then it is shown: the house of this home stands there from now on. */
 export async function raise(plot: number | undefined, engine: Engine | null, move = false): Promise<boolean> {

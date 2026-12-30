@@ -1,0 +1,1 @@
+ALTER TABLE "village_home" ADD COLUMN "wood" text;

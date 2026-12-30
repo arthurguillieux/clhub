@@ -40,6 +40,10 @@ export const DISCS = ["Sans", "Avec"];
 export const HEIGHTS = ["Petite", "Moyenne", "Grande"];
 export const BUILDS = ["Fine", "Moyenne", "Ronde"];
 
+/** Below, 0 is what nobody has chosen yet, dark as it always was: red comes after the others. */
+export const RED_BELOW = CLOTH_COLORS.length;
+export const colorBelow = (v: number) => (v === RED_BELOW ? 0 : v || 5);
+
 /** Each part of a look, and how many choices it has. Two-letter names, as the engine reads them. */
 const CHOICES = {
   /** species, fur, markings */
@@ -67,8 +71,8 @@ const CHOICES = {
   k2: CLOTH_COLORS.length,
   /** bottom, its colour, shoes */
   bt: BOTTOMS.length,
-  bc: CLOTH_COLORS.length,
-  sc: CLOTH_COLORS.length,
+  bc: CLOTH_COLORS.length + 1,
+  sc: CLOTH_COLORS.length + 1,
   /** Sekhmet: outfit, hair, its blond, hands, the disc of the sun */
   sd: OUTFITS.length,
   sh: TRESSES.length,
@@ -111,7 +115,7 @@ export function diceOf(seed: number): (sides: number) => number {
 export function randomLook(dice: (sides: number) => number): Look {
   const look = { ...PLAIN_LOOK };
   // What came later stays plain: the same person keeps the same first look.
-  for (const part of LOOK_PARTS) if (!HERS.includes(part)) look[part] = dice(part === "es" ? BY_CHANCE : CHOICES[part]);
+  for (const part of LOOK_PARTS) if (!HERS.includes(part)) look[part] = dice(part === "es" ? BY_CHANCE : part === "bc" || part === "sc" ? RED_BELOW : CHOICES[part]);
   look.es = dice(4) === 0 ? 0 : 1 + dice(BY_CHANCE - 1);
   look.fu = NATURAL_FUR[look.es]!;
   look.mk = 0;

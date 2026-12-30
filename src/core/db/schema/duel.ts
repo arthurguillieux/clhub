@@ -32,6 +32,8 @@ export const duel = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     hostHidden: boolean("host_hidden").notNull().default(false),
     guestHidden: boolean("guest_hidden").notNull().default(false),
+    /** Lancé au Cercle, dans l'aile du village : les deux bannières y restent levées jusqu'à la fin de la partie. */
+    circle: boolean("circle").notNull().default(false),
   },
   (t) => [index("duel_host_idx").on(t.hostId), index("duel_guest_idx").on(t.guestId)],
 );

@@ -10,6 +10,7 @@ import { arcadeScore, child, childParent, recipe, household, householdMember, me
 import { addPiece, movePiece, setCats, setFish, turnHouse } from "../domain/edit";
 import { isTank } from "../domain/pets";
 import { plots } from "../domain/homes";
+import { besideOf, numberOf, openSides } from "../domain/grove";
 import { freeLots, gateOf, lotOf, PLOT } from "../domain/lots";
 import { WELCOME } from "../domain/chests";
 import { sendChest, withdrawChest } from "./chests";
@@ -24,7 +25,7 @@ import { isPlant } from "../domain/plants";
 import { waterPlant } from "./plants";
 import { albumOf, birthdaysOn, buildSnowman, keepSouvenir, snowmanOf } from "./souvenirs";
 import { preview } from "./preview";
-import { loadPlan, loadVillage, openChest, planOf, raiseHouse, saveBedtime, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./village";
+import { keepWood, loadPlan, loadVillage, openChest, planOf, raiseHouse, saveBedtime, saveChildLook, saveHouse, saveLook, saveOwnHouse } from "./village";
 import { PLAIN_LOOK } from "../domain/look";
 
 describe("the plots", () => {
@@ -98,6 +99,30 @@ describe("a house of the village", () => {
     // Without a wish, the nearest to the Agora.
     await raiseHouse(noe);
     expect((await seen(noe)).plot).toBe(first);
+  });
+
+  it("keeps the plot beside it as a wood, that nobody else may choose, until it is given back or they move", async () => {
+    const { plot } = await home(lea);
+    const v = await loadVillage(lea);
+    const lived = v.homes.flatMap((h) => (h.plot === null ? [] : [h.plot]));
+    const [side] = openSides(lotOf(plot), [v.park, v.play, ...lived].map(lotOf)).filter((s) => numberOf(besideOf(lotOf(plot), s)) !== null);
+    const wood = numberOf(besideOf(lotOf(plot), side!))!;
+    expect(await keepWood(lea, side!)).toBe("done");
+    expect(await home(sam)).toMatchObject({ plot, wood: side });
+    expect(await raiseHouse(noe, wood, true)).toBe("taken");
+    expect((await home(noe)).plot).not.toBe(wood);
+    // Where someone lives, no wood; and only for those who have a house.
+    const [beside] = (["est", "ouest", "nord", "sud"] as const).filter((s) => lived.includes(numberOf(besideOf(lotOf(plot), s)) ?? -1));
+    if (beside) expect(await keepWood(lea, beside)).toBe("taken");
+    expect(await keepWood(randomUUID(), "est")).toBe("no");
+    expect(await keepWood(lea, null)).toBe("done");
+    expect((await home(lea)).wood).toBeNull();
+    // They move: the wood stays behind, for whoever wants the plot.
+    await keepWood(lea, side!);
+    const [other] = freeLots([v.park, v.play, wood, ...lived]);
+    expect(await raiseHouse(lea, other, true)).toBe("up");
+    expect(await home(lea)).toMatchObject({ plot: other, wood: null });
+    expect(await raiseHouse(lea, plot!, true)).toBe("up");
   });
 
   it("gives a plot to one home only when two people want it at the same moment", async () => {

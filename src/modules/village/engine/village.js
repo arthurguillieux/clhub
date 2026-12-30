@@ -4,6 +4,7 @@ import { chestSpot } from "../domain/chests";
 import { AGORA_BOARD } from "../domain/catalog";
 import { doorstep, entryOf, STAIRS, WELL } from "../domain/house";
 import { AT_HOME } from "../domain/whereabouts";
+import { besideOf } from "../domain/grove";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
 import { askAhead, askPrograms, forgetPrograms, programsReady } from "./programs";
 import { behindDoor, builtBehind, doorLife, dropDoor, shutDoor } from "./door";
@@ -75,7 +76,7 @@ import { CORNERS, agoraScene, bandScene, coarse, grounds, homeScene, mine, prune
 import { samples } from "./samples";
 import { flying, gestures, hail, heel, hello, masterOf, meet, stroke, tagAlong, tellDog, treat, wait, waveTo } from "./friends";
 import { answerPond, clearPond, dismissPond, hearPond, meetPond, pondChoices, pondGroups, pondLife, pondNear, throwBack } from "./fishing";
-import { clearIce, iceNear, lace, skateLife, skateTo, skating, trick, unlace } from "./skating";
+import { clearIce, iceNear, lace, skateLife, skateTo, skatesToo, skating, trick, unlace } from "./skating";
 import { anticsOf } from "./antics";
 import { busyWith, getUp, leftAlone, liveAtHome, obey, pose, settleDown, settleIn, takeSeat } from "./life";
 import { PIECES } from "./furniture";
@@ -962,6 +963,7 @@ function touch(t) {
   // Shown large, and what is told of her.
   if (k == "medaillon") return showWoman(world.corridor.women[+a]), on.onOpen?.({ kind: "picture", picture: "dernier" });
   if (k == "grimoire") return on.onOpen?.({ kind: "grimoire" });
+  if (k == "cercle") return on.onOpen?.({ kind: "circle" });
   if (k == "lumiere") return on.onOpen?.({ kind: "lay" });
   if (k == "lumieres") return on.onOpen?.({ kind: "lights" });
   if (k == "light") return on.onOpen?.({ kind: "light", light: a });
@@ -1793,14 +1795,17 @@ function frame() {
     if (led && !walking && !(q.joy > t) && !(q.dance > t)) tagAlong(q, dt);
     if (q.dog) heel(q, masterOf(q), t, dt);
     else fold(q);
+    const skates = theirs && q.gear == "patins" && !q.job;
+    if (skates) skatesToo(q, t, dt);
     stand(q);
     if (sits) gestures(q, false, t);
     else if (q == world.me && iced) gestures(q, false, t);
     else if (q.dog) dogLife(q, walking, t, still ? 0 : 1, dt);
     else if (theirs) {
       if (q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
-      else animate(q, walking, t, still ? 0 : 1, dt);
-      gestures(q, walking, t);
+      else if (!skates) animate(q, walking, t, still ? 0 : 1, dt);
+      gestures(q, walking && !skates, t);
+      if (world.scene.t == "bois") swordArm(q, walking, t, dt);
       if (!walking) face(q, dt);
     }
     else {
@@ -2489,7 +2494,7 @@ function sceneryOf(data) {
   return JSON.stringify([
     abroad,
     founders,
-    data.homes.map((h) => [h.id, h.up, h.plot, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name, abed(k)])]),
+    data.homes.map((h) => [h.id, h.up, h.plot, h.wood, h.house, h.members, h.kids.map((k) => [k.id, k.baby, k.name, abed(k)])]),
     data.chest, data.notes, data.words, data.news, data.unread, data.snowman, data.birthdays, data.east,
   ]);
 }
@@ -2534,6 +2539,7 @@ export function update(data) {
     up: true,
     id: h.id,
     plot: h.plot,
+    wood: h.wood ?? null,
     // Its rank in the club: nothing of how it looks changes when another one appears.
     n: h.n,
     who: h.members,
@@ -2626,10 +2632,16 @@ function layOut() {
   world.lots = world.homes.map((h) => [lotOf(h.plot).x, lotOf(h.plot).y]);
   world.gates = world.homes.map((h) => gateOf(lotOf(h.plot)));
   const all = [...new Set([world.park, world.play, ...world.homes.map((h) => h.plot), ...world.offer])].map(lotOf),
+    woods = world.homes.flatMap((h) => (h.wood ? [besideOf(lotOf(h.plot), h.wood)] : [])),
     ground = all.map((l) => [l.x, l.y]);
-  if (world.roads.length && JSON.stringify(ground.slice().sort()) == JSON.stringify(world.ground.slice().sort())) return;
+  const plan = JSON.stringify([ground.slice().sort(), woods]);
+  if (world.roads.length && plan == world.plan) return;
+  world.plan = plan;
   world.ground = ground;
+  world.woods = woods.map((l) => [l.x, l.y]);
   world.roads = roads(all);
+  // As far as the woods too.
+  all.push(...woods);
   world.bounds = {
     x0: Math.min(-7, ...all.map((l) => l.x - 1)),
     y0: -7,
@@ -2898,6 +2910,12 @@ export function lights(list) {
   world.lights = list;
   if (stopped || world.scene.t != "musee" || world.scene.i != SPRING) return;
   world.stage.acts = world.stage.acts.filter((a) => !a.all).concat(atTheWater());
+}
+/** What is planted in the ring of the temple. */
+export function banners(list) {
+  if (JSON.stringify(list) == JSON.stringify(world.banners)) return;
+  world.banners = list;
+  if (!stopped && world.scene.t == "musee" && world.scene.i == TEMPLE) build();
 }
 /** Is this villager on my screen? Otherwise what they tell me must reach me another way. */
 export function sees(id) {

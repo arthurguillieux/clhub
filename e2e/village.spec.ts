@@ -385,6 +385,43 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   await expect(page.getByRole("button", { name: "Voir les lumières" })).toHaveCount(0, { timeout: 30_000 });
 });
 
+/** In the ring, one plants a banner to challenge someone; it can be taken back until they answer, and then one goes and plays. */
+test("the village: a challenge in the ring", async ({ page }) => {
+  test.setTimeout(420_000);
+  await setRole("admin");
+  const next = randomUUID();
+  await sql(`insert into "user" (id, name, email, email_verified) values ($1, 'Voisin', $2, true)`, [next, NEXT_DOOR]);
+  await sql("insert into member (user_id, role) values ($1, 'member')", [next]);
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch({ timeout: 150_000 });
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
+  });
+  await fromTheSquare(page);
+  await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
+  await page.locator(".vg-lb", { hasText: "L'aile de Sekhmet" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  await page.locator(".vg-lb", { hasText: "Le Cercle" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  const panel = page.getByRole("complementary", { name: "Panneau du village" });
+  await expect(panel.getByRole("heading", { name: "Le Cercle" })).toBeVisible({ timeout: 90_000 });
+  const plant = async () => {
+    await panel.getByLabel("Qui défies-tu ?").selectOption({ label: "Voisin" });
+    await panel.getByRole("button", { name: "Morpion" }).click();
+    await panel.getByRole("button", { name: "Planter ma bannière" }).click();
+    await expect(panel.getByText("On attend la réponse de Voisin.")).toBeVisible({ timeout: 60_000 });
+  };
+  await plant();
+  // It stands there, with their name on it; then it is taken back.
+  await expect(page.locator(".vg-lb", { hasText: "Voisin" })).toBeAttached({ timeout: 60_000 });
+  await panel.getByRole("button", { name: "Reprendre ma bannière" }).click();
+  await panel.getByRole("group").getByRole("button", { name: "Reprendre ma bannière" }).click();
+  await expect(panel.getByText("On attend la réponse de Voisin.")).toHaveCount(0, { timeout: 60_000 });
+  await plant();
+  await sql("update duel set status = 'playing' where guest_id in (select id from member where user_id = $1)", [next]);
+  await fromTheSquare(page);
+  const rows = await sql("select circle from duel where guest_id in (select id from member where user_id = $1)", [next]);
+  expect(rows).toEqual([{ circle: true }]);
+});
+
 /** The road to the south: a professor stops whoever sets off on it, by either way, and shows them round the Agora; who leads the works may insist. */
 test("the village: the professor of the southern road", async ({ page }) => {
   test.setTimeout(480_000);

@@ -52,6 +52,8 @@ export const villageHome = pgTable("village_home", {
   memberId: uuid("member_id").references(() => member.id, { onDelete: "cascade" }),
   /** Its number in domain/lots.ts; null when nobody lives there any more and someone else took the plot. */
   plot: integer("plot").unique(),
+  /** The side of the plot beside it that they keep as a wood (domain/grove.ts); null: none. */
+  wood: text("wood").$type<"est" | "ouest" | "nord" | "sud">(),
   /** domain/house.ts › House */
   house: jsonb("house"),
   /** One more at each change: two people of the same home don't undo each other's work unknowingly. */

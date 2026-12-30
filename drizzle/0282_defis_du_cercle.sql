@@ -1,0 +1,1 @@
+ALTER TABLE "duel" ADD COLUMN "circle" boolean DEFAULT false NOT NULL;

@@ -13,6 +13,7 @@ import { plots, podium, roofOfChild, roofs, type Roof } from "../domain/homes";
 import { defaultHouse, isBare, kitOf, piecesOf, settle, welcome, type House } from "../domain/house";
 import { defaultChildLook, defaultLook, readLook, type Look } from "../domain/look";
 import { thirsty } from "../domain/plants";
+import { besideOf, isSide, keptByWoods, openSides, type Side } from "../domain/grove";
 import { freeLots, gateOf, lotOf } from "../domain/lots";
 import { isWon, prizeOf } from "../domain/prizes";
 import { readHouse, readSoundHouse } from "../domain/read";
@@ -76,6 +77,7 @@ function houseOf(roof: Roof, turn: number, gate: [number, number], children: { i
 interface Saved {
   id: string;
   plot: number | null;
+  wood: Side | null;
   house: unknown;
   rev: number;
   /** A home that comes back after having gone counts from 0 again: its number alone wouldn't tell the two apart. */
@@ -101,33 +103,38 @@ async function whoLivesWhere(tx: Tx): Promise<Living[]> {
       .for("key share", { of: member }),
   );
 }
+type Wooded = { plot: number | null; wood: Side | null }[];
+const wooded = (rows: Wooded) => rows.flatMap((r) => (r.plot !== null && isSide(r.wood) ? [{ lot: lotOf(r.plot), wood: r.wood }] : []));
+const woodLots = (rows: Wooded) => wooded(rows).map((r) => besideOf(r.lot, r.wood));
+/** The plots the woods keep, by their number. */
+const woodsIn = (rows: Wooded) => keptByWoods(wooded(rows));
 /** On these plots from now on. Whoever left one of them finds another if they come back. */
 async function give(tx: Tx, homes: Living[], at: Map<string, number>) {
-  await tx.update(villageHome).set({ plot: null }).where(inArray(villageHome.plot, [...at.values()]));
+  await tx.update(villageHome).set({ plot: null, wood: null }).where(inArray(villageHome.plot, [...at.values()]));
   for (const [id, plot] of at)
     await tx
       .insert(villageHome)
       .values({ id, plot, ...ownerOf(id, homes.find((r) => r.id === id)!.members) })
-      .onConflictDoUpdate({ target: villageHome.id, set: { plot } });
+      .onConflictDoUpdate({ target: villageHome.id, set: { plot, wood: null } });
 }
 /** A home goes with those whose id it has. */
 const ownerOf = (id: string, members: string[]) => (members.includes(id) ? { memberId: id } : { householdId: id });
 
 /** Every house that stands, on its plot, and the park on its own. A plot is chosen when the house appears (`raiseHouse`); who takes a house of their own later is given one here. */
 async function settled(all: Living[]): Promise<{ saved: Map<string, Saved>; parks: Parks }> {
-  const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, house: villageHome.house, rev: villageHome.rev, updatedAt: villageHome.updatedAt }).from(villageHome);
+  const read = () => db.select({ id: villageHome.id, plot: villageHome.plot, wood: villageHome.wood, house: villageHome.house, rev: villageHome.rev, updatedAt: villageHome.updatedAt }).from(villageHome);
   const up = (list: Living[]) => list.filter((r) => r.up).map((r) => r.id);
   const known = (rows: Saved[]) => new Map(rows.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
   let [rows, parks] = await Promise.all([read(), parksOf()]);
-  if (parks === null || plots(up(all), known(rows), Object.values(parks)).changed.size) {
+  if (parks === null || plots(up(all), known(rows), [...Object.values(parks), ...woodsIn(rows)]).changed.size) {
     let laid = parks;
     await db.transaction(async (tx) => {
       const homes = await whoLivesWhere(tx);
-      const now = await tx.select({ id: villageHome.id, plot: villageHome.plot }).from(villageHome);
+      const now = await tx.select({ id: villageHome.id, plot: villageHome.plot, wood: villageHome.wood }).from(villageHome);
       const given = new Map(now.flatMap((r) => (r.plot === null ? [] : [[r.id, r.plot] as const])));
-      const both = await layParks(tx, up(homes).flatMap((id) => given.get(id) ?? []));
+      const both = await layParks(tx, [...up(homes).flatMap((id) => given.get(id) ?? []), ...woodsIn(now)]);
       laid = both;
-      const { changed } = plots(up(homes), given, Object.values(both));
+      const { changed } = plots(up(homes), given, [...Object.values(both), ...woodsIn(now)]);
       if (changed.size) await give(tx, homes, changed);
     });
     [rows, parks] = [await read(), laid];
@@ -180,7 +187,7 @@ export async function loadVillage(me: string): Promise<Omit<VillageData, "builde
     // Two people move in together: they start from the house one of them had made.
     const from = own?.house ? own : r.members.map((id) => saved.get(id)).find((s) => s?.house);
     const house = houseOf(r, people.find((p) => p.id === r.members[0])!.number ?? 0, gateOf(lotOf(plot)), children, feast, from);
-    return { id: r.id, members: r.members, up: r.up, plot, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, alone, look, bed, mine }) => ({ id, name, named, baby, alone, look, bed, mine })) };
+    return { id: r.id, members: r.members, up: r.up, plot, wood: plot !== null && isSide(own?.wood) ? own.wood : null, house, rev: own?.rev ?? 0, kids: children.map(({ id, name, named, baby, alone, look, bed, mine }) => ({ id, name, named, baby, alone, look, bed, mine })) };
   });
   const mine = people.find((p) => p.id === me);
   const at = homes.find((h) => h.members.includes(me));
@@ -223,8 +230,9 @@ export async function raiseHouse(memberId: string, wish?: number, move = false):
     const mine = homes.find((r) => r.members.includes(memberId));
     if (mine && (!mine.up || (move && wish !== undefined))) {
       const theirs = homes.filter((r) => r.up).map((r) => r.id);
-      const rows = theirs.length ? await tx.select({ plot: villageHome.plot }).from(villageHome).where(inArray(villageHome.id, theirs)) : [];
-      const lived = rows.flatMap((r) => (r.plot === null ? [] : [r.plot]));
+      const rows = theirs.length ? await tx.select({ id: villageHome.id, plot: villageHome.plot, wood: villageHome.wood }).from(villageHome).where(inArray(villageHome.id, theirs)) : [];
+      // Moving away, one leaves one's wood too.
+      const lived = [...rows.flatMap((r) => (r.plot === null ? [] : [r.plot])), ...woodsIn(rows.filter((r) => r.id !== mine.id))];
       const free = freeLots([...lived, ...Object.values(await layParks(tx, lived))]);
       const plot = wish ?? free[0]!;
       if (!free.includes(plot)) return "taken";
@@ -235,6 +243,24 @@ export async function raiseHouse(memberId: string, wish?: number, move = false):
       .values({ memberId, raisedAt: new Date() })
       .onConflictDoUpdate({ target: villageMember.memberId, set: { raisedAt: sql`coalesce(${villageMember.raisedAt}, now())` } });
     return "up";
+  });
+}
+/** The plot on that side of their house becomes their wood, nobody else will settle there; null: they give it back. « taken »: something stands there. */
+export async function keepWood(memberId: string, side: Side | null): Promise<"done" | "taken" | "no"> {
+  return db.transaction(async (tx) => {
+    const homes = await whoLivesWhere(tx);
+    const mine = homes.find((r) => r.up && r.members.includes(memberId));
+    const up = homes.filter((r) => r.up).map((r) => r.id);
+    const rows = up.length ? await tx.select({ id: villageHome.id, plot: villageHome.plot, wood: villageHome.wood }).from(villageHome).where(inArray(villageHome.id, up)) : [];
+    const own = rows.find((r) => r.id === mine?.id);
+    if (!own || own.plot === null) return "no";
+    if (side) {
+      const lived = rows.flatMap((r) => (r.plot === null ? [] : [r.plot]));
+      const taken = [...lived, ...Object.values(await layParks(tx, lived))].map(lotOf).concat(woodLots(rows.filter((r) => r.id !== own.id)));
+      if (!openSides(lotOf(own.plot), taken).includes(side)) return "taken";
+    }
+    await tx.update(villageHome).set({ wood: side }).where(eq(villageHome.id, own.id));
+    return "done";
   });
 }
 export const saveOwnHouse = (memberId: string, ownHouse: boolean) => put(memberId, { ownHouse });

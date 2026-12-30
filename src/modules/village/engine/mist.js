@@ -2,6 +2,7 @@ import * as T from "three";
 import { AT_GATE, deepIn, LOST_AT, mistAt } from "../domain/woods";
 import { stand } from "./actors";
 import { clamp, pick } from "./bricks";
+import { byAGrove } from "./grove";
 import { lens, target, view } from "./space";
 import { world } from "./state";
 import { air } from "./sun";
@@ -44,7 +45,7 @@ export function mistLife(dt, lost) {
   else k += (want - k) * Math.min(1, dt * (want > k ? 0.0032 : 0.0013));
   if (k < 0.004 && !want) k = 0;
   world.mist = k;
-  const near = here && deepIn(me.x, me.y) > -5;
+  const near = here && (deepIn(me.x, me.y) > -5 || byAGrove(me.x, me.y));
   if (near || was) openTrees(near, near && chest.set(me.x + 0.5, (me.base || 0) + 1, me.y + 0.5).applyMatrix4(lens.matrixWorldInverse));
   was = near;
   if (here && k > 0.965 && deepIn(me.x, me.y) >= LOST_AT - 0.3) comeOut(lost);

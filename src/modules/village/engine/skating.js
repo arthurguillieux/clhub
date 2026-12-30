@@ -5,6 +5,7 @@ import { bend, clamp, now, still } from "./bricks";
 import { say, turnTo, walk } from "./actors";
 import { burst } from "./dust";
 import { upright } from "./shake";
+import { show } from "./shown";
 import { playIce } from "./sound";
 import { space, target } from "./space";
 import { world } from "./state";
@@ -35,19 +36,22 @@ export function iceNear() {
 
 const TALL = 0.075;
 /** The villager may have been drawn again since: the skates go on the legs of today. */
-function wear() {
-  const { L } = world.me.g.userData;
+function wear(q) {
+  const { L } = q.g.userData;
   if (L[0].userData.skate) return;
   for (const l of L) l.add((l.userData.skate = skate()));
 }
-function bare() {
-  for (const l of world.me.g?.userData.L ?? []) {
+export function bare(q) {
+  q.ice = null;
+  for (const l of q.g?.userData.L ?? []) {
     const g = l.userData.skate;
     if (!g) continue;
     l.remove(g);
     g.traverse((m) => m.geometry?.dispose());
     delete l.userData.skate;
   }
+  q.up = 0;
+  if (q.g) upright(q);
 }
 
 /** To the edge, then on with them. */
@@ -61,9 +65,7 @@ export function unlace() {
   coming = false;
   if (!on) return;
   on = null;
-  bare();
-  world.me.up = 0;
-  if (world.me.g) upright(world.me);
+  bare(world.me);
 }
 /** Another scene, another season: no trace left. */
 export function clearIce() {
@@ -93,6 +95,7 @@ export function trick(k) {
   }
   on.goal = null;
   on.trick = { k, t0: now(), ms: f.ms, a: world.me.a, down: k == "saut" && Math.random() < 0.13 };
+  show(k);
   playIce(k);
 }
 
@@ -128,13 +131,14 @@ function ended({ k, down }, t) {
   const { me } = world,
     { s } = on;
   if (k == "saut") {
-    burst(t, me.x + 0.5, me.y + 0.5, 0.12, { n: 26, colors: ["#ffffff", "#d7ecfa"], from: 0.12, wide: 0.9, up: 0.5, fall: 3, life: 0.8, size: 0.1 });
+    snow(me, t);
     playIce(down ? "chute" : "pose");
   }
   if (!down) return;
   s.vx *= 0.45;
   s.vy *= 0.45;
   on.trick = { k: "chute", t0: t, ms: 1700, a: me.a };
+  show("chute");
   say(me, ["Oups !", "Même pas mal !", "La glace est froide…"][Math.floor(Math.random() * 3)], 1900);
 }
 
@@ -156,7 +160,7 @@ export function skateLife(t, dt, push) {
     unlace();
     return false;
   }
-  wear();
+  wear(me);
   const { s } = on,
     px = s.x,
     py = s.y;
@@ -178,12 +182,39 @@ export function skateLife(t, dt, push) {
   }
   target.follow = true;
   const v = Math.hypot(s.vx, s.vy),
-    u = me.g.userData,
-    { I, L, A } = u,
     was = me.a;
+  if (!on.trick && v > 0.0005) turnTo(me, Math.atan2(s.vx, s.vy), dt * 0.7);
+  const done = carry(me, on, { v, way, was, t, dt, push: () => playIce("pas") });
+  if (done) ended(done, t);
+  if (!me.up && on.trick?.k != "chute" && Math.hypot(s.x - px, s.y - py) < 1) mark(s.x, s.y, px, py);
+  return true;
+}
+/** Someone else does a figure, on their own page. */
+export function figure(q, k) {
+  const f = FIGURES.find((g) => g.t == "trick:" + k);
+  iceOf(q).trick = { k, t0: now(), ms: f?.ms ?? 1700 };
+}
+const iceOf = (q) => (q.ice ??= { x: q.x, y: q.y, a: q.a, v: 0, stroke: 0, lean: 0, trick: null });
+/** They glide where their own page has said (engine/live.js › shadow): only their body is seen to here. */
+export function skatesToo(q, t, dt) {
+  const o = iceOf(q),
+    { x, y } = o,
+    far = Math.hypot(q.x - x, q.y - y);
+  wear(q);
+  o.v += (Math.min(far / Math.max(dt, 1), 0.01) - o.v) * Math.min(1, dt * 0.01);
+  const done = carry(q, o, { v: o.v, way: o.v > 0.0025, was: o.a, t, dt });
+  if (done?.k == "saut") snow(q, t);
+  if (!q.up && far < 1) mark(q.x, q.y, x, y);
+  Object.assign(o, { x: q.x, y: q.y, a: q.a });
+}
+const snow = (q, t) => burst(t, q.x + 0.5, q.y + 0.5, 0.12, { n: 26, colors: ["#ffffff", "#d7ecfa"], from: 0.12, wide: 0.9, up: 0.5, fall: 3, life: 0.8, size: 0.1 });
+
+/** How a body stands on its skates, or goes through its figure: that one is returned once it is over. `was`: where it looked a moment ago. */
+function carry(me, on, { v, way, was, t, dt, push }) {
+  const { I, L, A } = me.g.userData,
+    d = on.trick;
   upright(me);
   I.position.y = TALL;
-  const d = on.trick;
   if (d) {
     const p = clamp((t - d.t0) / d.ms, 0, 1),
       k = Math.sin(Math.PI * p),
@@ -226,10 +257,9 @@ export function skateLife(t, dt, push) {
     if (p >= 1) {
       on.trick = null;
       me.up = 0;
-      ended(d, t);
+      return d;
     }
   } else {
-    if (v > 0.0005) turnTo(me, Math.atan2(s.vx, s.vy), dt * 0.7);
     // One leans into the turn.
     let da = (me.a - was) % (Math.PI * 2);
     if (da > Math.PI) da -= Math.PI * 2;
@@ -241,7 +271,7 @@ export function skateLife(t, dt, push) {
       const before = Math.sin(on.stroke);
       on.stroke += dt * 0.0062;
       const w = Math.sin(on.stroke);
-      if (before < 0 != w < 0) playIce("pas");
+      if (before < 0 != w < 0) push?.();
       // One leg pushes out and back while the other carries.
       [Math.max(0, w), Math.max(0, -w)].forEach((q, i) => {
         L[i].rotation.set(q * 0.75 - 0.12, 0, (i ? 1 : -1) * q * 0.42);
@@ -254,6 +284,4 @@ export function skateLife(t, dt, push) {
       L[1].rotation.x = 0.14 * fast;
     }
   }
-  if (!me.up && on.trick?.k != "chute" && Math.hypot(s.x - px, s.y - py) < 1) mark(s.x, s.y, px, py);
-  return true;
 }

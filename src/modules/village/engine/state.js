@@ -24,6 +24,8 @@ export const world = {
   park: 5,
   play: 6,
   ground: [],
+  /** The woods beside a house, [x, y] (domain/grove.ts). */
+  woods: [],
   gates: [],
   roads: [],
   bounds: { x0: -7, y0: -7, x1: 49, y1: 49 },
@@ -58,6 +60,8 @@ export const world = {
   voices: {},
   /** Those on the water of the Source (data/lights.ts). */
   lights: [],
+  /** The challenges whose banners are up in the ring of the temple (data/circle.ts). */
+  banners: [],
   /** Those only I can see: who for, in a few words. */
   asides: {},
   /** Where the others really are, by member (live.js). */

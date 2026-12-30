@@ -42,6 +42,8 @@ import { gateOf, lotOf, PLOT, ROAD, WAYS } from "../domain/lots";
 import { parkAt } from "../domain/park";
 import { playAt, playBlocks } from "../domain/playground";
 import { glade, gladeBlocks, gladesOf } from "./glades";
+import { grove } from "./grove";
+import { groveOf } from "../domain/grove";
 import { onSouthRoad } from "../domain/south";
 import { barred, farTower, farWoods, veil } from "./aura";
 import { farTown } from "./horizon";
@@ -205,14 +207,14 @@ function groundOf(k) {
   };
   world.ground.forEach(([x, y]) => LT0(x, y));
   LT0(13, 13);
-  for (const g of gladesOf(world.ground)) glade(b, g, m);
+  for (const g of gladesOf([...world.ground, ...world.woods])) glade(b, g, m);
   for (let i = 0; i < (coarse || world.width <= 640 ? 150 : 270); i++) {
     const x = -40 + rand() * 122,
       y = -40 + rand() * 122,
       v = (x > -8 && x < 50 && y > -8 && y < 50) || near(x, y, 1.6),
       ro = WAYS.some((a) => Math.abs(x - a - ROAD / 2) < 3.1) || world.roads.some((a) => Math.abs(y - a - ROAD / 2) < 3.1);
-    // Nothing tall between the camera and the houses, nor on the pond.
-    if (v || ro || inForest(x - 2, y) || (x < EDGE.x1 && y > EDGE.y0 - 2 && y < EDGE.y1 + 6) || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
+    // Nothing tall between the camera and the houses, nor on the pond; a wood has trees of its own.
+    if (v || world.woods.some(([a, c]) => x > a - 3 && x < a + PLOT + 3 && y > c - 3 && y < c + PLOT + 3) || ro || inForest(x - 2, y) || (x < EDGE.x1 && y > EDGE.y0 - 2 && y < EDGE.y1 + 6) || (y < WILD.y1 && x > WILD.x0 - 1 && x < WILD.x1 + 1) || near(x - 5, y, 1) || near(x, y - 5, 1) || Math.hypot(x - pond[0], y - pond[1]) < 9) continue;
     // To the south, along the two roads, others are planted (southroad.js).
     if (y > world.bounds.y1 && y < world.bounds.y1 + 66 && x > -9 && x < 51) continue;
     const s = 0.9 + rand() * 1.1,
@@ -372,6 +374,20 @@ function barePlot(i, m) {
   G.userData.t = "take:" + i;
   return G;
 }
+/** The wood beside a house, and the trees among which it stands; those wait while its garden is being changed. */
+function plantWood(i, m, D, bl, soft) {
+  const h = world.homes[i],
+    [ox, oy] = world.lots[i],
+    { wood, garden, glade: at } = groveOf(h, world.gates[i], { x: ox, y: oy }, h.wood, world.ground.map(([x, y]) => ({ x, y })), world.roads, h.n),
+    put = (trees, on, middle) => {
+      const g = D(keep(() => grove(trees, m, middle), "grove", trees, middle));
+      g.position.set(ox, 0, oy);
+      for (const t of trees) on.add(Math.floor(ox + t.x) + "," + Math.floor(oy + t.y));
+    };
+  put(wood, bl, at);
+  for (const u of [-1, 0]) bl.add(Math.floor(ox + at[0]) + u + "," + Math.floor(oy + at[1]));
+  if (!(world.edit && isMine(i))) put(garden, soft);
+}
 function plotModel(i, m) {
   const h = world.homes[i],
     [ox, oy] = world.lots[i],
@@ -460,7 +476,7 @@ export function villageScene() {
     const { x, y } = lotOf(i);
     labs.push({ x: x + PLOT / 2, y: y + PLOT / 2, z: 2.6, n: "Libre", t: "take:" + i, c: "me" });
   }
-  for (const c of gladesOf(world.ground).flatMap(gladeBlocks)) bl.add(c);
+  for (const c of gladesOf([...world.ground, ...world.woods]).flatMap(gladeBlocks)) bl.add(c);
   world.homes.forEach((h, i) => {
     const [ox, oy] = world.lots[i];
     const first = G.length;
@@ -501,6 +517,7 @@ export function villageScene() {
       if (!GARDEN_PIECES[o.k].flat) adB(yardCellsOf(o), ox, oy, stopsOne("out", o.k) ? bl : soft);
     });
     quarters[h.id] = G.slice(first);
+    if (h.wood) plantWood(i, m, D, bl, soft);
     const f = doorstep(h),
       [W, DD] = footprint(h);
     acts.push({

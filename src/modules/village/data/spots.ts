@@ -56,7 +56,7 @@ export function showSpot(member: string, shown: boolean): void {
   put(member, { ...spot, hidden: !shown });
 }
 
-const bare = ({ s, x, y, a, up, pose, how }: Kept): Spot => ({ s, x, y, a, up, pose, ...(how ? { how } : {}) });
+const bare = ({ s, x, y, a, up, pose, how, gear, act }: Kept): Spot => ({ s, x, y, a, up, pose, ...(how ? { how } : {}), ...(gear ? { gear } : {}), ...(act ? { act } : {}) });
 export function spotsFor(viewer: string): Record<string, Spot> {
   sweep();
   return Object.fromEntries([...memory().spots].filter(([id, s]) => id !== viewer && !s.hidden).map(([id, s]) => [id, bare(s)]));

@@ -1,6 +1,6 @@
 import * as T from "three";
 import { COATS } from "../domain/catalog";
-import { CLOTH_COLORS, EYES, FURS, HAIR_COLORS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
+import { CLOTH_COLORS, colorBelow, EYES, FURS, HAIR_COLORS, PLAIN_LOOK, SEKHMET, SKINS } from "../domain/look";
 import { Batch, shade } from "./bricks";
 import { sekhmet } from "./sekhmet";
 
@@ -383,15 +383,21 @@ const torso = (b, o) => {
       b.box(x * 0.1 - 0.025, F(1) - 0.05, 0.94, 0.05, 0.07, 0.2, j, "m", 0.01).sph(x * 0.1, F(0.92) + 0.025, 0.92, 0.02, "#ffd76a", "me");
   }
   if (o.to == 0) b.tor(0, 0, 1.13, 0.13, 0.035, shade(k, 0.8));
-  if (o.bt == 2 && !dr) b.cyl(0, 0, 0.27, r0 * 0.98, r0 * 1.4, 0.28, CLOTH_COLORS[o.bc == 0 ? 5 : o.bc], "m", 20);
+  if (o.bt == 2 && !dr) b.cyl(0, 0, 0.27, r0 * 0.98, r0 * 1.4, 0.28, CLOTH_COLORS[colorBelow(o.bc)], "m", 20);
   if (o.ac == 1) b.tor(0, 0, 1.14, 0.21, 0.07, k2).box(0.08, 0.2, 0.78, 0.13, 0.07, 0.36, k2, "m", 0.03);
   if (o.ac == 2)
     b.sph(0, F(1.06) + 0.02, 1.09, 0.03, k2)
       .sph(-0.065, F(1.06) + 0.01, 1.09, 0.06, k2, "m", 1.1, 0.5, 0.8)
       .sph(0.065, F(1.06) + 0.01, 1.09, 0.06, k2, "m", 1.1, 0.5, 0.8);
   if (o.ac == 3) {
-    b.box(-0.19, -0.42 * w, 0.62, 0.38, 0.2, 0.46, k2, "m", 0.07).box(-0.13, -0.46 * w, 0.66, 0.26, 0.08, 0.2, shade(k2, 0.8), "m", 0.03);
-    for (const x of [-1, 1]) b.box(x * 0.14 - 0.025, F(0.95) - 0.05, 0.72, 0.05, 0.06, 0.36, shade(k2, 0.8), "m", 0.01);
+    const strap = shade(k2, 0.8);
+    b.box(-0.24, -0.44 * w, 0.6, 0.48, 0.24, 0.54, k2, "m", 0.08).box(-0.16, -0.49 * w, 0.64, 0.32, 0.08, 0.22, strap, "m", 0.03);
+    // From behind the neck, over the shoulders, down the chest and back under the arms.
+    for (const x of [-1, 1]) {
+      const on = (u, z) => [x * Math.sin(u) * (ra(z) + 0.012), Math.cos(u) * (ra(z) + 0.012), z],
+        way = [[x * 0.12, -0.19 * w, 1.04], [x * 0.13, -0.1 * w, 1.17], [x * 0.135, 0, 1.2], [x * 0.135, 0.1 * w, 1.17], on(0.62, 1.06), on(0.62, 0.96), on(0.68, 0.86), on(0.85, 0.78), on(1.2, 0.72), on(1.7, 0.68), on(2.4, 0.66)];
+      way.forEach((p, i) => i && b.rod(way[i - 1], p, 0.028, strap));
+    }
   }
   if (o.ac == 4) {
     b.box(-0.11, F(0.8) + 0.01, 0.74, 0.22, 0.1, 0.15, "#26242b", "gl", 0.02).cyl(0, 0, 0, 0.001, 0.001, 0.001, "#26242b");
@@ -406,13 +412,13 @@ const torso = (b, o) => {
 };
 
 const leg = (b, o) => {
-  const q = CLOTH_COLORS[o.bc == 0 ? 5 : o.bc],
+  const q = CLOTH_COLORS[colorBelow(o.bc)],
     s = skinOf(o),
     bare = o.bt == 2 || o.to == 4,
     sh1 = o.bt == 1 && !bare;
   b.box(-0.085, -0.09, -0.44, 0.17, 0.18, 0.46, bare || sh1 ? s : q, "m", 0.05);
   if (sh1) b.box(-0.1, -0.11, -0.2, 0.2, 0.22, 0.22, q, "m", 0.04);
-  b.box(-0.1, -0.11, -0.52, 0.2, 0.29, 0.13, CLOTH_COLORS[o.sc == 0 ? 5 : o.sc], "m", 0.05).box(
+  b.box(-0.1, -0.11, -0.52, 0.2, 0.29, 0.13, CLOTH_COLORS[colorBelow(o.sc)], "m", 0.05).box(
     -0.105,
     -0.115,
     -0.52,

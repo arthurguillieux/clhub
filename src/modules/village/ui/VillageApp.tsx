@@ -21,7 +21,7 @@ import { Decorate } from "./Decorate";
 import { BedtimeChoice } from "./Bedtime";
 import { HouseholdBody } from "./Household";
 import { LookEditor } from "./LookEditor";
-import { raise, RaiseBody, RaisedBody } from "./Plot";
+import { inWoods, raise, RaiseBody, RaisedBody, WoodBody } from "./Plot";
 import { UNSENT, waved } from "./waved";
 import { GnomesBody } from "./Gnomes";
 import { PreviewBody } from "./Preview";
@@ -41,6 +41,8 @@ import { PictureBody, useCorridor } from "./Corridor";
 import { GrimoireBody } from "./Hers";
 import type { Corridor } from "../data/corridor";
 import type { Light } from "../data/lights";
+import type { Banner } from "../data/circle";
+import { CircleBody, useBanners } from "./Circle";
 import { LayLightBody, LightBody, LightsBody, useLights } from "./Lights";
 import { HallBody, HangBody, useMuseum, WorkBody } from "./Museum";
 import { iAm, onTold } from "@/core/presence/link";
@@ -72,7 +74,7 @@ const TowerGate = dynamic(() => import("./TowerGate").then((m) => m.TowerGate), 
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 type Portraits = typeof import("../engine/portraits");
-type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say"; to?: string } | { kind: "custom" } | { kind: "household" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
+type Panel = Opened | { kind: "look"; child: string | null } | { kind: "online" } | { kind: "say"; to?: string } | { kind: "custom" } | { kind: "household" } | { kind: "wood" } | { kind: "bag" } | { kind: "album" } | { kind: "raised" } | null;
 
 /** Where I am, as long as this page of the browser lives: fresher than what came with the village when one goes back to it. */
 let lastHere: Spot | null = null;
@@ -142,7 +144,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
     asked.current = true;
     setPanel({ kind: "raise" });
   }, [calm, bare, discovered, start.plot]);
-  const free_ = mine && data ? freeLots([data.park, data.play, ...data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))]) : [];
+  const free_ = mine && data ? freeLots([data.park, data.play, ...inWoods(data.homes), ...data.homes.flatMap((h) => (h.up && h.plot !== null ? [h.plot] : []))]) : [];
   // They shine as long as I am choosing.
   const offered = panel?.kind === "raise" && !casting ? free_.join() : "";
   useEffect(() => {
@@ -177,6 +179,10 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
   useEffect(() => {
     if (lights) engine.current?.lights(lights);
   }, [lights]);
+  const { banners, reload: reloadBanners } = useBanners(scene.t === "musee");
+  useEffect(() => {
+    if (banners) engine.current?.banners(banners);
+  }, [banners]);
   const { bottles, reload: reloadBottles, fish } = useBottles(scene.t === "village" || !!start.bottles, engine);
   /** The one at the end of my line goes back to the water once its words are put away. */
   const reading = panel?.kind === "bottle";
@@ -572,7 +578,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
                     🎒
                   </Bubble>
                 )}
-                {free && mine && !bare && (
+                {free && mine && (
                   <Bubble label="Personnaliser" hint="Personnaliser" onClick={openCustom}>
                     🎨
                   </Bubble>
@@ -680,6 +686,8 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
                 works={works}
                 lights={lights}
                 onLights={reloadLights}
+                banners={banners}
+                onBanners={reloadBanners}
                 bottles={bottles}
                 onBottles={reloadBottles}
                 corridor={corridor}
@@ -708,6 +716,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
                 onBag={openBag}
                 onAlbum={openAlbum}
                 onMove={askPlot}
+                onWood={() => setPanel({ kind: "wood" })}
                 onHousehold={() => setPanel({ kind: "household" })}
                 onNotes={(id) => setPanel({ kind: "piece", piece: "liege", who: null, home: id })}
                 voice={voices[data.me] ?? null}
@@ -736,7 +745,7 @@ const LOOKED = "clhub-village-souris";
 
 /** What the panel is dressed as. */
 const looksLike = (p: NonNullable<Panel>) =>
-  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" ? "grimoire" : p.kind === "bottles" || p.kind === "bottle" ? "bottle" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? (CORNERS[p.corner] ?? FURNITURE_PLACES[p.corner])?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
+  p.kind === "goat" ? "meadow" : p.kind === "meadow" || p.kind === "bed" || p.kind === "pot" ? p.kind : p.kind === "tower" || p.kind === "hero" || p.kind === "stone" || p.kind === "aura" ? "tower" : p.kind === "album" || p.kind === "bag" ? p.kind : p.kind === "site" || p.kind === "plate" || p.kind === "wing" || p.kind === "works" ? "plank" : p.kind === "grimoire" || p.kind === "circle" ? "grimoire" : p.kind === "bottles" || p.kind === "bottle" ? "bottle" : p.kind === "lay" || p.kind === "light" || p.kind === "lights" ? "lotus" : p.kind === "work" || p.kind === "hang" || p.kind === "hall" || p.kind === "founder" || p.kind === "picture" ? "museum" : p.kind === "corner" ? (CORNERS[p.corner] ?? FURNITURE_PLACES[p.corner])?.look : p.kind === "piece" ? (p.piece === "liege" ? "cork" : p.piece === "tableau" ? "trophy" : FURNITURE_PLACES[p.piece]?.look) : undefined;
 
 const PILL = "pointer-events-auto inline-flex min-h-11 items-center rounded-full bg-[#0c0c14]/80 px-4 text-sm font-semibold text-white hover:bg-[#0c0c14]";
 /** Something that waits for me: it may be seen. */
@@ -770,6 +779,9 @@ interface BodyProps {
   /** The lights of the Source, to ask again after a change; one of them. */
   lights: Light[] | null;
   onLights: () => Promise<void>;
+  /** The challenges of the ring, to ask again after a change. */
+  banners: Banner[] | null;
+  onBanners: () => Promise<void>;
   bottles: Bottles | null;
   onBottles: () => Promise<void>;
   /** The corridor of the wing of Sekhmet, to ask again after a change. */
@@ -805,12 +817,13 @@ interface BodyProps {
   onAlbum: () => void;
   /** Another plot for my house. */
   onMove: () => void;
+  onWood: () => void;
   onHousehold: () => void;
   onReplay: () => void;
   onClose: () => void;
 }
 
-function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, bottles, onBottles, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
+function PanelBody({ panel, data, world, inside, portraits, works, lights, onLights, banners, onBanners, bottles, onBottles, corridor, onCorridor, onLight, engine, free, onPick, onRaise, onMove, onWood, onMuseum, onGoat, onGnome, onHang, onHung, onEnter, onSee, onLook, onWave, onTalk, onNotes, onDecorate, onCustom, onBag, onAlbum, onHousehold, voice, voices, onSay, onReplay, onClose }: BodyProps) {
   const person = (id: string) => world.people.find((p) => p.id === id);
   const face = (p: { look: VillageWorld["people"][number]["look"] }, size = "h-12 w-12") => {
     const src = portraits?.portrait(p.look, { head: true, size: 96 });
@@ -831,6 +844,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
     );
   }
   if (panel.kind === "raise") return <RaiseBody data={data} free={free} moving={data.homes.some((h) => h.up && h.members.includes(data.me))} plot={panel.plot} onPick={onPick} onRaise={(plot) => void onRaise(plot)} />;
+  if (panel.kind === "wood") return <WoodBody data={data} onDone={onClose} />;
   if (panel.kind === "raised") return <RaisedBody onEnter={() => onEnter(data.homes.find((h) => h.members.includes(data.me))!.id)} onLook={() => onLook(null)} />;
   if (panel.kind === "tower" || panel.kind === "hero") return <TowerGate me={data.me} hero={panel.kind === "hero" ? panel.hero : null} onClimb={(run) => void engine.current?.climb(run)} />;
   if (panel.kind === "aura")
@@ -1015,6 +1029,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
   if (panel.kind === "works") return <WorksBody />;
   if (panel.kind === "picture") return <PictureBody key={panel.picture} id={panel.picture} corridor={corridor} engine={engine} onChanged={onCorridor} />;
   if (panel.kind === "grimoire") return <GrimoireBody may={data.woman} engine={engine} onClose={onClose} />;
+  if (panel.kind === "circle") return <CircleBody me={data.me} people={data.people.filter((p) => p.id !== data.me).map((p) => ({ id: p.id, name: p.name }))} banners={banners ?? []} onChanged={onBanners} />;
   if (panel.kind === "lay")
     return (
       <LayLightBody
@@ -1137,7 +1152,7 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
         <Head>Personnaliser</Head>
         <div className="overflow-y-auto px-5 pb-6">
           <div className="grid grid-cols-2 gap-3">
-            {doors.map((d) => (
+            {mine.up && doors.map((d) => (
               <button key={d.where} type="button" onClick={() => onDecorate(d.where)} className="overflow-hidden rounded-2xl border border-line bg-surface-raised pb-3 font-bold hover:border-primary/60">
                 {/* eslint-disable-next-line @next/next/no-img-element -- drawn here */}
                 {d.src ? <img src={d.src} alt="" className="mb-2 h-32 w-full bg-[#b9cfe6] object-cover" /> : <span className="mb-2 block h-32 w-full bg-[#b9cfe6]" />}
@@ -1148,7 +1163,8 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
           <div className="mt-3 grid gap-2">
             <RowButton label="Mon avatar" onClick={() => onLook(null)} />
             <RowButton label="Le foyer" note={data.household.length ? "enfants, animaux, toit" : "enfants, animaux"} onClick={onHousehold} />
-            <RowButton label="Changer de terrain" note="pour déménager" onClick={onMove} />
+            <RowButton label={mine.up ? "Changer de terrain" : "Demander un terrain"} note={mine.up ? "pour déménager" : "pour avoir ta maison"} onClick={onMove} />
+            {mine.up && data.builder && <RowButton label="Notre bois" note="le terrain d'à côté" onClick={onWood} />}
             <RowButton label="Revoir la découverte" onClick={onReplay} />
           </div>
         </div>

@@ -5,7 +5,10 @@ import { GAMES } from "../domain/playground";
 import { HOWS } from "../domain/spot";
 import { now } from "./bricks";
 import { overheard } from "./antics";
+import { armed, sheathe, strikes } from "./fencing";
 import { rushing } from "./playthings";
+import { shown } from "./shown";
+import { bare, figure, skating } from "./skating";
 import { world } from "./state";
 
 /** The others where they really are: their own page says each of their steps (core/presence/link.ts), mine follows them. */
@@ -40,16 +43,27 @@ const settleAs = (q, { pose, how, a, up }) => {
   q.job = pose ? { o: { k: "" }, how: game ? { pose: "look", game, since: now() } : { pose: how ?? pose }, cell: [Math.round(q.x), Math.round(q.y)], a, on: true, until: Infinity } : null;
   q.up = up;
 };
+/** What they carry shows from now on, and what they have just done with it. */
+function gearUp(q, { gear = null, act }, was) {
+  if (q.gear != gear) {
+    if (q.gear == "patins") bare(q);
+    if (q.gear == "epee") sheathe(q);
+    q.gear = gear;
+  }
+  if (was && act && act.n != was.act?.n) (gear == "patins" ? figure : strikes)(q, act.k);
+}
 /** On stage, exactly there. */
 export function appear(q) {
   const s = spotOf(q);
   Object.assign(q, { x: s.x, y: s.y, a: s.a, path: null, job: null, rest: undefined, off: false, trail: [], facing: s.a });
   settleAs(q, s);
+  gearUp(q, s);
   if (!world.cast.includes(q)) world.cast.push(q);
   dress(q);
   stand(q);
 }
 export function vanish(q) {
+  gearUp(q, {});
   leaveStage(q);
   world.cast = world.cast.filter((z) => z != q);
 }
@@ -65,7 +79,10 @@ export function hearSpots(list, all) {
     if (was?.s != spot?.s) doors = true;
     else if (spot && spot.s == sceneName()) {
       const q = world.cast.find((z) => z.id == id);
-      if (q) (q.trail ??= []).push(spot);
+      if (q) {
+        (q.trail ??= []).push(spot);
+        gearUp(q, spot, was);
+      }
       if (q && spot.how && spot.how != was.how) overheard(q, spot);
     }
   }
@@ -133,7 +150,9 @@ export function mySpot(t) {
   const { x, y, a, up, job } = world.me,
     how = world.me.bike ? "velo" : job?.on ? (job.how.game ?? job.how.pose) : null,
     r = (v, n) => Math.round(v * n) / n,
-    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: job?.how.game ? 0 : r(a % (Math.PI * 2), 10), up: r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}) },
+    gear = skating() ? "patins" : armed() ? "epee" : null,
+    act = gear && shown(),
+    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: job?.how.game ? 0 : r(a % (Math.PI * 2), 10), up: gear ? 0 : r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}), ...(gear ? { gear } : {}), ...(act ? { act } : {}) },
     key = JSON.stringify(spot);
   if (key == told) return null;
   told = key;

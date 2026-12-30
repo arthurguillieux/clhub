@@ -417,6 +417,19 @@ button.vg-lb.vg-plate.vg-more { max-width: none; background: #fffaf0; color: #35
 .vg-grimoire h2 { padding-right: 34px; font: 800 1.6rem/1.15 Georgia, serif; }
 .vg-grimoire textarea { width: 100%; padding: 2px 8px; border: 0; resize: vertical; font: italic 1.2rem/2rem Georgia, serif; color: #4a1a16; background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), rgb(110 50 20 / 0.3) calc(2rem - 1px) 2rem) local; }
 .vg-grimoire p { font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
+/* The ring: who to challenge, at what, and the banners that are up. */
+.vg-circle h3 { font: 800 1.15rem/1.2 Georgia, serif; }
+.vg-circle form { display: grid; justify-items: start; gap: 10px; width: 100%; }
+.vg-circle label, .vg-circle legend { font-size: 0.95rem; font-weight: 700; }
+.vg-circle select { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 1rem; color: var(--ink); background: var(--surface-raised); }
+.vg-circle fieldset { display: flex; flex-wrap: wrap; gap: 8px; }
+.vg-circle legend { margin-bottom: 8px; }
+.vg-circle fieldset button { min-height: 44px; padding: 8px 16px; border: 2px solid var(--line); border-radius: 999px; font-weight: 700; }
+.vg-circle fieldset button[aria-pressed="true"] { border-color: #8f1022; background: #8f1022; color: #fff4e4; }
+.vg-circle ul { display: grid; gap: 10px; width: 100%; }
+.vg-circle li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-raised); }
+.vg-circle li small { display: block; font-size: 0.88rem; color: var(--muted); }
+.vg-circle li a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; background: #8f1022; color: #fff4e4; font-weight: 700; }
 
 /* Someone of the village speaks: the words at the bottom, what can be answered under them. */
 .vg-talk { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(94%, 600px); padding: 14px 18px 16px; border: 3px solid #6b4a2a; border-radius: 18px; background: #fff8e8; color: #33241a; box-shadow: 0 0 0 3px #fff8e8, 0 14px 40px rgb(20 12 30 / 0.45); }

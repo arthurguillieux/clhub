@@ -7,6 +7,7 @@ import type { Chest } from "./domain/chests";
 import type { KindKey, Soup } from "./domain/garden";
 import type { Gnome } from "./domain/gnomes";
 import type { Goat } from "./domain/goats";
+import type { Side } from "./domain/grove";
 import type { House } from "./domain/house";
 import type { Look } from "./domain/look";
 import type { SiteKey } from "./domain/sites";
@@ -39,6 +40,8 @@ export interface VillageHome {
   up: boolean;
   /** Which plot it stands on (domain/lots.ts); null until it stands. */
   plot: number | null;
+  /** The side where the plot beside it is their wood (domain/grove.ts). */
+  wood: Side | null;
   house: House;
   /** How many times the house was saved: sent back with the next change. */
   rev: number;
@@ -226,6 +229,7 @@ export type Opened =
   | { kind: "picture"; picture: string }
   | { kind: "grimoire" }
   /** At the Source: to lay a light on the water, those that are there, one of them. */
+  | { kind: "circle" }
   | { kind: "lay" }
   | { kind: "lights" }
   | { kind: "light"; light: string }

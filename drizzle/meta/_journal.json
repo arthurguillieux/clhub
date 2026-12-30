@@ -1961,6 +1961,27 @@
       "when": 1798500467251,
       "tag": "0279_facades_et_fenetres",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1798668746870,
+      "tag": "0280_bois_des_maisons",
+      "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "7",
+      "when": 1798668764855,
+      "tag": "0281_se_voir_patiner",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1798669073558,
+      "tag": "0282_defis_du_cercle",
+      "breakpoints": true
     }
   ]
 }

@@ -191,6 +191,17 @@ export const OPEN = (() => {
 })();
 /** The trees of each ground that has been drawn. */
 const stands = new Set();
+/** Those trees too open up in front of me. */
+export function thatOpen(trees) {
+  trees.traverse((o) => {
+    o.receiveShadow = false;
+    if (!o.isMesh) return;
+    o.material = PLAIN;
+    stands.add(o);
+    o.geometry.addEventListener("dispose", () => stands.delete(o));
+  });
+  return trees;
+}
 /** `near`: I am close to them; `at`: where I am, for the camera. */
 export function openTrees(near, at) {
   if (near) uMe.value.copy(at);
@@ -204,13 +215,8 @@ export function woodsEdge(m, free) {
   [...FOREST].sort((p, q) => q.x + q.y * 0.5 - p.x - p.y * 0.5).forEach((t) => free(t.x, t.y) && tall(b, t, m));
   const trees = b.group();
   // So many trees: their own shade is in their colours already, and a plain paint is enough from so far.
-  trees.traverse((o) => {
-    o.castShadow = o.receiveShadow = false;
-    if (!o.isMesh) return;
-    o.material = PLAIN;
-    stands.add(o);
-    o.geometry.addEventListener("dispose", () => stands.delete(o));
-  });
+  trees.traverse((o) => (o.castShadow = false));
+  thatOpen(trees);
   // A crumb of the other paint, so that it is ready before anyone comes near.
   const crumb = new T.Mesh(new T.BufferGeometry(), OPEN);
   for (const n of ["position", "normal", "color"]) crumb.geometry.setAttribute(n, new T.Float32BufferAttribute(new Array(9).fill(0), 3));

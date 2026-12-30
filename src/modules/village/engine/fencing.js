@@ -4,12 +4,13 @@ import { turnTo } from "./actors";
 import { clamp, now, still } from "./bricks";
 import { burst } from "./dust";
 import { playWoods } from "./sound";
+import { show } from "./shown";
 import { target } from "./space";
 import { world } from "./state";
 import { PLANTED, sword } from "./sword";
 
 /**
- * The sword in the hands of my villager: taken out of its rock and held up high, facing whoever plays, as in the old
+ * The sword in the hands of a villager: taken out of its rock and held up high, facing whoever plays, as in the old
  * games seen from above; then carried on the back, and swung in a wide arc of light. Held down, it gathers its strength:
  * let go, it goes all the way round.
  */
@@ -87,10 +88,8 @@ export const justTaken = () => {
 /** Another scene. */
 export function leaveSword() {
   taking = null;
-  held = 0;
-  spun = swung = -9999;
   legend(null);
-  sheathe();
+  for (const q of [world.me, ...(world.people ?? [])]) sheathe(q);
 }
 
 // ───────── In the hand, on the back ─────────
@@ -107,9 +106,9 @@ function draw(q) {
   return gear;
 }
 /** Back in the bag. */
-function sheathe() {
-  const q = world.me,
-    gear = gearOf(q);
+export function sheathe(q = world.me) {
+  const gear = gearOf(q);
+  if (q) q.fence = null;
   if (!gear) return;
   loosen(q);
   for (const g of [gear.blade, gear.trail, gear.rays]) {
@@ -206,52 +205,61 @@ const READY = 50,
   ACROSS = 190,
   HELD = 290,
   BACK = 430;
-let swung = -9999,
-  side = 1,
-  again = false;
 /** Held down this long, it is ready to go round. */
 const FULL = 850,
   SPIN = 560,
   WIDE = 2.6;
-let held = 0,
-  full = false,
-  spun = -9999,
-  round = 0;
+/** Where each one is with theirs: mine by what I press, the others' by what their own page says of it. */
+const fenceOf = (q) => (q.fence ??= { swung: -9999, side: 1, again: false, held: 0, full: false, spun: -9999, round: 0 });
 /** The button, or the space bar: a stroke at once; kept down, the sword fills with light; let go then, all the way round. */
 export function press(down) {
+  const f = fenceOf(world.me);
   if (down) {
-    if (!armed() || now() - spun < SPIN) return;
+    if (!armed() || now() - f.spun < SPIN) return;
     swing();
-    held = now();
-    full = false;
+    f.held = now();
+    f.full = f.told = false;
     return;
   }
-  const go = held && full && armed();
-  held = 0;
-  full = false;
+  const go = f.held && f.full && armed();
+  if (f.held && f.told && !go) show("repos");
+  f.held = 0;
+  f.full = false;
   if (!go) return;
-  spun = now();
-  round = 0;
-  again = false;
-  swung = -9999;
+  spin(world.me);
+  show("tour");
   playWoods("tour");
+}
+const spin = (q) => Object.assign(fenceOf(q), { spun: now(), round: 0, again: false, swung: -9999, held: 0, full: false });
+/** Someone else, on their own page. */
+export function strikes(q, k) {
+  const f = fenceOf(q);
+  if (k == "tour") return spin(q);
+  f.held = k == "garde" ? now() - HELD : 0;
+  f.full = false;
+  if (k == "coup") swing(q);
 }
 function mow(c, t, n) {
   c.g.visible = false;
   burst(t, c.x + 0.5, c.y + 0.5, 0.35, { n, colors: ["#6fc070", "#8fdc80", "#4f9a54"], from: 0.15, wide: 1.1, up: 2.2, fall: 5, life: 0.9, size: 0.14 });
 }
 /** A stroke in front of me: the tall grass flies. Pressed again meanwhile, the next one goes the other way. */
-export function swing() {
-  const t = now();
-  if (!armed() || t - spun < SPIN) return;
-  if (t - swung < HELD - 40) {
-    again = true;
+export function swing(me = world.me) {
+  const t = now(),
+    f = fenceOf(me),
+    mine = me == world.me;
+  if ((mine && !armed()) || t - f.spun < SPIN) return;
+  if (t - f.swung < HELD - 40) {
+    f.again = true;
     return;
   }
-  side = t - swung < BACK + 260 ? -side : 1;
-  again = false;
-  playWoods("coup");
-  const { me, stage } = world;
+  f.side = t - f.swung < BACK + 260 ? -f.side : 1;
+  f.again = false;
+  if (mine) {
+    show("coup");
+    playWoods("coup");
+  }
+  const { stage } = world;
   for (const c of stage.tufts) {
     const dx = c.x - me.x,
       dy = c.y - me.y,
@@ -260,7 +268,7 @@ export function swing() {
     mow(c, t, 16);
   }
   // Counted from here: the very first sound may take a while to come.
-  swung = now();
+  f.swung = now();
 }
 let broken = false;
 /** What I do of my arms, after the rest of the body has moved. A body it can't move never stops the village: the sword is mine all the same. */
@@ -276,16 +284,18 @@ export function swordArm(q, walking, t, dt) {
   }
 }
 function fences(q, walking, t, dt) {
-  if (taking) return takes(q, t, dt);
-  if (!armed()) return;
-  const gear = draw(q),
+  if (q == world.me && taking) return takes(q, t, dt);
+  if (q == world.me ? !armed() : q.gear != "epee") return;
+  const f = fenceOf(q),
+    { side } = f,
+    gear = draw(q),
     { blade, trail: light } = gear,
     { I, L } = q.g.userData,
-    s = t - swung;
-  if (t - spun < SPIN) return turnsRound(q, t);
-  if (s >= HELD && again) return swing();
+    s = t - f.swung;
+  if (t - f.spun < SPIN) return turnsRound(q, t);
+  if (s >= HELD && f.again) return swing(q);
   loosen(q);
-  if (held && s >= HELD) return gathers(q, t);
+  if (f.held && s >= HELD) return gathers(q, t);
   if (s >= BACK) {
     // On the back, the grip above the shoulder.
     blade.scale.setScalar(0.95);
@@ -325,10 +335,12 @@ function fences(q, walking, t, dt) {
 /** Held back, low, at my side: it trembles, and light runs up the blade. */
 function gathers(q, t) {
   const { gear } = q.g.userData,
+    f = fenceOf(q),
     { blade, trail: light } = gear,
-    u = part(t - held, HELD, FULL),
+    u = part(t - f.held, HELD, FULL),
     shake = still ? 0 : Math.sin(t * 0.07) * 0.012 * (1 + u),
     [x, y, z] = [0.46, 0.7 + shake, -0.12];
+  if (q == world.me && !f.told) f.told = !!show("garde");
   light.visible = false;
   reach(q, 1, x, y, z);
   blade.position.set(x, y, z);
@@ -341,13 +353,13 @@ function gathers(q, t) {
       far = 0.5 + Math.random() * 1.1;
     burst(t, q.x + 0.5 + Math.sin(a) * far, q.y + 0.5 + Math.cos(a) * far, 0.75, { n, colors: ["#8ff0c8", "#fff3c0", "#ffffff"], from: 0.12, wide, up, fall: 0.6, life: 0.7, size: 0.13 });
   };
-  if (!full && u == 1) {
-    full = true;
-    playWoods("pret");
+  if (!f.full && u == 1) {
+    f.full = true;
+    if (q == world.me) playWoods("pret");
     spark(26, 1.3, 1.2);
-  } else if (t - (gear.spark ?? 0) > (full ? 90 : 170)) {
+  } else if (t - (gear.spark ?? 0) > (f.full ? 90 : 170)) {
     gear.spark = t;
-    spark(full ? 3 : 1, 0.4, 0.5);
+    spark(f.full ? 3 : 1, 0.4, 0.5);
   }
 }
 /** Where the blade points while it waits, seen from my own front. */
@@ -356,7 +368,8 @@ const BEHIND = 2.1;
 function turnsRound(q, t) {
   const { I, L, gear } = q.g.userData,
     { blade, trail: light } = gear,
-    u = part(t - spun, 0, SPIN),
+    f = fenceOf(q),
+    u = part(t - f.spun, 0, SPIN),
     turn = (1 - (1 - u) ** 2.4) * Math.PI * 2,
     // Without movement asked for, only the blade goes round.
     a = still ? BEHIND + turn : BEHIND,
@@ -384,7 +397,7 @@ function turnsRound(q, t) {
     const at = (((Math.atan2(dx, dy) - q.a - BEHIND) % 6.2832) + 6.2832) % 6.2832;
     if (at <= turn) mow(c, t, 10);
   }
-  if (!round++) burst(t, q.x + 0.5, q.y + 0.5, 0.8, { n: 34, colors: ["#8ff0c8", "#ffffff", "#fff3c0"], from: 1.5, wide: 1.6, up: 0.6, fall: 1.4, life: 0.8, size: 0.15 });
+  if (!f.round++) burst(t, q.x + 0.5, q.y + 0.5, 0.8, { n: 34, colors: ["#8ff0c8", "#ffffff", "#fff3c0"], from: 1.5, wide: 1.6, up: 0.6, fall: 1.4, life: 0.8, size: 0.15 });
 }
 function takes(q, t, dt) {
   const s = t - taking.t0,

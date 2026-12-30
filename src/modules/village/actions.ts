@@ -7,7 +7,7 @@ import { getSession } from "@/core/auth/session";
 import { saveAvatar } from "@/core/storage/avatar";
 import { isParent } from "@/modules/children/data";
 import { mayVisit, museumVisitor, villageMode } from "./data/access";
-import { mayEnter } from "./data/builder";
+import { isBuilder, mayEnter } from "./data/builder";
 import { answerBottle, fishBottle, readAnswers, rewriteBottle, takeBottle, throwBottle } from "./data/bottles";
 import { freeGoat, keepGoat, pickBed, sow, unsow, waterBed } from "./data/commons";
 import { founders, writeMotto } from "./data/founders";
@@ -15,6 +15,8 @@ import { breakGnome, saveGnome } from "./data/gnomes";
 import { putUnder, suggest, takeDownWoman, takeFromUnder, unsuggest } from "./data/corridor";
 import type { Moment } from "./domain/pictures";
 import { eraseWord, relabel, takeDown, wordsUnder, writeWord, type Label, type WordUnder } from "./data/museum";
+import { allow } from "@/core/net/rateLimit";
+import { banners, foldBanner, plantBanner, type Banner } from "./data/circle";
 import { layLight, lights, putOutLight, rewriteLight, type Light } from "./data/lights";
 import { addNote, editNote, notesOf, removeNote } from "./data/notes";
 import { homeOf, progressOf } from "./data/prizes";
@@ -22,8 +24,9 @@ import { waterPlant } from "./data/plants";
 import { buildSnowman, keepSouvenir } from "./data/souvenirs";
 import { getOff, getOn, trainFor, type Boarded } from "./data/train";
 import { waveTo, type Waved } from "./data/waves";
-import { markDiscovered, openChest, raiseHouse, saveBedtime, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
+import { keepWood, markDiscovered, openChest, raiseHouse, saveBedtime, saveChildLook, saveLook, saveOwnHouse } from "./data/village";
 import { readBedtime, type Bedtime } from "./domain/bedtime";
+import { isSide } from "./domain/grove";
 import { mayBe, readLook, type Look } from "./domain/look";
 import { isKind, type KindKey } from "./domain/garden";
 import { readGoat, type GoatLook } from "./domain/goats";
@@ -47,6 +50,13 @@ export async function discoverVillageAction(): Promise<void> {
 /** My house appears on the plot I have chosen, or moves there; « taken » when someone was quicker. */
 export async function raiseHouseAction(plot?: number, move?: boolean): Promise<"up" | "taken"> {
   return raiseHouse((await villager()).member.id, typeof plot === "number" ? plot : undefined, move === true);
+}
+
+/** The plot beside my house becomes our wood, or is given back (null). */
+export async function keepWoodAction(side: string | null): Promise<"done" | "taken" | "no"> {
+  const { member } = await villager();
+  if ((side !== null && !isSide(side)) || !(await isBuilder(member.id))) return "no";
+  return keepWood(member.id, side);
 }
 
 /** On the little train, in the first free seat; what the train has become comes back at once. */
@@ -136,6 +146,20 @@ export async function fishBottleAction(): Promise<string | null> {
 export async function answerBottleAction(id: string, text: string): Promise<boolean> {
   const { member, user } = await villager();
   return answerBottle(String(id), { id: member.id, name: user.name }, text);
+}
+
+/** The ring: who challenges whom, for everybody to see. */
+export async function bannersAction(): Promise<Banner[]> {
+  return (await museumVisitor()) ? banners() : [];
+}
+export async function plantBannerAction(guestId: string, game: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const { member } = await villager();
+  if (!allow(`duel-challenge:${member.id}`, 20, 60 * 60_000)) return { ok: false, message: "Doucement : réessaie dans un moment." };
+  const done = await plantBanner(member.id, String(guestId), String(game));
+  return done.ok ? { ok: true } : done;
+}
+export async function foldBannerAction(id: string): Promise<boolean> {
+  return foldBanner((await villager()).member.id, String(id));
 }
 
 /** The lights of the Source. */

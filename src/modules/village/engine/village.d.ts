@@ -141,6 +141,8 @@ export function bottles(waiting: boolean): void;
 export function giveBack(): void;
 /** The lights on the water of the Source, the oldest first. */
 export function lights(list: { id: string }[]): void;
+/** The challenges whose banners are up in the ring. */
+export function banners(list: { id: string; host: { name: string }; guest: { name: string } }[]): void;
 /** Is this villager on my screen right now? */
 export function sees(id: string): boolean;
 export function danceNow(everyone?: boolean): void;

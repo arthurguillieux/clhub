@@ -8,6 +8,7 @@ import { CAULDRON, furyScene, GRIMOIRE } from "./fury";
 import { WALLS } from "./greathall";
 import { wayOut } from "./exit";
 import { afloat, float } from "./afloat";
+import { bannerLabels, banners, inTheRing } from "./circle";
 import { fireClock, fireHeat } from "./molten";
 import { ablaze, dare, wrathLife } from "./wrath";
 import { NEST, POOL, springScene } from "./spring";
@@ -54,9 +55,10 @@ const ROOMS = {
       act(11, 4, 2.4, "pose:throne", "M'asseoir sur le trône"),
       act(1.4, 12, 2.4, "hers:" + FURY, "Entrer dans la Fureur"),
       act(20.6, 12, 2.4, "hers:" + SPRING, "Entrer dans la Source"),
+      inTheRing(),
       { ...act(11, 23.2, 1.7, "ville"), n: "Retourner à l'Agora" },
     ],
-    labs: { "La Fureur": "porte:" + FURY, "La Source": "porte:" + SPRING },
+    labs: { "La Fureur": "porte:" + FURY, "La Source": "porte:" + SPRING, "Le Cercle": "cercle" },
   },
   [FURY]: {
     make: () => furyScene(album(hanging(world.corridor.unveiled))),
@@ -128,7 +130,7 @@ export function herScene(i) {
   }
   const s = made.get(i),
     { exit, acts, labs, more } = ROOMS[i];
-  return { ...s, G: i == SPRING ? [...s.G, afloat()] : s.G, exit, acts: acts(), eye: herEye, labs: [...(more ?? []), ...s.labs].flatMap((l) => (labs?.[l.n] ? [{ ...l, t: labs[l.n], al: labs[l.n] == "grimoire" ? "Ouvrir le grimoire" : "Aller vers " + l.n }] : []))};
+  return { ...s, G: i == SPRING ? [...s.G, afloat()] : i == TEMPLE ? [...s.G, banners()] : s.G, exit, acts: acts(), eye: herEye, labs: [...(more ?? []), ...s.labs].flatMap((l) => (labs?.[l.n] ? [{ ...l, t: labs[l.n], al: labs[l.n] == "cercle" ? "Lancer un défi" : labs[l.n] == "grimoire" ? "Ouvrir le grimoire" : "Aller vers " + l.n }] : [])).concat(i == TEMPLE ? bannerLabels() : []) };
 }
 const shared = new Set([...Object.values(MAT), ...Object.values(DM)]);
 export function leaveHers() {

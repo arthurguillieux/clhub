@@ -5,7 +5,7 @@ import { Button } from "@/core/ui/components/Button";
 import { toast } from "@/core/ui/components/Toaster";
 import {
   ACCESSORIES, BEARDS, BLOND_NAMES, BLONDS, BOTTOMS, BUILDS, DISCS, HANDS, OUTFITS, SEKHMET, TRESSES, mayBe, CLOTH_COLOR_NAMES, CLOTH_COLORS, EXPRESSIONS, EYE_NAMES, EYES, FUR_NAMES, FURS, GLASSES, HAIR_COLOR_NAMES, HAIR_COLORS, HAIRCUTS, HATS, HEIGHTS, MARKINGS, NATURAL_FUR, PATTERNS,
-  randomLook, SKINS, SPECIES, TOPS, type Look, type LookPart,
+  randomLook, RED_BELOW, SKINS, SPECIES, TOPS, type Look, type LookPart,
 } from "../domain/look";
 import { saveChildLookAction, saveLookAction, useLookAsPhotoAction as photoAction } from "../actions";
 import { patchVillage } from "./store";
@@ -23,6 +23,9 @@ interface Row {
 }
 const human = (l: Look) => l.es === 0;
 const animal = (l: Look) => l.es > 0 && l.es !== SEKHMET;
+/** Below, « Rouge » has a number of its own; the dark one stands for who has never chosen. */
+const below = (v: number) => (v === 0 ? RED_BELOW : v);
+const BACKPACK = 3;
 const SKIN_NAMES = SKINS.map((_, i) => `Peau ${i + 1}`);
 
 const TABS: { name: string; rows: Row[] }[] = [
@@ -207,12 +210,13 @@ export function LookEditor({ portraits, who, onDone }: Props) {
             <fieldset key={r.part} className="mt-4">
               <legend className="mb-2 text-sm font-semibold">{r.title}</legend>
               <div className={r.pictures ? "grid grid-cols-4 gap-2" : "flex flex-wrap gap-2"}>
-                {r.names.map((name, v) => {
+                {r.names.map((name, i) => {
+                  const v = r.part === "bc" || r.part === "sc" ? below(i) : i;
                   if (r.part === "es" && !mayBe(v, who.totem)) return null;
-                  const on = look[r.part] === v;
+                  const on = look[r.part] === v || (v === 5 && look[r.part] === 0 && (r.part === "bc" || r.part === "sc"));
                   const ring = on ? "border-primary ring-1 ring-primary" : "border-line hover:border-primary/50";
                   const tried = r.part === "es" ? { ...look, es: v, fu: v ? NATURAL_FUR[v]! : look.fu, ht: 0, gl: 0 } : { ...look, [r.part]: v };
-                  if (r.colors) return <button key={name} type="button" aria-pressed={on} aria-label={name} title={name} onClick={() => set(r.part, v)} className={`h-10 w-10 rounded-full border-2 ${on ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: r.colors[v] }} />;
+                  if (r.colors) return <button key={name} type="button" aria-pressed={on} aria-label={name} title={name} onClick={() => set(r.part, v)} className={`h-10 w-10 rounded-full border-2 ${on ? "border-primary ring-2 ring-primary/50" : "border-line"}`} style={{ background: r.colors[i] }} />;
                   if (!r.pictures)
                     return (
                       <button key={name} type="button" aria-pressed={on} onClick={() => set(r.part, v)} className={`min-h-10 rounded-full border px-3.5 text-sm ${ring}`}>
@@ -222,7 +226,7 @@ export function LookEditor({ portraits, who, onDone }: Props) {
                   return (
                     <button key={name} type="button" aria-pressed={on} onClick={() => set(r.part, v)} className={`flex flex-col items-center rounded-xl border bg-surface-raised p-1 ${ring}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- drawn here */}
-                      <img src={portrait(tried, { head: r.pictures === "head", size: 120 })} alt="" className="aspect-square w-full" />
+                      <img src={portrait(tried, { head: r.pictures === "head", size: 120, ...(r.part === "ac" && v === BACKPACK ? { a: 2.6 } : {}) })} alt="" className="aspect-square w-full" />
                       <span className="text-[11px] leading-tight">{name}</span>
                     </button>
                   );
