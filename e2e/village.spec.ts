@@ -389,6 +389,7 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
 test("the village: a challenge in the ring", async ({ page }) => {
   test.setTimeout(420_000);
   await setRole("admin");
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 3, 'totem', 13, 'motto', null)) from member where id = ${ME}`);
   const next = randomUUID();
   await sql(`insert into "user" (id, name, email, email_verified) values ($1, 'Voisin', $2, true)`, [next, NEXT_DOOR]);
   await sql("insert into member (user_id, role) values ($1, 'member')", [next]);
