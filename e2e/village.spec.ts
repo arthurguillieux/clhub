@@ -949,6 +949,8 @@ test("the village: my chest and the cork board", { tag: "@v4" }, async ({ page }
   // Its bed is touched, just above me and to the right whatever the plan of the house: one goes and lies down on it.
   // (At the door, what is offered is to go out: the bed only came by chance, once the villager had been left alone.)
   await doing("Sortir au village").first().waitFor({ timeout: 120_000 });
+  // The leaves of the arrival still take the first touch; by the next one, the villager has gone for a walk.
+  await expect(bed.locator(".vg-door")).toHaveCount(0, { timeout: 60_000 });
   const jump = doing("Sauter sur le lit");
   await expect(async () => {
     if (!(await jump.isVisible())) await bed.mouse.click(280, 343);
@@ -1133,7 +1135,13 @@ test("the village: my album and my birthday", async ({ page }) => {
     await page.keyboard.down("ArrowLeft");
     await expect(mist).toBeVisible({ timeout: 6000 });
   }).toPass({ timeout: 120_000 });
-  await expect(enter).toBeVisible({ timeout: 60_000 });
+  // Stopped by a trunk: a step aside, and on to the left.
+  let aside = 0;
+  await expect(async () => {
+    if (aside) await page.keyboard.press(aside % 2 ? "ArrowUp" : "ArrowDown", { delay: 900 });
+    aside++;
+    await expect(enter).toBeVisible({ timeout: 25_000 });
+  }).toPass({ timeout: 150_000 });
   await page.keyboard.up("ArrowLeft");
   await expect(mist).toBeHidden({ timeout: 30_000 });
 });
