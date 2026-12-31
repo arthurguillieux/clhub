@@ -26,8 +26,11 @@ test("décors: an admin chooses, the club wears it, a device can take it off", a
   await page.getByRole("link", { name: /Décor du club/ }).click();
   const choose = async (name: RegExp) => {
     await page.goto("/admin/decor");
-    await page.getByRole("radio", { name }).click();
-    await expect(page.getByText(/Décor du club : /)).toBeVisible();
+    // A click before the page has woken up is lost: again until the club answers.
+    await expect(async () => {
+      await page.getByRole("radio", { name }).click();
+      await expect(page.getByText(/Décor du club : /)).toBeVisible({ timeout: 8000 });
+    }).toPass({ timeout: 60_000 });
     await expect(page.getByRole("radio", { name })).toBeEnabled();
   };
 
