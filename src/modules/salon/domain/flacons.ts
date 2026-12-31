@@ -117,6 +117,30 @@ export function poursToTakeBack(past: Tubes[], now: Tubes): number {
   return past.length - good;
 }
 
+/** How many nudges a level gives, however often it is started over. */
+export const NUDGES = 3;
+type Spent = Record<string, number>;
+function spent(raw: string | null): Spent {
+  try {
+    const all: unknown = JSON.parse(raw ?? "{}");
+    return all && typeof all === "object" && !Array.isArray(all) ? (all as Spent) : {};
+  } catch {
+    return {};
+  }
+}
+/** From what the device kept: how many were spent on that level. */
+export function nudgesUsed(raw: string | null, level: number): number {
+  const n = spent(raw)[level];
+  return typeof n === "number" && n > 0 ? Math.min(NUDGES, Math.trunc(n)) : 0;
+}
+/** What the device keeps from now on. */
+export function withNudges(raw: string | null, level: number, used: number): string {
+  const all = spent(raw);
+  if (used > 0) all[level] = used;
+  else delete all[level];
+  return JSON.stringify(all);
+}
+
 function rng(seed: number) {
   let s = seed >>> 0;
   return () => {

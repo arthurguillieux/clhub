@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CAP, canPour, isSolved, makeFlacons, pour, poursToTakeBack, solvable, solve, specOf, type Tubes } from "./flacons";
+import { NUDGES, nudgesUsed, withNudges, CAP, canPour, isSolved, makeFlacons, pour, poursToTakeBack, solvable, solve, specOf, type Tubes } from "./flacons";
 
 describe("Les flacons", () => {
   it("pours the top run onto the same colour, or onto an empty tube, no more than fits", () => {
@@ -60,6 +60,15 @@ describe("Les flacons", () => {
     expect(poursToTakeBack(past, t)).toBe(1);
     const later = t.flatMap((_, from) => t.map((_, to) => pour(t, from, to))).find(Boolean);
     if (later) expect(poursToTakeBack([...past, t], later)).toBe(2);
+  });
+
+  it("counts the nudges level by level, whatever the device kept", () => {
+    expect(nudgesUsed(null, 1)).toBe(0);
+    expect(nudgesUsed("abîmé", 1)).toBe(0);
+    expect(nudgesUsed('{"1":99}', 1)).toBe(NUDGES);
+    const kept = withNudges(withNudges(null, 1, 2), 4, 1);
+    expect([1, 2, 4].map((l) => nudgesUsed(kept, l))).toEqual([2, 0, 1]);
+    expect(nudgesUsed(withNudges(kept, 1, 0), 1)).toBe(0);
   });
 
   it("more tubes as the levels go up, on more shelves", () => {

@@ -4,10 +4,12 @@ import { Souris } from "./Souris";
 
 export const metadata: Metadata = { title: "La souris" };
 
-export default function SourisPage() {
+/** `?grille=difficile`: the big board. */
+export default async function SourisPage({ searchParams }: { searchParams: Promise<{ grille?: string }> }) {
+  const { grille } = await searchParams;
   return (
     <Room back={{ href: "/jeux/salon", label: "Le salon" }} size="sm">
-      <Souris />
+      <Souris size={grille === "difficile" ? "hard" : "small"} />
     </Room>
   );
 }

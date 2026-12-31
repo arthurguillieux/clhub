@@ -4,14 +4,15 @@ import { requireAdmin } from "@/core/auth/admin";
 import { Container } from "@/core/ui/components/Container";
 import { PageTitle, SectionTitle } from "@/core/ui/components/Heading";
 import { listBugReports, recentServerErrors } from "@/modules/bugs/data";
-import { BugList, CopyForClaude } from "./BugList";
+import { possibleHandlers, reportHandler } from "@/modules/bugs/handler";
+import { BugList, CopyForClaude, WhoHears } from "./BugList";
 
 export const metadata: Metadata = { title: "Signalements · Admin" };
 
 /** The members' reports, sorted out with Claude; and what the server itself says went wrong. */
 export default async function AdminBugsPage() {
   await requireAdmin();
-  const [reports, errors] = await Promise.all([listBugReports(), recentServerErrors()]);
+  const [reports, errors, admins, handler] = await Promise.all([listBugReports(), recentServerErrors(), possibleHandlers(), reportHandler()]);
   const when = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
   return (
     <Container>
@@ -28,6 +29,7 @@ export default async function AdminBugsPage() {
       <div className="mt-4">
         <CopyForClaude />
       </div>
+      {handler && <WhoHears admins={admins.map(({ id, name }) => ({ id, name }))} chosen={handler.id} />}
       <section className="mt-8">
         <SectionTitle>Les signalements</SectionTitle>
         <BugList

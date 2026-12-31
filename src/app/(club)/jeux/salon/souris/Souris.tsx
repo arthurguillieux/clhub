@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { EXIT_ROW, N, isWon, makeSouris, positionsOf, slideRange, type Positions } from "@/modules/salon/domain/souris";
-import { LEVEL_COUNT } from "@/modules/salon/domain/sourisLevels";
+import { isWon, levelCount, makeSouris, positionsOf, slideRange, type Positions, type Size } from "@/modules/salon/domain/souris";
 import { LevelBar } from "../LevelBar";
 import { P, SERIF, WOOLS } from "../palette";
 import { StartOver } from "../StartOver";
 import { useLevels } from "../useLevels";
 
-const KEY = "salon-souris-v1";
-const pct = (v: number) => `${(v * 100) / N}%`;
+/** Each board has its own progress on this device. */
+const KEYS: Record<Size, string> = { small: "salon-souris-v1", hard: "salon-souris-difficile-v1" };
+const SIZES: { size: Size; name: string; href: string }[] = [
+  { size: "small", name: "Petite grille", href: "/jeux/salon/souris" },
+  { size: "hard", name: "Difficile", href: "/jeux/salon/souris?grille=difficile" },
+];
 
 function MouseArt() {
   return (
@@ -28,8 +32,9 @@ function MouseArt() {
 }
 
 /** One level: the board, the blocks to slide and the door. Re-mounted (key) whenever the level changes. */
-function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: () => void; onNext: () => void; hasNext: boolean }) {
-  const { blocks } = useMemo(() => makeSouris(level), [level]);
+function Board({ size, level, onSolved, onNext, hasNext }: { size: Size; level: number; onSolved: () => void; onNext: () => void; hasNext: boolean }) {
+  const { n, blocks } = useMemo(() => makeSouris(level, size), [level, size]);
+  const pct = (v: number) => `${(v * 100) / n}%`;
   const [pos, setPos] = useState<Positions>(() => positionsOf(blocks));
   const [live, setLive] = useState<{ i: number; p: number } | null>(null);
   const [won, setWon] = useState(false);
@@ -41,7 +46,7 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
     const next = pos.slice();
     next[i] = p;
     setPos(next);
-    if (isWon(next)) {
+    if (isWon(n, next)) {
       setWon(true);
       onSolved();
     }
@@ -49,9 +54,9 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
   function down(e: PointerEvent<HTMLDivElement>, i: number) {
     if (won || !board.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    const [lo, hi] = slideRange(blocks, pos, i);
+    const [lo, hi] = slideRange(n, blocks, pos, i);
     const b = blocks[i]!;
-    drag.current = { i, lo, hi, start: pos[i]!, from: b.h ? e.clientX : e.clientY, cell: board.current.clientWidth / N };
+    drag.current = { i, lo, hi, start: pos[i]!, from: b.h ? e.clientX : e.clientY, cell: board.current.clientWidth / n };
   }
   function move(e: PointerEvent<HTMLDivElement>, i: number) {
     const d = drag.current;
@@ -75,7 +80,7 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
     const fwd = b.h ? "ArrowRight" : "ArrowDown";
     if (e.key !== back && e.key !== fwd) return;
     e.preventDefault();
-    const [lo, hi] = slideRange(blocks, pos, i);
+    const [lo, hi] = slideRange(n, blocks, pos, i);
     commit(i, Math.max(lo, Math.min(hi, pos[i]! + (e.key === fwd ? 1 : -1))));
   }
   const restart = () => {
@@ -91,10 +96,10 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
         <div
           ref={board}
           className="relative aspect-square rounded-[14px]"
-          style={{ background: "#fffaf0", touchAction: "none", backgroundImage: "linear-gradient(#efe4cb 1px, transparent 1px), linear-gradient(90deg, #efe4cb 1px, transparent 1px)", backgroundSize: `${100 / N}% ${100 / N}%` }}
+          style={{ background: "#fffaf0", touchAction: "none", backgroundImage: "linear-gradient(#efe4cb 1px, transparent 1px), linear-gradient(90deg, #efe4cb 1px, transparent 1px)", backgroundSize: `${100 / n}% ${100 / n}%` }}
         >
           {/* The door: a gap in the wooden edge, with a pale frame and the cheese behind it. */}
-          <div aria-hidden className="pointer-events-none absolute z-[1]" style={{ left: "100%", top: pct(EXIT_ROW), height: pct(1), width: 38 }}>
+          <div aria-hidden className="pointer-events-none absolute z-[1]" style={{ left: "100%", top: pct(blocks[0]!.r), height: pct(1), width: 38 }}>
             <span className="absolute left-0.5 -top-3 whitespace-nowrap text-[8px] font-extrabold uppercase" style={{ color: "#fff6df" }}>
               Sortie
             </span>
@@ -108,7 +113,7 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
             const p = live?.i === i ? live.p : pos[i]!;
             const wool = WOOLS[(i - 1 + 6) % 6]!;
             const leaving = isMouse && won;
-            const left = b.h ? (leaving ? N + 0.9 : p) : b.c;
+            const left = b.h ? (leaving ? n + 0.9 : p) : b.c;
             const top = b.h ? b.r : p;
             return (
               <div
@@ -118,14 +123,14 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
                 aria-label={isMouse ? "La souris" : `Pelote ${b.h ? "horizontale" : "verticale"} de ${b.len} cases`}
                 aria-orientation={b.h ? "horizontal" : "vertical"}
                 aria-valuemin={0}
-                aria-valuemax={N - b.len}
+                aria-valuemax={n - b.len}
                 aria-valuenow={Math.round(p)}
                 onPointerDown={(e) => down(e, i)}
                 onPointerMove={(e) => move(e, i)}
                 onPointerUp={() => up(i)}
                 onPointerCancel={() => up(i)}
                 onKeyDown={(e) => key(e, i)}
-                className={`absolute grid select-none place-items-center text-lg font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 ${isMouse ? "" : "rounded-[14px] border-[3px]"}`}
+                className={`absolute grid select-none place-items-center ${n > 6 ? "text-sm" : "text-lg"} font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 ${isMouse ? "" : "rounded-[14px] border-[3px]"}`}
                 style={{
                   left: pct(left),
                   top: pct(top),
@@ -174,8 +179,9 @@ function Board({ level, onSolved, onNext, hasNext }: { level: number; onSolved: 
   );
 }
 
-export function Souris() {
-  const { levels, go, finish } = useLevels(KEY);
+export function Souris({ size }: { size: Size }) {
+  const { levels, go, finish } = useLevels(KEYS[size]);
+  const last = levelCount(size);
   return (
     <div>
       <h1 className={`text-3xl leading-tight ${SERIF}`} style={{ color: P.sageInk }}>
@@ -183,9 +189,23 @@ export function Souris() {
       </h1>
       <p className="mt-1 mb-3 text-sm" style={{ color: P.muted }}>
         Fais glisser les pelotes de laine pour dégager le chemin : la souris doit franchir la porte, à droite. Chaque pelote ne coulisse que dans son sens.
+        {size === "hard" && " Ici la grille est plus grande, les pelotes plus longues, et la porte change de place."}
       </p>
-      <LevelBar level={levels.cur} best={levels.best} last={LEVEL_COUNT} onGo={go} />
-      <Board key={levels.cur} level={levels.cur} hasNext={levels.cur < LEVEL_COUNT} onSolved={() => finish(levels.cur)} onNext={() => go(levels.cur + 1)} />
+      <nav aria-label="La grille" className="mb-3 flex justify-center gap-2">
+        {SIZES.map((s) => (
+          <Link
+            key={s.size}
+            href={s.href}
+            aria-current={s.size === size ? "page" : undefined}
+            className="grid min-h-11 place-items-center rounded-full border-[1.5px] px-4 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{ background: s.size === size ? P.peach : P.paper, borderColor: s.size === size ? P.peachD : "#e0d6bf", color: P.sageInk, outlineColor: P.sageD }}
+          >
+            {s.name}
+          </Link>
+        ))}
+      </nav>
+      <LevelBar level={Math.min(levels.cur, last)} best={levels.best} last={last} onGo={go} />
+      <Board key={`${size}-${levels.cur}`} size={size} level={levels.cur} hasNext={levels.cur < last} onSolved={() => finish(levels.cur)} onNext={() => go(levels.cur + 1)} />
     </div>
   );
 }

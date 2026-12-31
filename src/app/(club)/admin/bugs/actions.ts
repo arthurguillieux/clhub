@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/core/auth/admin";
+import { chooseHandler } from "@/modules/bugs/handler";
 import { BUG_STATUSES, deleteBugReports, forClaude, listBugReports, recentServerErrors, setBugStatus } from "@/modules/bugs/data";
 
 const id = z.string().uuid();
@@ -22,6 +23,15 @@ export async function deleteBugAction(bugId: string): Promise<{ ok: boolean }> {
   const parsed = id.safeParse(bugId);
   if (!parsed.success) return { ok: false };
   await deleteBugReports([parsed.data]);
+  revalidatePath("/admin/bugs");
+  return { ok: true };
+}
+
+/** Who is told of the reports from now on. */
+export async function chooseHandlerAction(memberId: string): Promise<{ ok: boolean }> {
+  await requireAdmin();
+  const parsed = id.safeParse(memberId);
+  if (!parsed.success || !(await chooseHandler(parsed.data))) return { ok: false };
   revalidatePath("/admin/bugs");
   return { ok: true };
 }

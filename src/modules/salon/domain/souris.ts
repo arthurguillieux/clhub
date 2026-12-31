@@ -1,12 +1,11 @@
 /**
- * La souris: a sliding-block puzzle on a 6×6 board. The mouse is a block of two cells lying on row 2; every other block
- * slides along its own axis only. The mouse leaves by the door in the right-hand edge of that row, once nothing is in
- * its way. The levels are a fixed table (no score, no clock), each one checked solvable by a search.
+ * La souris: a sliding-block puzzle on a square board. The mouse is a block of two cells; every other block slides along
+ * its own axis only. The mouse leaves by the door in the right-hand edge of its row, once nothing is in its way. The levels
+ * are two fixed tables (no score, no clock), each one checked solvable by a search: the small board, 6×6, whose door is
+ * always on row 2, and the hard one, 8×8, whose door moves from one level to the next.
  */
-import { LEVEL_COUNT, LEVEL_MOVES, levelLayout } from "./sourisLevels";
-
-export const N = 6;
-export const EXIT_ROW = 2;
+import { HARD_LEVELS } from "./sourisHard";
+import { SMALL_LEVELS } from "./sourisLevels";
 
 export interface Block {
   /** Horizontal (slides left and right) or vertical (slides up and down). */
@@ -25,56 +24,68 @@ export type Positions = number[];
 
 export const positionsOf = (bs: Layout): Positions => bs.map((b) => (b.h ? b.c : b.r));
 
-/** The cells taken by every block but `skip`, as a flat 6×6 grid. */
-function occupied(bs: Layout, pos: Positions, skip: number): Uint8Array {
-  const g = new Uint8Array(N * N);
+/** The cells taken by every block but `skip`, as a flat grid. */
+function occupied(n: number, bs: Layout, pos: Positions, skip: number): Uint8Array {
+  const g = new Uint8Array(n * n);
   bs.forEach((b, i) => {
     if (i === skip) return;
     for (let k = 0; k < b.len; k++) {
       const r = b.h ? b.r : pos[i]! + k;
       const c = b.h ? pos[i]! + k : b.c;
-      g[r * N + c] = 1;
+      g[r * n + c] = 1;
     }
   });
   return g;
 }
 
-/** The furthest a block can slide each way: [lowest position, highest position] along its axis. */
-export function slideRange(bs: Layout, pos: Positions, i: number): [number, number] {
+/** The furthest a block can slide each way on a board of `n` cells a side: [lowest position, highest position] along its axis. */
+export function slideRange(n: number, bs: Layout, pos: Positions, i: number): [number, number] {
   const b = bs[i]!;
-  const g = occupied(bs, pos, i);
-  const free = (p: number) => (b.h ? g[b.r * N + p] : g[p * N + b.c]) === 0;
+  const g = occupied(n, bs, pos, i);
+  const free = (p: number) => (b.h ? g[b.r * n + p] : g[p * n + b.c]) === 0;
   let lo = pos[i]!;
   let hi = lo;
   while (lo > 0 && free(lo - 1)) lo--;
-  while (hi + b.len < N && free(hi + b.len)) hi++;
+  while (hi + b.len < n && free(hi + b.len)) hi++;
   return [lo, hi];
 }
 
 /** The mouse is home when it stands against the right-hand edge, facing the door. */
-export const isWon = (pos: Positions) => pos[0] === N - 2;
+export const isWon = (n: number, pos: Positions) => pos[0] === n - 2;
 
 /** The fewest slides (a slide is any distance in one go) that free the mouse, or null if there is none (or the search is too long). */
-export function solveMoves(bs: Layout, from: Positions = positionsOf(bs), cap = 150_000): number | null {
-  const key = (p: Positions) => String.fromCharCode(...p.map((x) => x + 48));
+export function solveMoves(n: number, bs: Layout, from: Positions = positionsOf(bs), cap = 150_000): number | null {
+  const key = (p: ArrayLike<number>) => {
+    let k = "";
+    for (let i = 0; i < p.length; i++) k += p[i];
+    return k;
+  };
   const seen = new Set([key(from)]);
-  let frontier = [from];
+  const g = new Uint8Array(n * n);
+  let frontier: Uint8Array[] = [Uint8Array.from(from)];
   for (let depth = 0; frontier.length > 0; depth++) {
-    const next: Positions[] = [];
+    const next: Uint8Array[] = [];
     for (const p of frontier) {
-      if (isWon(p)) return depth;
+      if (p[0] === n - 2) return depth;
+      g.fill(0);
+      bs.forEach((b, i) => {
+        for (let k = 0; k < b.len; k++) g[b.h ? b.r * n + p[i]! + k : (p[i]! + k) * n + b.c] = 1;
+      });
       for (let i = 0; i < bs.length; i++) {
-        const [lo, hi] = slideRange(bs, p, i);
-        for (let q = lo; q <= hi; q++) {
-          if (q === p[i]) continue;
-          const n = p.slice();
-          n[i] = q;
-          const k = key(n);
-          if (seen.has(k)) continue;
+        const b = bs[i]!;
+        const [origin, step] = b.h ? [b.r * n, 1] : [b.c, n];
+        const at = p[i]!;
+        const to = (q: number) => {
+          const o = p.slice();
+          o[i] = q;
+          const k = key(o);
+          if (seen.has(k)) return;
           seen.add(k);
-          if (seen.size > cap) return null;
-          next.push(n);
-        }
+          next.push(o);
+        };
+        for (let q = at - 1; q >= 0 && !g[origin + q * step]; q--) to(q);
+        for (let q = at + 1; q + b.len <= n && !g[origin + (q + b.len - 1) * step]; q++) to(q);
+        if (seen.size > cap) return null;
       }
     }
     frontier = next;
@@ -82,8 +93,22 @@ export function solveMoves(bs: Layout, from: Positions = positionsOf(bs), cap = 
   return null;
 }
 
+/** « h222 »: the way it slides, its length, its row and its column. */
+export const readLayout = (code: string): Layout => code.split(" ").map((w): Block => ({ h: w[0] === "h", len: Number(w[1]), r: Number(w[2]), c: Number(w[3]) }));
+
+export interface Board {
+  n: number;
+  blocks: Layout;
+  /** The fewest slides it asks for. */
+  moves: number;
+}
+export type Size = "small" | "hard";
+const BOARDS = { small: { n: 6, levels: SMALL_LEVELS }, hard: { n: 8, levels: HARD_LEVELS } } as const;
+export const levelCount = (size: Size): number => BOARDS[size].levels.length;
+
 /** The puzzle of a level: always the same for a given number, always solvable, longer to solve as the levels go up. */
-export function makeSouris(level: number): { blocks: Layout; moves: number } {
-  const n = Math.min(Math.max(Math.trunc(level), 1), LEVEL_COUNT);
-  return { blocks: levelLayout(n), moves: LEVEL_MOVES[n - 1]! };
+export function makeSouris(level: number, size: Size = "small"): Board {
+  const { n, levels } = BOARDS[size];
+  const [code, moves] = levels[Math.min(Math.max(Math.trunc(level), 1), levels.length) - 1]!;
+  return { n, blocks: readLayout(code), moves };
 }

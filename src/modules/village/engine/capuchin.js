@@ -89,7 +89,7 @@ function beret(b, z, col, plume) {
   });
 }
 
-function doublet(b, D, back) {
+function doublet(b, D) {
   const R = [0.205, 0.17, 0.2, 0.21, 0.15];
   const waist = (v) => {
     const i = min(3, Math.floor(v * 4)),
@@ -111,7 +111,10 @@ function doublet(b, D, back) {
     const a = u * PI * 2;
     return [cos(a) * (0.13 + v * 0.085), sin(a) * (0.13 + v * 0.085) * 0.92, 0.8 + v * 0.021 + sin(a * 13) * 0.018 * (0.4 + v)];
   }, 78, 2, LACE, "m", true);
-  // His long tail, that curls.
+}
+
+/** His long tail, that curls; or that comes round him, instead of going through the back of a chair or a mattress. */
+function tail(b, back, rests) {
   let last = [0, -0.15, 0.42];
   for (let i = 1; i <= 26; i++) {
     const t = i / 26,
@@ -119,7 +122,8 @@ function doublet(b, D, back) {
       k = (t - 0.45) / 0.55,
       a = -0.2 + k * 6.6,
       r = 0.19 * (1 - k * 0.72),
-      q = t < 0.45 ? [t * 0.18, -0.15 - sin(u * 1.7) * 0.32, 0.42 - sin(u * PI) * 0.13 + u ** 2 * 0.16] : [0.081 + k * 0.05, -0.617 + r * cos(a), 0.72 + r * sin(a)];
+      w = -PI / 2 + t * 2.1,
+      q = rests ? [cos(w) * (0.15 + min(1, t * 3) * 0.24), sin(w) * (0.15 + min(1, t * 3) * 0.2), 0.42 - min(1, t * 2) * 0.09 + max(0, t - 0.8) * 0.3] : t < 0.45 ? [t * 0.18, -0.15 - sin(u * 1.7) * 0.32, 0.42 - sin(u * PI) * 0.13 + u ** 2 * 0.16] : [0.081 + k * 0.05, -0.617 + r * cos(a), 0.72 + r * sin(a)];
     b.rod(last, q, 0.036 - t * 0.012, back, "m", 7);
     last = q;
   }
@@ -194,12 +198,20 @@ export function capuchin(o) {
     b.at(0, 0, -0.86, 0, 1.4, () => {
       muzzle(b, 1.44, kind, o.ex == 4);
       tufts(b, 1.44, kind, hat < 2);
-      if (hat < 2) beret(b, 1.575, D.hat, hat ? null : D.plume);
     }),
   );
+  // What he takes off to lie down is apart: it goes away without his being made again.
+  const off = [],
+    round = mk((b) => tail(b, K.back, true)),
+    out = mk((b) => tail(b, K.back)),
+    apart = (on, f) => {
+      const g = mk(f);
+      on.add(g);
+      off.push(g);
+    };
+  if (hat < 2) apart(head, (b) => b.at(0, 0, -0.86, 0, 1.4, () => beret(b, 1.575, D.hat, hat ? null : D.plume)));
   const torso = mk((b) => {
-    doublet(b, D, K.back);
-    if ((o.cw ?? 0) < 2) cloak(b, D, o.cw == 1);
+    doublet(b, D);
     // A chain of gold on the chest.
     for (let i = 0; i <= 14; i++) {
       const a = PI * (i / 14);
@@ -207,6 +219,8 @@ export function capuchin(o) {
     }
     b.sph(0, 0.206, 0.625, 0.027, GOLD, "me", 1, 0.5, 1, 10).sph(0, 0.219, 0.625, 0.015, D.satin, "gl", 1, 0.5, 1, 8);
   });
+  if ((o.cw ?? 0) < 2) apart(torso, (b) => cloak(b, D, o.cw == 1));
+  torso.add(out, round);
   I.add(head, torso);
   two((s) => {
     const l = mk((b) => {
@@ -224,8 +238,8 @@ export function capuchin(o) {
           b.cyl(0, 0, -0.16, 0.052, 0.042, 0.17, D.doublet, "m", 10).tor(0, 0, -0.155, 0.045, 0.017, LACE, PI / 2, "m");
           b.sph(0, 0.004, -0.205, 0.049, K.hand, "m", 0.85, 1, 1.1, 10).sph(-s * 0.035, 0.022, -0.195, 0.02, K.hand, "m", 0.8, 0.9, 1.6, 6);
         });
-        if (holds) b.at(0, 0.215, -0.11, 0, 1, () => hold(b, D));
       });
+    if (holds) apart(a, (b) => b.at(0, 0.215, -0.11, 0, 1, () => hold(b, D)));
     a.position.set(s * 0.215, 0.735, 0);
     a.rotation.z = s * (holds ? 0.28 : 0.2);
     L.push(l);
@@ -236,6 +250,18 @@ export function capuchin(o) {
   // Small, medium, tall.
   I.scale.setScalar([0.92, 1, 1.07][o.ta ?? 1]);
   G.add(I);
-  G.userData = { I, L, A, torso, head, eye: [EX * 1.4, (1.44 + EZ) * 1.4 - 0.86, 0.35] };
+  // So great a head hides the arms he raises: they go up on either side of it.
+  // On a chair, his tail comes round; in bed or in the bath, neither hat, nor cloak, nor anything in his hand.
+  let now;
+  const rest = (how) => {
+    if (how === now) return;
+    now = how;
+    const show = (g, on) => g.scale.setScalar(on ? 1 : 1e-4);
+    show(out, !how);
+    show(round, !!how);
+    for (const g of off) show(g, how != "bed");
+  };
+  rest(null);
+  G.userData = { rest, I, L, A, wide: 0.95, torso, head, eye: [EX * 1.4, (1.44 + EZ) * 1.4 - 0.86, 0.35] };
   return G;
 }

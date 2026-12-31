@@ -2,7 +2,7 @@ import { pedal, speedOf } from "./bike";
 import * as T from "three";
 import { cellsOf, deckAt } from "../domain/house";
 import { PLOT } from "../domain/lots";
-import { SEKHMET } from "../domain/look";
+import { CAPUCHIN, SEKHMET } from "../domain/look";
 import { rise } from "../domain/wild";
 import { overFence, playAt } from "../domain/playground";
 import { parkLift } from "./park";
@@ -90,17 +90,35 @@ const tag = (cls) => {
 };
 
 const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.74 : q.cat ? 0.47 : q.dog ? 0.7 : 1);
-/** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
-/** Sekhmet's dresses don't bend by themselves, as legs do: seated, she is another figure (sekhmet.js). */
+/** Under so great a head, raised arms go up on either side of it: the higher, the wider. */
+export function spread(q) {
+  const { A, wide } = q.g.userData;
+  if (!wide) return;
+  for (const a of A) {
+    a.userData.z ??= a.rotation.z;
+    const up = Math.min(1, Math.max(0, -1.4 - a.rotation.x));
+    a.rotation.z = a.userData.z + (Math.sign(a.userData.z) * wide - a.userData.z) * up;
+  }
+}
+/**
+ * Sekhmet's dresses don't bend by themselves, as legs do; the capuchin has a tail behind him, a cloak and a hat: at rest, the
+ * first is another figure, the second puts away what is in the way (capuchin.js).
+ */
+const RESTS = {
+  [SEKHMET]: { sit: "chair", orgue: "chair" },
+  [CAPUCHIN]: { sit: "chair", orgue: "chair", bath: "bed", lie: "bed", curl: "bed" },
+};
 export function fold(q) {
-  const seated = q.o?.es == SEKHMET && !!q.job?.on && (q.job.how?.pose == "sit" || q.job.how?.pose == "orgue");
-  if (seated == !!q.folded || !q.g) return;
-  q.folded = seated;
+  const rests = (q.job?.on && RESTS[q.o?.es]?.[q.job.how?.pose]) || null;
+  if (q.g?.userData.rest) return q.g.userData.rest(rests);
+  if (rests == (q.folded ?? null) || !q.g) return;
+  q.folded = rests;
   dress(q);
 }
+/** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
 export function dress(q) {
   // Hands free for the weapons of the tower; a dress that folds, for who sits in one.
-  const o = world.scene.t == "tour" && q.o.sm != null ? { ...q.o, sm: 3 } : q.folded ? { ...q.o, pose: "chair" } : q.o,
+  const o = world.scene.t == "tour" && q.o.sm != null ? { ...q.o, sm: 3 } : q.folded ? { ...q.o, pose: q.folded } : q.o,
     look = JSON.stringify(o);
   if (!q.g || q.worn != look) {
     if (q.g) undress(q);
@@ -471,6 +489,7 @@ export function animate(q, walking, t, k, dt) {
     I.position.y = Math.sin(t * 0.002 + q.n.length) * 0.008 * k;
     I.rotation.set(0, 0, 0);
   }
+  spread(q);
 }
 
 // ───────── The dog ─────────

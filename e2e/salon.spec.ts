@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { dailySeed, inverse, moveName, scrambleOf } from "../src/modules/salon/domain/cube";
-import { canPour, makeFlacons } from "../src/modules/salon/domain/flacons";
+import { canPour, makeFlacons, solve } from "../src/modules/salon/domain/flacons";
 import { freshDeck, type Game } from "../src/modules/salon/domain/solitaire";
 import { newSudoku } from "../src/modules/salon/domain/sudoku";
 import { makeSouris, positionsOf, slideRange } from "../src/modules/salon/domain/souris";
@@ -135,11 +135,11 @@ test("La pelote de laine: « Tout voir » fits the whole pelote after a zoom", a
 
 /** La souris: a block slides (by keyboard here), the level can be started over, and the next one stays closed until this one is done. */
 test("La souris: slide a block, start over, next level closed", async ({ page }) => {
-  const { blocks } = makeSouris(1);
+  const { n, blocks } = makeSouris(1);
   const pos = positionsOf(blocks);
-  const i = blocks.findIndex((_, k) => k > 0 && slideRange(blocks, pos, k)[1] > slideRange(blocks, pos, k)[0]);
+  const i = blocks.findIndex((_, k) => k > 0 && slideRange(n, blocks, pos, k)[1] > slideRange(n, blocks, pos, k)[0]);
   const b = blocks[i]!;
-  const [lo, hi] = slideRange(blocks, pos, i);
+  const [lo, hi] = slideRange(n, blocks, pos, i);
   const go = pos[i]! < hi ? 1 : -1;
   await page.goto("/jeux/salon");
   await page.getByRole("link", { name: /La souris/ }).click();
@@ -159,6 +159,12 @@ test("La souris: slide a block, start over, next level closed", async ({ page })
   await page.getByRole("button", { name: "Recommencer" }).click();
   await page.getByRole("button", { name: "Recommencer le niveau" }).click();
   await expect(slider).toHaveAttribute("aria-valuenow", String(pos[i]));
+  // The hard one: a bigger board, with its own levels.
+  await page.getByRole("link", { name: "Difficile" }).click();
+  await expect(page.getByText("Ici la grille est plus grande")).toBeVisible();
+  await expect(page.getByRole("slider")).toHaveCount(makeSouris(1, "hard").blocks.length);
+  await expect(page.getByRole("slider", { name: "La souris" })).toHaveAttribute("aria-valuemax", "6");
+  await page.screenshot({ path: "test-results/souris-difficile.png", fullPage: true });
 });
 
 /** Les flacons: pour, undo, restart; the levels add flasks and shelves. */
@@ -183,18 +189,25 @@ test("Les flacons: pour one flask into another, take it back", async ({ page }) 
   await expect(page.getByRole("button", { name: "Niveau suivant" })).toBeDisabled(); // level 2 is not open yet
 });
 
-/** One nudge after the other leads to the end, without ever waiting for the liquid. */
-test("Les flacons: nudged to the end, without waiting", async ({ page }) => {
+/** Followed step by step, the way out leads to the end without ever waiting for the liquid; the nudges, three a level, show its beginning. */
+test("Les flacons: three nudges, then to the end without waiting", async ({ page }) => {
   await page.goto("/jeux/salon/flacons");
   await page.waitForTimeout(1000); // hydration
   const flasks = page.getByRole("button", { name: /^Flacon \d/ });
   const began = Date.now();
   let pours = 0;
-  while (await page.getByRole("button", { name: "Coup de pouce" }).count()) {
-    await page.getByRole("button", { name: "Coup de pouce" }).click();
-    await expect(page.getByText("Verse le flacon choisi dans celui qui est entouré.")).toBeVisible();
-    await flasks.and(page.getByRole("button", { name: /à remplir/ })).click({ force: true });
+  for (const [from, to] of solve(makeFlacons(1))!) {
+    if (pours < 3) {
+      await page.getByRole("button", { name: `Coup de pouce (${3 - pours})` }).click();
+      await expect(page.getByText("Verse le flacon choisi dans celui qui est entouré.")).toBeVisible();
+      await expect(flasks.nth(to)).toHaveAccessibleName(/à remplir/);
+    } else await flasks.nth(from).click({ force: true });
+    await flasks.nth(to).click({ force: true });
     pours++;
+    if (pours === 3) {
+      // None left, and starting the level over doesn't bring them back.
+      await expect(page.getByRole("button", { name: "Plus de coup de pouce" })).toBeDisabled();
+    }
     expect(pours).toBeLessThan(40);
     if (pours === 4) {
       // Starting again asks first; going on loses nothing.

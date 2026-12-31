@@ -35,6 +35,7 @@ test("the admin sorts the reports out and copies them for Claude", async ({ page
   await page.goto("/admin/bugs");
   await expect(page.getByRole("heading", { name: "Signalements", exact: true })).toBeVisible();
   await expect(page.getByText("La partie ne se lance pas à 9 joueurs.")).toBeVisible();
+  await expect(page.getByLabel("Prévenu par mail et par notification")).toContainText(/e2e/i);
   await page.getByLabel("Verdict").first().selectOption({ label: "Bug confirmé" });
   await page.getByRole("button", { name: "Enregistrer le verdict" }).first().click();
   await expect(page.getByRole("button", { name: "Enregistré ✓" }).first()).toBeVisible();

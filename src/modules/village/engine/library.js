@@ -9,6 +9,7 @@ import { organ } from "./pipes";
 import { coarse } from "./scenes";
 import { isPhone, lens, shift, space, target, view } from "./space";
 import { world } from "./state";
+import { LASTS, between, eyeAt } from "./vertigo";
 
 /**
  * The wing of the Bear: a library without end. A hall of four storeys with its organ, and behind the golden doors the labyrinth of
@@ -54,6 +55,7 @@ function make(renderer) {
 export function leaveLibrary() {
   if (!made) return;
   playing = false;
+  flight = null;
   made.root.traverse((o) => {
     o.geometry?.dispose();
     for (const m of [o.material].flat()) {
@@ -136,6 +138,7 @@ export function arrive(me) {
   Object.assign(target, { a: a + PI, p: 0.18, d: 7, u: 0, follow: false });
   if (abs(target.a) > PI) target.a -= 2 * PI;
   near = 7;
+  flight = null;
   laid = null;
   lay();
 }
@@ -144,7 +147,11 @@ export const storey = () => (world.scene.by ? ["Me revoilà en bas.", "Me revoil
 
 /** I walk that way (in the space, not on the screen), at that pace; true when something moved. */
 export function stride(dx, dz, v) {
-  const { me } = world;
+  const { me } = world,
+    again = now() - pushed > 250;
+  pushed = now();
+  // Whoever was still walking when it began watches; whoever sets off again comes back at once.
+  if (flight) return again && land(), false;
   let moved = false;
   for (const [a, b] of [[dx * v, dz * v], [dx * v, 0], [0, dz * v]]) {
     const f = floorOf(me.x + 0.5 + a, me.y + 0.5 + b, me.goal);
@@ -174,6 +181,31 @@ function lay() {
   if (laid && hypot(x - laid[0], y - laid[1], z - laid[2]) < 1.6) return;
   laid = [x, y, z];
   made.shelf.lay(world.scene.maze ? made.stacks.list : made.room.userData.list, x - sin(target.a) * 2, y, z - cos(target.a) * 2);
+}
+
+// ───────── The bear on the floor ─────────
+
+const BEAR_Z = 2.5;
+/** Since when the eye flies; from where it comes back, since when. */
+let flight = null,
+  pushed = 0;
+const land = () => void (flight.back ??= { t: now(), from: flight.eye ?? null });
+/** « Vertige »: for whoever stands on it and asks. */
+export const fly = () => void (flight ??= { t: now(), a: target.a, p: target.p, d: target.d });
+const onBear = () => hypot(world.me.x + 0.5, world.me.y + 0.5 - BEAR_Z) < 2.1 && world.me.goal < 0.5;
+
+/** The eye while it flies; `home`: where it would be otherwise. Null once it is back. */
+function flying(home) {
+  const t = (now() - flight.t) / 1000,
+    { a, p, d } = flight;
+  // Looking around, zooming: one wants one's own eyes back.
+  if (abs(target.a - a) + abs(target.p - p) > 0.3 || abs(target.d - d) > 0.5) land();
+  if (t > LASTS || !world.scene.t) return (flight = null);
+  flight.eye = eyeAt(t, home);
+  if (!flight.back) return flight.eye;
+  const k = (now() - flight.back.t) / 900;
+  if (k >= 1) return (flight = null);
+  return between(flight.back.from ?? home, home, k * k * (3 - 2 * k));
 }
 
 // ───────── The organ ─────────
@@ -211,7 +243,7 @@ export function pipe(n, on) {
 export function choices() {
   const { me } = world,
     [x, y, z] = [me.x + 0.5, me.goal, me.y + 0.5];
-  if (playing) return [];
+  if (playing || flight) return [];
   if (world.scene.maze) {
     const [i, j, k] = [round(x / C), round(z / C), round(y / H)],
       d = doorAt(i, j, k);
@@ -221,6 +253,7 @@ export function choices() {
   }
   if (y < 1 && z > 14.6 && abs(x) < 2.6) return [{ t: "ville", n: "Retourner à l'Agora" }];
   if (y < 1 && abs(x) < 2.6 && z < -9.6) return player() ? [] : [{ t: "orgue", n: "Jouer de l'orgue" }];
+  if (onBear()) return [{ t: "vertige", n: "Vertige" }];
   const k = round(y / HS);
   return abs(y - k * HS) < 0.3 && DOOR(k) * x > 10.6 && abs(z - DOOR_Z) < 1.7 ? [{ t: "dedale", n: "Entrer dans le labyrinthe" }] : [];
 }
@@ -283,9 +316,18 @@ export function libraryLife(t, dt, e) {
       k = far > 5 && far < 40 && !still && seated > now() ? Math.min(1, s * 3) : 1;
     lens.position.lerp(E, k);
     aim_.lerp(A, k);
+    // As near to the bear as it can be: a whole number of turns away.
+    const turns = round(view.a / (2 * PI)) * 2 * PI,
+      eye = flight && flying({ x: E.x, y: E.y, z: E.z, a: view.a - turns, p: view.p, w: 0 });
+    lens.fov = wide() + (eye?.w ?? 0);
+    if (eye) {
+      const flat = cos(eye.p);
+      lens.position.set(eye.x, eye.y, eye.z);
+      aim_.set(eye.x - sin(eye.a) * flat * 8, eye.y - sin(eye.p) * 8 + 0.3 * (1 - Math.min(1, eye.w / 4)), eye.z - cos(eye.a) * flat * 8);
+    }
   }
   if (playing) seated = now() + 1600;
-  me.g.visible = playing || near > 1.5;
+  me.g.visible = playing || !!flight || near > 1.5;
   lens.lookAt(aim_);
   lens.setViewOffset(world.width, world.height, view.ox, view.oy, world.width, world.height);
   lens.updateMatrixWorld();

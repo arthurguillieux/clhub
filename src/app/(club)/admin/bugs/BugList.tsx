@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Button } from "@/core/ui/components/Button";
-import { Select, Textarea } from "@/core/ui/components/Field";
+import { FormField, Select, Textarea } from "@/core/ui/components/Field";
 import { callError } from "@/core/ui/callError";
 import { BUG_STATUS_LABELS, BUG_STATUSES, type BugStatus } from "@/modules/bugs/labels";
-import { bugStatusAction, claudeSummaryAction, deleteBugAction } from "./actions";
+import { bugStatusAction, chooseHandlerAction, claudeSummaryAction, deleteBugAction } from "./actions";
 
 type Report = { id: string; page: string | null; message: string; userAgent: string | null; status: string; note: string | null; name: string | null; when: string };
 
@@ -38,6 +38,39 @@ export function CopyForClaude() {
       </Button>
       {state === "done" && <span className="text-sm text-muted">Copié : colle-le dans la conversation avec Claude.</span>}
       {state !== "idle" && state !== "busy" && state !== "done" && <span className="text-sm text-red-600">{state}</span>}
+    </div>
+  );
+}
+
+/** Who gets the mail and the notification: one person, the other admins only find the reports here. */
+export function WhoHears({ admins, chosen }: { admins: { id: string; name: string }[]; chosen: string }) {
+  const [state, setState] = useState<"idle" | "busy" | "done" | string>("idle");
+  return (
+    <div className="mt-5 max-w-sm">
+      <FormField label="Prévenu par mail et par notification" htmlFor="who-hears">
+        <Select
+          id="who-hears"
+          value={chosen}
+          disabled={state === "busy"}
+          onChange={async (e) => {
+            setState("busy");
+            try {
+              setState((await chooseHandlerAction(e.target.value)).ok ? "done" : "Ce membre n'est plus admin : recharge la page.");
+            } catch (error) {
+              setState(callError(error));
+            }
+          }}
+        >
+          {admins.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      <p role="status" className="mt-1 text-sm text-muted">
+        {state === "done" ? "C'est noté ✓" : state === "idle" || state === "busy" ? "Les autres admins ne reçoivent rien ; ils retrouvent les signalements sur cette page." : state}
+      </p>
     </div>
   );
 }

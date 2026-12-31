@@ -1675,6 +1675,7 @@ function meetLibrary(k, a) {
     books.leaveOrgan();
     return on.onOrgan?.(false);
   }
+  if (k == "vertige") return books.fly();
   if (k == "dedale") return travel({ t: "livres", maze: true });
   if (k == "rayons") return travel({ t: "livres", by: "dedale" });
   if (k == "entre") return on.onOpen?.({ kind: "between", view: +a });

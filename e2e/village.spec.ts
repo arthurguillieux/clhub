@@ -327,7 +327,7 @@ test("the village: skating, speaking up, and words for the others", { tag: "@v1"
   await expect(page.locator(".vg-lb", { hasText: "Le musée" })).toHaveCount(1, { timeout: 150_000 });
   await page.getByRole("button", { name: "Sortir au village" }).first().dispatchEvent("click");
   await page.locator(".vg-lb", { hasText: line }).dispatchEvent("click", undefined, { timeout: 120_000 });
-  await word.getByRole("button", { name: "Décrocher" }).click();
+  await word.getByRole("button", { name: "Décrocher" }).dispatchEvent("click");
   await page.getByRole("button", { name: "Décrocher le mot" }).click();
   await expect(word).toHaveCount(0);
   await expect(page.locator(".vg-lb", { hasText: line })).toHaveCount(0);
@@ -408,6 +408,21 @@ test("the village: the organ of the library", { tag: "@v3" }, async ({ page, bro
   // Its budget, as for the other places (at the end of this file): nobody comes back straight in here.
   const { strokes, triangles } = (await cost())!;
   expect([strokes, triangles / 1000].map(Math.round)).toEqual([Math.min(Math.round(strokes), 30), Math.min(Math.round(triangles / 1000), 240)]);
+  // On the way, the bear on the floor: one sees the whole library for a few seconds, then one is back.
+  const vertigo = page.getByRole("button", { name: "Vertige" });
+  await expect(async () => {
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(250);
+    await page.keyboard.up("ArrowUp");
+    await expect(vertigo).toBeVisible({ timeout: 700 });
+  }).toPass({ timeout: 120_000 });
+  await vertigo.click();
+  await expect(vertigo).toHaveCount(0);
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(4500);
+    await page.screenshot({ path: `${process.env.SHOTS}/vertige.png` });
+  }
+  await expect(vertigo).toBeVisible({ timeout: 60_000 });
   // Straight ahead, to the keyboards.
   const sit = page.getByRole("button", { name: "Jouer de l'orgue" });
   await expect(async () => {

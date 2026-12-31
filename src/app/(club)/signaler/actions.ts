@@ -19,7 +19,7 @@ const schema = z.object({
     .or(z.literal("")),
 });
 
-/** « Signaler un bug »: saved, and the admins are told by mail. */
+/** « Signaler un bug »: saved, and whoever deals with the reports is told by mail. */
 export async function reportBugAction(_prev: ReportState, formData: FormData): Promise<ReportState> {
   const session = await getSession();
   if (!session) return { status: "error", message: "Connecte-toi d'abord." };

@@ -2,8 +2,8 @@ import { pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { member } from "./member";
 
 /**
- * « Signaler un bug »: what a member saw go wrong, where, and when. The admins hear of it (mail and
- * notification) and sort it out with Arthur: `status` is new, bug, notabug (not a bug: an idea, a
+ * « Signaler un bug »: what a member saw go wrong, where, and when. One admin hears of it (mail and
+ * notification, modules/bugs/handler.ts) and sorts it out: `status` is new, bug, notabug (not a bug: an idea, a
  * misunderstanding…) or fixed. Copied for Claude from /admin/bugs.
  */
 export const bugReport = pgTable("bug_report", {

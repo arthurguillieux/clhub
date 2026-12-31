@@ -6,6 +6,7 @@ import { LevelBar } from "../LevelBar";
 import { LIQUIDS, P, SERIF } from "../palette";
 import { StartOver } from "../StartOver";
 import { useLevels } from "../useLevels";
+import { useNudges } from "./useNudges";
 
 const KEY = "salon-flacons-v1";
 
@@ -136,7 +137,12 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
   const [nudge, setNudge] = useState<{ to: number } | { back: number } | null>(null);
   /** The way out that was found, so that one nudge after the other leads to the end. */
   const way = useRef(new Map<string, Move>());
-  const { view, stand, flasks, add, settle } = usePours(tubes, (t) => isSolved(t) && onSolved());
+  const nudges = useNudges(level);
+  const { view, stand, flasks, add, settle } = usePours(tubes, (t) => {
+    if (!isSolved(t)) return;
+    nudges.giveBack();
+    onSolved();
+  });
   const solved = isSolved(view.tubes) && view.pours.length === 0;
   const over = isSolved(tubes);
   const rows = specOf(level).rows;
@@ -178,10 +184,17 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
   };
   /** Lifts the flask to pour and lights up the other one; or says how far to go back when this can't be finished any more. */
   function help() {
+    // Asked again without having moved: the same answer, for nothing.
+    if (nudge || !nudges.left) return;
     const key = (t: Tubes) => JSON.stringify(t);
     if (!way.current.has(key(tubes))) {
       const found = solve(tubes);
-      if (!found) return setNudge({ back: poursToTakeBack(hist, tubes) });
+      if (!found) {
+        const back = poursToTakeBack(hist, tubes);
+        // Nothing found, nothing spent.
+        if (back > 0) nudges.spend();
+        return setNudge({ back });
+      }
       let t = tubes;
       way.current.clear();
       for (const m of found) {
@@ -190,6 +203,7 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
       }
     }
     const [from, to] = way.current.get(key(tubes))!;
+    nudges.spend();
     setSel(from);
     setNudge({ to });
   }
@@ -280,8 +294,8 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
           </button>
         )}
         {!over && (
-          <button type="button" className={btn} style={plain} onClick={help}>
-            Coup de pouce
+          <button type="button" className={btn} style={plain} onClick={help} disabled={!nudges.left && !nudge}>
+            {nudges.left ? `Coup de pouce (${nudges.left})` : "Plus de coup de pouce"}
           </button>
         )}
         <button type="button" className={btn} style={plain} onClick={() => takeBack(1)} disabled={hist.length === 0 || over}>
@@ -314,7 +328,7 @@ export function Flacons() {
         Les flacons
       </h1>
       <p className="mt-1 mb-3 text-sm" style={{ color: P.muted }}>
-        Touche un flacon, puis un autre : la couche du dessus se verse dessus si c’est la même couleur (ou s’il est vide). Chaque flacon doit finir d’une seule couleur. Pas besoin d’attendre qu’un versement soit fini pour lancer le suivant.
+        Touche un flacon, puis un autre : la couche du dessus se verse dessus si c’est la même couleur (ou s’il est vide). Chaque flacon doit finir d’une seule couleur. Pas besoin d’attendre qu’un versement soit fini pour lancer le suivant. Tu as trois coups de pouce par niveau.
       </p>
       <LevelBar level={levels.cur} best={levels.best} onGo={go} />
       <p className="mt-1.5 text-center text-sm" style={{ color: P.muted }}>

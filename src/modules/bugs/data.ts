@@ -4,35 +4,28 @@ import { bugReport, member, serverErrorLog, user } from "@/core/db/schema";
 import { sendMail } from "@/core/mail/send";
 import { BugReportEmail } from "@/core/mail/templates/BugReportEmail";
 import { createNotification } from "@/core/notifications";
-
-
+import { reportHandler } from "./handler";
 import type { BugStatus } from "./labels";
 
 export { BUG_STATUSES, BUG_STATUS_LABELS, type BugStatus } from "./labels";
 
 const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
-/** A member's report: saved, then every admin hears of it (notification and mail). Never fails because of the mail. */
+/** A member's report: saved, then whoever deals with them hears of it (notification and mail). Never fails because of the mail. */
 export async function reportBug(memberId: string, input: { page: string | null; message: string; userAgent: string | null }): Promise<void> {
   const [row] = await db.insert(bugReport).values({ memberId, page: input.page, message: input.message, userAgent: input.userAgent }).returning({ id: bugReport.id });
   if (!row) return;
   try {
     const [who] = await db.select({ name: user.name }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.id, memberId)).limit(1);
-    const admins = await db.select({ id: member.id, email: user.email }).from(member).innerJoin(user, eq(user.id, member.userId)).where(eq(member.role, "admin"));
-    for (const admin of admins) {
-      await createNotification({ memberId: admin.id, kind: "bug.report", entityRef: `bug:${row.id}`, payload: { name: who?.name ?? "Un membre", page: input.page, excerpt: input.message.slice(0, 120) } });
-      if (!admin.email) continue;
-      try {
-        await sendMail({
-          to: admin.email,
-          subject: `🐞 Signalement de ${who?.name ?? "un membre"}`,
-          react: BugReportEmail({ who: who?.name ?? "Un membre", page: input.page, message: input.message, link: `${appUrl()}/admin/bugs` }),
-          devFallbackMessage: `bug report from ${who?.name}: ${input.message.slice(0, 80)}`,
-        });
-      } catch (error) {
-        console.error("Bug report mail failed", error);
-      }
-    }
+    const handler = await reportHandler();
+    if (!handler) return;
+    await createNotification({ memberId: handler.id, kind: "bug.report", entityRef: `bug:${row.id}`, payload: { name: who?.name ?? "Un membre", page: input.page, excerpt: input.message.slice(0, 120) } });
+    await sendMail({
+      to: handler.email,
+      subject: `🐞 Signalement de ${who?.name ?? "un membre"}`,
+      react: BugReportEmail({ who: who?.name ?? "Un membre", page: input.page, message: input.message, link: `${appUrl()}/admin/bugs` }),
+      devFallbackMessage: `bug report from ${who?.name}: ${input.message.slice(0, 80)}`,
+    });
   } catch (error) {
     console.error("Bug report notification failed", error);
   }
