@@ -2003,6 +2003,13 @@
       "when": 1798707830024,
       "tag": "0285_plouf",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1798714360365,
+      "tag": "0286_bibliotheque_ouverte",
+      "breakpoints": true
     }
   ]
 }

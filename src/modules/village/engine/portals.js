@@ -1,6 +1,5 @@
 import * as T from "three";
 import { CAPUCHIN, NATURAL_FUR, PLAIN_LOOK, SEKHMET } from "../domain/look";
-import { SITES } from "../domain/sites";
 import { clothsOf, WINGS, wingName } from "../domain/wings";
 import { Batch, bend, blank, clamp, shade } from "./bricks";
 import { ogive, WALLS } from "./greathall";
@@ -19,8 +18,8 @@ export const wings = () =>
   WINGS.map((w) => {
     const f = w.seat == null ? null : world.founders.find((q) => q.seat == w.seat),
       totem = f?.totem ?? null;
-    // Hers is finished: one goes in. The library of the Bear stands behind its sign, for those the signs let through.
-    return { ...w, ...clothsOf(w, totem), open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), books: totem == BEAR && (SITES.livres.open || mayPass(w.seat)), totem, name: wingName(w, totem) };
+    // Hers is finished, and so is the library of the Bear: one goes in.
+    return { ...w, ...clothsOf(w, totem), open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), books: totem == BEAR, totem, name: wingName(w, totem) };
   });
 
 const inks = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
@@ -208,12 +207,27 @@ export function portal(o) {
       });
     b.pool(-1.6, 0.1, 0.075, 3.2, 2.6, "#ff7a2a");
     for (const s of [-1, 1]) brazier(b, s * 1.62, 1.75);
+  } else if (o.books) {
+    // Midnight blue and gold, its two leaves pushed back; the light of the lamps falls through.
+    for (const s of [-1, 1]) {
+      const x = s * W * 0.5,
+        lean = (u, z) => [x + s * 0.12 * u, 0.12 + 0.83 * u, z],
+        leaf = (q, c) => b.poly(q, c, "wv").poly([...q].reverse(), c, "wv");
+      leaf([lean(0, 0.06), lean(1, 0.06), lean(1, 2.35), lean(0, 3)], "#16295c");
+      for (const [z0, z1] of [[0.3, 1.05], [1.25, 2.1]]) {
+        const inner = (u, z) => [lean(u, z)[0] - s * 0.012, lean(u, z)[1], z];
+        leaf([inner(0.16, z0), inner(0.84, z0), inner(0.84, z1), inner(0.16, z1)], "#24489a");
+        for (const [p, q] of [[[0.16, z0], [0.84, z0]], [[0.84, z0], [0.84, z1]], [[0.84, z1], [0.16, z1]], [[0.16, z1], [0.16, z0]]]) b.rod(inner(...p), inner(...q), 0.016, "#d8a23a", "me", 5);
+      }
+      b.sph(x - s * 0.02 + s * 0.11, 0.85, 1.15, 0.055, "#e6b84a", "me");
+    }
+    b.pool(-1.5, 0.3, 0.07, 3, 3.2, "#ffc56a");
   } else worksite(b, W, 3.55, o.field);
   if (!o.open) b.cyl(0, 0.42, 7.3, 0.035, 0.035, 0.01, "#000").box(-0.9, 0.4, 7.28, 1.8, 0.07, 0.07, "#d9b25a", "me", 0.02).sph(-0.92, 0.43, 7.31, 0.08, "#d9b25a", "me").sph(0.92, 0.43, 7.31, 0.08, "#d9b25a", "me");
   const g = b.group();
   {
     // The museum opens on the founders' corridor, or straight on its first room.
-    const room = emptyRoom(out, o.open ? { look: "GALLERY", tone: "#1b4a36", w: 3.1, h: 5, d: 18, along: 1, pics: glimpse() } : o.hers ? { temple: true, w: 6, h: 5.2, d: 9 } : { tone: o.field, n: o.seat });
+    const room = emptyRoom(out, o.open ? { look: "GALLERY", tone: "#1b4a36", w: 3.1, h: 5, d: 18, along: 1, pics: glimpse() } : o.hers ? { temple: true, w: 6, h: 5.2, d: 9 } : o.books ? { look: "BOOKS", w: 5.4, h: 6.4, d: 16 } : { tone: o.field, n: o.seat });
     // In front of the rail that runs along the walls.
     room.position.z = o.open ? 0.155 : 0.19;
     g.add(room);

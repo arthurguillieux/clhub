@@ -559,7 +559,7 @@ const doorOf = (i) => {
 };
 
 /** Which part of the museum, for the page to say where I am. */
-const partOf = () => (world.scene.t == "livres" ? "chantier" : world.scene.t != "musee" ? null : isHers() ? "sekhmet" : inShell() != null || inEmptyRoom() != null ? "chantier" : "musee");
+const partOf = () => (world.scene.t == "livres" ? "bibliotheque" : world.scene.t != "musee" ? null : isHers() ? "sekhmet" : inShell() != null || inEmptyRoom() != null ? "chantier" : "musee");
 
 /** What the door to a place looks like, and what is written on it. */
 function doorTo({ t, i }) {

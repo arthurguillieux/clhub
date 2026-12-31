@@ -57,6 +57,7 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/village/atelier", { label: "à L'Atelier", emoji: "🧰", href: "/village" }],
   ["/village/musee", { label: "au musée", emoji: "🖼️", href: "/village" }],
   ["/village/sekhmet", { label: "dans le temple de Sekhmet", emoji: "🔥", href: "/village" }],
+  ["/village/bibliotheque", { label: "dans la bibliothèque de l'Ours", emoji: "📚", href: "/village" }],
   // Where only the admins go for now: the others read it, and can't follow.
   ["/village/train", { label: "dans le petit train", emoji: "🚂", href: "/village" }],
   ["/village/bois", { label: "quelque part dans les Bois perdus", emoji: "🌲", href: "/village" }],

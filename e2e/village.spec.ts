@@ -385,7 +385,7 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   await expect(page.getByRole("button", { name: "Voir les lumières" })).toHaveCount(0, { timeout: 30_000 });
 });
 
-/** The library behind the wing of the Bear, for those the signs let through: its organ is heard in the village as it is played. */
+/** The library behind the wing of the Bear, open to every member: its organ is heard in the village as it is played. */
 test("the village: the organ of the library", { tag: "@v3" }, async ({ page, browser, baseURL }) => {
   test.setTimeout(480_000);
   await setRole("admin");
@@ -402,6 +402,11 @@ test("the village: the organ of the library", { tag: "@v3" }, async ({ page, bro
   await fromTheSquare(page);
   await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click", undefined, { timeout: 120_000 });
   await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
+  if (process.env.SHOTS) {
+    await expect(page.locator(".vg-door")).toHaveCount(0, { timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${process.env.SHOTS}/porte-ours.png` });
+  }
   await page.locator(".vg-lb", { hasText: "L'aile de l'Ours" }).dispatchEvent("click", undefined, { timeout: 90_000 });
   const cost = () => page.evaluate(() => (document.querySelector("canvas.vg-canvas") as (HTMLCanvasElement & { cost?: { place: string; strokes: number; triangles: number } }) | null)?.cost);
   await expect.poll(async () => (await cost())?.place, { timeout: 120_000 }).toBe("livres");
@@ -459,8 +464,12 @@ test("the village: the organ of the library", { tag: "@v3" }, async ({ page, bro
   await expect(friend.getByText(/joue de l'orgue/)).toBeVisible({ timeout: 30_000 });
   await friend.getByRole("button", { name: "Couper le son" }).dispatchEvent("click");
   await expect(friend.getByRole("button", { name: "Remettre le son" })).toBeVisible();
-  await page.keyboard.down("KeyE");
-  await expect(organ.locator('[data-n="64"]')).toHaveAttribute("data-on", "1");
+  // The piece goes over that key too, and lets it go: struck again until it stays down.
+  await expect(async () => {
+    await page.keyboard.up("KeyE");
+    await page.keyboard.down("KeyE");
+    await expect(organ.locator('[data-n="64"]')).toHaveAttribute("data-on", "1", { timeout: 2000 });
+  }).toPass({ timeout: 60_000 });
   await page.keyboard.up("KeyE");
   await expect(organ.locator('[data-n="64"]')).not.toHaveAttribute("data-on", "1");
   await organ.getByRole("button", { name: "Quitter l'orgue" }).click();

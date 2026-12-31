@@ -11,7 +11,6 @@ export interface Site {
 export const SITES = {
   bois: { n: "Les Bois perdus", open: true, text: "" },
   sud: { n: "La route du sud", open: false, text: "Le professeur Saule monte la garde." },
-  livres: { n: "La bibliothèque", open: false, text: "" },
   communs: { n: "Le potager et les chèvres", open: true, text: "" },
 } as const satisfies Record<string, Site>;
 export type SiteKey = keyof typeof SITES;

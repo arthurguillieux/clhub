@@ -35,17 +35,17 @@ const open = (id: string, shown = true) => {
   return key;
 };
 
-it("is played by one at a time, and heard by those the signs let through", async () => {
+it("is played by one at a time, and heard by all those who are there", async () => {
   const [lea, nour, sam] = ids as [string, string, string],
     [a, b, c] = [open(lea), open(nour, false), open(sam)],
     played = { stops: 3, notes: [[0, 60, 1]] as [number, number, 1][] };
-  expect(await playOrgan(a, played, 1000)).toBe("heard");
-  // Whoever plays has already heard it; until the library opens, the others would wonder where it comes from.
-  expect([heard.get(lea), heard.get(nour), heard.get(sam)]).toEqual([[], [{ by: lea, ...played }], []]);
-  expect(await playOrgan(b, played, 2000)).toBe("taken");
-  expect(await playOrgan(c, played, 2000)).toBe("no");
-  expect(await playOrgan("0".repeat(24), played, 2000)).toBe("unknown");
+  expect(playOrgan(a, played, 1000)).toBe("heard");
+  // Whoever plays has already heard it; everyone else in the village hears it.
+  expect([heard.get(lea), heard.get(nour), heard.get(sam)]).toEqual([[], [{ by: lea, ...played }], [{ by: lea, ...played }]]);
+  expect(playOrgan(b, played, 2000)).toBe("taken");
+  expect(playOrgan(c, played, 2000)).toBe("taken");
+  expect(playOrgan("0".repeat(24), played, 2000)).toBe("unknown");
   // Their turn, once the keyboards are left; and they chose not to be shown.
-  expect(await playOrgan(b, played, 1001 + SEAT_MS)).toBe("heard");
+  expect(playOrgan(b, played, 1001 + SEAT_MS)).toBe("heard");
   expect(heard.get(lea)).toEqual([{ by: null, ...played }]);
 });

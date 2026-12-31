@@ -123,6 +123,41 @@ export function emptyRoom(outline, { w = 5.6, h = 5, d = 6.5, tone = "#4a6fb0", 
             col+=fire*(.10/(.05+dot(o,o)*2.4));
           }
           gl_FragColor=vec4(clamp(col,0.,1.),1.);
+        #elif defined(BOOKS)
+          // The library: books up to the ceiling on both sides, the blue carpet, and far away the pipes of the organ.
+          vec3 gold=vec3(.86,.62,.24);
+          float lum=.34;
+          if(t==k.y&&v.y<0.){
+            col=vec3(.24,.13,.07)*(.85+.3*r1(floor(p.x*2.6)+9.));
+            col=mix(col,vec3(.08,.14,.36),step(abs(p.x),1.05));
+            col=mix(col,gold,step(abs(abs(p.x)-.95),.035));
+          }else if(t==k.y){
+            col=vec3(.05,.09,.24);
+            col=mix(col,gold*.8,step(.94,max(fract(p.x*.7+.5),fract(p.z*.7))));
+          }else if(t==k.z){
+            col=vec3(.07,.10,.24);
+            float i=floor(p.x*3.6),x=abs(fract(p.x*3.6)-.5),top=4.6-abs(p.x)*.75;
+            if(p.y>1.3&&p.y<top)col=mix(vec3(.30,.17,.05),gold*1.35,smoothstep(.5,.12,x))*(.82+.18*step(.5,fract(i*.5)));
+            else if(p.y<=1.3)col=vec3(.26,.14,.07)*(1.-.4*step(.93,fract(p.x*1.4)));
+            lum=.75;
+          }else{
+            // Eight shelves; each book has its width, its height and its cloth.
+            float row=floor(p.y*1.55),y=fract(p.y*1.55),i=floor(p.z*7.5+r1(row+(v.x>0.?40.:0.))),u=fract(p.z*7.5+r1(row+(v.x>0.?40.:0.))),r=r1(i+row*31.+(v.x>0.?7.:0.));
+            vec3 cloth=r<.38?vec3(.13,.23,.52):r<.58?vec3(.40,.10,.13):r<.76?vec3(.12,.30,.24):r<.9?vec3(.52,.36,.18):vec3(.74,.66,.50);
+            col=vec3(.10,.05,.03);
+            if(y>.10&&y<.70+.22*r1(i*1.7+row))col=cloth*(.72+.5*u*(1.-u)*2.)*(1.-.6*step(.93,u));
+            if(abs(y-.30)<.02&&r>.3)col=gold*.9;
+            col=mix(col,vec3(.33,.18,.09),step(y,.10));
+            col=mix(col,gold*.75,step(.955,fract(p.z*.42)));
+          }
+          vec3 warm=vec3(0.);
+          for(int i=0;i<4;i++){
+            vec3 c=vec3(0.,3.5,-size.z*(float(i)+.6)*.24),to=c-p;
+            lum+=.80/(1.+dot(to,to)*.24);
+            float near=dot(c-q,v);
+            if(near>0.){vec3 o=q+v*near-c;warm+=vec3(1.,.66,.28)*(.016/(.010+dot(o,o)*2.2));}
+          }
+          gl_FragColor=vec4(clamp(col*lum*vec3(1.14,1.,.86)+min(warm,vec3(.85)),0.,1.),1.);
         #elif defined(GALLERY)
           // The founders' corridor as it is: their portraits side by side, the red carpet, the candles between them. ALONG: one looks down it from one end, the portraits on the left (1) or on the right (-1).
           vec3 gold=vec3(.80,.56,.20);
