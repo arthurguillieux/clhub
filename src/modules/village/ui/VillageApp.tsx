@@ -59,6 +59,7 @@ import type { Bottles } from "../data/bottles";
 import { BottleBody, BottlesBody, useBottles } from "./Bottles";
 import { Talk, type Words } from "./Talk";
 import { board } from "./TrainCall";
+import { hearOrgan, muteOrgan, standAt, usePlaying } from "./organStore";
 import { TrainRide } from "./TrainRide";
 import { hushTrain, iRide, useTrain } from "./trainStore";
 import { SWORD } from "../domain/woods";
@@ -68,8 +69,13 @@ import { addPiece } from "../domain/edit";
 import { roomsOf, type Work } from "../domain/museum";
 import { useDecorating } from "./useDecorating";
 
+/** What each opening between the shelves of the library looks out on. */
+const VIEWS = ["L'Agora, un soir de neige", "La place, et le grand tableau", "Le parc, les vélos et le bar à jeux", "La porte de l'Agora"];
+
 /** Only for whoever climbs. */
 const Tower = dynamic(() => import("./Tower").then((m) => m.Tower), { ssr: false });
+/** Only for whoever sits down at it. */
+const Organ = dynamic(() => import("./Organ").then((m) => m.Organ), { ssr: false });
 const TowerGate = dynamic(() => import("./TowerGate").then((m) => m.TowerGate), { ssr: false });
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
@@ -96,6 +102,9 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
   const [shown, setShown] = useState(false);
   /** On my bicycle: the admins only, for now. */
   const [riding, setRiding] = useState(false);
+  /** I am at the organ of the library; someone else is. */
+  const [organ, setOrgan] = useState(false);
+  const playing = usePlaying();
   /** On a computer: the mouse can lead the view; whether it does. */
   const [mouse, setMouse] = useState(false);
   const [looks, setLooks] = useState(false);
@@ -388,6 +397,13 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
     return () => hushTrain(false);
   }, [quiet]);
 
+  // The organ of the library, heard from wherever I am; not over the party, nor on the television.
+  const deaf = !!partying || tv || !!trying;
+  useEffect(() => {
+    if (shown && !trying) return hearOrgan((n, yes) => engine.current?.pipe(n, yes));
+  }, [shown, trying]);
+  useEffect(() => standAt(lastHere, deaf), [deaf, scene]);
+
   // The panel pushes the picture aside instead of hiding what it is about.
   useEffect(() => {
     const el = side.current;
@@ -403,7 +419,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
   }, [panel, close]);
 
   // « M » as in message: what I say is written straight away.
-  const free = shown && !revealing && !panel && !editing && !casting && !tv && scene.t !== "tour";
+  const free = shown && !revealing && !panel && !editing && !casting && !tv && !organ && scene.t !== "tour";
   useEffect(() => {
     if (!free) return;
     const onKey = (e: KeyboardEvent) => {
@@ -454,7 +470,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
     engine.current?.walkTo(t, home, enters);
   };
   const here = scene.home ? data?.homes.find((h) => h.id === scene.home) : null;
-  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "train" ? "Le petit train" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : room ? ROOMS[room].n : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
+  const title = scene.t === "agora" ? "L'Agora" : scene.t === "musee" ? "Le musée" : scene.t === "train" ? "Le petit train" : scene.t === "bois" ? "Les Bois perdus" : scene.t === "sud" ? "La route du sud" : scene.t === "livres" ? "La bibliothèque" : scene.t === "est" ? "La forêt de l'est" : climbing ? "La tour" : room ? ROOMS[room].n : here ? (here === mine ? "Chez toi" : `Chez ${householdLabel(here.members.map(nameOf))}`) : "Le village";
   const lost = flat || (failed && !data);
 
   return (
@@ -507,10 +523,12 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
             if (trying || tv) return;
             lastHere = spot;
             iAm(spot);
+            standAt(spot, deaf);
           }}
           onTalk={setTalk}
           onAway={leave}
           onRide={setRiding}
+          onOrgan={setOrgan}
           onMouseLook={mouseLook}
           onBoard={() => void board()}
           onBottle={async () => {
@@ -522,6 +540,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
           onScene={(s) => {
             setScene(s);
             setPanel(null);
+            setOrgan(false);
           }}
           onOpen={(what) => {
             if (what.kind === "chest") return openChest();
@@ -641,9 +660,17 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
                   <Round label={editing ? "Tourner la vue" : "Tourner"} onClick={() => engine.current?.turnView(Math.PI / 4)}>↻</Round>
                 </div>
               )}
-              {!panel && !editing && !casting && (
+              {!panel && !editing && !casting && !organ && (
                 <div className="vg-hud pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                   {untold && !talk && <p className="rounded-full bg-[#0c0c14]/85 px-4 py-2 text-sm font-semibold text-white">Glisse ton doigt pour te promener</p>}
+                  {playing?.audible && !partying && (
+                    <p className="pointer-events-auto flex flex-wrap items-center justify-center gap-x-3 rounded-3xl bg-[#0c0c14]/80 pl-4 text-sm font-semibold text-white">
+                      <span aria-live="polite">{playing.by ? `${nameOf(playing.by)} joue de l'orgue` : "Quelqu'un joue de l'orgue"}</span>
+                      <button type="button" className="min-h-11 rounded-full px-4 underline underline-offset-4 hover:bg-white/15" onClick={() => muteOrgan(!playing.muted)}>
+                        {playing.muted ? "Remettre le son" : "Couper le son"}
+                      </button>
+                    </p>
+                  )}
                   {near && (
                     <div className="pointer-events-auto flex flex-wrap justify-center gap-2">
                       {near.map((c) =>
@@ -662,6 +689,7 @@ export function VillageApp({ start, back: left = null, discovered, trying = null
             </>
           )}
 
+          {organ && shown && !lost && <Organ aloud={!trying} onLeave={() => engine.current?.act("debout")} />}
           {train?.mine && shown && !lost && !panel && <TrainRide key={train.seed} ride={train} onSound={(yes) => engine.current?.trainSound(yes)} onReturn={() => data && !data.souvenirs.some((s) => s.k === "billet") && keep("billet")} />}
           {talk && !panel && !editing && !lost && !train?.mine && <Talk words={talk} onAnswer={(c) => engine.current?.answer(c)} />}
           {editing && mine && !lost && <Decorate festivity={data?.festivity ?? null} granted={data?.granted ?? []} decor={decor} engine={engine} mine={mine} portraits={portraits} tray={side} />}
@@ -867,6 +895,14 @@ function PanelBody({ panel, data, world, inside, portraits, works, lights, onLig
         <strong>En construction</strong>
         <p>{SITES[panel.site].text}</p>
       </div>
+    );
+  if (panel.kind === "between")
+    return (
+      <figure className="vg-between">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a picture of the village, already small */}
+        <img src={`/village/livres/vue${panel.view}.webp`} alt="Le village, vu entre les livres" width={900} height={506} />
+        <figcaption>{VIEWS[panel.view]}</figcaption>
+      </figure>
     );
   if (panel.kind === "plate")
     return (

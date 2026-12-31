@@ -20,6 +20,7 @@ export function sceneName() {
   if (t == "home") return "home:" + world.homes[i]?.id + (up ? ":1" : "");
   // A room by its name: there may be one more of them on another page.
   if (t == "salle") return "salle:" + i;
+  if (t == "livres") return world.scene.maze ? "livres:dedale" : "livres";
   return t == "musee" ? "musee:" + (i < 0 ? i : world.rooms[i]?.id) : t;
 }
 const spotOf = (q) => world.spots.get(q.id);
@@ -29,7 +30,7 @@ export const isHere = (q) => spotOf(q)?.s == sceneName();
 /** The place that goes with it, for those who only look at the village from afar. */
 export const cornerOf = (q) => {
   const s = spotOf(q)?.s;
-  return s ? (s.startsWith("home:") ? AT_HOME : s.startsWith("salle:") ? s.slice(6) : /^(agora|musee)/.test(s) ? "fete" : null) : q.corner;
+  return s ? (s.startsWith("home:") ? AT_HOME : s.startsWith("salle:") ? s.slice(6) : /^(agora|musee|livres)/.test(s) ? "fete" : null) : q.corner;
 };
 
 /** What they are doing on the spot: sitting, reading. */
@@ -152,7 +153,7 @@ export function mySpot(t) {
     r = (v, n) => Math.round(v * n) / n,
     gear = skating() ? "patins" : armed() ? "epee" : null,
     act = gear && shown(),
-    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: job?.how.game ? 0 : r(a % (Math.PI * 2), 10), up: gear ? 0 : r(up || 0, 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}), ...(gear ? { gear } : {}), ...(act ? { act } : {}) },
+    spot = { s: sceneName(), x: r(x, 100), y: r(y, 100), a: job?.how.game ? 0 : r(a % (Math.PI * 2), 10), up: gear ? 0 : r((world.scene.t == "livres" ? world.me.h : 0) + (up || 0), 100), pose: HOWS[how] ?? how, ...(HOWS[how] ? { how } : {}), ...(gear ? { gear } : {}), ...(act ? { act } : {}) },
     key = JSON.stringify(spot);
   if (key == told) return null;
   told = key;

@@ -1,0 +1,36 @@
+/* The console of the organ, under the picture. */
+.vg-organ { position: absolute; inset: auto 0 0; z-index: 4; display: grid; gap: 10px; justify-items: center; padding: 26px 12px max(12px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(10 16 38 / 0.82) 12%, rgb(10 16 38 / 0.95) 45%, #0a1026); color: #f7eedb; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.vg-organ > * { width: 100%; max-width: 1080px; }
+.vg-organ button { min-height: 44px; border: 1px solid rgb(230 184 74 / 0.42); border-radius: 999px; background: rgb(255 255 255 / 0.07); font-size: 0.94rem; font-weight: 600; line-height: 1.25; cursor: pointer; }
+.vg-organ button:hover { background: rgb(255 255 255 / 0.15); }
+.vg-organ button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.vg-organ button:disabled { opacity: 0.4; cursor: default; }
+.vg-organ [aria-pressed="true"] { border-color: #e6b84a; background: #e6b84a; color: #2a1a03; }
+.vg-organ [aria-pressed="true"]:hover { background: #f1c961; }
+.vg-organ .vg-organ-up { width: auto; justify-self: center; padding: 0 20px; background: #f7eedb; color: #2a1a03; }
+.vg-organ .vg-organ-up:hover { background: #fff; }
+.vg-organ-row { display: flex; gap: 8px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
+.vg-organ-row > button { flex: none; padding: 5px 16px; }
+.vg-organ-row > :first-child { margin-left: auto; }
+.vg-organ-row > :last-child { margin-right: auto; }
+.vg-organ-row b, .vg-organ-row span { display: block; }
+.vg-organ-row b + span { font-size: 0.82rem; font-weight: 400; }
+.vg-organ-board { display: flex; gap: 14px; align-items: stretch; }
+.vg-organ-board > button { flex: none; width: 52px; padding: 0 4px; border-radius: 12px; font-size: 0.82rem; }
+.vg-organ-keys { position: relative; flex: 1; height: clamp(104px, 19vh, 160px); margin: 7px 0; border-radius: 5px 5px 11px 11px; background: #2a1508; box-shadow: 0 0 0 6px #2a1508, 0 0 0 8px rgb(217 165 60 / 0.55); touch-action: none; }
+.vg-organ-keys i { position: absolute; top: 0; height: 100%; border: 1px solid #6b563a; border-radius: 0 0 7px 7px; background: linear-gradient(#e9dfc6, #fffaf0 18%); }
+.vg-organ-keys .vg-black { z-index: 1; height: 61%; border: 0; border-radius: 0 0 5px 5px; background: linear-gradient(#3a3040, #120c14); box-shadow: 0 3px 5px rgb(0 0 0 / 0.55); }
+.vg-organ-keys [data-on="1"] { background: #e6b84a; }
+.vg-organ-hint { font-size: 0.86rem; text-align: center; color: #b9c4e6; }
+@media (pointer: coarse) { .vg-organ-hint { display: none; } }
+@media (max-height: 620px) { .vg-organ { gap: 6px; } .vg-organ-keys { height: 100px; } }
+@media (min-width: 1000px) { .vg-organ { grid-template-columns: auto auto; max-width: none; justify-content: center; } .vg-organ > .vg-organ-row { width: auto; } .vg-organ-up, .vg-organ-board, .vg-organ-hint { grid-column: 1 / -1; } }
+/* What one sees between two shelves. */
+.vg-between { margin: 0; padding: 14px 14px 18px; }
+.vg-between img { width: 100%; border: 14px solid #3a1f0e; border-image: repeating-linear-gradient(90deg, #23478f 0 22px, #7a1f2c 0 37px, #1f5a42 0 60px, #b0782f 0 73px, #16305f 0 99px, #5a1622 0 116px) 26; }
+.vg-between figcaption { margin-top: 12px; font-weight: 700; text-align: center; }
+/* The doors of the library, then the light one goes through behind its shelves. */
+.vg-door[data-look="books"] { --leaf: #1d3a78; --deep: #2a4e98; --line: #d9b25a; }
+.vg-door[data-look="gold"] { --leaf: #ffdf9e; }
+.vg-door[data-look="gold"] .vg-shutter { background: var(--leaf); }
+.vg-door[data-look="gold"] .vg-shutter > b, .vg-door[data-look="gold"] .vg-shutter::after { display: none; }

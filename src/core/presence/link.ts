@@ -73,7 +73,7 @@ function hello(h: Hello) {
   if (mine) void step();
 }
 
-const EVENTS = ["here", "beat", "voices", "line", "face", "unsaid", "spot", "train"];
+const EVENTS = ["here", "beat", "voices", "line", "face", "unsaid", "spot", "train", "orgue"];
 function open() {
   clearTimeout(timer);
   source?.close();
@@ -172,6 +172,15 @@ export function iAm(spot: unknown) {
   mine = spot;
   if (busy) late = true;
   else void step(!spot);
+}
+/** Said to the club from this page, with its key: what is played or done from moment to moment, too often for an action. False: it wasn't heard. */
+export async function sayAs(url: string, what: object): Promise<boolean> {
+  if (!key) return false;
+  try {
+    return (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, ...what }) })).ok;
+  } catch {
+    return false;
+  }
 }
 async function step(last = false) {
   if (!key) return; // said again once the club has answered

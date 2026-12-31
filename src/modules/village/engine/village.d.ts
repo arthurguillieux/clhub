@@ -50,6 +50,8 @@ export interface Listeners {
   onBoard?(): void;
   /** A bottle hangs at the end of my line: whose, the page finds out, then `giveBack`. */
   onBottle?(): void;
+  /** I sit down at the organ of the library, or get up from it. */
+  onOrgan?(yes: boolean): void;
   /** I got on my bicycle, or off it. */
   onRide?(yes: boolean): void;
   /** The mouse leads the view, or has been given back. */
@@ -87,6 +89,8 @@ export function act(choice?: string): void;
 export function ride(yes: boolean): void;
 /** Where the little train is, who sits in it: my villager follows my seat, wherever they are. Null: it is at its platform. */
 export function train(ride: Ride | null): void;
+/** A pipe of the organ sounds, or stops: it glows for whoever is in front of it (60: the middle C). */
+export function pipe(note: number, on: boolean): void;
 /** Its whistle and its steam, for me alone. */
 export function trainSound(yes: boolean): void;
 /** The sword: a stroke at once; kept down then let go, all the way round. */

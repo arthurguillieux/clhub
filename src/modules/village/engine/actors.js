@@ -11,6 +11,7 @@ import { homeHere } from "./stairs";
 import { bend, clamp, now, pick, radial, still, tex } from "./bricks";
 import { knit, unravel } from "./knit";
 import { dogModel, villager } from "./people";
+import { costumed } from "./costumes";
 import { catModel } from "./pets";
 import { bfs } from "./scenes";
 import { space, target, wholeDistance } from "./space";
@@ -92,7 +93,7 @@ const sizeOnStage = (q) => (world.scene.t == "village" ? 0.84 : 1) * (q.kid ? 0.
 /** Dresses someone (again if their look has changed), and gives them a name and a bubble. */
 /** Sekhmet's dresses don't bend by themselves, as legs do: seated, she is another figure (sekhmet.js). */
 export function fold(q) {
-  const seated = q.o?.es == SEKHMET && !!q.job?.on && q.job.how?.pose == "sit";
+  const seated = q.o?.es == SEKHMET && !!q.job?.on && (q.job.how?.pose == "sit" || q.job.how?.pose == "orgue");
   if (seated == !!q.folded || !q.g) return;
   q.folded = seated;
   dress(q);
@@ -103,7 +104,7 @@ export function dress(q) {
     look = JSON.stringify(o);
   if (!q.g || q.worn != look) {
     if (q.g) undress(q);
-    q.g = q.cat ? catModel(q.o.coat) : q.dog ? dogModel(q.o.coat) : (q.make?.() ?? villager(o));
+    q.g = q.cat ? catModel(q.o.coat) : q.dog ? dogModel(q.o.coat) : (q.make?.() ?? (o.cos != null ? costumed(o) : villager(o)));
     q.g.traverse((m) => (m.castShadow = false));
     knit(q.g);
     q.g.add(under());
@@ -181,7 +182,7 @@ const onDeck = ({ x, y }) => {
 export const stand = (q) => {
   if (rideOn(q)) return;
   // What they stand on: a terrace, the hill.
-  q.base = world.scene.t == "village" ? onDeck(q) + rise(q.x + 0.5, q.y + 0.5) : (world.stage.lift?.(q.x, q.y) ?? 0);
+  q.base = world.scene.t == "village" ? onDeck(q) + rise(q.x + 0.5, q.y + 0.5) : (world.stage.lift?.(q.x, q.y, q) ?? 0);
   q.g.position.set(q.x + 0.5, (world.scene.t == "village" ? 0.09 : 0.02) + q.base + (q.up || 0), q.y + 0.5);
   q.g.rotation.y = q.a;
 };

@@ -1,5 +1,6 @@
 import * as T from "three";
 import { CAPUCHIN, NATURAL_FUR, PLAIN_LOOK, SEKHMET } from "../domain/look";
+import { SITES } from "../domain/sites";
 import { clothsOf, WINGS, wingName } from "../domain/wings";
 import { Batch, bend, blank, clamp, shade } from "./bricks";
 import { ogive, WALLS } from "./greathall";
@@ -12,13 +13,14 @@ import { blaze, brazier, statue } from "./temple";
 import { glimpse } from "./wing";
 import { emptyRoom, worksite } from "./worksite";
 
+const BEAR = 1;
 /** The Agora's wings as they are today: each with the founder it goes to and their totem. */
 export const wings = () =>
   WINGS.map((w) => {
     const f = w.seat == null ? null : world.founders.find((q) => q.seat == w.seat),
       totem = f?.totem ?? null;
-    // Hers is finished: one goes in.
-    return { ...w, ...clothsOf(w, totem), open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), totem, name: wingName(w, totem) };
+    // Hers is finished: one goes in. The library of the Bear stands behind its sign, for those the signs let through.
+    return { ...w, ...clothsOf(w, totem), open: w.seat == null, hers: totem == SEKHMET, may: w.seat != null && mayPass(w.seat), books: totem == BEAR && (SITES.livres.open || mayPass(w.seat)), totem, name: wingName(w, totem) };
   });
 
 const inks = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));

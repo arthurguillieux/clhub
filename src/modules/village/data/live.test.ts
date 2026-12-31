@@ -34,6 +34,9 @@ it("only believes what makes sense", () => {
   expect(spotFrom({ ...at("bois"), gear: "epee", act: { k: "saut", n: 4 } })).toEqual({ ...at("bois"), gear: "epee" });
   expect(spotFrom({ ...at("bois"), gear: "toString", act: { k: "coup", n: 4 } })).toEqual(at("bois"));
   expect(spotFrom({ ...at("agora"), pose: "sit", how: "toString" })).toEqual({ ...at("agora"), pose: "sit" });
+  // Among the books one climbs higher than anywhere else, and one sits at the organ.
+  for (const one of [{ ...at("livres"), up: 18, pose: "sit" as const, how: "orgue" }, { ...at("livres:dedale"), up: -240 }]) expect(spotFrom(one)).toEqual(one);
+  for (const v of [{ ...at("agora"), up: 240 }, { ...at("livres"), up: 5000 }, at("livres:cave")]) expect(spotFrom(v)).toBeNull();
   for (const v of [null, {}, at("band"), at("home:chez-moi"), { ...at("agora"), x: "1" }, { ...at("agora"), x: 1e9 }, { ...at("agora"), y: NaN }]) expect(spotFrom(v)).toBeNull();
 });
 

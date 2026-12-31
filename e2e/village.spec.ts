@@ -385,6 +385,76 @@ test("the village: the wing of Sekhmet", { tag: "@v2" }, async ({ page }) => {
   await expect(page.getByRole("button", { name: "Voir les lumières" })).toHaveCount(0, { timeout: 30_000 });
 });
 
+/** The library behind the wing of the Bear, for those the signs let through: its organ is heard in the village as it is played. */
+test("the village: the organ of the library", { tag: "@v3" }, async ({ page, browser, baseURL }) => {
+  test.setTimeout(480_000);
+  await setRole("admin");
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 0, 'totem', 1, 'motto', null)) from member where id = ${ME}`);
+  const [neighbour] = await sql("insert into \"user\" (id, name, email, email_verified) values ($1, 'Voisine Essai', $2, true) returning id", [randomUUID(), NEXT_DOOR]);
+  await sql("insert into member (user_id, role) values ($1, 'admin')", [neighbour!.id]);
+  await sql("insert into village_member (member_id, raised_at) select id, now() from member where user_id = $1", [neighbour!.id]);
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch({ timeout: 150_000 });
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await fromTheSquare(page);
+  await page.locator(".vg-lb", { hasText: "L'Agora" }).dispatchEvent("click", undefined, { timeout: 120_000 });
+  await page.getByRole("button", { name: "Entrer dans l'Agora" }).click({ timeout: 150_000 });
+  await page.locator(".vg-lb", { hasText: "L'aile de l'Ours" }).dispatchEvent("click", undefined, { timeout: 90_000 });
+  const cost = () => page.evaluate(() => (document.querySelector("canvas.vg-canvas") as (HTMLCanvasElement & { cost?: { place: string; strokes: number; triangles: number } }) | null)?.cost);
+  await expect.poll(async () => (await cost())?.place, { timeout: 120_000 }).toBe("livres");
+  // Its budget, as for the other places (at the end of this file): nobody comes back straight in here.
+  const { strokes, triangles } = (await cost())!;
+  expect([strokes, triangles / 1000].map(Math.round)).toEqual([Math.min(Math.round(strokes), 30), Math.min(Math.round(triangles / 1000), 240)]);
+  // Straight ahead, to the keyboards.
+  const sit = page.getByRole("button", { name: "Jouer de l'orgue" });
+  await expect(async () => {
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout(1500);
+    await page.keyboard.up("ArrowUp");
+    await expect(sit).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 120_000 });
+  await sit.click();
+  const organ = page.getByRole("region", { name: "L'orgue" });
+  await expect(organ).toBeVisible();
+  if (process.env.SHOTS) {
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: `${process.env.SHOTS}/orgue.png` });
+    await page.setViewportSize({ width: 390, height: 780 });
+    await page.waitForTimeout(6000);
+    await page.screenshot({ path: `${process.env.SHOTS}/orgue-tel.png` });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+
+  const other = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+  const friend = await other.newPage();
+  await friend.goto("/sign-in");
+  await friend.getByLabel("Ton adresse mail").fill(NEXT_DOOR);
+  await friend.getByRole("button", { name: "Recevoir mon lien de connexion" }).click();
+  await expect(friend.getByText("Vérifie ta boîte mail")).toBeVisible();
+  await friend.goto(await waitForLoggedUrl(`Magic link for ${NEXT_DOOR}:`));
+  await friend.waitForURL((url) => !url.pathname.startsWith("/sign-in"));
+  await friend.goto("/village");
+  await expect(friend.getByRole("button", { name: "Dire quelque chose" })).toBeVisible({ timeout: 150_000 });
+
+  // One piece by itself, then my own hand over it, with the letters of the computer.
+  await organ.getByRole("group", { name: "Les morceaux que l'orgue joue tout seul" }).getByRole("button").first().click();
+  await expect(friend.getByText(/joue de l'orgue/)).toBeVisible({ timeout: 30_000 });
+  await friend.getByRole("button", { name: "Couper le son" }).dispatchEvent("click");
+  await expect(friend.getByRole("button", { name: "Remettre le son" })).toBeVisible();
+  await page.keyboard.down("KeyE");
+  await expect(organ.locator('[data-n="64"]')).toHaveAttribute("data-on", "1");
+  await page.keyboard.up("KeyE");
+  await expect(organ.locator('[data-n="64"]')).not.toHaveAttribute("data-on", "1");
+  await organ.getByRole("button", { name: "Quitter l'orgue" }).click();
+  await expect(organ).toHaveCount(0);
+  await expect(friend.getByText(/joue de l'orgue/)).toHaveCount(0, { timeout: 30_000 });
+  expect(errors).toEqual([]);
+  await other.close();
+});
+
 /** In the ring, one plants a banner to challenge someone; it can be taken back until they answer, and then one goes and plays. */
 test("the village: a challenge in the ring", async ({ page }) => {
   test.setTimeout(420_000);

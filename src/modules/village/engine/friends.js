@@ -2,6 +2,7 @@ import { biscuitModel } from "./bag";
 import { now, pick, still } from "./bricks";
 import { dance, reached, say, somewhere, turnTo, walk } from "./actors";
 import { getUp, obey } from "./life";
+import { partOf } from "./pretend";
 import { space } from "./space";
 import { world } from "./state";
 
@@ -208,7 +209,8 @@ function answer(q) {
   }
   q.sulked = false;
   dance(q, 1500);
-  say(q, pick(["Coucou ! 😄", "Ouiii ! 😄", "On joue ? 😄"]), 2300);
+  const part = partOf(q);
+  say(q, pick(part ? part.hello : ["Coucou ! 😄", "Ouiii ! 😄", "On joue ? 😄"]), part ? 3200 : 2300);
   q.tag = now() + FOLLOWS;
 }
 

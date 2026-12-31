@@ -7,7 +7,9 @@ import { AT_HOME } from "../domain/whereabouts";
 import { besideOf } from "../domain/grove";
 import { gateOf, lotOf, PLOT, roads, WAYS } from "../domain/lots";
 import { askAhead, askPrograms, forgetPrograms, programsReady } from "./programs";
-import { behindDoor, builtBehind, doorLife, dropDoor, shutDoor } from "./door";
+import { behindDoor, builtBehind, doorLife, dropDoor, openDoor, shutDoor } from "./door";
+import { WALLS } from "./greathall";
+import { wings } from "./portals";
 import { lamp, paintLamps } from "./lamplight";
 import { clearQuarters, joinOne, takeApart } from "./quarters";
 import { makePace } from "../domain/pace";
@@ -110,6 +112,7 @@ import { EMPTY_ENTRY, emptyRoomScene, inEmptyRoom, inShell, SHELL_ENTRY, shellOf
 import { MUSEUM_ENTRY, museumScene } from "./museum";
 import { FROM_ROOMS, gazes, recall, WING_ENTRY, wingLife, wingScene } from "./wing";
 import { abed, online, together, world } from "./state";
+import { costumes, pretend, worn } from "./pretend";
 import { hearWatering, tendPlant, wateringLife } from "./watering";
 import { catMind, catsLife } from "./cats";
 import { climbing, homeHere, offStairs, onThisFloor, takeStairs, topOf } from "./stairs";
@@ -127,6 +130,10 @@ import { callWonders, dismissWonders, flipping, hearWonders, meetWonder, runTurk
 let host = null;
 let stopped = true;
 let hidden = false;
+/** The library, a place of its own (library.js): only fetched by whoever goes there. */
+let books = null;
+const fetchLibrary = () => import("./library").then((m) => (books = m));
+const inLibrary = () => world.scene.t == "livres" && !!books;
 /** What the page listens to: village.d.ts › Listeners. */
 let on = {};
 
@@ -272,7 +279,11 @@ function light() {
   // As much room as one square of the shadow is wide: less, and what the light grazes is hatched, most of all on a phone.
   sun.shadow.normalBias = Math.max(0.02, ((2 * q) / sun.shadow.mapSize.x) * 1.1);
   s.updateProjectionMatrix();
-  renderer.toneMappingExposure = inn ? 1.05 : m.ex;
+  // A place with a mist of its own: nothing of the sky.
+  const { back } = world.stage;
+  sky.visible = !back;
+  space.background = back ?? null;
+  renderer.toneMappingExposure = back ? 1.25 : inn ? 1.05 : m.ex;
   uO.value = inn ? 0.8 : m.glow;
   MAT.po.opacity = inn ? 0.35 : 0.42 * m.glow;
   MAT.dm.emissiveIntensity = m.lit ? 0.5 : 0.05;
@@ -399,7 +410,7 @@ function build() {
       delete grounds[k];
     }
   const { t, i, up } = world.scene;
-  const stage = (world.stage = t == "band" ? fromAfar(bandScene) : t == "village" ? fromAfar(villageScene) : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "train" ? trainScene() : t == "tour" ? towerScene() : t == "salle" ? roomScene(i) : homeScene(i, up));
+  const stage = (world.stage = t == "band" ? fromAfar(bandScene) : t == "village" ? fromAfar(villageScene) : t == "agora" ? agoraScene() : t == "musee" ? museumAt(i) : t == "bois" ? lostScene(world.scene) : t == "sud" ? southScene() : t == "est" ? forest() : t == "train" ? trainScene() : t == "tour" ? towerScene() : t == "livres" ? books.libraryScene(renderer) : t == "salle" ? roomScene(i) : homeScene(i, up));
   if (stage.exit) signOut(stage);
   prune(discard);
   stage.G.forEach((g) => space.add(g));
@@ -409,7 +420,7 @@ function build() {
     joinUp(behindDoor() ? 4000 : 0);
   }
   layGrid();
-  openWays(t == "band" ? null : t == "home" ? entryOf(homeHere()) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" || t == "train" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
+  openWays(t == "band" ? null : t == "home" ? entryOf(homeHere()) : t == "village" ? AGORA_DOOR : t == "musee" ? museumIn(i) : t == "bois" ? arriveBy(cameBy(world.scene)) : t == "sud" ? SOUTH_ENTRY : t == "est" ? FROM_VILLAGE : t == "tour" || t == "train" || t == "livres" ? null : t == "salle" ? ROOMS[i].exit : HALL_ENTRY);
   settleDown();
   world.cast.forEach((q) => {
     if (t != "band" && !isLed(q)) bringBack(q);
@@ -483,7 +494,7 @@ const belongs = (q) => {
   // Everyone climbs a tower of their own.
   if (t == "tour" || t == "train") return false;
   if (isLed(q) && q.on && t != "band" && !partying()) return isHere(q);
-  if (t == "musee" || t == "bois" || isAway()) return false;
+  if (t == "musee" || t == "bois" || t == "livres" || isAway()) return false;
   if (t == "salle") return q.on && !partying() && cornerOf(q) == i;
   if (partying() && (t == "agora" || t == "village")) return t == "agora";
   if (!q.on) return false;
@@ -548,7 +559,7 @@ const doorOf = (i) => {
 };
 
 /** Which part of the museum, for the page to say where I am. */
-const partOf = () => (world.scene.t != "musee" ? null : isHers() ? "sekhmet" : inShell() != null || inEmptyRoom() != null ? "chantier" : "musee");
+const partOf = () => (world.scene.t == "livres" ? "chantier" : world.scene.t != "musee" ? null : isHers() ? "sekhmet" : inShell() != null || inEmptyRoom() != null ? "chantier" : "musee");
 
 /** What the door to a place looks like, and what is written on it. */
 function doorTo({ t, i }) {
@@ -557,6 +568,8 @@ function doorTo({ t, i }) {
   if (t == "salle") return [i, ROOMS[i].n];
   if (t == "home") return ["home", labelOf(i)];
   if (t == "agora") return ["hall", "L'Agora"];
+  // From the shelves to the labyrinth and back: one goes through the light.
+  if (t == "livres") return from.t == "livres" ? ["gold", ""] : ["books", "La bibliothèque"];
   if (t == "musee") return ["hall", i < -1 ? "" : "Le musée"];
   // Out through the door one is behind.
   return [from.t == "salle" ? from.i : from.t == "agora" || from.t == "musee" ? "hall" : from.t == "home" ? "home" : "leaves", "Le village"];
@@ -571,9 +584,18 @@ function travel(scene, at) {
   onOpening = null;
   shutDoor(host, ...doorTo(scene), () => {
     if (stopped) return dropDoor();
-    if (world.scene == from) go(scene, at);
-    askPrograms(renderer);
-    builtBehind();
+    const enter = () => {
+      if (stopped) return;
+      if (world.scene == from) go(scene, at);
+      askPrograms(renderer);
+      builtBehind();
+    };
+    if (scene.t != "livres" || books) return enter();
+    fetchLibrary().then(enter, () => {
+      if (stopped) return;
+      openDoor();
+      say(world.me, "🤔 La porte résiste. Je réessaie dans un instant.", 4200);
+    });
   });
 }
 export function go(scene, at, evening = false) {
@@ -610,7 +632,8 @@ export function go(scene, at, evening = false) {
   since = stirred = now();
   unseen = true;
   canvas.style.touchAction = scene.t == "band" ? "pan-y" : "none";
-  lens.fov = scene.t == "band" ? 6 : scene.t == "agora" ? 38 : 28;
+  lens.fov = scene.t == "band" ? 6 : scene.t == "agora" ? 38 : scene.t == "livres" ? books.wide() : 28;
+  lens.near = scene.t == "livres" ? 0.1 : 0.5;
   measure();
   stopEditing();
   world.cast.forEach((q) => leaveStage(q));
@@ -620,6 +643,7 @@ export function go(scene, at, evening = false) {
   keys.clear();
   build();
   if (!isHers()) leaveHers();
+  if (scene.t != "livres") books?.leaveLibrary();
   // The Agora is entered from the south, the museum right opposite: one looks at it straight ahead.
   Object.assign(target, scene.t == "agora" ? REST() : { a: 0.78, p: scene.t == "village" ? 0.52 : 0.66, u: 0, ...world.stage.look });
   const { me, stage, homes } = world;
@@ -680,6 +704,12 @@ export function go(scene, at, evening = false) {
   } else if (scene.t == "bois" || isAway()) {
     enter(me, ...(at ?? (scene.t == "sud" ? SOUTH_ENTRY : scene.t == "est" ? FROM_VILLAGE : scene.t == "tour" ? towerEntry() : arriveBy(cameBy(scene)))));
     others().filter(belongs).slice(0, 12).forEach(appear);
+  } else if (scene.t == "livres") {
+    books.arrive(me);
+    world.cast.push(me);
+    dress(me);
+    others().filter(belongs).slice(0, 12).forEach(appear);
+    if (books.storey()) say(me, books.storey(), 3200);
   } else if (scene.t == "train") enter(me, 0, 0);
   else if (scene.t == "salle") {
     enter(me, ...(at ?? ROOMS[scene.i].exit));
@@ -709,7 +739,7 @@ export function go(scene, at, evening = false) {
       .slice(0, 12)
       .forEach((q) => come(q, () => enter(q, ...somewhere())));
   }
-  if (scene.t != "band") me.a = scene.t == "village" ? 0.6 : Math.PI;
+  if (scene.t != "band" && scene.t != "livres") me.a = scene.t == "village" ? 0.6 : Math.PI;
   fit();
   snap();
   arrival = 0;
@@ -889,6 +919,8 @@ function touch(t) {
   const home = homeHere();
   if (k == "new") return on.onRoom?.(...a.split(":").map(Number));
   if (world.edit || shaking() || takingSword() || suiting() || punished() || led() || repelled() || climbing() || aboard() || behindDoor()) return;
+  if (k == "livres") return travel({ t: "livres" });
+  if (inLibrary()) return meetLibrary(k, a);
   if (k == "train") return on.onBoard?.();
   if (k == "gare" && a == "porte") return travel({ t: "salle", i: "labo" });
   if (meetStation(k, a, walk)) return;
@@ -1183,8 +1215,8 @@ function daylightPasses(t) {
   sunDue = t + 30_000;
   const before = airKey();
   world.sun = sunHeight(Date.now());
-  // Some child goes to bed, or gets up: like someone who comes or goes.
-  const naps = JSON.stringify(world.homes.map((h) => h.kids.map(abed)));
+  // Some child goes to bed, gets up, or puts a costume on: like someone who comes or goes.
+  const naps = JSON.stringify([world.homes.map((h) => h.kids.map(abed)), costumes()]);
   if (naps != napping) {
     napping = naps;
     if (latest) return update(latest);
@@ -1213,6 +1245,14 @@ function steer(dt) {
   if (world.edit || takingSword() || suiting() || punished() || led() || repelled() || climbing() || inTower() || aboard()) return false;
   const asked = asking();
   if (!asked || !world.cast.includes(me)) return false;
+  if (inLibrary()) {
+    if (books.atOrgan()) return false;
+    const [dx, dy] = wanted();
+    turnTo(me, Math.atan2(dx, dy), dt);
+    // Going sideways, the eye comes round behind me by itself.
+    if (!looking() && asked[1] > -0.6) target.a -= asked[0] * asked[2] * dt * 0.0006;
+    return books.stride(dx, dy, dt * asked[2] * 0.0052);
+  }
   if (scene.t == "band") {
     const kx = Math.sign(asked[0]);
     if (!kx) return false;
@@ -1469,6 +1509,7 @@ function aim(t, dt) {
   }
   const e = still ? 1 : 1 - Math.exp(-dt * (t < slowUntil ? 0.0012 : looking() ? 0.018 : 0.0065)),
     [ox, oy] = shift();
+  if (inLibrary()) return books.libraryLife(t, dt, e);
   const rising = arrive();
   for (const k of ["x", "y", "d", "a", "p", "u"]) if (rising == null) view[k] += (target[k] - view[k]) * e;
     else view[k] = THRESHOLD[k] + (target[k] - THRESHOLD[k]) * rising;
@@ -1622,6 +1663,28 @@ let cameIn = null,
 /** The dog that was just touched: what can be done with it, even from afar. */
 let called = null;
 const onStage = (q) => world.cast.includes(q);
+/** Among the books: its doors, its organ, what one sees between two shelves. */
+function meetLibrary(k, a) {
+  if (k == "who") return on.onOpen?.({ kind: "person", who: a });
+  if (k == "orgue") {
+    books.sitAtOrgan();
+    keys.clear();
+    return on.onOrgan?.(true);
+  }
+  if (k == "debout") {
+    books.leaveOrgan();
+    return on.onOrgan?.(false);
+  }
+  if (k == "dedale") return travel({ t: "livres", maze: true });
+  if (k == "rayons") return travel({ t: "livres", by: "dedale" });
+  if (k == "entre") return on.onOpen?.({ kind: "between", view: +a });
+  if (k == "ville" || k == "dehors") return travel(...libraryWayOut());
+}
+/** In front of its door, on the side of the Agora. */
+function libraryWayOut() {
+  const { x, y, a } = WALLS[wings().find((w) => w.books)?.side ?? "nw"];
+  return [{ t: "agora" }, [Math.floor(x + Math.sin(a) * 2.6), Math.floor(y + Math.cos(a) * 2.6)]];
+}
 /** A neighbour tells what they are doing, a child is greeted, a dog waits for what I choose. */
 function touchPerson(q) {
   if (q.npc) return;
@@ -1642,6 +1705,14 @@ function descend() {
 function lookAround() {
   let best = null,
     least = 9;
+  if (inLibrary()) {
+    const those = books.atOrgan() ? [{ t: "debout", n: "Me lever" }] : books.choices(),
+      n = those.map((c) => c.n).join();
+    if ((near?.n ?? "") == n) return;
+    near = those.length ? { t: those[0].t, n } : null;
+    // At the organ, one gets up from its own panel.
+    return on.onNear?.(those.length && !books.atOrgan() ? those : null);
+  }
   if (aloft() && !popping) {
     if (near?.t == "land") return;
     near = { t: "land", n: "Redescendre" };
@@ -1812,9 +1883,10 @@ function frame() {
       const { t: scene } = world.scene;
       const lives = scene == "home" || (scene == "agora" && q != world.me && !q.npc) || (scene == "salle" && q != world.me) || ((scene == "village" || scene == "salle") && q.job?.how);
       if (lives && !led) liveAtHome(q, walking, t, dt, scene != "village" && (q != world.me || (scene == "salle" ? !!q.job?.on && !q.job.how.stay : leftAlone(t))));
-      if (lives && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
+      if ((lives || scene == "livres") && q.job?.on && !walking && !(q.dance > t)) pose(q, t, dt, still ? 0 : 1);
       else animate(q, walking, t, still ? 0 : 1, dt);
       gestures(q, walking, t);
+      if (q.kid) pretend(q, t);
       if (scene == "bois" && q == world.me) swordArm(q, walking, t, dt);
       if (scene == "band" && !walking) turnTo(q, 0, dt * 0.5);
       // Through the door, and gone.
@@ -1912,7 +1984,10 @@ function frame() {
     near = null;
     on.onNear?.(null);
   }
-  if (frames % 6 == 0 && !dancing && !fete && aboard()) lookAround();
+  if (frames % 6 == 0 && !dancing && !fete && (aboard() || inLibrary())) {
+    lookAround();
+    lendMouse();
+  }
   else if (frames % 6 == 0 && !dancing && !fete) {
     outOrIn();
     lookAround();
@@ -2032,7 +2107,7 @@ document.addEventListener("mousemove", (e) => {
   // Some browsers answer one move with a leap.
   const [mx, my] = [e.movementX, e.movementY].map((v) => clamp(v, -160, 160));
   target.a = turnsFree() ? target.a - mx * 0.0032 : clamp(target.a - mx * 0.0032, 0.1, 1.47);
-  target.p = clamp(target.p + my * 0.0024, 0.16, 1.35);
+  target.p = clamp(target.p + my * 0.0024, inLibrary() ? -1.05 : 0.16, 1.35);
 });
 canvas.addEventListener(
   "pointerdown",
@@ -2124,6 +2199,8 @@ canvas.addEventListener("pointermove", (e) => {
       my = (a[1] + b[1]) / 2 - grip.middle[1];
     if (!aloft() && (grip.slid || Math.hypot(mx, my) > 14)) {
       grip.slid = true;
+      // Among the books, two fingers look around, up to the last storeys.
+      if (inLibrary()) return void Object.assign(target, { a: grip.from.a - mx * 0.006, p: grip.from.p + my * 0.006 });
       slideView(mx, my);
     }
     return;
@@ -2169,7 +2246,7 @@ canvas.addEventListener("pointermove", (e) => {
   // One finger of the two was lifted: the other doesn't start anything.
   if (grip.pinch || inTower()) return;
   // Aboard the train there is nowhere to walk to: one looks around.
-  if (aboard()) return lookAbout(dx, dy);
+  if (aboard() || (inLibrary() && !stick && !leads(e))) return lookAbout(dx, dy);
   if (stick || leads(e)) {
     if (!stick) {
       on.onLead?.();
@@ -2246,6 +2323,7 @@ function release(e) {
   if (world.scene.t == "band") return on.onEnter?.(null);
   const who = personAt(e.clientX, e.clientY);
   if (who) return touchPerson(who);
+  if (inLibrary()) return;
   const g = hit(e.clientX, e.clientY);
   // Something of my garden: one walks to it, as to any place.
   if (g && !g.userData.t.startsWith("yard:") && touch(g.userData.t) !== false) return;
@@ -2274,7 +2352,7 @@ const CODE = ["u", "u", "d", "d", "l", "r", "l", "r", "b", "a"];
 let typed = 0;
 /** One more key, or one more swipe of a finger: « ba » is a tap, which stands for either letter. */
 function secret(k) {
-  if (world.edit || popping || world.scene.t == "band") return void (typed = 0);
+  if (world.edit || popping || inLibrary() || world.scene.t == "band") return void (typed = 0);
   typed = k == CODE[typed] || (k == "ba" && typed > 7) ? typed + 1 : k == "u" ? (typed == 2 ? 2 : 1) : 0;
   if (typed < CODE.length) return;
   typed = 0;
@@ -2350,6 +2428,7 @@ canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());
 canvas.addEventListener("webglcontextrestored", () => {
   strike();
   prune(discard, true);
+  books?.leaveLibrary();
   for (const k in grounds) delete grounds[k];
   if (world.me) build();
 });
@@ -2376,6 +2455,8 @@ function goBackTo({ s, x, y }) {
   if (k == "train") return go({ t: "village" }, DOORSTEP(0));
   if (k == "tour") return go({ t: "est" }, TOWER_GATE);
   if (k == "bois") return go({ t: "village" }, AT_GATE);
+  // The labyrinth isn't the same twice: back in front of its door.
+  if (k == "livres") return go(...libraryWayOut());
   if (k == "home") return i < 0 ? go({ t: "village" }) : (go({ t: "home", i, up: !!up }, cell), standSafe(cell));
   // Its rooms aren't known yet, on arriving: from the corridor they are a step away.
   if (k == "musee") return +a < 0 ? (go({ t: "musee", i: +a }, cell), standSafe(cell)) : go({ t: "musee", i: i < 0 ? HALLWAY : i }, i < 0 ? undefined : cell);
@@ -2404,7 +2485,7 @@ export function mount(element, scene, homeId, listeners, asReveal, back = null) 
   // Arriving: a door too, that opens on a village that is ready. Not over the band of the home page, nor over the reveal.
   if (!asReveal && scene != "band") {
     const [k, a] = (back?.s ?? scene).split(":");
-    shutDoor(host, ...doorTo({ t: k == "home" || k == "train" ? "village" : k, i: k == "salle" ? a : k == "musee" ? +a : undefined }));
+    shutDoor(host, ...doorTo({ t: k == "home" || k == "train" ? "village" : k == "livres" ? "agora" : k, i: k == "salle" ? a : k == "musee" ? +a : undefined }));
     builtBehind();
     // While the village is being built, the graphics card gets ready to draw it.
     askAhead(renderer, [sun, daylight], samples());
@@ -2445,6 +2526,7 @@ function rest() {
   strike();
   clearQuarters(null, discard);
   leaveHers();
+  books?.leaveLibrary();
   washAway();
   prune(discard, true);
   dismissWild();
@@ -2490,7 +2572,7 @@ function sceneryOf(data) {
   }
   if (t == "agora" || t == "musee") return JSON.stringify([abroad, founders, data.trophies]);
   if (t == "est" || t == "bois" || t == "sud") return JSON.stringify([abroad, founders, data.east]);
-  if (t == "salle") return JSON.stringify(abroad);
+  if (t == "salle" || t == "livres") return JSON.stringify(abroad);
   return JSON.stringify([
     abroad,
     founders,
@@ -2553,7 +2635,7 @@ export function update(data) {
     names: h.members.map((id) => world.people.find((p) => p.id == id)?.n ?? "un membre"),
     lights: h.house.lights === false ? 0 : 1,
     kids: h.kids.map((k) =>
-      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, alone: k.alone, bed: k.bed, o: k.look, home }),
+      Object.assign(actors.get(k.id) ?? { id: k.id, kid: 1, x: 0, y: 0, a: 0 }, { n: k.name, named: k.named, baby: k.baby, alone: k.alone, bed: k.bed, o: worn(k), home }),
     ),
     dogs: h.house.dogs.map((d, j) => {
       const id = `${h.id}-${j}`;
@@ -2591,6 +2673,7 @@ export function update(data) {
   // A fight is not interrupted by who comes and goes in the village.
   if (t == "tour") return dress(world.me);
   if (t == "train") return world.cast.forEach(dress);
+  if (t == "livres") return world.cast.forEach(dress), comeAndGo();
   // Someone took the staircase away: down again.
   if (t == "home" && world.scene.up && world.homes[i] && !topOf(world.homes[i])) return go({ t: "home", i });
   if ((t == "home" && !world.homes[i]) || (t == "est" && world.east.way == "shut")) return go({ t: "village" });
@@ -2704,6 +2787,7 @@ export function walkTo(scene, homeId, enters = true) {
   bound = null;
   if (scene == world.scene.t && (scene != "home" || i == world.scene.i)) return fit();
   if (isHers()) go(...herWayOut(TEMPLE));
+  if (inLibrary()) go(...libraryWayOut());
   if (inShell() != null) go(...shellWayOut(inShell()));
   if (world.scene.t == "musee") {
     go({ t: "agora" }, [Math.floor(MUSEUM_DOOR[0]), 1]);
@@ -2838,6 +2922,8 @@ export function voices(all, asides = {}) {
   world.asides = asides;
   world.people.forEach(voiced);
 }
+/** A pipe of the organ sounds, or stops: it shows, for whoever is in front of it. */
+export const pipe = (n, yes) => void (inLibrary() && books.pipe(n, yes));
 // ───────── The little train of the station ─────────
 
 lendTrain({

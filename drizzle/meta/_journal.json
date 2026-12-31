@@ -1982,6 +1982,13 @@
       "when": 1798669073558,
       "tag": "0282_defis_du_cercle",
       "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1798670315575,
+      "tag": "0283_enfants_deguises",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { loadEngine } from "./store";
 import "./village.css";
 // With the rest: the aura and the stone speak before the tower itself is loaded.
 import "./tower.css";
+import "./organ.css";
 
 type Engine = Awaited<ReturnType<typeof loadEngine>>;
 
@@ -27,7 +28,7 @@ interface Props extends Listeners {
 }
 
 /** Where the engine draws. The scene and the reveal are those of the start: afterwards one asks the engine. */
-export function VillageStage({ world, scene, homeId = null, back = null, reveal, className = "", onShown, onFail, onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onWalls, onPaint, onLead, onFind, onBuild, onWater, onGarden, onSpot, onTalk, onFoe, onRide, onMouseLook, onBoard, onBottle }: Props) {
+export function VillageStage({ world, scene, homeId = null, back = null, reveal, className = "", onShown, onFail, onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onWalls, onPaint, onLead, onFind, onBuild, onWater, onGarden, onSpot, onTalk, onFoe, onRide, onMouseLook, onBoard, onBottle, onOrgan }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const running = useRef<Engine | null>(null);
   const ready = !!world;
@@ -35,7 +36,7 @@ export function VillageStage({ world, scene, homeId = null, back = null, reveal,
   // The engine keeps one set of listeners for the whole visit: they read the latest ones here.
   const heard = useRef<Listeners>({});
   useEffect(() => {
-    heard.current = { onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onWalls, onPaint, onLead, onFind, onBuild, onWater, onGarden, onSpot, onTalk, onFoe, onRide, onMouseLook, onBoard, onBottle };
+    heard.current = { onNear, onOpen, onAway, onScene, onEnter, onLift, onSelect, onDrop, onNudge, onRoom, onWalls, onPaint, onLead, onFind, onBuild, onWater, onGarden, onSpot, onTalk, onFoe, onRide, onMouseLook, onBoard, onBottle, onOrgan };
   });
   const begin = useEffectEvent((engine: Engine, element: HTMLElement) => {
     engine.update(world!);
@@ -63,6 +64,7 @@ export function VillageStage({ world, scene, homeId = null, back = null, reveal,
       onRide: (yes) => heard.current.onRide?.(yes),
       onMouseLook: (yes) => heard.current.onMouseLook?.(yes),
       onBoard: () => heard.current.onBoard?.(),
+      onOrgan: (yes) => heard.current.onOrgan?.(yes),
       onBottle: () => heard.current.onBottle?.(),
     };
     engine.mount(element, scene, homeId, listeners, reveal, back);

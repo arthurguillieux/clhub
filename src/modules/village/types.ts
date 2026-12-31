@@ -192,7 +192,7 @@ export interface VillageWorld extends Pick<VillageData, "me" | "homes" | "trophi
   people: { id: string; name: string; look: Look; came: boolean; online: boolean; doing: string | null; /** The corner of the Agora they are in (domain/whereabouts.ts). */ corner: string | null }[];
 }
 
-export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour" | "salle" | "train";
+export type Scene = "band" | "village" | "agora" | "home" | "musee" | "bois" | "sud" | "est" | "tour" | "salle" | "train" | "livres";
 
 /** What was touched, for the page to open the right panel. */
 export type Opened =
@@ -228,6 +228,8 @@ export type Opened =
   /** A picture of the wing of Sekhmet; her grimoire. */
   | { kind: "picture"; picture: string }
   | { kind: "grimoire" }
+  /** In the library, what one sees of the village between two shelves. */
+  | { kind: "between"; view: number }
   /** At the Source: to lay a light on the water, those that are there, one of them. */
   | { kind: "circle" }
   | { kind: "lay" }

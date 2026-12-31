@@ -1293,14 +1293,14 @@ export function agoraScene() {
   for (const o of wings()) {
     const read = "aile:" + o.id,
       // Where its door leads, for whoever it lets through.
-      to = o.open ? "vernissage" : o.hers ? "hers:-2" : o.may ? "temple:" + o.seat : null,
-      t = o.open ? o.id : o.hers ? "porte:-2" : o.may ? "portail:" + o.seat : read,
-      n = o.open ? "Entrer au musée" : o.hers ? "Entrer dans le temple" : o.may ? "Passer derrière le panneau" : "Lire le panneau",
+      to = o.open ? "vernissage" : o.hers ? "hers:-2" : o.books ? "livres" : o.may ? "temple:" + o.seat : null,
+      t = o.open ? o.id : o.hers ? "porte:-2" : o.books ? "aller:livres" : o.may ? "portail:" + o.seat : read,
+      n = o.open ? "Entrer au musée" : o.hers ? "Entrer dans le temple" : o.books ? "Entrer dans la bibliothèque" : o.may ? "Passer derrière le panneau" : "Lire le panneau",
       { x, y, a } = WALLS[o.side],
       [u, v] = [Math.sin(a), Math.cos(a)];
     labs.push({ x: x + u * 0.4, y: y + v * 0.4, z: o.open ? 6.45 : 5.35, n: o.name, t, c: "zn", col: o.glow });
     if (to) ways.push({ x: x + u * 0.7 - 0.5, y: y + v * 0.7 - 0.5, side: [-u, -v], t: to });
-    acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: to ?? read, n, ...(to?.startsWith("temple") && { all: [{ t: to, n }, { t: read, n: "Lire le panneau" }] }), rd: o.open ? 1.3 : 1.8, k: -0.6 });
+    acts.push({ x: x + u * 1.4 - 0.5, y: y + v * 1.4 - 0.5, t: to ?? read, n, ...((to?.startsWith("temple") || to == "livres") && { all: [{ t: to, n }, { t: read, n: "Lire le panneau" }] }), rd: o.open ? 1.3 : 1.8, k: -0.6 });
   }
   return {
     w,

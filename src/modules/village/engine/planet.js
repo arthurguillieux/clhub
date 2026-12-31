@@ -28,6 +28,7 @@ export const aloft = () => inVillage() && target.d > edge() * 1.001;
 
 /** Closer or further, by the wheel, the fingers or the buttons. */
 export function pull(d) {
+  if (world.scene.t == "livres") return void (target.d = d);
   outward = d > target.d;
   asked = performance.now();
   target.d = clamp(d, 7, farthest());
