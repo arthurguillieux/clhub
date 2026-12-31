@@ -201,8 +201,8 @@ test("Les flacons: three nudges, then to the end without waiting", async ({ page
       await page.getByRole("button", { name: `Coup de pouce (${3 - pours})` }).click();
       await expect(page.getByText("Verse le flacon choisi dans celui qui est entouré.")).toBeVisible();
       await expect(flasks.nth(to)).toHaveAccessibleName(/à remplir/);
-    } else await flasks.nth(from).click({ force: true });
-    await flasks.nth(to).click({ force: true });
+    } else await flasks.nth(from).dispatchEvent("click"); // even behind another one that is pouring
+    await flasks.nth(to).dispatchEvent("click");
     pours++;
     if (pours === 3) {
       // None left, and starting the level over doesn't bring them back.
