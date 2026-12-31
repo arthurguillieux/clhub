@@ -15,6 +15,7 @@ export const metadata: Metadata = { title: "L'arène du Clhub" };
 const LOOK: Record<string, { from: string; to: string; edge: string }> = {
   "/jeux/loups": { from: "#4d4390", to: "#2c2559", edge: "#8d82d6" },
   "/jeux/killer": { from: "#c23a30", to: "#7a1d1a", edge: "#f08a74" },
+  "/jeux/plouf": { from: "#2487d8", to: "#0f4a86", edge: "#8fd6ff" },
   "/jeux/quiz": { from: "#e0a82e", to: "#9a6a12", edge: "#ffe08a" },
   "/jeux/arene/duel": { from: "#1f7a6d", to: "#0f4a42", edge: "#6fd6c2" },
 };

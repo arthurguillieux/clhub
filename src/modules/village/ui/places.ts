@@ -65,7 +65,10 @@ export const CORNERS: Record<string, Corner> = {
     name: "L'arène", look: "felt",
     text: "Un contre un. On se serre la main avant, et après.",
     preview: "arene",
-    links: [{ label: "Entrer dans l'arène", href: "/jeux/arene" }],
+    links: [
+      { label: "Entrer dans l'arène", href: "/jeux/arene" },
+      { label: "Plouf ! La bataille d'eau", href: "/jeux/plouf" },
+    ],
   },
   atelier: {
     name: "L'Atelier", look: "store",

@@ -25,6 +25,8 @@ export function notificationHref(n: Notification): string | null {
   if (n.kind.startsWith("help.") && typeof helpId === "string" && /^[0-9a-f-]{36}$/i.test(helpId)) return `/pretotheque/coup-de-main/${helpId}`;
   const perudoId = (n.payload as { perudoId?: unknown }).perudoId;
   if (n.kind.startsWith("perudo.") && typeof perudoId === "string" && /^[0-9a-f-]{36}$/i.test(perudoId)) return `/jeux/perudo/${perudoId}`;
+  const waterGame = (n.payload as { gameId?: unknown }).gameId;
+  if (n.kind === "plouf.invited" && typeof waterGame === "string" && /^[0-9a-f-]{36}$/i.test(waterGame)) return `/jeux/plouf/${waterGame}`;
   const duelId = (n.payload as { duelId?: unknown }).duelId;
   if (n.kind.startsWith("duel.") && typeof duelId === "string" && /^[0-9a-f-]{36}$/i.test(duelId)) return `/jeux/duel/${duelId}`;
   const arcadeGame = (n.payload as { gameId?: unknown }).gameId;
@@ -184,6 +186,8 @@ export function describeNotification(n: Notification): string {
       if (p.result === "won-resigned") return `⚔️ ${by} abandonne ${game} : tu as gagné !`;
       return p.result === "draw" ? `⚔️ Match nul ${game} contre ${by}.` : `⚔️ ${by} gagne ${game}. La revanche ?`;
     }
+    case "plouf.invited":
+      return `💦 ${(n.payload as { by?: string }).by ?? "Quelqu'un"} t'attend pour une bataille d'eau. Viens vite, ça va mouiller !`;
     case "perudo.invited": {
       const p = n.payload as { by?: string; players?: number };
       return `🎲 ${p.by ?? "Quelqu'un"} t'invite à une table de Perudo${p.players ? ` (${p.players} joueurs)` : ""}. Viens secouer ton gobelet !`;

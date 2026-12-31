@@ -16,6 +16,7 @@ describe("phone notifications", () => {
     expect(pushCategoryOf("duel.turn")).toBe("duels");
     expect(pushCategoryOf("perudo.invited")).toBe("duels");
     expect(pushCategoryOf("perudo.turn")).toBe("duels");
+    expect(pushCategoryOf("plouf.invited")).toBe("duels");
     expect(pushCategoryOf("achievement.unlocked")).toBeNull();
     expect(pushCategoryOf("bug.report")).toBeNull();
     expect(pushCategoryOf("village.note")).toBe("village");

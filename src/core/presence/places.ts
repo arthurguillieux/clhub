@@ -22,6 +22,7 @@ const PLACES: [prefix: string, place: Place][] = [
   ["/jeux/arcade", { label: "sur la borne d'arcade", emoji: "🕹️", href: "/jeux/arcade" }],
   ["/jeux/arene", { label: "dans l'arène", emoji: "⚔️", href: "/jeux/arene" }],
   ["/jeux/duel", { label: "dans l'arène", emoji: "⚔️", href: "/jeux/arene" }],
+  ["/jeux/plouf", { label: "en pleine bataille d'eau", emoji: "💦", href: "/jeux/plouf" }],
   ["/jeux/perudo", { label: "dans l'arène", emoji: "⚔️", href: "/jeux/arene" }],
   ["/jeux/quiz", { label: "aux quiz", emoji: "🎯", href: "/jeux/quiz" }],
   ["/quiz-live", { label: "aux quiz", emoji: "🎯", href: "/jeux/quiz" }],

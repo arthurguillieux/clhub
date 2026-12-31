@@ -10,6 +10,7 @@ const CORNER_OF: [href: string, corner: string][] = [
   ["/jeux/salon", "the"],
   ["/jeux/arcade", "bar"],
   ["/jeux/arene", "bar"],
+  ["/jeux/plouf", "bar"],
   ["/jeux/quiz", "bar"],
   ["/jouer", "bar"],
   ["/bibliotheque", "the"],

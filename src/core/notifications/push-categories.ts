@@ -14,13 +14,13 @@ export const PUSH_CATEGORIES: PushCategory[] = [
   { key: "evenements", label: "Tes évènements", description: "La veille d'un potluck, les relances, le cadeau choisi ou acheté, les nouvelles d'un nouvel an." },
   { key: "jeux", label: "La borne d'arcade", description: "Quelqu'un vient de battre ton record du club sur un jeu de la borne." },
   { key: "village", label: "Le village", description: "Un coffre t'attend devant ta maison, quelqu'un a laissé un mot chez toi ou sous un de tes cadres, ou déposé une lumière pour toi, ou c'est bientôt minuit le soir du Nouvel An." },
-  { key: "duels", label: "Les duels", description: "Un défi qu'on te lance, une invitation à une table de Perudo, ou c'est à toi de jouer dans un duel de l'arène." },
+  { key: "duels", label: "Les duels", description: "Un défi qu'on te lance, une invitation à une table de Perudo ou à une bataille d'eau, ou c'est à toi de jouer dans un duel de l'arène." },
 ];
 
 /** Which category a notification belongs to, or null when it doesn't go to the phone (écussons…). */
 export function pushCategoryOf(kind: string): string | null {
   if (kind === "club.announcement") return "annonces";
-  if (kind.startsWith("duel.") || kind.startsWith("perudo.")) return "duels";
+  if (kind.startsWith("duel.") || kind.startsWith("perudo.") || kind.startsWith("plouf.")) return "duels";
   if (kind.endsWith(".invited") || kind === "lettre.entrusted") return "invitations";
   if (kind.startsWith("booking.") || kind.startsWith("help.") || kind.startsWith("don.") || kind === "library.ask") return "prets";
   if (kind.startsWith("reco.") || kind.startsWith("library.")) return "recos";

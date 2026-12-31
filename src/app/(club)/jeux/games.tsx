@@ -25,6 +25,7 @@ export const EVENING: Game[] = [
 /** L'arène du Clhub: the games played together, all at once. */
 export const ARENA: Game[] = [
   { href: "/jeux/loups", icon: "loups", name: "Loups-garous", line: "L'aide du meneur : le deck, les cartes, les nuits, la mémoire de la partie.", ...JOUER },
+  { href: "/jeux/plouf", icon: "plouf", name: "Plouf !", line: "Une bataille d'eau en direct, de deux à six, chacun sur son écran.", ...JOUER },
   { href: "/jeux/killer", icon: "killer", name: "Killer", line: "Des agents, des missions secrètes, et un grand écran qui suit la partie.", ...JOUER },
   { href: "/jeux/quiz", icon: "buzzer", name: "Quiz et buzzer", line: "Écrire des quiz, les jouer seul ou en soirée, buzzers sur les téléphones.", ...JOUER },
 ];

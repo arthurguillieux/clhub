@@ -1,0 +1,79 @@
+/* « Plouf ! »: a sunny garden that takes the whole screen, whatever the club's theme. */
+.plouf, .plouf-dialog { --ink: #10243f; --paper: #fffaf0; --blue: #1a6fc9; --sun: #ffc53d; color: var(--ink); color-scheme: light; font-size: 1rem; line-height: 1.45; }
+.plouf { --safe: max(16px, env(safe-area-inset-bottom)); position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #bfe6ff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.plouf :is(h1, h2), .plouf-dialog h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.015em; line-height: 1; color: var(--blue); text-wrap: balance; }
+.plouf-stage { position: absolute; inset: 0; }
+.plouf-stage canvas { display: block; }
+.plouf-go { display: inline-grid; place-items: center; min-height: 56px; padding: 0 28px; border-radius: 99px; background: var(--sun); color: var(--ink); font-size: 1.15rem; font-weight: 700; line-height: 1.15; box-shadow: 0 5px 0 #d99a13; cursor: pointer; }
+.plouf-go:active { transform: translateY(4px); box-shadow: 0 1px 0 #d99a13; }
+.plouf-go:disabled { opacity: 0.55; cursor: default; }
+.plouf-soft { display: inline-grid; place-items: center; min-height: 48px; padding: 0 18px; border-radius: 99px; border: 2px solid #10243f33; background: var(--paper); color: var(--ink); font-weight: 600; cursor: pointer; }
+.plouf-soft:hover { background: #fff; }
+:is(.plouf, .plouf-dialog) :is(button, a):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.plouf-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+.plouf-card { display: grid; gap: 14px; align-content: start; background: var(--paper); border-radius: 28px; padding: 24px; box-shadow: 0 20px 60px #10243f55; }
+.plouf-card h1 { font-size: 3.2rem; }
+.plouf-empty { display: grid; place-items: center; padding: 20px; }
+.plouf-empty .plouf-card { width: min(100%, 440px); }
+.plouf-empty h1 { font-size: 2.2rem; }
+
+/* Before the round: the settings on the left, or under the ground on a phone. */
+.plouf-lobby { position: absolute; inset: 16px auto 16px 16px; width: 430px; overflow: auto; }
+.plouf[data-phase="lobby"] .plouf-stage { left: 446px; }
+.plouf-lobby fieldset { min-width: 0; }
+.plouf-lobby legend { margin-bottom: 6px; font-weight: 700; }
+.plouf-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.plouf-pick button { min-width: 48px; min-height: 48px; padding: 0 15px; border-radius: 16px; border: 2px solid #10243f2e; background: #fff; font-weight: 600; cursor: pointer; }
+.plouf-pick [aria-pressed="true"] { border-color: var(--blue); background: #dcefff; box-shadow: inset 0 0 0 1px var(--blue); }
+.plouf-seats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.plouf-seats li { display: grid; justify-items: center; padding-bottom: 4px; border-bottom: 5px solid var(--c); text-align: center; font-size: 0.86rem; line-height: 1.2; }
+.plouf-seats :is(img, i) { width: 100%; max-width: 64px; aspect-ratio: 1; border-radius: 50%; background: #dcefff; }
+.plouf-seats b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; }
+.plouf-seats span { min-height: 1.2em; color: #8a5a00; }
+.plouf-foot { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px 20px; background: var(--paper); }
+
+/* While it is played. */
+.plouf-who { max-width: 98vw; position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; }
+.plouf-who li { min-width: 56px; padding: 5px 10px 6px; border-radius: 14px; border-bottom: 5px solid var(--c); background: var(--paper); text-align: center; font-size: 0.92rem; line-height: 1.15; }
+.plouf-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plouf-who span { display: block; color: #8a5a00; font-size: 0.8rem; }
+.plouf-tools { position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top)); display: flex; gap: 8px; }
+.plouf-say { position: absolute; left: 50%; top: 27%; width: max-content; max-width: 92vw; transform: translate(-50%, -50%) scale(0.8); font: 800 clamp(1.6rem, 6vw, 3.2rem) / 1.08 var(--font-display); text-align: center; text-wrap: balance; color: #fff; -webkit-text-stroke: 9px var(--ink); paint-order: stroke fill; opacity: 0; transition: 0.16s; pointer-events: none; }
+.plouf-say[data-on] { opacity: 1; transform: translate(-50%, -50%); }
+.plouf-do { position: absolute; right: 20px; bottom: calc(var(--safe) + 20px); width: 140px; min-height: 104px; padding: 0 14px; border-radius: 34px; touch-action: none; }
+.plouf[data-out] .plouf-do { background: #8fd0ff; box-shadow: 0 5px 0 #4a9ad6; }
+.plouf .plouf-do[aria-disabled="true"] { opacity: 0.6; }
+.plouf-pad { position: absolute; left: 0; bottom: 0; width: 54vw; height: min(38dvh, 270px); touch-action: none; display: none; }
+.plouf-stick { position: absolute; left: 22px; bottom: calc(var(--safe) + 10px); width: 132px; height: 132px; border-radius: 50%; border: 3px solid #10243f33; background: #fffaf0b8; }
+.plouf-stick i { position: absolute; inset: 34px; border-radius: 50%; background: var(--blue); }
+.plouf-hint { position: absolute; left: 50%; bottom: var(--safe); transform: translateX(-50%); padding: 6px 18px; border-radius: 99px; background: #fffaf0e6; font-size: 0.95rem; white-space: nowrap; }
+.plouf-result { position: absolute; left: 50%; bottom: calc(var(--safe) + 12px); transform: translateX(-50%); display: grid; gap: 12px; width: min(92vw, 460px); padding: 24px; border-radius: 30px; background: var(--paper); text-align: center; box-shadow: 0 20px 60px #10243f66; }
+.plouf-result h2 { font-size: 2rem; }
+.plouf-result .plouf-row { justify-content: center; }
+
+.plouf-dialog { margin: auto; width: min(94vw, 540px); max-height: 88dvh; overflow: auto; border-radius: 28px; padding: 24px; background: var(--paper); }
+.plouf-dialog::backdrop { background: #10243f99; }
+.plouf-dialog h2 { font-size: 1.8rem; }
+.plouf-dialog ul { display: grid; gap: 8px; margin: 14px 0 20px; padding-left: 20px; list-style: disc; }
+.plouf-people { margin: 14px 0; }
+
+@media (pointer: coarse) {
+  .plouf-pad { display: block; }
+  .plouf-hint { display: none; }
+}
+@media (max-width: 899px) {
+  .plouf-lobby { inset: auto 0 0; width: auto; height: 62dvh; border-radius: 28px 28px 0 0; padding: 18px 18px 0; }
+  .plouf[data-phase="lobby"] .plouf-stage { left: 0; bottom: calc(62dvh - 24px); }
+  .plouf-lobby h1 { font-size: 2.4rem; }
+  .plouf-foot { bottom: 0; margin: 0 -18px; padding: 10px 18px var(--safe); }
+  .plouf-foot .plouf-go { flex: 1; }
+  .plouf-dialog .plouf-foot { bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px 20px; }
+}
+@media (max-width: 640px) {
+  .plouf-tools { left: 12px; justify-content: space-between; }
+  .plouf-who { top: calc(max(12px, env(safe-area-inset-top)) + 56px); gap: 4px; }
+  .plouf-who li { min-width: 0; flex: 0 1 auto; padding: 4px 7px 5px; font-size: 0.84rem; }
+  .plouf-say { top: 32%; }
+}
+@media (prefers-reduced-motion: reduce) { .plouf-say { transition: none; } }
