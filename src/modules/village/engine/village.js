@@ -710,7 +710,6 @@ export function go(scene, at, evening = false) {
     dress(me);
     others().filter(belongs).slice(0, 12).forEach(appear);
     if (books.storey()) say(me, books.storey(), 3200);
-    else if (scene.maze) say(me, "Les portes dorées ramènent à la bibliothèque.", 5200);
   } else if (scene.t == "train") enter(me, 0, 0);
   else if (scene.t == "salle") {
     enter(me, ...(at ?? ROOMS[scene.i].exit));

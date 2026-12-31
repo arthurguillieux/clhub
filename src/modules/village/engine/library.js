@@ -123,9 +123,6 @@ function lift(x, y, q) {
 
 /** The storey one comes back to from the labyrinth: never the one before. */
 let last = 0;
-/** Since when I am in the labyrinth: whoever has walked long enough is shown a way out, wherever they are. */
-let lostAt = 0;
-const LOST_MS = 30_000;
 /** I come in: from the Agora, or through one of the golden doors. */
 export function arrive(me) {
   let [x, y, z, a] = [0, 0, 11.4, PI];
@@ -137,7 +134,6 @@ export function arrive(me) {
     [x, y, z] = [DOOR(last) * 10.9, last * HS, DOOR_Z];
   }
   playing = false;
-  lostAt = now();
   Object.assign(me, { x: x - 0.5, y: z - 0.5, h: y, a, goal: y, path: null, job: null, up: 0, rest: undefined, off: false });
   Object.assign(target, { a: a + PI, p: 0.18, d: 7, u: 0, follow: false });
   if (abs(target.a) > PI) target.a -= 2 * PI;
@@ -253,7 +249,7 @@ export function choices() {
       d = doorAt(i, j, k);
     if (d != null && hypot(x - i * C - SIDE[d][0] * 1.2, z - j * C - SIDE[d][1] * 1.2) < 1.15 && abs(y - k * H) < 0.3) return [{ t: "rayons", n: "Passer la porte dorée" }];
     const v = made.stacks.views().find((q) => hypot(q[0] - x, q[2] - z) < 2.3 && abs(q[1] - y) < 1.2);
-    return [...(v ? [{ t: "entre:" + v[3], n: "Regarder entre les livres" }] : []), ...(now() - lostAt > LOST_MS ? [{ t: "rayons", n: "Retrouver la sortie" }] : [])];
+    return v ? [{ t: "entre:" + v[3], n: "Regarder entre les livres" }] : [];
   }
   if (y < 1 && z > 14.6 && abs(x) < 2.6) return [{ t: "ville", n: "Retourner à l'Agora" }];
   if (y < 1 && abs(x) < 2.6 && z < -9.6) return player() ? [] : [{ t: "orgue", n: "Jouer de l'orgue" }];
