@@ -1,8 +1,8 @@
 /** The sound of the organ: pipes made of pure tones, one rank for each stop, in a very long echo; and how it sounds from farther and farther. */
-let A = null, dry, wet, out, tone, noise;
+let A = null, dry, wet, out, tone, noise, calmly;
 export const STOPS = [["Bourdon", [[0.5, 0.5, 1], [1, 0.7, 1]]], ["Flûtes", [[1, 0.8, 1], [2, 0.42, 1]]], ["Principal", [[1, 0.62, 0], [2, 0.36, 0]]], ["Plein jeu", [[3, 0.2, 0], [4, 0.24, 0], [6, 0.13, 0], [8, 0.1, 0]]], ["Voix céleste", [[1.0045, 0.4, 2], [0.9965, 0.4, 2]]]];
 /** Straight from the pipes, from the vault, and how high it still carries: right in front of it. */
-let where = [0.62, 0.5, 9000], waves, ear;
+let where = [0.62, 0.5, 9000], ear;
 /** Nobody plays any more: it costs nothing until the next note. */
 export const rest = () => void (A?.state == "running" && A.suspend());
 /** The loudest it is right now, 0 to 1. */
@@ -11,19 +11,27 @@ export const level = () => {
   ear?.getFloatTimeDomainData(d);
   return Math.max(...d.map(Math.abs));
 };
-/** A browser keeps silent until the page has been touched. */
-export function wake() {
-  if (A) return void A.resume();
-  A = new (window.AudioContext || window.webkitAudioContext)();
-  // A stone vault, five seconds long.
-  const n = A.sampleRate * 5, imp = A.createBuffer(2, n, A.sampleRate);
-  for (let c = 0; c < 2; c++) {
+export const running = () => A?.state == "running";
+/** A browser keeps silent until the page has been touched. `calm`: only to listen, so that the device may prepare the sound well ahead. */
+export function wake(calm) {
+  if (A && calmly == calm) return void (A.state != "running" && A.resume());
+  if (A) {
+    held.clear();
+    voices.clear();
+    waves.clear();
+    A.close();
+  }
+  calmly = calm;
+  A = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: calm ? "playback" : "interactive" });
+  // A stone vault, five seconds long; on a phone it costs too much: three, and the same in both ears.
+  const phone = matchMedia("(pointer: coarse)").matches, ears = phone ? 1 : 2, long = phone ? 3 : 5, n = A.sampleRate * long, imp = A.createBuffer(ears, n, A.sampleRate);
+  for (let c = 0; c < ears; c++) {
     const d = imp.getChannelData(c);
     let low = 0;
     for (let i = 0; i < n; i++) {
       const t = i / A.sampleRate, k = Math.min(1, 0.12 + t * 0.35);
       low += ((Math.random() * 2 - 1) - low) * (1 - k * 0.8);
-      d[i] = low * Math.exp(-t * 1.25) * (t < 0.018 ? 0 : 1);
+      d[i] = low * Math.exp(-t * 1.25) * (t < 0.018 ? 0 : Math.min(1, (long - t) * 2));
     }
   }
   const echo = A.createConvolver();
@@ -42,13 +50,15 @@ export function wake() {
   echo.connect(wet);
   wet.connect(tone);
   tone.connect(out);
-  out.connect(A.destination);
+  // A whole chord with every stop drawn went over what a device can play: it spat.
+  const last = A.createGain();
+  last.gain.value = 0.55;
+  out.connect(last);
+  last.connect(A.destination);
   ear = A.createAnalyser();
   ear.fftSize = 2048;
-  out.connect(ear);
+  last.connect(ear);
   A.bus = bus;
-  const wave = (h) => A.createPeriodicWave(new Float32Array(h.length + 1), new Float32Array([0, ...h]));
-  waves = [wave([1, 0.62, 0.44, 0.27, 0.19, 0.12, 0.08, 0.05]), wave([1, 0.06, 0.2, 0.02, 0.05]), wave([1, 0.5, 0.42, 0.3, 0.24, 0.17, 0.12])];
   noise = A.createBuffer(1, A.sampleRate * 0.1, A.sampleRate);
   const q = noise.getChannelData(0);
   for (let i = 0; i < q.length; i++) q[i] = (Math.random() * 2 - 1) * (1 - i / q.length);
@@ -56,6 +66,7 @@ export function wake() {
 }
 /** From where I am now: as `where`. */
 export function listen(from, slow = 0.8) {
+  if (A && slow && from.every((v, i) => v == where[i])) return;
   where = from;
   if (!A) return;
   const [d, w, f] = from, t = A.currentTime;
@@ -64,50 +75,93 @@ export function listen(from, slow = 0.8) {
     k.setTargetAtTime(v, t, slow / 3);
   }
 }
+/** The three kinds of pipes: how loud each harmonic is, then brought back to the same height. */
+const PIPES = [[1, 0.62, 0.44, 0.27, 0.19, 0.12, 0.08, 0.05], [1, 0.06, 0.2, 0.02, 0.05], [1, 0.5, 0.42, 0.3, 0.24, 0.17, 0.12]].map((h) => {
+  let top = 0;
+  for (let i = 0; i < 512; i++) top = Math.max(top, Math.abs(h.reduce((s, v, k) => s + v * Math.sin(((k + 1) * i * Math.PI) / 256), 0)));
+  return h.map((v) => v / top);
+});
+/**
+ * Several ranks in one: they are all whole multiples of the lowest pipe (half the note), so that one oscillator plays them together.
+ * One for each pipe, a chord with every stop drawn made more than a hundred of them, and a phone crackled.
+ */
+const waves = new Map();
+function blend(ranks) {
+  const name = ranks.join("/");
+  if (!waves.has(name)) {
+    const h = new Float32Array(ranks.reduce((m, [k, , w]) => Math.max(m, k * 2 * PIPES[w].length), 0) + 1);
+    for (const [k, v, w] of ranks) PIPES[w].forEach((x, i) => (h[k * 2 * (i + 1)] += x * v));
+    waves.set(name, A.createPeriodicWave(new Float32Array(h.length), h, { disableNormalization: true }));
+  }
+  return waves.get(name);
+}
 const held = new Map();
-/** `stops`: those that are drawn, in bits. */
-export function press(n, stops) {
+/** All that still sounds, or is about to. */
+const voices = new Set();
+/** `stops`: those that are drawn, in bits. `after`: in so many seconds, on the clock of the sound: however busy the page is, the rhythm holds. */
+export function press(n, stops, after = 0) {
   if (!A || held.has(n)) return;
-  const t = A.currentTime, f = 440 * 2 ** ((n - 69) / 12), g = A.createGain(), os = [];
+  const t = A.currentTime + after, f = 440 * 2 ** ((n - 69) / 12), g = A.createGain(), os = [];
   g.gain.setValueAtTime(0, t);
-  g.gain.linearRampToValueAtTime(1, t + 0.045);
+  g.gain.setTargetAtTime(1, t, 0.014);
   g.connect(A.bus);
-  for (const [k, v, w] of STOPS.flatMap(([, ranks], i) => ((stops >> i) & 1 ? ranks : []))) {
-    // What wouldn't carry to where I am isn't played at all: a whole chord is a lot for a phone.
-    if (f * k > Math.min(7500, where[2] * 2.2)) continue;
+  // What wouldn't carry to where I am isn't played at all: a whole chord is a lot for a phone.
+  const ranks = STOPS.flatMap(([, r], i) => ((stops >> i) & 1 ? r : [])).filter(([k]) => f * k <= Math.min(7500, where[2] * 2.2)),
+    // Two halves a hair apart, so that it lives; what is out of tune on purpose stays by itself.
+    whole = ranks.filter(([k]) => Number.isInteger(k * 2)),
+    parts = [whole.filter((_, i) => i % 2 == 0), whole.filter((_, i) => i % 2)].map((r, i) => [r, (i ? -2 : 2) * Math.cos(n * 7)]);
+  for (const [k, v, w] of ranks) if (!Number.isInteger(k * 2)) parts.push([[[1, v, w]], 1200 * Math.log2(k)]);
+  for (const [r, cents] of parts) {
+    if (!r.length) continue;
     const o = A.createOscillator(), a = A.createGain();
-    o.setPeriodicWave(waves[w]);
-    o.frequency.value = f * k;
-    o.detune.value = Math.sin(n * 7 + k * 3) * 2.5;
-    a.gain.value = v * (n < 48 ? 1.1 : n > 79 ? 0.6 : 0.85);
+    o.setPeriodicWave(blend(r));
+    o.frequency.value = f / 2;
+    o.detune.value = cents;
+    a.gain.value = n < 48 ? 1.1 : n > 79 ? 0.6 : 0.85;
     o.connect(a);
     a.connect(g);
     o.start(t);
     os.push(o);
   }
-  // The breath at the mouth of the pipe.
-  const b = A.createBufferSource(), bg = A.createGain(), bf = A.createBiquadFilter();
-  b.buffer = noise;
-  bf.type = "bandpass";
-  bf.frequency.value = f * 3;
-  bg.gain.value = 0.1;
-  b.connect(bf);
-  bf.connect(bg);
-  bg.connect(g);
-  b.start(t);
-  held.set(n, { g, os });
+  // The breath at the mouth of the pipe, for whoever is close enough.
+  if (where[2] > 2000) {
+    const b = A.createBufferSource(), bg = A.createGain(), bf = A.createBiquadFilter();
+    b.buffer = noise;
+    bf.type = "bandpass";
+    bf.frequency.value = f * 3;
+    bg.gain.value = 0.1;
+    b.connect(bf);
+    bf.connect(bg);
+    bg.connect(g);
+    b.start(t);
+  }
+  const voice = { g, os };
+  held.set(n, voice);
+  if (!os.length) return;
+  voices.add(voice);
+  os[0].onended = () => {
+    voices.delete(voice);
+    g.disconnect();
+  };
 }
-export function release(n) {
+const fade = ({ g, os }, t) => {
+  g.gain.setTargetAtTime(0, t, 0.028);
+  os.forEach((o) => o.stop(t + 0.2));
+};
+export function release(n, after = 0) {
   const h = held.get(n);
   if (!h) return;
   held.delete(n);
-  const t = A.currentTime;
-  h.g.gain.cancelScheduledValues(t);
-  h.g.gain.setValueAtTime(h.g.gain.value, t);
-  h.g.gain.linearRampToValueAtTime(0, t + 0.09);
-  h.os.forEach((o) => o.stop(t + 0.12));
+  fade(h, A.currentTime + after);
 }
-export const quiet = () => [...held.keys()].forEach(release);
+/** At once, and nothing of what was to come. */
+export function quiet() {
+  held.clear();
+  for (const v of voices) {
+    v.g.gain.cancelScheduledValues(A.currentTime);
+    fade(v, A.currentTime);
+  }
+}
 
 const run = (list, t, d) => list.map((n, i) => [t + i * d, d * 0.96, n]);
 /** [when, how long, which note], in seconds. */

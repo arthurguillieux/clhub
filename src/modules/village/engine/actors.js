@@ -173,7 +173,8 @@ export function leaveStage(q, forGood) {
   q.sayT = 0;
   q.dance = q.joy = q.tag = 0;
   q.there = q.toPlay = null;
-  if (q.g) space.remove(q.g);
+  // Hidden from an eye right behind them (library.js): not in the next place.
+  if (q.g) space.remove(q.g), (q.g.visible = true);
   if (forGood && q.g) undress(q);
   q.e?.remove();
   q.b?.remove();

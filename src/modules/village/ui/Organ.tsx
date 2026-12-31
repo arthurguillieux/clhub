@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { PIECES, STOPS } from "../engine/organ";
-import { getUp, sitDown, strike } from "./organStore";
+import { clock, getUp, sitDown, strike } from "./organStore";
 
 /** The keyboard as on the instrument: two rows of the computer's, whatever is written on its keys. */
 const CODES: Record<string, number> = {};
@@ -23,8 +23,8 @@ export function Organ({ aloud, onLeave }: { /** The others hear me. */ aloud: bo
   /** What each finger holds; and each key of the computer, even once the keyboard has moved under it. */
   const fingers = useRef(new Map<number | string, number>());
 
-  const press = (n: number, on: boolean) => {
-    strike(n, on, stops);
+  const press = (n: number, on: boolean, at?: number) => {
+    strike(n, on, stops, at);
     const key = keys.current?.querySelector<HTMLElement>(`[data-n="${n}"]`);
     if (key) key.dataset.on = on ? "1" : "";
   };
@@ -48,8 +48,9 @@ export function Organ({ aloud, onLeave }: { /** The others hear me. */ aloud: bo
     if (piece === i) return;
     setPiece(i);
     let end = 0;
+    const from = clock() + 250;
     for (const [t, d, n] of PIECES[i]![2]) {
-      timers.current.push(setTimeout(() => press(n, true), 250 + t * 1000), setTimeout(() => press(n, false), 250 + (t + d) * 1000));
+      timers.current.push(setTimeout(() => press(n, true, from + t * 1000), 250 + t * 1000), setTimeout(() => press(n, false, from + (t + d) * 1000), 250 + (t + d) * 1000));
       end = Math.max(end, t + d);
     }
     timers.current.push(setTimeout(() => setPiece(null), end * 1000 + 400));

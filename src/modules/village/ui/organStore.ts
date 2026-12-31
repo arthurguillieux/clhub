@@ -76,45 +76,68 @@ const LONGEST_MS = 15_000;
 /** So long after the last note, the pipes fall asleep. */
 const ASLEEP_MS = 9000;
 const held = new Map<number, ReturnType<typeof setTimeout>>();
+const lit = new Set<number>();
+function shine(n: number, on: boolean): void {
+  if (on) lit.add(n);
+  else lit.delete(n);
+  glow(n, on);
+}
+const waiting = new Set<ReturnType<typeof setTimeout>>();
 let asleep: ReturnType<typeof setTimeout> | undefined;
-function sounds(n: number, on: boolean, stops: number): void {
+/** `after`: in so many ms. The sound is told at once, its own clock keeps the time; only the light waits here. */
+function sounds(n: number, on: boolean, stops: number, after = 0): void {
   clearTimeout(held.get(n));
   held.delete(n);
   if (on) {
-    held.set(n, setTimeout(() => sounds(n, false, stops), LONGEST_MS));
+    held.set(n, setTimeout(() => sounds(n, false, stops), LONGEST_MS + after));
     if (mine || (place && !isMuted())) {
-      sound?.wake();
-      sound?.press(n, stops);
+      if (mine) sound?.wake(false);
+      sound?.press(n, stops, after / 1000);
     }
-  } else sound?.release(n);
-  glow(n, on);
+  } else sound?.release(n, after / 1000);
+  if (after) {
+    const timer = setTimeout(() => (waiting.delete(timer), shine(n, on)), after);
+    waiting.add(timer);
+  } else shine(n, on);
   clearTimeout(asleep);
-  asleep = setTimeout(() => !held.size && sound?.rest(), ASLEEP_MS);
+  asleep = setTimeout(() => !held.size && sound?.rest(), ASLEEP_MS + after);
 }
 
 // ───────── The others ─────────
 
-/** Kept back a little, so that their notes keep their rhythm however they travel. */
-const LATE_MS = 350;
+/** Kept back, so that their notes keep their rhythm however they travel: between two phones, some take a second more than others. */
+const LATE_MS = 1400;
 /** So long after their last note, they have stopped playing. */
 const GONE_MS = 5000;
 /** When their first note was, for this page's clock. */
 let begun = 0;
 let last: string | null | undefined;
 let over: ReturnType<typeof setTimeout> | undefined;
-const waiting = new Set<ReturnType<typeof setTimeout>>();
 function hush(): void {
   waiting.forEach(clearTimeout);
   waiting.clear();
-  for (const n of [...held.keys()]) sounds(n, false, 0);
+  held.forEach(clearTimeout);
+  held.clear();
+  sound?.quiet();
+  lit.forEach((n) => shine(n, false));
 }
+/** The sound, ready to play for me. Its clock stands still until the page has been touched: what would wait for it would come all at once. */
+async function awake(): Promise<void> {
+  if (!sound) await loadSound();
+  if (!place || isMuted()) return;
+  sound?.wake(true);
+  for (let i = 0; i < 8 && sound && !sound.running(); i++) await new Promise((done) => setTimeout(done, 60));
+}
+/** One after the other: a note let go is never heard of before it was struck. */
+let turn: Promise<void> = Promise.resolve();
 async function hear({ by, stops, notes }: Played): Promise<void> {
+  if (mine || document.hidden) return;
+  await awake();
   // Out of sight, a page counts its time too badly to keep a tune.
   if (mine || document.hidden) return;
-  if (!sound) await loadSound();
   const now = performance.now(),
     due = begun + notes[0]![0];
-  if (last !== by || due < now - 60 || due > now + 3000) begun = now + LATE_MS - notes[0]![0];
+  if (last !== by || due < now - 60 || due > now + 4000) begun = now + LATE_MS - notes[0]![0];
   last = by;
   show(by);
   clearTimeout(over);
@@ -122,22 +145,14 @@ async function hear({ by, stops, notes }: Played): Promise<void> {
     last = undefined;
     show(undefined);
   }, GONE_MS);
-  for (const [at, n, on] of notes) {
-    const timer = setTimeout(
-      () => {
-        waiting.delete(timer);
-        sounds(n, !!on, stops);
-      },
-      Math.max(0, begun + at - now),
-    );
-    waiting.add(timer);
-  }
+  // Not a single one while its clock stands still, but those that are let go.
+  for (const [at, n, on] of notes) if (!on || !sound || !place || isMuted() || sound.running()) sounds(n, !!on, stops, Math.max(0, begun + at - now));
 }
 const away = () => document.hidden && !mine && hush();
 /** Hears the organ until what is returned is called. */
 export function hearOrgan(light: typeof glow): () => void {
   glow = light;
-  const stop = onTold<Played>("orgue", (p) => void hear(p));
+  const stop = onTold<Played>("orgue", (p) => void (turn = turn.then(() => hear(p)).catch(() => {})));
   document.addEventListener("visibilitychange", away);
   return () => {
     stop();
@@ -189,7 +204,7 @@ export function sitDown(aloud: boolean): void {
   queue = [];
   show(undefined);
   void loadSound().then((m) => {
-    m?.wake();
+    m?.wake(false);
     m?.listen(from());
   });
 }
@@ -199,11 +214,14 @@ export function getUp(): void {
   mine = false;
   sound?.listen(from());
 }
-export function strike(n: number, on: boolean, stops: number): void {
+/** What the notes are dated with. */
+export const clock = () => performance.now();
+/** `at`: when it was due, for a piece that plays by itself: the others hear it in time, however busy this page is. */
+export function strike(n: number, on: boolean, stops: number, at = clock()): void {
   if (n < LOWEST || n > HIGHEST || on === held.has(n)) return;
   stopsNow = stops;
   sounds(n, on, stops);
   if (!told) return;
-  queue.push([Math.round(performance.now() - sat), n, on ? 1 : 0]);
+  queue.push([Math.max(0, Math.round(at - sat)), n, on ? 1 : 0]);
   void send();
 }

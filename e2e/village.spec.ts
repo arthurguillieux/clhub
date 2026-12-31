@@ -479,6 +479,36 @@ test("the village: the organ of the library", { tag: "@v3" }, async ({ page, bro
   await other.close();
 });
 
+/** Out of the library backwards, the eye right against the wall: whoever comes out is seen in the Agora. */
+test("the village: out of the library", { tag: "@v5" }, async ({ page }) => {
+  test.setTimeout(420_000);
+  await setRole("admin");
+  await sql(`insert into club_setting (key, value) select 'village.founders', jsonb_build_array(jsonb_build_object('id', id, 'seat', 0, 'totem', 1, 'motto', null)) from member where id = ${ME}`);
+  await sql(`update village_member set last_spot = '{"s":"agora","x":9,"y":9,"a":0,"up":0,"pose":null}' where member_id = ${ME}`);
+  await page.route("**/api/village", async (r) => {
+    const res = await r.fetch({ timeout: 150_000 });
+    await r.fulfill({ response: res, json: { ...(await res.json()), chests: [] } });
+  });
+  await page.goto("/village");
+  await page.locator(".vg-lb", { hasText: "L'aile de l'Ours" }).dispatchEvent("click", undefined, { timeout: 150_000 });
+  await expect.poll(() => page.evaluate(() => (document.querySelector("canvas.vg-canvas") as (HTMLCanvasElement & { cost?: { place: string } }) | null)?.cost?.place), { timeout: 120_000 }).toBe("livres");
+  await expect(page.locator(".vg-door")).toHaveCount(0, { timeout: 60_000 });
+  const out = page.getByRole("button", { name: "Retourner à l'Agora" });
+  const me = page.locator(".vg-me");
+  await expect(async () => {
+    await page.keyboard.down("ArrowDown");
+    await page.waitForTimeout(1500);
+    await page.keyboard.up("ArrowDown");
+    await expect(out).toBeVisible({ timeout: 2000 });
+    // So close, one is not in one's own way.
+    await expect(me).toHaveCSS("opacity", "0", { timeout: 2000 });
+  }).toPass({ timeout: 150_000 });
+  await out.click();
+  await expect(page.locator(".vg-lb", { hasText: "L'aile de l'Ours" })).toBeAttached({ timeout: 90_000 });
+  await expect(page.locator(".vg-door")).toHaveCount(0, { timeout: 60_000 });
+  await expect(me).toHaveCSS("opacity", "1", { timeout: 30_000 });
+});
+
 /** In the ring, one plants a banner to challenge someone; it can be taken back until they answer, and then one goes and plays. */
 test("the village: a challenge in the ring", async ({ page }) => {
   test.setTimeout(420_000);
