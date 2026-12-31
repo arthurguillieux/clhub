@@ -84,17 +84,22 @@ function shine(n: number, on: boolean): void {
 }
 const waiting = new Set<ReturnType<typeof setTimeout>>();
 let asleep: ReturnType<typeof setTimeout> | undefined;
-/** `after`: in so many ms. The sound is told at once, its own clock keeps the time; only the light waits here. */
-function sounds(n: number, on: boolean, stops: number, after = 0): void {
+/** Between the clock of the sound and mine, in seconds: read once for a whole tune, since it moves by leaps. */
+let gap: number | null = null;
+/** `due`: when, for clock(); now without it. The sound is told at once, its own clock keeps the time; only the light waits here. */
+function sounds(n: number, on: boolean, stops: number, due?: number): void {
+  const after = due === undefined ? 0 : Math.max(0, due - clock());
   clearTimeout(held.get(n));
   held.delete(n);
+  if (due !== undefined && sound?.running()) gap ??= sound.time() - clock() / 1000;
+  const at = due !== undefined && gap !== null ? gap + due / 1000 : 0;
   if (on) {
     held.set(n, setTimeout(() => sounds(n, false, stops), LONGEST_MS + after));
     if (mine || (place && !isMuted())) {
       if (mine) sound?.wake(false);
-      sound?.press(n, stops, after / 1000);
+      sound?.press(n, stops, at);
     }
-  } else sound?.release(n, after / 1000);
+  } else sound?.release(n, at);
   if (after) {
     const timer = setTimeout(() => (waiting.delete(timer), shine(n, on)), after);
     waiting.add(timer);
@@ -114,6 +119,8 @@ let begun = 0;
 let last: string | null | undefined;
 let over: ReturnType<typeof setTimeout> | undefined;
 function hush(): void {
+  last = undefined;
+  gap = null;
   waiting.forEach(clearTimeout);
   waiting.clear();
   held.forEach(clearTimeout);
@@ -137,7 +144,7 @@ async function hear({ by, stops, notes }: Played): Promise<void> {
   if (mine || document.hidden) return;
   const now = performance.now(),
     due = begun + notes[0]![0];
-  if (last !== by || due < now - 60 || due > now + 4000) begun = now + LATE_MS - notes[0]![0];
+  if (last !== by || due < now - 60 || due > now + 4000) [begun, gap] = [now + LATE_MS - notes[0]![0], null];
   last = by;
   show(by);
   clearTimeout(over);
@@ -146,7 +153,7 @@ async function hear({ by, stops, notes }: Played): Promise<void> {
     show(undefined);
   }, GONE_MS);
   // Not a single one while its clock stands still, but those that are let go.
-  for (const [at, n, on] of notes) if (!on || !sound || !place || isMuted() || sound.running()) sounds(n, !!on, stops, Math.max(0, begun + at - now));
+  for (const [at, n, on] of notes) if (!on || !sound || !place || isMuted() || sound.running()) sounds(n, !!on, stops, begun + at);
 }
 const away = () => document.hidden && !mine && hush();
 /** Hears the organ until what is returned is called. */

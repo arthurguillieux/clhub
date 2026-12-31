@@ -11,7 +11,9 @@ export function running(): boolean;
 export function rest(): void;
 export function level(): number;
 export function listen(from: Heard, slow?: number): void;
-/** `after`: in so many seconds, on the clock of the sound itself. */
-export function press(note: number, stops: number, after?: number): void;
-export function release(note: number, after?: number): void;
+/** What its clock says, in seconds. */
+export function time(): number;
+/** `at`: when, on that clock; at once without it, or once it is past. */
+export function press(note: number, stops: number, at?: number): void;
+export function release(note: number, at?: number): void;
 export function quiet(): void;

@@ -12,6 +12,7 @@ export const level = () => {
   return Math.max(...d.map(Math.abs));
 };
 export const running = () => A?.state == "running";
+export const time = () => A?.currentTime ?? 0;
 /** A browser keeps silent until the page has been touched. `calm`: only to listen, so that the device may prepare the sound well ahead. */
 export function wake(calm) {
   if (A && calmly == calm) return void (A.state != "running" && A.resume());
@@ -98,10 +99,10 @@ function blend(ranks) {
 const held = new Map();
 /** All that still sounds, or is about to. */
 const voices = new Set();
-/** `stops`: those that are drawn, in bits. `after`: in so many seconds, on the clock of the sound: however busy the page is, the rhythm holds. */
-export function press(n, stops, after = 0) {
+/** `stops`: those that are drawn, in bits. `at`: when, on the clock of the sound: however busy the page is, the rhythm holds. */
+export function press(n, stops, at = 0) {
   if (!A || held.has(n)) return;
-  const t = A.currentTime + after, f = 440 * 2 ** ((n - 69) / 12), g = A.createGain(), os = [];
+  const t = Math.max(A.currentTime, at), f = 440 * 2 ** ((n - 69) / 12), g = A.createGain(), os = [];
   g.gain.setValueAtTime(0, t);
   g.gain.setTargetAtTime(1, t, 0.014);
   g.connect(A.bus);
@@ -148,11 +149,11 @@ const fade = ({ g, os }, t) => {
   g.gain.setTargetAtTime(0, t, 0.028);
   os.forEach((o) => o.stop(t + 0.2));
 };
-export function release(n, after = 0) {
+export function release(n, at = 0) {
   const h = held.get(n);
   if (!h) return;
   held.delete(n);
-  fade(h, A.currentTime + after);
+  fade(h, Math.max(A.currentTime, at));
 }
 /** At once, and nothing of what was to come. */
 export function quiet() {
