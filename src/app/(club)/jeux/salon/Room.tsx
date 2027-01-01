@@ -36,7 +36,7 @@ export function Room({ back, children, size = "md" }: { back: { href: string; la
           background: `linear-gradient(180deg, ${decor ? TOP[decor.id] : "#f3ecd8"} 0%, ${P.cream} 34%, ${P.cream} 100%)`,
           borderColor: P.sage,
           color: P.ink,
-          colorScheme: "light",
+          colorScheme: "only light",
           ...(decor ? DECOR_VARS[decor.id] : null),
         }}
       >

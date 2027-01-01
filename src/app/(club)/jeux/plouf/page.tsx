@@ -20,7 +20,7 @@ export default function PloufPage() {
       <Link href="/jeux/arene" className="-mt-6 inline-block py-1 text-sm font-medium text-muted hover:text-ink sm:mt-0">
         ← L’arène
       </Link>
-      <div className="plouf-card mt-2" style={{ "--ink": "#10243f", "--paper": "#e3f3ff", "--blue": "#1a6fc9", "--sun": "#ffc53d", color: "#10243f", colorScheme: "light" } as React.CSSProperties}>
+      <div className="plouf-card mt-2" style={{ "--ink": "#10243f", "--paper": "#e3f3ff", "--blue": "#1a6fc9", "--sun": "#ffc53d", color: "#10243f", colorScheme: "only light" } as React.CSSProperties}>
         <h1 className="font-display font-extrabold leading-none text-[#1a6fc9]">Plouf !</h1>
         <p>Une bataille d’eau de deux à six, en direct, chacun sur son téléphone ou son ordinateur. Pose tes ballons, arrose les autres et reste au sec. Il manque du monde ? Le club joue les absents.</p>
         {games.length > 0 && (

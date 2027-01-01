@@ -30,18 +30,22 @@ export const metadata: Metadata = {
   },
 };
 
-/** The phone's browser bar takes the page's ground colour, for the chosen display setting. */
+/**
+ * The phone's browser bar takes the page's ground colour, for the chosen display setting. The page says which
+ * schemes it has, too: Samsung's browser looks for it here before it darkens a site by itself.
+ */
 export async function generateViewport(): Promise<Viewport> {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
-  if (theme === "light") return { themeColor: "#f5f4f8" };
+  if (theme === "light") return { themeColor: "#f5f4f8", colorScheme: "only light" };
   if (theme === "auto")
     return {
+      colorScheme: "light dark",
       themeColor: [
         { media: "(prefers-color-scheme: light)", color: "#f5f4f8" },
         { media: "(prefers-color-scheme: dark)", color: "#08080d" },
       ],
     };
-  return { themeColor: "#08080d" };
+  return { themeColor: "#08080d", colorScheme: "dark" };
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -460,3 +460,19 @@ test("Le solitaire: says when a deal is blocked, although there are still cards 
   await page.getByRole("button", { name: "Nouvelle donne" }).click();
   await expect(page.getByText("Cette donne est bloquée")).toHaveCount(0);
 });
+
+/** Some phones repaint light pages in dark by themselves (Chrome's « assombrir les sites »): in the salon, colours ARE the game. */
+test("Les flacons: a phone that darkens websites leaves the colours alone", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const seen = async (forced: boolean) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setAutoDarkModeOverride", { enabled: forced });
+    await page.goto("/jeux/salon/flacons");
+    const first = page.getByRole("button", { name: "Flacon 1", exact: true });
+    await expect(first).toBeVisible();
+    await page.waitForTimeout(600);
+    return (await first.screenshot()).toString("base64");
+  };
+  const plain = await seen(false);
+  expect(await seen(true)).toBe(plain);
+});

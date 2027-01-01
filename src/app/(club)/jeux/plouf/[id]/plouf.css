@@ -1,5 +1,5 @@
 /* « Plouf ! »: a sunny garden that takes the whole screen, whatever the club's theme. */
-.plouf, .plouf-dialog { --ink: #10243f; --paper: #fffaf0; --blue: #1a6fc9; --sun: #ffc53d; color: var(--ink); color-scheme: light; font-size: 1rem; line-height: 1.45; }
+.plouf, .plouf-dialog { --ink: #10243f; --paper: #fffaf0; --blue: #1a6fc9; --sun: #ffc53d; color: var(--ink); color-scheme: only light; font-size: 1rem; line-height: 1.45; }
 .plouf { --safe: max(16px, env(safe-area-inset-bottom)); position: fixed; inset: 0; z-index: 55; overflow: hidden; background: #bfe6ff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .plouf :is(h1, h2), .plouf-dialog h2 { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.015em; line-height: 1; color: var(--blue); text-wrap: balance; }
 .plouf-stage { position: absolute; inset: 0; }

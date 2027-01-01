@@ -11,6 +11,9 @@
  * classes (.santa, .loups…) et `[data-own-theme]` (les mises en page de leurs écrans plein écran)
  * reprennent les couleurs sombres ci-dessous, et la variante `dark:` de Tailwind y reste active,
  * comme avant.
+ *
+ * Tout ce qui est clair se déclare `only light`, jamais `light` : sinon les téléphones réglés pour
+ * assombrir les sites repeignent ces pages à leur façon (les couleurs des flacons se confondaient).
  */
 @custom-variant dark {
   &:where(.dark, .dark *, .santa, .santa *, .loups, .loups *, .lettre, .lettre *, .scn, .scn *, .killer, .killer *, [data-own-theme], [data-own-theme] *) {
@@ -65,7 +68,7 @@
 }
 
 :root.light:not(:has([data-own-theme])) {
-  color-scheme: light;
+  color-scheme: only light;
 
   /* Le même club au grand jour : un papier légèrement froid, l'encre presque noire, et des néons
      assombris juste ce qu'il faut pour se lire sur du blanc (contraste AA pour le texte). */
@@ -103,7 +106,7 @@
 
 @media (prefers-color-scheme: light) {
   :root.theme-auto:not(:has([data-own-theme])) {
-  color-scheme: light;
+  color-scheme: only light;
 
   /* Le même club au grand jour : un papier légèrement froid, l'encre presque noire, et des néons
      assombris juste ce qu'il faut pour se lire sur du blanc (contraste AA pour le texte). */
@@ -1077,7 +1080,7 @@ body {
   --s-red: #b4233a;
   --s-gold: #875100;
   background: var(--s-ground);
-  color-scheme: light;
+  color-scheme: only light;
 }
 .santa-sky {
   background:
@@ -1113,7 +1116,7 @@ body {
 }
 .santa-blanc .santa-field {
   background: #ffffff;
-  color-scheme: light;
+  color-scheme: only light;
 }
 .santa-blanc .santa-field::placeholder {
   color: #66808d;

@@ -45,7 +45,7 @@ export default async function JouerPage() {
           ›
         </span>
       </Link>
-      <Link href="/jeux/salon" className="mt-3 flex items-center gap-3 rounded-card border p-4 hover:brightness-[0.98]" style={{ background: "linear-gradient(135deg, #eef3e6, #f9e8e3)", borderColor: "#b9cdb0", color: "#4a4a40", colorScheme: "light" }}>
+      <Link href="/jeux/salon" className="mt-3 flex items-center gap-3 rounded-card border p-4 hover:brightness-[0.98]" style={{ background: "linear-gradient(135deg, #eef3e6, #f9e8e3)", borderColor: "#b9cdb0", color: "#4a4a40", colorScheme: "only light" }}>
         <span aria-hidden="true" className="text-2xl">
           🌿
         </span>
