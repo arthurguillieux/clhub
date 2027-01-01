@@ -2010,6 +2010,13 @@
       "when": 1798714360365,
       "tag": "0286_bibliotheque_ouverte",
       "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1798802051746,
+      "tag": "0287_tester_quiz",
+      "breakpoints": true
     }
   ]
 }

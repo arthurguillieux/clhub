@@ -461,6 +461,23 @@ test("Le solitaire: says when a deal is blocked, although there are still cards 
   await expect(page.getByText("Cette donne est bloquée")).toHaveCount(0);
 });
 
+/** Colours one can't tell apart (one's eyes, or a phone that repaints them): every liquid can carry its own sign. */
+test("Les flacons: signs on the colours, and they stay", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("salon-flacons-v1", JSON.stringify({ cur: 5, best: 5 })));
+  await page.goto("/jeux/salon/flacons");
+  await expect(page.getByText("12 couleurs")).toBeVisible();
+  await expect(page.locator("[data-sign]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Mettre des symboles" }).click();
+  await expect(page.locator("[data-sign]")).toHaveCount(48);
+  expect(new Set(await page.locator("[data-sign]").evaluateAll((l) => l.map((s) => s.querySelector("path")!.getAttribute("d")))).size).toBe(12);
+  await page.screenshot({ path: "test-results/flacons-symboles.png" });
+  await page.reload();
+  await expect(page.locator("[data-sign]")).toHaveCount(48);
+  await page.getByRole("button", { name: "Retirer les symboles" }).click();
+  await expect(page.locator("[data-sign]")).toHaveCount(0);
+});
+
 /** Some phones repaint light pages in dark by themselves (Chrome's « assombrir les sites »): in the salon, colours ARE the game. */
 test("Les flacons: a phone that darkens websites leaves the colours alone", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });

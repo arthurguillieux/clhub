@@ -6,17 +6,19 @@ import { Button } from "@/core/ui/components/Button";
 import type { PlayView } from "@/modules/quiz/data";
 import type { Answer, Marked } from "@/modules/quiz/domain/questions";
 import { Question } from "../../Question";
-import { answerAction, finishAction } from "../../actions";
+import { answerAction, finishAction, testAnswerAction } from "../../actions";
 
 type Result = Marked & { score: number };
 type Final = { score: number; maxScore: number; attemptNo: number; first: boolean };
 
-export function Player({ quizId, title, play, mix }: { quizId: string; title: string; play: PlayView; mix: boolean }) {
+/** One go at a quiz. `test`: its author trying it out, so the score only lives here and is never sent anywhere. */
+export function Player({ quizId, title, play, mix, test = false }: { quizId: string; title: string; play: PlayView; mix: boolean; test?: boolean }) {
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
   const [final, setFinal] = useState<Final | null>(null);
   const [busy, setBusy] = useState(false);
   const startedAt = useRef(0);
+  const tested = useRef(0);
   const q = play.remaining[index];
   const done = play.total - play.remaining.length;
 
@@ -26,13 +28,18 @@ export function Player({ quizId, title, play, mix }: { quizId: string; title: st
 
   // Nothing left (a go resumed after its last answer): close it.
   useEffect(() => {
-    if (!q && !final) void finishAction(play.playId).then((f) => f && setFinal(f));
-  }, [q, final, play.playId]);
+    if (!test && !q && !final) void finishAction(play.playId).then((f) => f && setFinal(f));
+  }, [test, q, final, play.playId]);
 
   async function submit(answer: Answer | null) {
     if (!q || busy || result) return;
     setBusy(true);
-    const r = await answerAction(play.playId, q.id, answer, Date.now() - startedAt.current);
+    let r: Result | null;
+    if (test) {
+      const marked = await testAnswerAction(quizId, q.id, answer);
+      if (marked) tested.current += marked.points;
+      r = marked && { ...marked, score: tested.current };
+    } else r = await answerAction(play.playId, q.id, answer, Date.now() - startedAt.current);
     setBusy(false);
     if (r) setResult(r);
   }
@@ -40,12 +47,36 @@ export function Player({ quizId, title, play, mix }: { quizId: string; title: st
   async function next() {
     setResult(null);
     if (index + 1 >= play.remaining.length) {
-      const f = await finishAction(play.playId);
+      const f = test ? { score: tested.current, maxScore: play.maxScore, attemptNo: 1, first: true } : await finishAction(play.playId);
       if (f) setFinal(f);
       setIndex(index + 1);
     } else setIndex(index + 1);
   }
 
+  function again() {
+    tested.current = 0;
+    setFinal(null);
+    setIndex(0);
+  }
+
+  if (final && test) {
+    return (
+      <div className="text-center">
+        <p className="text-sm text-muted">{title}</p>
+        <p className="mt-4 font-display text-5xl font-extrabold text-primary">{final.score}</p>
+        <p className="text-sm text-muted">sur {final.maxScore} points</p>
+        <p className="mt-4 text-sm text-ink">C&apos;était un test : rien n&apos;est enregistré.</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <Link href={`/jeux/quiz/${quizId}/modifier`} className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-ink">
+            Revenir à mon quiz
+          </Link>
+          <Button type="button" variant="ghost" onClick={again}>
+            Refaire le test
+          </Button>
+        </div>
+      </div>
+    );
+  }
   if (final) {
     return (
       <div className="text-center">

@@ -6,6 +6,7 @@ import { LevelBar } from "../LevelBar";
 import { LIQUIDS, P, SERIF } from "../palette";
 import { StartOver } from "../StartOver";
 import { useLevels } from "../useLevels";
+import { Sign, useSigns } from "./Sign";
 import { useNudges } from "./useNudges";
 
 const KEY = "salon-flacons-v1";
@@ -138,6 +139,7 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
   /** The way out that was found, so that one nudge after the other leads to the end. */
   const way = useRef(new Map<string, Move>());
   const nudges = useNudges(level);
+  const [signs, toggleSigns] = useSigns();
   const { view, stand, flasks, add, settle } = usePours(tubes, (t) => {
     if (!isSolved(t)) return;
     nudges.giveBack();
@@ -261,7 +263,7 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
                       const draining = j >= t.length - leaving;
                       const growing = j >= t.length - arriving;
                       const full = (draining && poured) || (growing && !poured) ? 0 : 25;
-                      return <span key={j} className={`block ${j === 0 ? "rounded-b-[18px]" : ""}`} style={{ height: `${full}%`, background: LIQUIDS[c], boxShadow: "inset 0 1.5px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(0,0,0,.08)", transition: draining || growing ? `height ${T_RUN * p!.pace}ms linear` : undefined }} />;
+                      return <span key={j} className={`flex items-center justify-center overflow-hidden ${j === 0 ? "rounded-b-[18px]" : ""}`} style={{ height: `${full}%`, background: LIQUIDS[c], boxShadow: "inset 0 1.5px 0 rgba(255,255,255,.7), inset 0 -3px 0 rgba(0,0,0,.08)", transition: draining || growing ? `height ${T_RUN * p!.pace}ms linear` : undefined }}>{signs && <Sign liquid={c} />}</span>;
                     })}
                     <span aria-hidden className="pointer-events-none absolute bottom-[18px] left-[5px] top-1.5 w-[5px] rounded-full" style={{ background: "rgba(255,255,255,.7)" }} />
                   </span>
@@ -309,6 +311,9 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
           loses={hist.length > 0 && !over}
           onRestart={restart}
         />
+        <button type="button" className={btn} style={plain} onClick={toggleSigns}>
+          {signs ? "Retirer les symboles" : "Mettre des symboles"}
+        </button>
         {solved && hasNext && (
           <button type="button" className={btn} style={strong} onClick={onNext}>
             Niveau suivant

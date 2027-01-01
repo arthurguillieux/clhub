@@ -10,7 +10,7 @@ import { logActivity } from "@/core/activity";
 import { saveUpload } from "@/core/storage";
 import { flash } from "@/core/ui/flash";
 import { answerQuestion, createMix, createQuiz, deleteQuestion, deleteQuiz, deleteSoiree, duplicateQuiz, finishPlay, getQuestionRow, getQuiz, isLocked, moveQuestion, saveQuestion, setQuizStatus, updateQuizInfo } from "@/modules/quiz/data";
-import { parseDraft, type MediaKind } from "@/modules/quiz/domain/questions";
+import { mark, parseDraft, type Marked, type MediaKind } from "@/modules/quiz/domain/questions";
 
 export type QuizState = { status: "idle" } | { status: "error"; message: string } | { status: "saved"; message: string };
 
@@ -160,6 +160,12 @@ export async function answerAction(playId: string, questionId: string, answer: u
   const session = await getSession();
   if (!session) return null;
   return answerQuestion(playId, session.member.id, questionId, answer, ms);
+}
+
+/** The author trying a quiz out: the answer is marked as it would be for the others, and nothing is kept. */
+export async function testAnswerAction(quizId: string, questionId: string, answer: unknown): Promise<Marked | null> {
+  const question = (await mine(quizId))?.quiz.questions.find((q) => q.id === questionId);
+  return question ? mark(question, answer) : null;
 }
 
 export async function finishAction(playId: string) {

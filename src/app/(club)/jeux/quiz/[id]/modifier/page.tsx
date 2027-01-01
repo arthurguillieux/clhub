@@ -87,6 +87,14 @@ export default async function EditQuizPage({ params }: { params: Promise<{ id: s
       )}
 
       <section className="mt-8 flex flex-col gap-4">
+        {quiz.questions.length > 0 && (
+          <div>
+            <LinkButton href={`/jeux/quiz/${id}/tester`} variant="ghost">
+              Tester mon quiz
+            </LinkButton>
+            <p className="mt-1.5 text-xs text-muted">Tu y joues comme les autres le verront, sans score ni classement.</p>
+          </div>
+        )}
         <PublishBar quizId={id} published={quiz.status === "published"} locked={locked} />
         {quiz.status === "published" && (
           <LinkButton href={`/jeux/quiz/${id}`} variant="ghost">

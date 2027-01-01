@@ -37,6 +37,23 @@ test("writing and playing a quiz", async ({ page }) => {
     await add.getByRole("button", { name: "Ajouter la question" }).click();
     await expect.poll(async () => (await db.query("select count(*)::int as n from quiz_question where quiz_id = $1", [quizId])).rows[0].n).toBe(2);
 
+    // Still a draft: its author tries it out, twice, and nothing is written down.
+    await page.getByRole("link", { name: "Tester mon quiz" }).click();
+    for (const good of [true, false]) {
+      await expect(page.getByRole("heading", { name: "Capitale de la France ?" })).toBeVisible();
+      await page.getByLabel("Ta réponse").fill(good ? "paris" : "Rome");
+      await page.getByRole("button", { name: "Valider" }).click();
+      await expect(page.getByText(good ? "Bravo ! +100 points" : "Réponse : Paris")).toBeVisible();
+      await page.getByRole("button", { name: "Question suivante" }).click();
+      await page.getByRole("button", { name: "Faux", exact: true }).click();
+      await page.getByRole("button", { name: "Voir mon score" }).click();
+      await expect(page.getByText("rien n'est enregistré")).toBeVisible();
+      await expect(page.getByText(good ? "150" : "50", { exact: true })).toBeVisible();
+      if (good) await page.getByRole("button", { name: "Refaire le test" }).click();
+    }
+    expect((await db.query("select count(*)::int as n from quiz_play where quiz_id = $1", [quizId])).rows[0].n).toBe(0);
+    await page.getByRole("link", { name: "Revenir à mon quiz" }).click();
+
     await page.getByRole("button", { name: "Publier le quiz" }).click();
     await expect(page.getByRole("link", { name: "Voir le quiz" })).toBeVisible();
 
