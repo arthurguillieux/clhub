@@ -19,7 +19,7 @@ const listen = (f: () => void) => {
   return () => listeners.delete(f);
 };
 
-/** The nudges left on a level, kept on this device: starting the level over doesn't bring them back, finishing it does. */
+/** The nudges left on a level, kept on this device: starting the level over brings them back, as finishing it does; leaving the page doesn't. */
 export function useNudges(level: number) {
   const used = nudgesUsed(useSyncExternalStore(listen, read, () => null), level);
   const keep = (n: number) => {

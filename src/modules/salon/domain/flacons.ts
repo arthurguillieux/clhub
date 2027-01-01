@@ -117,7 +117,7 @@ export function poursToTakeBack(past: Tubes[], now: Tubes): number {
   return past.length - good;
 }
 
-/** How many nudges a level gives, however often it is started over. */
+/** How many nudges a level gives, each time it is started over. */
 export const NUDGES = 3;
 type Spent = Record<string, number>;
 function spent(raw: string | null): Spent {

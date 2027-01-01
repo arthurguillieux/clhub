@@ -194,6 +194,12 @@ test("Les flacons: three nudges, then to the end without waiting", async ({ page
   await page.goto("/jeux/salon/flacons");
   await page.waitForTimeout(1000); // hydration
   const flasks = page.getByRole("button", { name: /^Flacon \d/ });
+  // Starting the level over brings them back.
+  await page.getByRole("button", { name: "Coup de pouce (3)" }).click();
+  await flasks.nth(solve(makeFlacons(1))![0]![1]).dispatchEvent("click");
+  await expect(page.getByRole("button", { name: "Coup de pouce (2)" })).toBeVisible();
+  await page.getByRole("button", { name: "Recommencer" }).click();
+  await page.getByRole("button", { name: "Recommencer le niveau" }).click();
   const began = Date.now();
   let pours = 0;
   for (const [from, to] of solve(makeFlacons(1))!) {
@@ -205,7 +211,7 @@ test("Les flacons: three nudges, then to the end without waiting", async ({ page
     await flasks.nth(to).dispatchEvent("click");
     pours++;
     if (pours === 3) {
-      // None left, and starting the level over doesn't bring them back.
+      // None left.
       await expect(page.getByRole("button", { name: "Plus de coup de pouce" })).toBeDisabled();
     }
     expect(pours).toBeLessThan(40);

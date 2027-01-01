@@ -176,6 +176,7 @@ function Shelves({ level, onSolved, onNext, hasNext }: { level: number; onSolved
   };
   const restart = () => {
     const t = makeFlacons(level);
+    nudges.giveBack();
     setTubes(t);
     setHist([]);
     setSel(null);
